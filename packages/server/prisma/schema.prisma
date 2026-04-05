@@ -1,0 +1,320 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ==============================
+// ENUMS
+// ==============================
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum ClientType {
+  PUBLIC
+  CONFIDENTIAL
+}
+
+enum TokenType {
+  ACCESS
+  REFRESH
+}
+
+enum AuditAction {
+  LOGIN
+  FAILED_LOGIN
+  TOKEN_ISSUED
+  TOKEN_REFRESHED
+  TOKEN_REVOKED
+  AUTH_CODE_GENERATED
+  CONSENT_GRANTED
+  CONSENT_REVOKED
+  MFA_SETUP
+  MFA_ENABLED
+  MFA_DISABLED
+  MFA_VERIFIED
+  MFA_FAILED
+  CLIENT_REGISTERED
+  CLIENT_UPDATED
+  CLIENT_SECRET_ROTATED
+  PASSWORD_CHANGED
+  PASSWORD_RESET_REQUESTED
+  PASSWORD_RESET_COMPLETED
+  KEY_ROTATED
+  RATE_LIMIT_EXCEEDED
+  ACCOUNT_LOCKED
+  ACCOUNT_UNLOCKED
+}
+
+// ==============================
+// CORE MODELS
+// ==============================
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  username        String?   @unique
+  email           String    @unique
+  passwordHash    String    // Not unique - multiple users can have same hash
+  givenName       String?
+  familyName      String?
+  picture         String?
+  role            Role      @default(USER)
+  isActive        Boolean   @default(true)
+  emailVerified   Boolean   @default(false)
+  
+  // MFA Fields
+  mfaEnabled      Boolean   @default(false)
+  mfaSecret       String?   // Encrypted TOTP secret
+  
+  // Account lockout
+  failedLoginAttempts Int    @default(0)
+  lockedUntil      DateTime?
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  // Relations
+  clients         Client[]
+  authCodes       AuthorizationCode[]
+  accessTokens    AccessToken[]
+  refreshTokens   RefreshToken[]
+  consents        UserConsent[]
+  mfaBackupCodes  MfaBackupCode[]
+  passwordResets  PasswordReset[]
+  auditLogs       AuditLog[]
+  sessions        UserSession[]
+
+  @@map("users")
+}
+
+model Client {
+  id                  Int         @id @default(autoincrement())
+  clientId            String      @unique @default(uuid())
+  clientSecretHash    String?     // Null for public clients
+  name                String
+  description         String?
+  logoUri             String?
+  websiteUri          String?
+  clientType          ClientType
+  allowedScopes       String      // Space-separated scopes
+  isActive            Boolean     @default(true)
+  
+  // Owner reference
+  ownerId             String      @map("owner_id") @db.Uuid
+  owner               User        @relation(fields: [ownerId], references: [id])
+  
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+  
+  // Relations
+  redirectUris        ClientRedirectUri[]
+  authCodes           AuthorizationCode[]
+  accessTokens        AccessToken[]
+  refreshTokens       RefreshToken[]
+  consents            UserConsent[]
+  auditLogs           AuditLog[]
+
+  @@map("clients")
+}
+
+model ClientRedirectUri {
+  id            Int      @id @default(autoincrement())
+  clientId      Int      @map("client_id")
+  client        Client   @relation(fields: [clientId], references: [id])
+  redirectUri   String   @map("redirect_uri")
+  
+  createdAt     DateTime @default(now())
+  
+  @@unique([clientId, redirectUri])
+  @@map("client_redirect_uris")
+}
+
+// ==============================
+// OAUTH FLOW MODELS
+// ==============================
+
+model AuthorizationCode {
+  id                    String   @id @default(uuid()) @db.Uuid
+  codeHash              String   @unique  // SHA256 of raw code
+  clientId              Int      @map("client_id")
+  client                Client   @relation(fields: [clientId], references: [id])
+  userId                String   @map("user_id") @db.Uuid
+  user                  User     @relation(fields: [userId], references: [id])
+  redirectUri           String   @map("redirect_uri")
+  scope                 String
+  codeChallenge         String  @map("code_challenge") // PKCE
+  codeChallengeMethod   String  @map("code_challenge_method") @default("S256")
+  nonce                 String?
+  used                  Boolean  @default(false)
+  expiresAt             DateTime @map("expires_at")
+  
+  createdAt             DateTime @default(now())
+  
+  @@index([codeHash])
+  @@index([expiresAt])
+  @@map("authorization_codes")
+}
+
+model AccessToken {
+  id          String   @id @default(uuid()) @db.Uuid
+  tokenHash   String   @unique
+  clientId    Int      @map("client_id")
+  client      Client   @relation(fields: [clientId], references: [id])
+  userId      String   @map("user_id") @db.Uuid
+  user        User     @relation(fields: [userId], references: [id])
+  scope       String
+  expiresAt   DateTime @map("expires_at")
+  createdAt   DateTime @default(now())
+  
+  @@index([tokenHash])
+  @@index([expiresAt])
+  @@index([userId])
+  @@map("access_tokens")
+}
+
+model RefreshToken {
+  id          String   @id @default(uuid()) @db.Uuid
+  tokenHash   String   @unique
+  clientId    Int      @map("client_id")
+  client      Client   @relation(fields: [clientId], references: [id])
+  userId      String   @map("user_id") @db.Uuid
+  user        User     @relation(fields: [userId], references: [id])
+  family      String?  // For token rotation family tracking
+  expiresAt   DateTime @map("expires_at")
+  revokedAt   DateTime? @map("revoked_at")
+  createdAt   DateTime @default(now())
+  
+  @@index([tokenHash])
+  @@index([expiresAt])
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model TokenBlacklist {
+  id          Int      @id @default(autoincrement())
+  tokenHash   String   @unique
+  tokenType   TokenType
+  revokedAt   DateTime @default(now()) @map("revoked_at")
+  expiresAt   DateTime? @map("expires_at") // When token would have expired naturally
+  
+  @@index([revokedAt])
+  @@map("token_blacklist")
+}
+
+// ==============================
+// CONSENT & SECURITY MODELS
+// ==============================
+
+model UserConsent {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  user        User      @relation(fields: [userId], references: [id])
+  clientId    Int       @map("client_id")
+  client      Client    @relation(fields: [clientId], references: [id])
+  scopes      String    // Granted scopes (space-separated)
+  isActive    Boolean   @default(true)
+  expiresAt   DateTime? @map("expires_at")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  @@unique([userId, clientId])
+  @@index([userId])
+  @@index([clientId])
+  @@map("user_consents")
+}
+
+model MfaBackupCode {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id])
+  codeHash  String   // SHA256 of backup code
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  
+  @@unique([userId, codeHash])
+  @@map("mfa_backup_codes")
+}
+
+model PasswordReset {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id])
+  tokenHash String   @unique
+  used      Boolean  @default(false)
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now())
+  
+  @@index([expiresAt])
+  @@map("password_resets")
+}
+
+// ==============================
+// SESSION MANAGEMENT
+// ==============================
+
+model UserSession {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  user         User     @relation(fields: [userId], references: [id])
+  sessionToken String   @unique @map("session_token")
+  ipAddress    String?  @map("ip_address")
+  userAgent    String?  @map("user_agent")
+  expiresAt    DateTime @map("expires_at")
+  createdAt    DateTime @default(now())
+  revokedAt    DateTime? @map("revoked_at")
+  
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("user_sessions")
+}
+
+// ==============================
+// KEY MANAGEMENT
+// ==============================
+
+model SigningKey {
+  id          String   @id @default(uuid()) @db.Uuid
+  kid         String   @unique  // Key ID for JWKS
+  publicKey   String   @db.Text
+  privateKey  String   @db.Text  // Encrypted at rest
+  algorithm   String   @default("RS256")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  rotatedAt   DateTime? @map("rotated_at")
+  expiresAt   DateTime? @map("expires_at")
+  
+  @@index([isActive])
+  @@index([rotatedAt])
+  @@map("signing_keys")
+}
+
+// ==============================
+// AUDIT & TELEMETRY
+// ==============================
+
+model AuditLog {
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String?     @map("user_id") @db.Uuid
+  user      User?       @relation(fields: [userId], references: [id])
+  clientId  Int?        @map("client_id")
+  client    Client?     @relation(fields: [clientId], references: [id])
+  action    AuditAction
+  status    String      // "success", "failure", "pending"
+  ip        String?
+  userAgent String?     @map("user_agent")
+  details   Json?       // Additional context as JSON
+  createdAt DateTime    @default(now())
+  
+  @@index([userId])
+  @@index([clientId])
+  @@index([action])
+  @@index([status])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

@@ -1,0 +1,65 @@
+import { prisma } from "../lib/prisma";
+import type { User } from "@prisma/client";
+
+export const userRepository = {
+
+    async create(data: {
+        email: string;
+        username?: string;
+        passwordHash: string;
+        givenName?: string;
+        familyName?: string;
+    }): Promise<User> {
+        return prisma.user.create({ data });
+    },
+
+    async findById(id: string): Promise<User | null> {
+        return prisma.user.findUnique({ where: { id } });
+    },
+
+    async findByEmail(email: string): Promise<User | null> {
+        return prisma.user.findUnique({ where: { email }})
+    },
+
+    async findByUserName(username: string): Promise<User | null> {
+        return prisma.user.findUnique({ where: { username } })
+    },
+
+    async update(id: string, data: Partial<User>): Promise<User> {
+        return prisma.user.update({ where: { id }, data });
+    },
+
+    async incrementFailedLogins(id: string): Promise<User> {
+        return prisma.user.update({
+            where: { id },
+            data: { failedLoginAttempts: { increment: 1 }},
+        });
+    },
+
+    async resetFailedLogin(id: string): Promise<void> {
+        await prisma.user.update({
+            where: { id },
+            data: { failedLoginAttempts: 0, lockedUntil: null },
+        });
+    },
+
+    async lockAccount(id: string, until: Date): Promise<void> {
+        await prisma.user.update({
+            where: { id },
+            data: { lockedUntil: until, failedLoginAttempts: 0 },
+        });
+    },
+
+    async searchUsers(query: string): Promise<User[]> {
+        return prisma.user.findMany({
+            where: {
+                OR: [
+                    { email: { contains: query, mode: "insensitive" } },
+                    { givenName: { contains: query, mode: "insensitive" } },
+                    { familyName: { contains: query, mode: "insensitive" } },
+                ],
+            },
+            take: 20,
+        }); 
+    },
+};
