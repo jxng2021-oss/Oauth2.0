@@ -125,16 +125,12 @@ export const profileController = {
 
         try {
 
-            const { totpCode } = req.body as { totpCode: string };
-
-            if (!totpCode) {
-                throw new AppError(400, "validation_error", "totpCode required");
-            }
-
-            const backupCodes = await mfaService.enableMfa(req.user!.id, totpCode);
+            const { qrCode, secret } = await mfaService.setupMfa(req.user!.id);
+        
             res.json({
-                message: "MFA enabled successfully",
-                backupCodes,
+                qrCode,
+                secret,
+                message: "Scan QR code with your authenticator app, then call /enable with the code"
             });
         } catch (err) {
             next(err);

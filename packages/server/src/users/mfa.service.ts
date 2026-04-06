@@ -23,11 +23,12 @@ export const mfaService = {
 
         const secret = speakeasy.generateSecret({
             name: `Oauth2 Server (${user.email})`,
-            issuer: "Oauth2 Server"
+            issuer: "Oauth2 Server",
+            length: 20
         });
 
         // Store secret temporarily, not enabled until verified
-        await userRepository.update(userId, { mfaSecret: secret.base32 });
+        await userRepository.update(userId, { mfaSecret: secret.base32.toLocaleUpperCase() });
 
         const qrCode = await qrcode.toDataURL(secret.otpauth_url!);
 
@@ -44,13 +45,16 @@ export const mfaService = {
         }
 
         const valid = speakeasy.totp.verify({
-            secret: user.mfaSecret,
+            secret: user.mfaSecret?.toUpperCase(),
             encoding: "base32",
             token: totpCode,
             window: 1,
+            algorithm: "sha1" // ← Explicitly add this - Google Authenticator uses SHA1
         });
 
-        if (valid) {
+        console.log("Verification result:", valid);
+
+        if (!valid) {
             throw new AppError(400, "invalid_totp", "Invalid TOTP Code");
         }
 
@@ -99,10 +103,11 @@ export const mfaService = {
         }
 
         return speakeasy.totp.verify({
-            secret: user.mfaSecret,
+            secret: user.mfaSecret?.toUpperCase(),
             encoding: "base32",
             token: totpCode,
             window: 1,
+            algorithm: 'sha1'
         });
     },
 

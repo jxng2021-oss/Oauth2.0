@@ -69,7 +69,7 @@ export const authController = {
 
                 // Store pending auth in Redis, 5 mins window
                 const { redis } = await import("../lib/redis");
-                const pendingKey = `mfa:pending${user.id}`;
+                const pendingKey = `mfa:pending:${user.id}`;
                 await redis.setex(pendingKey, 300, JSON.stringify({ userId: user.id }));
 
                 res.json({

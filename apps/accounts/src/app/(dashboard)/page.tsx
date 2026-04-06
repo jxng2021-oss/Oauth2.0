@@ -60,7 +60,7 @@ export default function HomePage() {
             try {
 
                 const [actRes, consentRes] = await Promise.all([
-                    api.get<ActivityLog[]>(`/audit/user/${user?.id}`),
+                    api.get<ActivityLog[]>(`/audit/mine`),
                     api.get<{ id: string }[]>("/users/me/consents"),
                 ]);
 

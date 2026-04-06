@@ -8,6 +8,7 @@ import { userServices } from "./user.service";
 import { AppError } from "../middleware/error.middleware";
 import type { Request, Response, NextFunction } from "express"
 import { prisma } from "../lib/prisma";
+import { tokenService } from "../token";
 
 export const userRoutes = Router();
 
@@ -26,7 +27,7 @@ userRoutes.post("/me/change-password", authenticate, rateLimitByUser("sensitive"
 
 // MFA
 userRoutes.get("/me/mfa/status", authenticate, profileController.getMfaStatus);
-userRoutes.post("me/mfa/setup", authenticate, profileController.setupMfa);
+userRoutes.post("/me/mfa/setup", authenticate, profileController.setupMfa);
 userRoutes.post("/me/mfa/enable", authenticate, profileController.enableMfa);
 userRoutes.post("/me/mfa/disable", authenticate, rateLimitByUser("sensitive"), profileController.disableMfa);
 userRoutes.post("/me/mfa/verify-backup", authenticate, profileController.verifyBackupCode);
@@ -72,4 +73,28 @@ userRoutes.get("/me/consents", authenticate, async (req: Request, res: Response,
     } catch (err) {
         next(err);
     }
-})
+});
+
+// Revoke a specific consent (used by third-party apps page)
+userRoutes.delete("/me/consents/:clientId", authenticate, async (req: Request, res: Response, next: NextFunction) => {
+
+    try {
+
+        const clientId = req.params.clientId as string
+
+        await prisma.userConsent.updateMany({
+            where: {
+                userId: req.user!.id,
+                clientId: clientId as string,
+            },
+            data: { isActive: false },
+        });
+
+        // Also revoke all tokens for this client + user combination
+        await tokenService.revokeAllUserTokensForClient(req.user!.id, clientId);
+
+        res.json({ message: "Access revoked successfully" });
+    } catch (err) {
+        next(err);
+    }
+}) 

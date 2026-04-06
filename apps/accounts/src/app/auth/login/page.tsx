@@ -11,7 +11,7 @@ import axios from "axios"
 export default function LoginPage() {
 
     const router = useRouter();
-    const { login } = useAuth();
+    const { login, setSession } = useAuth();
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -85,8 +85,9 @@ export default function LoginPage() {
                 { userId, totpCode: code }
             );
 
-            const { useAuth: ua } = await import("@/hooks/use-auth");
-            void res;
+            const { user, accessToken, refreshToken } = res.data;
+
+            setSession(user, { accessToken, refreshToken });
             router.push("/");
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {

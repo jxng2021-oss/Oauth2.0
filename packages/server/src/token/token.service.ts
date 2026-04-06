@@ -389,4 +389,32 @@ export const tokenService = {
 
         return parseInt(match[1]) * units[match[2]];
     },
+
+    async revokeAllUserTokensForClient(
+        userId: string,
+        clientId: string
+    ): Promise<void> {
+
+        const [accessTokens, refreshTokens] = await Promise.all([
+            prisma.accessToken.findMany({ where: { userId, clientId } }),
+            prisma.refreshToken.findMany({ where: { userId, clientId, revokedAt: null } }),
+        ]);
+
+        const pipeline = redis.pipeline();
+
+        for (const t of accessTokens) {
+            pipeline.setex(`${BLACKLIST_PREFIX}${t.tokenHash}`, BLACKLIST_TTL, "1");
+        }
+
+        for (const t of refreshTokens) {
+            pipeline.setex(`${BLACKLIST_PREFIX}${t.tokenHash}`, BLACKLIST_TTL, "1");
+        }
+
+        await pipeline.exec();
+
+        await prisma.refreshToken.updateMany({
+            where: { userId, clientId },
+            data: { revokedAt: new Date() },
+        });
+    }
 }

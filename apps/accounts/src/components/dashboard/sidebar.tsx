@@ -12,7 +12,7 @@ const NAV_SECTIONS = [
             { href: "/", label: "Home", icon: Home },
             { href: "/personal-info", label: "Personal info", icon: User },
             { href: "/security", label: "Security", icon: ShieldCheck },
-            { href: "/sig-in-and-password", label: "Sign-in & password", icon: KeyRound }
+            { href: "/sign-in-and-password", label: "Sign-in & password", icon: KeyRound }
         ],
     },
     {
