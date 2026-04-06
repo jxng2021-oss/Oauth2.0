@@ -20,24 +20,14 @@ export type UserConsentModel = runtime.Types.Result.DefaultSelection<Prisma.$Use
 
 export type AggregateUserConsent = {
   _count: UserConsentCountAggregateOutputType | null
-  _avg: UserConsentAvgAggregateOutputType | null
-  _sum: UserConsentSumAggregateOutputType | null
   _min: UserConsentMinAggregateOutputType | null
   _max: UserConsentMaxAggregateOutputType | null
-}
-
-export type UserConsentAvgAggregateOutputType = {
-  clientId: number | null
-}
-
-export type UserConsentSumAggregateOutputType = {
-  clientId: number | null
 }
 
 export type UserConsentMinAggregateOutputType = {
   id: string | null
   userId: string | null
-  clientId: number | null
+  clientId: string | null
   scopes: string | null
   isActive: boolean | null
   expiresAt: Date | null
@@ -48,7 +38,7 @@ export type UserConsentMinAggregateOutputType = {
 export type UserConsentMaxAggregateOutputType = {
   id: string | null
   userId: string | null
-  clientId: number | null
+  clientId: string | null
   scopes: string | null
   isActive: boolean | null
   expiresAt: Date | null
@@ -68,14 +58,6 @@ export type UserConsentCountAggregateOutputType = {
   _all: number
 }
 
-
-export type UserConsentAvgAggregateInputType = {
-  clientId?: true
-}
-
-export type UserConsentSumAggregateInputType = {
-  clientId?: true
-}
 
 export type UserConsentMinAggregateInputType = {
   id?: true
@@ -149,18 +131,6 @@ export type UserConsentAggregateArgs<ExtArgs extends runtime.Types.Extensions.In
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
-   * Select which fields to average
-  **/
-  _avg?: UserConsentAvgAggregateInputType
-  /**
-   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-   * 
-   * Select which fields to sum
-  **/
-  _sum?: UserConsentSumAggregateInputType
-  /**
-   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-   * 
    * Select which fields to find the minimum value
   **/
   _min?: UserConsentMinAggregateInputType
@@ -191,8 +161,6 @@ export type UserConsentGroupByArgs<ExtArgs extends runtime.Types.Extensions.Inte
   take?: number
   skip?: number
   _count?: UserConsentCountAggregateInputType | true
-  _avg?: UserConsentAvgAggregateInputType
-  _sum?: UserConsentSumAggregateInputType
   _min?: UserConsentMinAggregateInputType
   _max?: UserConsentMaxAggregateInputType
 }
@@ -200,15 +168,13 @@ export type UserConsentGroupByArgs<ExtArgs extends runtime.Types.Extensions.Inte
 export type UserConsentGroupByOutputType = {
   id: string
   userId: string
-  clientId: number
+  clientId: string
   scopes: string
   isActive: boolean
   expiresAt: Date | null
   createdAt: Date
   updatedAt: Date
   _count: UserConsentCountAggregateOutputType | null
-  _avg: UserConsentAvgAggregateOutputType | null
-  _sum: UserConsentSumAggregateOutputType | null
   _min: UserConsentMinAggregateOutputType | null
   _max: UserConsentMaxAggregateOutputType | null
 }
@@ -234,7 +200,7 @@ export type UserConsentWhereInput = {
   NOT?: Prisma.UserConsentWhereInput | Prisma.UserConsentWhereInput[]
   id?: Prisma.UuidFilter<"UserConsent"> | string
   userId?: Prisma.UuidFilter<"UserConsent"> | string
-  clientId?: Prisma.IntFilter<"UserConsent"> | number
+  clientId?: Prisma.UuidFilter<"UserConsent"> | string
   scopes?: Prisma.StringFilter<"UserConsent"> | string
   isActive?: Prisma.BoolFilter<"UserConsent"> | boolean
   expiresAt?: Prisma.DateTimeNullableFilter<"UserConsent"> | Date | string | null
@@ -264,7 +230,7 @@ export type UserConsentWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.UserConsentWhereInput[]
   NOT?: Prisma.UserConsentWhereInput | Prisma.UserConsentWhereInput[]
   userId?: Prisma.UuidFilter<"UserConsent"> | string
-  clientId?: Prisma.IntFilter<"UserConsent"> | number
+  clientId?: Prisma.UuidFilter<"UserConsent"> | string
   scopes?: Prisma.StringFilter<"UserConsent"> | string
   isActive?: Prisma.BoolFilter<"UserConsent"> | boolean
   expiresAt?: Prisma.DateTimeNullableFilter<"UserConsent"> | Date | string | null
@@ -284,10 +250,8 @@ export type UserConsentOrderByWithAggregationInput = {
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.UserConsentCountOrderByAggregateInput
-  _avg?: Prisma.UserConsentAvgOrderByAggregateInput
   _max?: Prisma.UserConsentMaxOrderByAggregateInput
   _min?: Prisma.UserConsentMinOrderByAggregateInput
-  _sum?: Prisma.UserConsentSumOrderByAggregateInput
 }
 
 export type UserConsentScalarWhereWithAggregatesInput = {
@@ -296,7 +260,7 @@ export type UserConsentScalarWhereWithAggregatesInput = {
   NOT?: Prisma.UserConsentScalarWhereWithAggregatesInput | Prisma.UserConsentScalarWhereWithAggregatesInput[]
   id?: Prisma.UuidWithAggregatesFilter<"UserConsent"> | string
   userId?: Prisma.UuidWithAggregatesFilter<"UserConsent"> | string
-  clientId?: Prisma.IntWithAggregatesFilter<"UserConsent"> | number
+  clientId?: Prisma.UuidWithAggregatesFilter<"UserConsent"> | string
   scopes?: Prisma.StringWithAggregatesFilter<"UserConsent"> | string
   isActive?: Prisma.BoolWithAggregatesFilter<"UserConsent"> | boolean
   expiresAt?: Prisma.DateTimeNullableWithAggregatesFilter<"UserConsent"> | Date | string | null
@@ -318,7 +282,7 @@ export type UserConsentCreateInput = {
 export type UserConsentUncheckedCreateInput = {
   id?: string
   userId: string
-  clientId: number
+  clientId: string
   scopes: string
   isActive?: boolean
   expiresAt?: Date | string | null
@@ -340,7 +304,7 @@ export type UserConsentUpdateInput = {
 export type UserConsentUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
-  clientId?: Prisma.IntFieldUpdateOperationsInput | number
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
   scopes?: Prisma.StringFieldUpdateOperationsInput | string
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -351,7 +315,7 @@ export type UserConsentUncheckedUpdateInput = {
 export type UserConsentCreateManyInput = {
   id?: string
   userId: string
-  clientId: number
+  clientId: string
   scopes: string
   isActive?: boolean
   expiresAt?: Date | string | null
@@ -371,7 +335,7 @@ export type UserConsentUpdateManyMutationInput = {
 export type UserConsentUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
-  clientId?: Prisma.IntFieldUpdateOperationsInput | number
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
   scopes?: Prisma.StringFieldUpdateOperationsInput | string
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -391,7 +355,7 @@ export type UserConsentOrderByRelationAggregateInput = {
 
 export type UserConsentUserIdClientIdCompoundUniqueInput = {
   userId: string
-  clientId: number
+  clientId: string
 }
 
 export type UserConsentCountOrderByAggregateInput = {
@@ -403,10 +367,6 @@ export type UserConsentCountOrderByAggregateInput = {
   expiresAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
-}
-
-export type UserConsentAvgOrderByAggregateInput = {
-  clientId?: Prisma.SortOrder
 }
 
 export type UserConsentMaxOrderByAggregateInput = {
@@ -429,10 +389,6 @@ export type UserConsentMinOrderByAggregateInput = {
   expiresAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
-}
-
-export type UserConsentSumOrderByAggregateInput = {
-  clientId?: Prisma.SortOrder
 }
 
 export type UserConsentCreateNestedManyWithoutUserInput = {
@@ -531,7 +487,7 @@ export type UserConsentCreateWithoutUserInput = {
 
 export type UserConsentUncheckedCreateWithoutUserInput = {
   id?: string
-  clientId: number
+  clientId: string
   scopes: string
   isActive?: boolean
   expiresAt?: Date | string | null
@@ -571,7 +527,7 @@ export type UserConsentScalarWhereInput = {
   NOT?: Prisma.UserConsentScalarWhereInput | Prisma.UserConsentScalarWhereInput[]
   id?: Prisma.UuidFilter<"UserConsent"> | string
   userId?: Prisma.UuidFilter<"UserConsent"> | string
-  clientId?: Prisma.IntFilter<"UserConsent"> | number
+  clientId?: Prisma.UuidFilter<"UserConsent"> | string
   scopes?: Prisma.StringFilter<"UserConsent"> | string
   isActive?: Prisma.BoolFilter<"UserConsent"> | boolean
   expiresAt?: Prisma.DateTimeNullableFilter<"UserConsent"> | Date | string | null
@@ -627,7 +583,7 @@ export type UserConsentUpdateManyWithWhereWithoutClientInput = {
 
 export type UserConsentCreateManyUserInput = {
   id?: string
-  clientId: number
+  clientId: string
   scopes: string
   isActive?: boolean
   expiresAt?: Date | string | null
@@ -647,7 +603,7 @@ export type UserConsentUpdateWithoutUserInput = {
 
 export type UserConsentUncheckedUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  clientId?: Prisma.IntFieldUpdateOperationsInput | number
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
   scopes?: Prisma.StringFieldUpdateOperationsInput | string
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -657,7 +613,7 @@ export type UserConsentUncheckedUpdateWithoutUserInput = {
 
 export type UserConsentUncheckedUpdateManyWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  clientId?: Prisma.IntFieldUpdateOperationsInput | number
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
   scopes?: Prisma.StringFieldUpdateOperationsInput | string
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -780,7 +736,7 @@ export type $UserConsentPayload<ExtArgs extends runtime.Types.Extensions.Interna
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     userId: string
-    clientId: number
+    clientId: string
     scopes: string
     isActive: boolean
     expiresAt: Date | null
@@ -1213,7 +1169,7 @@ export interface Prisma__UserConsentClient<T, Null = never, ExtArgs extends runt
 export interface UserConsentFieldRefs {
   readonly id: Prisma.FieldRef<"UserConsent", 'String'>
   readonly userId: Prisma.FieldRef<"UserConsent", 'String'>
-  readonly clientId: Prisma.FieldRef<"UserConsent", 'Int'>
+  readonly clientId: Prisma.FieldRef<"UserConsent", 'String'>
   readonly scopes: Prisma.FieldRef<"UserConsent", 'String'>
   readonly isActive: Prisma.FieldRef<"UserConsent", 'Boolean'>
   readonly expiresAt: Prisma.FieldRef<"UserConsent", 'DateTime'>

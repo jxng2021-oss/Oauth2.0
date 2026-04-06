@@ -1441,7 +1441,6 @@ export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof User
 
 export const ClientScalarFieldEnum = {
   id: 'id',
-  clientId: 'clientId',
   clientSecretHash: 'clientSecretHash',
   name: 'name',
   description: 'description',

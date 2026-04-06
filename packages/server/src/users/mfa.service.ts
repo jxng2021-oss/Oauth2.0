@@ -1,6 +1,6 @@
 import speakeasy from "speakeasy";
 import qrcode from "qrcode";
-import crypto, { verify } from "crypto";
+import crypto from "crypto";
 import bcrypt from "bcrypt"
 import { prisma } from "../lib/prisma";
 import { userRepository } from "./user.repository";

@@ -5,6 +5,7 @@ import { tokenService } from "../token";
 import { prisma } from "../lib/prisma";
 import { AppError } from "../middleware/error.middleware";
 import { z } from "zod"
+import { auditService } from "../audit/audit.service";
 
 const registerSchema = z.object({
     email: z.email(),
@@ -58,7 +59,9 @@ export const authController = {
 
             const user = await userServices.validateCredentials(
                 body.data.email,
-                body.data.password
+                body.data.password,
+                 req.ip,
+                req.get("User-Agent")
             );
 
             // If MFA enabled, return partial auth, frontend redirects to MFA page
@@ -87,19 +90,15 @@ export const authController = {
                 throw new AppError(500, "system_error", "No system client found");
             }
 
-            const tokens = await tokenService.IssueTokenSet({
+            const tokens = await tokenService.IssueDirectLoginTokenSet({
                 userId: user.id,
                 clientId: systemClient.id,
-                clientUuid: systemClient.clientId,
-                scope: "openid profile email",
+                clientUuid: systemClient.id,
                 role: user.role,
                 email: user.email,
-                name: user.givenName && user.familyName ? `${user.givenName} ${user.familyName}` : undefined,
-                givenName: user.givenName ?? undefined,
-                familyName: user.familyName ?? undefined,
-                picture: user.picture ?? undefined,
-                emailVerified: user.emailVerified,
             });
+
+            await auditService.logLogin(user.id, req.ip, req.get("User-Agent"));
 
             res.json({ user: userServices.sanitize(user), ...tokens });
         } catch (err) {
@@ -151,18 +150,12 @@ export const authController = {
                 throw new AppError(500, "system_error", "No system client found");
             }
 
-            const tokens = await tokenService.IssueTokenSet({
+            const tokens = await tokenService.IssueDirectLoginTokenSet({
                 userId: user.id,
                 clientId: systemClient.id,
-                clientUuid: systemClient.clientId,
-                scope: "openid profile email",
+                clientUuid: systemClient.id,
                 role: user.role,
                 email: user.email,
-                name: user.givenName && user.familyName ? `${user.givenName} ${user.familyName}` : undefined,
-                givenName: user.givenName ?? undefined,
-                familyName: user.familyName ?? undefined,
-                picture: user.picture ?? undefined,
-                emailVerified: user.emailVerified,
             });
 
             res.json({ user: userServices.sanitize(user), ...tokens });

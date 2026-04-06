@@ -20,24 +20,14 @@ export type RefreshTokenModel = runtime.Types.Result.DefaultSelection<Prisma.$Re
 
 export type AggregateRefreshToken = {
   _count: RefreshTokenCountAggregateOutputType | null
-  _avg: RefreshTokenAvgAggregateOutputType | null
-  _sum: RefreshTokenSumAggregateOutputType | null
   _min: RefreshTokenMinAggregateOutputType | null
   _max: RefreshTokenMaxAggregateOutputType | null
-}
-
-export type RefreshTokenAvgAggregateOutputType = {
-  clientId: number | null
-}
-
-export type RefreshTokenSumAggregateOutputType = {
-  clientId: number | null
 }
 
 export type RefreshTokenMinAggregateOutputType = {
   id: string | null
   tokenHash: string | null
-  clientId: number | null
+  clientId: string | null
   userId: string | null
   family: string | null
   expiresAt: Date | null
@@ -48,7 +38,7 @@ export type RefreshTokenMinAggregateOutputType = {
 export type RefreshTokenMaxAggregateOutputType = {
   id: string | null
   tokenHash: string | null
-  clientId: number | null
+  clientId: string | null
   userId: string | null
   family: string | null
   expiresAt: Date | null
@@ -68,14 +58,6 @@ export type RefreshTokenCountAggregateOutputType = {
   _all: number
 }
 
-
-export type RefreshTokenAvgAggregateInputType = {
-  clientId?: true
-}
-
-export type RefreshTokenSumAggregateInputType = {
-  clientId?: true
-}
 
 export type RefreshTokenMinAggregateInputType = {
   id?: true
@@ -149,18 +131,6 @@ export type RefreshTokenAggregateArgs<ExtArgs extends runtime.Types.Extensions.I
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
-   * Select which fields to average
-  **/
-  _avg?: RefreshTokenAvgAggregateInputType
-  /**
-   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-   * 
-   * Select which fields to sum
-  **/
-  _sum?: RefreshTokenSumAggregateInputType
-  /**
-   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-   * 
    * Select which fields to find the minimum value
   **/
   _min?: RefreshTokenMinAggregateInputType
@@ -191,8 +161,6 @@ export type RefreshTokenGroupByArgs<ExtArgs extends runtime.Types.Extensions.Int
   take?: number
   skip?: number
   _count?: RefreshTokenCountAggregateInputType | true
-  _avg?: RefreshTokenAvgAggregateInputType
-  _sum?: RefreshTokenSumAggregateInputType
   _min?: RefreshTokenMinAggregateInputType
   _max?: RefreshTokenMaxAggregateInputType
 }
@@ -200,15 +168,13 @@ export type RefreshTokenGroupByArgs<ExtArgs extends runtime.Types.Extensions.Int
 export type RefreshTokenGroupByOutputType = {
   id: string
   tokenHash: string
-  clientId: number
+  clientId: string
   userId: string
   family: string | null
   expiresAt: Date
   revokedAt: Date | null
   createdAt: Date
   _count: RefreshTokenCountAggregateOutputType | null
-  _avg: RefreshTokenAvgAggregateOutputType | null
-  _sum: RefreshTokenSumAggregateOutputType | null
   _min: RefreshTokenMinAggregateOutputType | null
   _max: RefreshTokenMaxAggregateOutputType | null
 }
@@ -234,7 +200,7 @@ export type RefreshTokenWhereInput = {
   NOT?: Prisma.RefreshTokenWhereInput | Prisma.RefreshTokenWhereInput[]
   id?: Prisma.UuidFilter<"RefreshToken"> | string
   tokenHash?: Prisma.StringFilter<"RefreshToken"> | string
-  clientId?: Prisma.IntFilter<"RefreshToken"> | number
+  clientId?: Prisma.UuidFilter<"RefreshToken"> | string
   userId?: Prisma.UuidFilter<"RefreshToken"> | string
   family?: Prisma.StringNullableFilter<"RefreshToken"> | string | null
   expiresAt?: Prisma.DateTimeFilter<"RefreshToken"> | Date | string
@@ -263,7 +229,7 @@ export type RefreshTokenWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.RefreshTokenWhereInput | Prisma.RefreshTokenWhereInput[]
   OR?: Prisma.RefreshTokenWhereInput[]
   NOT?: Prisma.RefreshTokenWhereInput | Prisma.RefreshTokenWhereInput[]
-  clientId?: Prisma.IntFilter<"RefreshToken"> | number
+  clientId?: Prisma.UuidFilter<"RefreshToken"> | string
   userId?: Prisma.UuidFilter<"RefreshToken"> | string
   family?: Prisma.StringNullableFilter<"RefreshToken"> | string | null
   expiresAt?: Prisma.DateTimeFilter<"RefreshToken"> | Date | string
@@ -283,10 +249,8 @@ export type RefreshTokenOrderByWithAggregationInput = {
   revokedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.RefreshTokenCountOrderByAggregateInput
-  _avg?: Prisma.RefreshTokenAvgOrderByAggregateInput
   _max?: Prisma.RefreshTokenMaxOrderByAggregateInput
   _min?: Prisma.RefreshTokenMinOrderByAggregateInput
-  _sum?: Prisma.RefreshTokenSumOrderByAggregateInput
 }
 
 export type RefreshTokenScalarWhereWithAggregatesInput = {
@@ -295,7 +259,7 @@ export type RefreshTokenScalarWhereWithAggregatesInput = {
   NOT?: Prisma.RefreshTokenScalarWhereWithAggregatesInput | Prisma.RefreshTokenScalarWhereWithAggregatesInput[]
   id?: Prisma.UuidWithAggregatesFilter<"RefreshToken"> | string
   tokenHash?: Prisma.StringWithAggregatesFilter<"RefreshToken"> | string
-  clientId?: Prisma.IntWithAggregatesFilter<"RefreshToken"> | number
+  clientId?: Prisma.UuidWithAggregatesFilter<"RefreshToken"> | string
   userId?: Prisma.UuidWithAggregatesFilter<"RefreshToken"> | string
   family?: Prisma.StringNullableWithAggregatesFilter<"RefreshToken"> | string | null
   expiresAt?: Prisma.DateTimeWithAggregatesFilter<"RefreshToken"> | Date | string
@@ -317,7 +281,7 @@ export type RefreshTokenCreateInput = {
 export type RefreshTokenUncheckedCreateInput = {
   id?: string
   tokenHash: string
-  clientId: number
+  clientId: string
   userId: string
   family?: string | null
   expiresAt: Date | string
@@ -339,7 +303,7 @@ export type RefreshTokenUpdateInput = {
 export type RefreshTokenUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tokenHash?: Prisma.StringFieldUpdateOperationsInput | string
-  clientId?: Prisma.IntFieldUpdateOperationsInput | number
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   family?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -350,7 +314,7 @@ export type RefreshTokenUncheckedUpdateInput = {
 export type RefreshTokenCreateManyInput = {
   id?: string
   tokenHash: string
-  clientId: number
+  clientId: string
   userId: string
   family?: string | null
   expiresAt: Date | string
@@ -370,7 +334,7 @@ export type RefreshTokenUpdateManyMutationInput = {
 export type RefreshTokenUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tokenHash?: Prisma.StringFieldUpdateOperationsInput | string
-  clientId?: Prisma.IntFieldUpdateOperationsInput | number
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   family?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -399,10 +363,6 @@ export type RefreshTokenCountOrderByAggregateInput = {
   createdAt?: Prisma.SortOrder
 }
 
-export type RefreshTokenAvgOrderByAggregateInput = {
-  clientId?: Prisma.SortOrder
-}
-
 export type RefreshTokenMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   tokenHash?: Prisma.SortOrder
@@ -423,10 +383,6 @@ export type RefreshTokenMinOrderByAggregateInput = {
   expiresAt?: Prisma.SortOrder
   revokedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
-}
-
-export type RefreshTokenSumOrderByAggregateInput = {
-  clientId?: Prisma.SortOrder
 }
 
 export type RefreshTokenCreateNestedManyWithoutUserInput = {
@@ -526,7 +482,7 @@ export type RefreshTokenCreateWithoutUserInput = {
 export type RefreshTokenUncheckedCreateWithoutUserInput = {
   id?: string
   tokenHash: string
-  clientId: number
+  clientId: string
   family?: string | null
   expiresAt: Date | string
   revokedAt?: Date | string | null
@@ -565,7 +521,7 @@ export type RefreshTokenScalarWhereInput = {
   NOT?: Prisma.RefreshTokenScalarWhereInput | Prisma.RefreshTokenScalarWhereInput[]
   id?: Prisma.UuidFilter<"RefreshToken"> | string
   tokenHash?: Prisma.StringFilter<"RefreshToken"> | string
-  clientId?: Prisma.IntFilter<"RefreshToken"> | number
+  clientId?: Prisma.UuidFilter<"RefreshToken"> | string
   userId?: Prisma.UuidFilter<"RefreshToken"> | string
   family?: Prisma.StringNullableFilter<"RefreshToken"> | string | null
   expiresAt?: Prisma.DateTimeFilter<"RefreshToken"> | Date | string
@@ -622,7 +578,7 @@ export type RefreshTokenUpdateManyWithWhereWithoutClientInput = {
 export type RefreshTokenCreateManyUserInput = {
   id?: string
   tokenHash: string
-  clientId: number
+  clientId: string
   family?: string | null
   expiresAt: Date | string
   revokedAt?: Date | string | null
@@ -642,7 +598,7 @@ export type RefreshTokenUpdateWithoutUserInput = {
 export type RefreshTokenUncheckedUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tokenHash?: Prisma.StringFieldUpdateOperationsInput | string
-  clientId?: Prisma.IntFieldUpdateOperationsInput | number
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
   family?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -652,7 +608,7 @@ export type RefreshTokenUncheckedUpdateWithoutUserInput = {
 export type RefreshTokenUncheckedUpdateManyWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tokenHash?: Prisma.StringFieldUpdateOperationsInput | string
-  clientId?: Prisma.IntFieldUpdateOperationsInput | number
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
   family?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -774,7 +730,7 @@ export type $RefreshTokenPayload<ExtArgs extends runtime.Types.Extensions.Intern
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     tokenHash: string
-    clientId: number
+    clientId: string
     userId: string
     family: string | null
     expiresAt: Date
@@ -1207,7 +1163,7 @@ export interface Prisma__RefreshTokenClient<T, Null = never, ExtArgs extends run
 export interface RefreshTokenFieldRefs {
   readonly id: Prisma.FieldRef<"RefreshToken", 'String'>
   readonly tokenHash: Prisma.FieldRef<"RefreshToken", 'String'>
-  readonly clientId: Prisma.FieldRef<"RefreshToken", 'Int'>
+  readonly clientId: Prisma.FieldRef<"RefreshToken", 'String'>
   readonly userId: Prisma.FieldRef<"RefreshToken", 'String'>
   readonly family: Prisma.FieldRef<"RefreshToken", 'String'>
   readonly expiresAt: Prisma.FieldRef<"RefreshToken", 'DateTime'>

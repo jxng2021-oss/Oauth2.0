@@ -20,24 +20,14 @@ export type AuthorizationCodeModel = runtime.Types.Result.DefaultSelection<Prism
 
 export type AggregateAuthorizationCode = {
   _count: AuthorizationCodeCountAggregateOutputType | null
-  _avg: AuthorizationCodeAvgAggregateOutputType | null
-  _sum: AuthorizationCodeSumAggregateOutputType | null
   _min: AuthorizationCodeMinAggregateOutputType | null
   _max: AuthorizationCodeMaxAggregateOutputType | null
-}
-
-export type AuthorizationCodeAvgAggregateOutputType = {
-  clientId: number | null
-}
-
-export type AuthorizationCodeSumAggregateOutputType = {
-  clientId: number | null
 }
 
 export type AuthorizationCodeMinAggregateOutputType = {
   id: string | null
   codeHash: string | null
-  clientId: number | null
+  clientId: string | null
   userId: string | null
   redirectUri: string | null
   scope: string | null
@@ -52,7 +42,7 @@ export type AuthorizationCodeMinAggregateOutputType = {
 export type AuthorizationCodeMaxAggregateOutputType = {
   id: string | null
   codeHash: string | null
-  clientId: number | null
+  clientId: string | null
   userId: string | null
   redirectUri: string | null
   scope: string | null
@@ -80,14 +70,6 @@ export type AuthorizationCodeCountAggregateOutputType = {
   _all: number
 }
 
-
-export type AuthorizationCodeAvgAggregateInputType = {
-  clientId?: true
-}
-
-export type AuthorizationCodeSumAggregateInputType = {
-  clientId?: true
-}
 
 export type AuthorizationCodeMinAggregateInputType = {
   id?: true
@@ -173,18 +155,6 @@ export type AuthorizationCodeAggregateArgs<ExtArgs extends runtime.Types.Extensi
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
-   * Select which fields to average
-  **/
-  _avg?: AuthorizationCodeAvgAggregateInputType
-  /**
-   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-   * 
-   * Select which fields to sum
-  **/
-  _sum?: AuthorizationCodeSumAggregateInputType
-  /**
-   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-   * 
    * Select which fields to find the minimum value
   **/
   _min?: AuthorizationCodeMinAggregateInputType
@@ -215,8 +185,6 @@ export type AuthorizationCodeGroupByArgs<ExtArgs extends runtime.Types.Extension
   take?: number
   skip?: number
   _count?: AuthorizationCodeCountAggregateInputType | true
-  _avg?: AuthorizationCodeAvgAggregateInputType
-  _sum?: AuthorizationCodeSumAggregateInputType
   _min?: AuthorizationCodeMinAggregateInputType
   _max?: AuthorizationCodeMaxAggregateInputType
 }
@@ -224,7 +192,7 @@ export type AuthorizationCodeGroupByArgs<ExtArgs extends runtime.Types.Extension
 export type AuthorizationCodeGroupByOutputType = {
   id: string
   codeHash: string
-  clientId: number
+  clientId: string
   userId: string
   redirectUri: string
   scope: string
@@ -235,8 +203,6 @@ export type AuthorizationCodeGroupByOutputType = {
   expiresAt: Date
   createdAt: Date
   _count: AuthorizationCodeCountAggregateOutputType | null
-  _avg: AuthorizationCodeAvgAggregateOutputType | null
-  _sum: AuthorizationCodeSumAggregateOutputType | null
   _min: AuthorizationCodeMinAggregateOutputType | null
   _max: AuthorizationCodeMaxAggregateOutputType | null
 }
@@ -262,7 +228,7 @@ export type AuthorizationCodeWhereInput = {
   NOT?: Prisma.AuthorizationCodeWhereInput | Prisma.AuthorizationCodeWhereInput[]
   id?: Prisma.UuidFilter<"AuthorizationCode"> | string
   codeHash?: Prisma.StringFilter<"AuthorizationCode"> | string
-  clientId?: Prisma.IntFilter<"AuthorizationCode"> | number
+  clientId?: Prisma.UuidFilter<"AuthorizationCode"> | string
   userId?: Prisma.UuidFilter<"AuthorizationCode"> | string
   redirectUri?: Prisma.StringFilter<"AuthorizationCode"> | string
   scope?: Prisma.StringFilter<"AuthorizationCode"> | string
@@ -299,7 +265,7 @@ export type AuthorizationCodeWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.AuthorizationCodeWhereInput | Prisma.AuthorizationCodeWhereInput[]
   OR?: Prisma.AuthorizationCodeWhereInput[]
   NOT?: Prisma.AuthorizationCodeWhereInput | Prisma.AuthorizationCodeWhereInput[]
-  clientId?: Prisma.IntFilter<"AuthorizationCode"> | number
+  clientId?: Prisma.UuidFilter<"AuthorizationCode"> | string
   userId?: Prisma.UuidFilter<"AuthorizationCode"> | string
   redirectUri?: Prisma.StringFilter<"AuthorizationCode"> | string
   scope?: Prisma.StringFilter<"AuthorizationCode"> | string
@@ -327,10 +293,8 @@ export type AuthorizationCodeOrderByWithAggregationInput = {
   expiresAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.AuthorizationCodeCountOrderByAggregateInput
-  _avg?: Prisma.AuthorizationCodeAvgOrderByAggregateInput
   _max?: Prisma.AuthorizationCodeMaxOrderByAggregateInput
   _min?: Prisma.AuthorizationCodeMinOrderByAggregateInput
-  _sum?: Prisma.AuthorizationCodeSumOrderByAggregateInput
 }
 
 export type AuthorizationCodeScalarWhereWithAggregatesInput = {
@@ -339,7 +303,7 @@ export type AuthorizationCodeScalarWhereWithAggregatesInput = {
   NOT?: Prisma.AuthorizationCodeScalarWhereWithAggregatesInput | Prisma.AuthorizationCodeScalarWhereWithAggregatesInput[]
   id?: Prisma.UuidWithAggregatesFilter<"AuthorizationCode"> | string
   codeHash?: Prisma.StringWithAggregatesFilter<"AuthorizationCode"> | string
-  clientId?: Prisma.IntWithAggregatesFilter<"AuthorizationCode"> | number
+  clientId?: Prisma.UuidWithAggregatesFilter<"AuthorizationCode"> | string
   userId?: Prisma.UuidWithAggregatesFilter<"AuthorizationCode"> | string
   redirectUri?: Prisma.StringWithAggregatesFilter<"AuthorizationCode"> | string
   scope?: Prisma.StringWithAggregatesFilter<"AuthorizationCode"> | string
@@ -369,7 +333,7 @@ export type AuthorizationCodeCreateInput = {
 export type AuthorizationCodeUncheckedCreateInput = {
   id?: string
   codeHash: string
-  clientId: number
+  clientId: string
   userId: string
   redirectUri: string
   scope: string
@@ -399,7 +363,7 @@ export type AuthorizationCodeUpdateInput = {
 export type AuthorizationCodeUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   codeHash?: Prisma.StringFieldUpdateOperationsInput | string
-  clientId?: Prisma.IntFieldUpdateOperationsInput | number
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   redirectUri?: Prisma.StringFieldUpdateOperationsInput | string
   scope?: Prisma.StringFieldUpdateOperationsInput | string
@@ -414,7 +378,7 @@ export type AuthorizationCodeUncheckedUpdateInput = {
 export type AuthorizationCodeCreateManyInput = {
   id?: string
   codeHash: string
-  clientId: number
+  clientId: string
   userId: string
   redirectUri: string
   scope: string
@@ -442,7 +406,7 @@ export type AuthorizationCodeUpdateManyMutationInput = {
 export type AuthorizationCodeUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   codeHash?: Prisma.StringFieldUpdateOperationsInput | string
-  clientId?: Prisma.IntFieldUpdateOperationsInput | number
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   redirectUri?: Prisma.StringFieldUpdateOperationsInput | string
   scope?: Prisma.StringFieldUpdateOperationsInput | string
@@ -479,10 +443,6 @@ export type AuthorizationCodeCountOrderByAggregateInput = {
   createdAt?: Prisma.SortOrder
 }
 
-export type AuthorizationCodeAvgOrderByAggregateInput = {
-  clientId?: Prisma.SortOrder
-}
-
 export type AuthorizationCodeMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   codeHash?: Prisma.SortOrder
@@ -511,10 +471,6 @@ export type AuthorizationCodeMinOrderByAggregateInput = {
   used?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
-}
-
-export type AuthorizationCodeSumOrderByAggregateInput = {
-  clientId?: Prisma.SortOrder
 }
 
 export type AuthorizationCodeCreateNestedManyWithoutUserInput = {
@@ -618,7 +574,7 @@ export type AuthorizationCodeCreateWithoutUserInput = {
 export type AuthorizationCodeUncheckedCreateWithoutUserInput = {
   id?: string
   codeHash: string
-  clientId: number
+  clientId: string
   redirectUri: string
   scope: string
   codeChallenge: string
@@ -661,7 +617,7 @@ export type AuthorizationCodeScalarWhereInput = {
   NOT?: Prisma.AuthorizationCodeScalarWhereInput | Prisma.AuthorizationCodeScalarWhereInput[]
   id?: Prisma.UuidFilter<"AuthorizationCode"> | string
   codeHash?: Prisma.StringFilter<"AuthorizationCode"> | string
-  clientId?: Prisma.IntFilter<"AuthorizationCode"> | number
+  clientId?: Prisma.UuidFilter<"AuthorizationCode"> | string
   userId?: Prisma.UuidFilter<"AuthorizationCode"> | string
   redirectUri?: Prisma.StringFilter<"AuthorizationCode"> | string
   scope?: Prisma.StringFilter<"AuthorizationCode"> | string
@@ -730,7 +686,7 @@ export type AuthorizationCodeUpdateManyWithWhereWithoutClientInput = {
 export type AuthorizationCodeCreateManyUserInput = {
   id?: string
   codeHash: string
-  clientId: number
+  clientId: string
   redirectUri: string
   scope: string
   codeChallenge: string
@@ -758,7 +714,7 @@ export type AuthorizationCodeUpdateWithoutUserInput = {
 export type AuthorizationCodeUncheckedUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   codeHash?: Prisma.StringFieldUpdateOperationsInput | string
-  clientId?: Prisma.IntFieldUpdateOperationsInput | number
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
   redirectUri?: Prisma.StringFieldUpdateOperationsInput | string
   scope?: Prisma.StringFieldUpdateOperationsInput | string
   codeChallenge?: Prisma.StringFieldUpdateOperationsInput | string
@@ -772,7 +728,7 @@ export type AuthorizationCodeUncheckedUpdateWithoutUserInput = {
 export type AuthorizationCodeUncheckedUpdateManyWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   codeHash?: Prisma.StringFieldUpdateOperationsInput | string
-  clientId?: Prisma.IntFieldUpdateOperationsInput | number
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
   redirectUri?: Prisma.StringFieldUpdateOperationsInput | string
   scope?: Prisma.StringFieldUpdateOperationsInput | string
   codeChallenge?: Prisma.StringFieldUpdateOperationsInput | string
@@ -930,7 +886,7 @@ export type $AuthorizationCodePayload<ExtArgs extends runtime.Types.Extensions.I
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     codeHash: string
-    clientId: number
+    clientId: string
     userId: string
     redirectUri: string
     scope: string
@@ -1367,7 +1323,7 @@ export interface Prisma__AuthorizationCodeClient<T, Null = never, ExtArgs extend
 export interface AuthorizationCodeFieldRefs {
   readonly id: Prisma.FieldRef<"AuthorizationCode", 'String'>
   readonly codeHash: Prisma.FieldRef<"AuthorizationCode", 'String'>
-  readonly clientId: Prisma.FieldRef<"AuthorizationCode", 'Int'>
+  readonly clientId: Prisma.FieldRef<"AuthorizationCode", 'String'>
   readonly userId: Prisma.FieldRef<"AuthorizationCode", 'String'>
   readonly redirectUri: Prisma.FieldRef<"AuthorizationCode", 'String'>
   readonly scope: Prisma.FieldRef<"AuthorizationCode", 'String'>

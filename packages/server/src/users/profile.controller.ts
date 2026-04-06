@@ -141,6 +141,23 @@ export const profileController = {
         }
     },
 
+    async enableMfa(req: Request, res: Response, next: NextFunction) {
+        try {
+            const { totpCode } = req.body as { totpCode: string };
+            if (!totpCode) {
+                throw new AppError(400, "validation_error", "totpCode required");
+            }
+
+            const backupCodes = await mfaService.enableMfa(req.user!.id, totpCode);
+            res.json({
+                message: "MFA enabled successfully",
+                backupCodes,
+            });
+        } catch (err) {
+            next(err);
+        }
+    },
+
     async disableMfa(req: Request, res: Response, next: NextFunction) {
 
         try {

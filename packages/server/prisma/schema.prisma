@@ -94,25 +94,20 @@ model User {
 }
 
 model Client {
-  id                  Int         @id @default(autoincrement())
-  clientId            String      @unique @default(uuid())
-  clientSecretHash    String?     // Null for public clients
+  id                  String    @id @default(uuid()) @db.Uuid  // ← Changed to UUID
+  clientSecretHash    String?
   name                String
   description         String?
   logoUri             String?
   websiteUri          String?
   clientType          ClientType
-  allowedScopes       String      // Space-separated scopes
-  isActive            Boolean     @default(true)
+  allowedScopes       String
+  isActive            Boolean   @default(true)
+  ownerId             String    @map("owner_id") @db.Uuid
+  owner               User      @relation(fields: [ownerId], references: [id])
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
   
-  // Owner reference
-  ownerId             String      @map("owner_id") @db.Uuid
-  owner               User        @relation(fields: [ownerId], references: [id])
-  
-  createdAt           DateTime    @default(now())
-  updatedAt           DateTime    @updatedAt
-  
-  // Relations
   redirectUris        ClientRedirectUri[]
   authCodes           AuthorizationCode[]
   accessTokens        AccessToken[]
@@ -124,11 +119,10 @@ model Client {
 }
 
 model ClientRedirectUri {
-  id            Int      @id @default(autoincrement())
-  clientId      Int      @map("client_id")
+  id            String   @id @default(uuid()) @db.Uuid
+  clientId      String   @map("client_id") @db.Uuid  // ← Now matches Client.id type
   client        Client   @relation(fields: [clientId], references: [id])
   redirectUri   String   @map("redirect_uri")
-  
   createdAt     DateTime @default(now())
   
   @@unique([clientId, redirectUri])
@@ -142,7 +136,7 @@ model ClientRedirectUri {
 model AuthorizationCode {
   id                    String   @id @default(uuid()) @db.Uuid
   codeHash              String   @unique  // SHA256 of raw code
-  clientId              Int      @map("client_id")
+  clientId              String   @map("client_id") @db.Uuid
   client                Client   @relation(fields: [clientId], references: [id])
   userId                String   @map("user_id") @db.Uuid
   user                  User     @relation(fields: [userId], references: [id])
@@ -164,7 +158,7 @@ model AuthorizationCode {
 model AccessToken {
   id          String   @id @default(uuid()) @db.Uuid
   tokenHash   String   @unique
-  clientId    Int      @map("client_id")
+  clientId    String   @map("client_id") @db.Uuid
   client      Client   @relation(fields: [clientId], references: [id])
   userId      String   @map("user_id") @db.Uuid
   user        User     @relation(fields: [userId], references: [id])
@@ -181,7 +175,7 @@ model AccessToken {
 model RefreshToken {
   id          String   @id @default(uuid()) @db.Uuid
   tokenHash   String   @unique
-  clientId    Int      @map("client_id")
+  clientId    String   @map("client_id") @db.Uuid
   client      Client   @relation(fields: [clientId], references: [id])
   userId      String   @map("user_id") @db.Uuid
   user        User     @relation(fields: [userId], references: [id])
@@ -215,7 +209,7 @@ model UserConsent {
   id          String    @id @default(uuid()) @db.Uuid
   userId      String    @map("user_id") @db.Uuid
   user        User      @relation(fields: [userId], references: [id])
-  clientId    Int       @map("client_id")
+  clientId    String    @map("client_id") @db.Uuid
   client      Client    @relation(fields: [clientId], references: [id])
   scopes      String    // Granted scopes (space-separated)
   isActive    Boolean   @default(true)
@@ -302,7 +296,7 @@ model AuditLog {
   id        String      @id @default(uuid()) @db.Uuid
   userId    String?     @map("user_id") @db.Uuid
   user      User?       @relation(fields: [userId], references: [id])
-  clientId  Int?        @map("client_id")
+  clientId  String?     @map("client_id") @db.Uuid
   client    Client?     @relation(fields: [clientId], references: [id])
   action    AuditAction
   status    String      // "success", "failure", "pending"

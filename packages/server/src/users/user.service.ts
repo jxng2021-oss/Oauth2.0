@@ -3,6 +3,7 @@ import { userRepository } from "./user.repository"
 import { AppError } from "../middleware/error.middleware"
 import { prisma } from "../lib/prisma"
 import type { User } from "@prisma/client"
+import { auditService } from "../audit/audit.service"
 
 const SALT_ROUNDS = 12;
 const MAX_FAILED_ATTEMPTS = 5;
@@ -33,24 +34,40 @@ export const userServices = {
 
         const passwordHash = await bcrypt.hash(data.password, SALT_ROUNDS);
 
-        return userRepository.create({
+        const user = await userRepository.create({
             email: data.email,
             username: data.username,
             passwordHash,
             givenName: data.givenName,
             familyName: data.familyName,
         });
+
+        // Auto-create system client for dashboard login
+        await prisma.client.create({
+            data: {
+                name: "system",
+                description: "Internal system client for dashboard login",
+                clientType: "CONFIDENTIAL",
+                allowedScopes: "openid profile email",
+                ownerId: user.id,
+                isActive: true,
+            },
+        });
+
+        return user;
     },
 
     // Login 
     async validateCredentials(
         email: string,
-        password: string
+        password: string,
+        ip?: string,
+        userAgent?: string
     ): Promise<User> {
         
         const user = await userRepository.findByEmail(email);
 
-        if (!user) {
+        if (!user) {            
             throw new AppError(401, "invalid_credentials", "Invalid email or password");
         }
 
@@ -82,9 +99,11 @@ export const userServices = {
                 
                 await userRepository.lockAccount(user.id, lockedUntil);
 
+                auditService.logAccountLocked(user.id, ip);
                 throw new AppError(423, "account_locked", `Too many failed attempts. Account locked for ${LOCK_DURATION_MINUTES} minutes`);
             }
 
+            auditService.logLoginFailed(user?.id, ip, userAgent, "invalid_password");
             throw new AppError(401, "invalid_credentials", "Invalid email or password");
         }
 

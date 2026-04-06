@@ -20,32 +20,20 @@ export type ClientRedirectUriModel = runtime.Types.Result.DefaultSelection<Prism
 
 export type AggregateClientRedirectUri = {
   _count: ClientRedirectUriCountAggregateOutputType | null
-  _avg: ClientRedirectUriAvgAggregateOutputType | null
-  _sum: ClientRedirectUriSumAggregateOutputType | null
   _min: ClientRedirectUriMinAggregateOutputType | null
   _max: ClientRedirectUriMaxAggregateOutputType | null
 }
 
-export type ClientRedirectUriAvgAggregateOutputType = {
-  id: number | null
-  clientId: number | null
-}
-
-export type ClientRedirectUriSumAggregateOutputType = {
-  id: number | null
-  clientId: number | null
-}
-
 export type ClientRedirectUriMinAggregateOutputType = {
-  id: number | null
-  clientId: number | null
+  id: string | null
+  clientId: string | null
   redirectUri: string | null
   createdAt: Date | null
 }
 
 export type ClientRedirectUriMaxAggregateOutputType = {
-  id: number | null
-  clientId: number | null
+  id: string | null
+  clientId: string | null
   redirectUri: string | null
   createdAt: Date | null
 }
@@ -58,16 +46,6 @@ export type ClientRedirectUriCountAggregateOutputType = {
   _all: number
 }
 
-
-export type ClientRedirectUriAvgAggregateInputType = {
-  id?: true
-  clientId?: true
-}
-
-export type ClientRedirectUriSumAggregateInputType = {
-  id?: true
-  clientId?: true
-}
 
 export type ClientRedirectUriMinAggregateInputType = {
   id?: true
@@ -129,18 +107,6 @@ export type ClientRedirectUriAggregateArgs<ExtArgs extends runtime.Types.Extensi
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
-   * Select which fields to average
-  **/
-  _avg?: ClientRedirectUriAvgAggregateInputType
-  /**
-   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-   * 
-   * Select which fields to sum
-  **/
-  _sum?: ClientRedirectUriSumAggregateInputType
-  /**
-   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-   * 
    * Select which fields to find the minimum value
   **/
   _min?: ClientRedirectUriMinAggregateInputType
@@ -171,20 +137,16 @@ export type ClientRedirectUriGroupByArgs<ExtArgs extends runtime.Types.Extension
   take?: number
   skip?: number
   _count?: ClientRedirectUriCountAggregateInputType | true
-  _avg?: ClientRedirectUriAvgAggregateInputType
-  _sum?: ClientRedirectUriSumAggregateInputType
   _min?: ClientRedirectUriMinAggregateInputType
   _max?: ClientRedirectUriMaxAggregateInputType
 }
 
 export type ClientRedirectUriGroupByOutputType = {
-  id: number
-  clientId: number
+  id: string
+  clientId: string
   redirectUri: string
   createdAt: Date
   _count: ClientRedirectUriCountAggregateOutputType | null
-  _avg: ClientRedirectUriAvgAggregateOutputType | null
-  _sum: ClientRedirectUriSumAggregateOutputType | null
   _min: ClientRedirectUriMinAggregateOutputType | null
   _max: ClientRedirectUriMaxAggregateOutputType | null
 }
@@ -208,8 +170,8 @@ export type ClientRedirectUriWhereInput = {
   AND?: Prisma.ClientRedirectUriWhereInput | Prisma.ClientRedirectUriWhereInput[]
   OR?: Prisma.ClientRedirectUriWhereInput[]
   NOT?: Prisma.ClientRedirectUriWhereInput | Prisma.ClientRedirectUriWhereInput[]
-  id?: Prisma.IntFilter<"ClientRedirectUri"> | number
-  clientId?: Prisma.IntFilter<"ClientRedirectUri"> | number
+  id?: Prisma.UuidFilter<"ClientRedirectUri"> | string
+  clientId?: Prisma.UuidFilter<"ClientRedirectUri"> | string
   redirectUri?: Prisma.StringFilter<"ClientRedirectUri"> | string
   createdAt?: Prisma.DateTimeFilter<"ClientRedirectUri"> | Date | string
   client?: Prisma.XOR<Prisma.ClientScalarRelationFilter, Prisma.ClientWhereInput>
@@ -224,12 +186,12 @@ export type ClientRedirectUriOrderByWithRelationInput = {
 }
 
 export type ClientRedirectUriWhereUniqueInput = Prisma.AtLeast<{
-  id?: number
+  id?: string
   clientId_redirectUri?: Prisma.ClientRedirectUriClientIdRedirectUriCompoundUniqueInput
   AND?: Prisma.ClientRedirectUriWhereInput | Prisma.ClientRedirectUriWhereInput[]
   OR?: Prisma.ClientRedirectUriWhereInput[]
   NOT?: Prisma.ClientRedirectUriWhereInput | Prisma.ClientRedirectUriWhereInput[]
-  clientId?: Prisma.IntFilter<"ClientRedirectUri"> | number
+  clientId?: Prisma.UuidFilter<"ClientRedirectUri"> | string
   redirectUri?: Prisma.StringFilter<"ClientRedirectUri"> | string
   createdAt?: Prisma.DateTimeFilter<"ClientRedirectUri"> | Date | string
   client?: Prisma.XOR<Prisma.ClientScalarRelationFilter, Prisma.ClientWhereInput>
@@ -241,63 +203,64 @@ export type ClientRedirectUriOrderByWithAggregationInput = {
   redirectUri?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.ClientRedirectUriCountOrderByAggregateInput
-  _avg?: Prisma.ClientRedirectUriAvgOrderByAggregateInput
   _max?: Prisma.ClientRedirectUriMaxOrderByAggregateInput
   _min?: Prisma.ClientRedirectUriMinOrderByAggregateInput
-  _sum?: Prisma.ClientRedirectUriSumOrderByAggregateInput
 }
 
 export type ClientRedirectUriScalarWhereWithAggregatesInput = {
   AND?: Prisma.ClientRedirectUriScalarWhereWithAggregatesInput | Prisma.ClientRedirectUriScalarWhereWithAggregatesInput[]
   OR?: Prisma.ClientRedirectUriScalarWhereWithAggregatesInput[]
   NOT?: Prisma.ClientRedirectUriScalarWhereWithAggregatesInput | Prisma.ClientRedirectUriScalarWhereWithAggregatesInput[]
-  id?: Prisma.IntWithAggregatesFilter<"ClientRedirectUri"> | number
-  clientId?: Prisma.IntWithAggregatesFilter<"ClientRedirectUri"> | number
+  id?: Prisma.UuidWithAggregatesFilter<"ClientRedirectUri"> | string
+  clientId?: Prisma.UuidWithAggregatesFilter<"ClientRedirectUri"> | string
   redirectUri?: Prisma.StringWithAggregatesFilter<"ClientRedirectUri"> | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"ClientRedirectUri"> | Date | string
 }
 
 export type ClientRedirectUriCreateInput = {
+  id?: string
   redirectUri: string
   createdAt?: Date | string
   client: Prisma.ClientCreateNestedOneWithoutRedirectUrisInput
 }
 
 export type ClientRedirectUriUncheckedCreateInput = {
-  id?: number
-  clientId: number
+  id?: string
+  clientId: string
   redirectUri: string
   createdAt?: Date | string
 }
 
 export type ClientRedirectUriUpdateInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   redirectUri?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   client?: Prisma.ClientUpdateOneRequiredWithoutRedirectUrisNestedInput
 }
 
 export type ClientRedirectUriUncheckedUpdateInput = {
-  id?: Prisma.IntFieldUpdateOperationsInput | number
-  clientId?: Prisma.IntFieldUpdateOperationsInput | number
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
   redirectUri?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type ClientRedirectUriCreateManyInput = {
-  id?: number
-  clientId: number
+  id?: string
+  clientId: string
   redirectUri: string
   createdAt?: Date | string
 }
 
 export type ClientRedirectUriUpdateManyMutationInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   redirectUri?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type ClientRedirectUriUncheckedUpdateManyInput = {
-  id?: Prisma.IntFieldUpdateOperationsInput | number
-  clientId?: Prisma.IntFieldUpdateOperationsInput | number
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
   redirectUri?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -313,7 +276,7 @@ export type ClientRedirectUriOrderByRelationAggregateInput = {
 }
 
 export type ClientRedirectUriClientIdRedirectUriCompoundUniqueInput = {
-  clientId: number
+  clientId: string
   redirectUri: string
 }
 
@@ -322,11 +285,6 @@ export type ClientRedirectUriCountOrderByAggregateInput = {
   clientId?: Prisma.SortOrder
   redirectUri?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
-}
-
-export type ClientRedirectUriAvgOrderByAggregateInput = {
-  id?: Prisma.SortOrder
-  clientId?: Prisma.SortOrder
 }
 
 export type ClientRedirectUriMaxOrderByAggregateInput = {
@@ -341,11 +299,6 @@ export type ClientRedirectUriMinOrderByAggregateInput = {
   clientId?: Prisma.SortOrder
   redirectUri?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
-}
-
-export type ClientRedirectUriSumOrderByAggregateInput = {
-  id?: Prisma.SortOrder
-  clientId?: Prisma.SortOrder
 }
 
 export type ClientRedirectUriCreateNestedManyWithoutClientInput = {
@@ -391,12 +344,13 @@ export type ClientRedirectUriUncheckedUpdateManyWithoutClientNestedInput = {
 }
 
 export type ClientRedirectUriCreateWithoutClientInput = {
+  id?: string
   redirectUri: string
   createdAt?: Date | string
 }
 
 export type ClientRedirectUriUncheckedCreateWithoutClientInput = {
-  id?: number
+  id?: string
   redirectUri: string
   createdAt?: Date | string
 }
@@ -431,31 +385,32 @@ export type ClientRedirectUriScalarWhereInput = {
   AND?: Prisma.ClientRedirectUriScalarWhereInput | Prisma.ClientRedirectUriScalarWhereInput[]
   OR?: Prisma.ClientRedirectUriScalarWhereInput[]
   NOT?: Prisma.ClientRedirectUriScalarWhereInput | Prisma.ClientRedirectUriScalarWhereInput[]
-  id?: Prisma.IntFilter<"ClientRedirectUri"> | number
-  clientId?: Prisma.IntFilter<"ClientRedirectUri"> | number
+  id?: Prisma.UuidFilter<"ClientRedirectUri"> | string
+  clientId?: Prisma.UuidFilter<"ClientRedirectUri"> | string
   redirectUri?: Prisma.StringFilter<"ClientRedirectUri"> | string
   createdAt?: Prisma.DateTimeFilter<"ClientRedirectUri"> | Date | string
 }
 
 export type ClientRedirectUriCreateManyClientInput = {
-  id?: number
+  id?: string
   redirectUri: string
   createdAt?: Date | string
 }
 
 export type ClientRedirectUriUpdateWithoutClientInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   redirectUri?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type ClientRedirectUriUncheckedUpdateWithoutClientInput = {
-  id?: Prisma.IntFieldUpdateOperationsInput | number
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   redirectUri?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type ClientRedirectUriUncheckedUpdateManyWithoutClientInput = {
-  id?: Prisma.IntFieldUpdateOperationsInput | number
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   redirectUri?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -510,8 +465,8 @@ export type $ClientRedirectUriPayload<ExtArgs extends runtime.Types.Extensions.I
     client: Prisma.$ClientPayload<ExtArgs>
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
-    id: number
-    clientId: number
+    id: string
+    clientId: string
     redirectUri: string
     createdAt: Date
   }, ExtArgs["result"]["clientRedirectUri"]>
@@ -938,8 +893,8 @@ export interface Prisma__ClientRedirectUriClient<T, Null = never, ExtArgs extend
  * Fields of the ClientRedirectUri model
  */
 export interface ClientRedirectUriFieldRefs {
-  readonly id: Prisma.FieldRef<"ClientRedirectUri", 'Int'>
-  readonly clientId: Prisma.FieldRef<"ClientRedirectUri", 'Int'>
+  readonly id: Prisma.FieldRef<"ClientRedirectUri", 'String'>
+  readonly clientId: Prisma.FieldRef<"ClientRedirectUri", 'String'>
   readonly redirectUri: Prisma.FieldRef<"ClientRedirectUri", 'String'>
   readonly createdAt: Prisma.FieldRef<"ClientRedirectUri", 'DateTime'>
 }

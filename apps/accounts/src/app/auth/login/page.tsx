@@ -1,0 +1,259 @@
+"use client"
+
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import Link from "next/link"
+import { Eye, EyeOff, Loader2 } from "lucide-react"
+import { AuthCoreLogo } from "@/components/authcore-logo"
+import { useAuth } from "@/hooks/use-auth"
+import axios from "axios"
+
+export default function LoginPage() {
+
+    const router = useRouter();
+    const { login } = useAuth();
+
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const [showPassword, setShowPassword] = useState(false);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState("");
+
+    // MFA state
+    const [mfaRequired, setMfaRequired] = useState(false);
+    const [userId, setUserId] = useState("");
+    const [digits, setDigits] = useState(["", "", "", "", "", ""]);
+    const inputRefs = Array.from({ length: 6 }, () => 
+        // es-lint-disable-next-line react-hooks/rules-of-hooks
+        useState<HTMLInputElement | null>(null)
+    );
+
+    const handleLogin = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setLoading(true);
+        setError("");
+
+        try {
+
+            const result = await login(email, password);
+
+            if (result.mfaRequired) {
+                setMfaRequired(true);
+                setUserId(result.userId ?? "");
+            } else {
+                router.push("/");
+            }
+        } catch (err: unknown) {
+            if (axios.isAxiosError(err)) {
+                setError(err.response?.data?.message ?? "Login failed");
+            } else {
+                setError("Something went wrong");
+            }
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleMfaDigit = (index: number, value: string) => {
+
+        if (!/^\d*$/.test(value)) return;
+        
+        const newDigits = [...digits];
+        newDigits[index] = value.slice(-1);
+
+        setDigits(newDigits);
+
+        if (value && index < 5) {
+            inputRefs[index + 1]?.[0]?.focus();
+        }
+
+        if (value && index === 5) {
+            const code = [...newDigits.slice(0, 5), value.slice(-1)].join("");
+            if (code.length === 6) submitMfa(code);
+        }
+    };
+
+    const submitMfa = async (code: string) => {
+
+        setLoading(true);
+        setError("");
+
+        try {
+
+            const res = await axios.post(
+                `${process.env.NEXT_PUBLIC_API_URL}/users/verify-mfa`,
+                { userId, totpCode: code }
+            );
+
+            const { useAuth: ua } = await import("@/hooks/use-auth");
+            void res;
+            router.push("/");
+        } catch (err: unknown) {
+            if (axios.isAxiosError(err)) {
+                setError(err.response?.data?.message ?? "Invalid code.");
+            }
+            setDigits(["", "", "", "", "", ""]);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    if (mfaRequired) {
+        return (
+        <div
+            className="min-h-screen flex items-center justify-center p-4"
+            style={{ zIndex: 1, position: "relative" }}
+        >
+            <div className="w-full max-w-sm animate-fade-up">
+            <div className="glass-card p-8">
+                <div className="flex justify-center mb-6">
+                <AuthCoreLogo size="md" />
+                </div>
+                <div className="text-center mb-6">
+                <h1
+                    className="text-lg font-semibold mb-1"
+                    style={{ color: "var(--text-primary)" }}
+                >
+                    Two-factor authentication
+                </h1>
+                <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                    Enter the code from your authenticator app
+                </p>
+                </div>
+                {error && <div className="error-msg mb-4">{error}</div>}
+                <div className="flex gap-2 justify-center mb-6">
+                {digits.map((digit, i) => (
+                    <input
+                    key={i}
+                    ref={(el) => { inputRefs[i]![1](el); }}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={1}
+                    value={digit}
+                    onChange={(e) => handleMfaDigit(i, e.target.value)}
+                    disabled={loading}
+                    className="w-11 h-12 text-center text-lg font-semibold rounded-xl transition-all"
+                    style={{
+                        background: "rgba(255,255,255,0.04)",
+                        border: `1px solid ${digit ? "var(--border-focus)" : "var(--border)"}`,
+                        color: "var(--text-primary)",
+                        outline: "none",
+                    }}
+                    />
+                ))}
+                </div>
+                <button
+                onClick={() => submitMfa(digits.join(""))}
+                className="btn-primary flex items-center justify-center gap-2"
+                disabled={loading || digits.join("").length !== 6}
+                >
+                {loading && <Loader2 size={14} className="animate-spin" />}
+                Verify
+                </button>
+            </div>
+            </div>
+        </div>
+        );
+    }
+
+    return (
+        <div
+        className="min-h-screen flex items-center justify-center p-4"
+        style={{ zIndex: 1, position: "relative" }}
+        >
+        <div className="w-full max-w-sm animate-fade-up">
+            <div className="glass-card p-8">
+            <div className="flex justify-center mb-6">
+                <AuthCoreLogo size="md" />
+            </div>
+            <div className="text-center mb-6">
+                <h1
+                className="text-lg font-semibold mb-1"
+                style={{ color: "var(--text-primary)" }}
+                >
+                Sign in to AuthCore
+                </h1>
+                <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                Manage your account and connected apps
+                </p>
+            </div>
+            {error && <div className="error-msg mb-4">{error}</div>}
+            <form onSubmit={handleLogin} className="space-y-3">
+                <div>
+                <label
+                    className="block text-xs font-medium mb-1.5"
+                    style={{ color: "var(--text-secondary)" }}
+                >
+                    Email
+                </label>
+                <input
+                    type="email"
+                    className="input-base"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    autoFocus
+                />
+                </div>
+                <div>
+                <div className="flex justify-between items-center mb-1.5">
+                    <label
+                    className="text-xs font-medium"
+                    style={{ color: "var(--text-secondary)" }}
+                    >
+                    Password
+                    </label>
+                    <Link
+                    href="/auth/forgot-password"
+                    className="text-xs"
+                    style={{ color: "var(--accent)" }}
+                    >
+                    Forgot password?
+                    </Link>
+                </div>
+                <div className="relative">
+                    <input
+                    type={showPassword ? "text" : "password"}
+                    className="input-base pr-10"
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    />
+                    <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2"
+                    style={{ color: "var(--text-tertiary)" }}
+                    >
+                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                </div>
+                </div>
+                <div className="pt-1">
+                <button
+                    type="submit"
+                    className="btn-primary flex items-center justify-center gap-2"
+                    disabled={loading}
+                >
+                    {loading && <Loader2 size={14} className="animate-spin" />}
+                    {loading ? "Signing in..." : "Sign in"}
+                </button>
+                </div>
+            </form>
+            <div className="divider my-5">new to AuthCore?</div>
+            <Link href="/auth/signup" className="btn-ghost w-full block text-center">
+                Create an account
+            </Link>
+            </div>
+            <p
+            className="text-center text-xs mt-4"
+            style={{ color: "var(--text-tertiary)" }}
+            >
+            AuthCore · Secure identity platform
+            </p>
+        </div>
+        </div>
+    );
+}

@@ -20,24 +20,14 @@ export type AccessTokenModel = runtime.Types.Result.DefaultSelection<Prisma.$Acc
 
 export type AggregateAccessToken = {
   _count: AccessTokenCountAggregateOutputType | null
-  _avg: AccessTokenAvgAggregateOutputType | null
-  _sum: AccessTokenSumAggregateOutputType | null
   _min: AccessTokenMinAggregateOutputType | null
   _max: AccessTokenMaxAggregateOutputType | null
-}
-
-export type AccessTokenAvgAggregateOutputType = {
-  clientId: number | null
-}
-
-export type AccessTokenSumAggregateOutputType = {
-  clientId: number | null
 }
 
 export type AccessTokenMinAggregateOutputType = {
   id: string | null
   tokenHash: string | null
-  clientId: number | null
+  clientId: string | null
   userId: string | null
   scope: string | null
   expiresAt: Date | null
@@ -47,7 +37,7 @@ export type AccessTokenMinAggregateOutputType = {
 export type AccessTokenMaxAggregateOutputType = {
   id: string | null
   tokenHash: string | null
-  clientId: number | null
+  clientId: string | null
   userId: string | null
   scope: string | null
   expiresAt: Date | null
@@ -65,14 +55,6 @@ export type AccessTokenCountAggregateOutputType = {
   _all: number
 }
 
-
-export type AccessTokenAvgAggregateInputType = {
-  clientId?: true
-}
-
-export type AccessTokenSumAggregateInputType = {
-  clientId?: true
-}
 
 export type AccessTokenMinAggregateInputType = {
   id?: true
@@ -143,18 +125,6 @@ export type AccessTokenAggregateArgs<ExtArgs extends runtime.Types.Extensions.In
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
-   * Select which fields to average
-  **/
-  _avg?: AccessTokenAvgAggregateInputType
-  /**
-   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-   * 
-   * Select which fields to sum
-  **/
-  _sum?: AccessTokenSumAggregateInputType
-  /**
-   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-   * 
    * Select which fields to find the minimum value
   **/
   _min?: AccessTokenMinAggregateInputType
@@ -185,8 +155,6 @@ export type AccessTokenGroupByArgs<ExtArgs extends runtime.Types.Extensions.Inte
   take?: number
   skip?: number
   _count?: AccessTokenCountAggregateInputType | true
-  _avg?: AccessTokenAvgAggregateInputType
-  _sum?: AccessTokenSumAggregateInputType
   _min?: AccessTokenMinAggregateInputType
   _max?: AccessTokenMaxAggregateInputType
 }
@@ -194,14 +162,12 @@ export type AccessTokenGroupByArgs<ExtArgs extends runtime.Types.Extensions.Inte
 export type AccessTokenGroupByOutputType = {
   id: string
   tokenHash: string
-  clientId: number
+  clientId: string
   userId: string
   scope: string
   expiresAt: Date
   createdAt: Date
   _count: AccessTokenCountAggregateOutputType | null
-  _avg: AccessTokenAvgAggregateOutputType | null
-  _sum: AccessTokenSumAggregateOutputType | null
   _min: AccessTokenMinAggregateOutputType | null
   _max: AccessTokenMaxAggregateOutputType | null
 }
@@ -227,7 +193,7 @@ export type AccessTokenWhereInput = {
   NOT?: Prisma.AccessTokenWhereInput | Prisma.AccessTokenWhereInput[]
   id?: Prisma.UuidFilter<"AccessToken"> | string
   tokenHash?: Prisma.StringFilter<"AccessToken"> | string
-  clientId?: Prisma.IntFilter<"AccessToken"> | number
+  clientId?: Prisma.UuidFilter<"AccessToken"> | string
   userId?: Prisma.UuidFilter<"AccessToken"> | string
   scope?: Prisma.StringFilter<"AccessToken"> | string
   expiresAt?: Prisma.DateTimeFilter<"AccessToken"> | Date | string
@@ -254,7 +220,7 @@ export type AccessTokenWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.AccessTokenWhereInput | Prisma.AccessTokenWhereInput[]
   OR?: Prisma.AccessTokenWhereInput[]
   NOT?: Prisma.AccessTokenWhereInput | Prisma.AccessTokenWhereInput[]
-  clientId?: Prisma.IntFilter<"AccessToken"> | number
+  clientId?: Prisma.UuidFilter<"AccessToken"> | string
   userId?: Prisma.UuidFilter<"AccessToken"> | string
   scope?: Prisma.StringFilter<"AccessToken"> | string
   expiresAt?: Prisma.DateTimeFilter<"AccessToken"> | Date | string
@@ -272,10 +238,8 @@ export type AccessTokenOrderByWithAggregationInput = {
   expiresAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.AccessTokenCountOrderByAggregateInput
-  _avg?: Prisma.AccessTokenAvgOrderByAggregateInput
   _max?: Prisma.AccessTokenMaxOrderByAggregateInput
   _min?: Prisma.AccessTokenMinOrderByAggregateInput
-  _sum?: Prisma.AccessTokenSumOrderByAggregateInput
 }
 
 export type AccessTokenScalarWhereWithAggregatesInput = {
@@ -284,7 +248,7 @@ export type AccessTokenScalarWhereWithAggregatesInput = {
   NOT?: Prisma.AccessTokenScalarWhereWithAggregatesInput | Prisma.AccessTokenScalarWhereWithAggregatesInput[]
   id?: Prisma.UuidWithAggregatesFilter<"AccessToken"> | string
   tokenHash?: Prisma.StringWithAggregatesFilter<"AccessToken"> | string
-  clientId?: Prisma.IntWithAggregatesFilter<"AccessToken"> | number
+  clientId?: Prisma.UuidWithAggregatesFilter<"AccessToken"> | string
   userId?: Prisma.UuidWithAggregatesFilter<"AccessToken"> | string
   scope?: Prisma.StringWithAggregatesFilter<"AccessToken"> | string
   expiresAt?: Prisma.DateTimeWithAggregatesFilter<"AccessToken"> | Date | string
@@ -304,7 +268,7 @@ export type AccessTokenCreateInput = {
 export type AccessTokenUncheckedCreateInput = {
   id?: string
   tokenHash: string
-  clientId: number
+  clientId: string
   userId: string
   scope: string
   expiresAt: Date | string
@@ -324,7 +288,7 @@ export type AccessTokenUpdateInput = {
 export type AccessTokenUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tokenHash?: Prisma.StringFieldUpdateOperationsInput | string
-  clientId?: Prisma.IntFieldUpdateOperationsInput | number
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   scope?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -334,7 +298,7 @@ export type AccessTokenUncheckedUpdateInput = {
 export type AccessTokenCreateManyInput = {
   id?: string
   tokenHash: string
-  clientId: number
+  clientId: string
   userId: string
   scope: string
   expiresAt: Date | string
@@ -352,7 +316,7 @@ export type AccessTokenUpdateManyMutationInput = {
 export type AccessTokenUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tokenHash?: Prisma.StringFieldUpdateOperationsInput | string
-  clientId?: Prisma.IntFieldUpdateOperationsInput | number
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   scope?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -379,10 +343,6 @@ export type AccessTokenCountOrderByAggregateInput = {
   createdAt?: Prisma.SortOrder
 }
 
-export type AccessTokenAvgOrderByAggregateInput = {
-  clientId?: Prisma.SortOrder
-}
-
 export type AccessTokenMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   tokenHash?: Prisma.SortOrder
@@ -401,10 +361,6 @@ export type AccessTokenMinOrderByAggregateInput = {
   scope?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
-}
-
-export type AccessTokenSumOrderByAggregateInput = {
-  clientId?: Prisma.SortOrder
 }
 
 export type AccessTokenCreateNestedManyWithoutUserInput = {
@@ -503,7 +459,7 @@ export type AccessTokenCreateWithoutUserInput = {
 export type AccessTokenUncheckedCreateWithoutUserInput = {
   id?: string
   tokenHash: string
-  clientId: number
+  clientId: string
   scope: string
   expiresAt: Date | string
   createdAt?: Date | string
@@ -541,7 +497,7 @@ export type AccessTokenScalarWhereInput = {
   NOT?: Prisma.AccessTokenScalarWhereInput | Prisma.AccessTokenScalarWhereInput[]
   id?: Prisma.UuidFilter<"AccessToken"> | string
   tokenHash?: Prisma.StringFilter<"AccessToken"> | string
-  clientId?: Prisma.IntFilter<"AccessToken"> | number
+  clientId?: Prisma.UuidFilter<"AccessToken"> | string
   userId?: Prisma.UuidFilter<"AccessToken"> | string
   scope?: Prisma.StringFilter<"AccessToken"> | string
   expiresAt?: Prisma.DateTimeFilter<"AccessToken"> | Date | string
@@ -595,7 +551,7 @@ export type AccessTokenUpdateManyWithWhereWithoutClientInput = {
 export type AccessTokenCreateManyUserInput = {
   id?: string
   tokenHash: string
-  clientId: number
+  clientId: string
   scope: string
   expiresAt: Date | string
   createdAt?: Date | string
@@ -613,7 +569,7 @@ export type AccessTokenUpdateWithoutUserInput = {
 export type AccessTokenUncheckedUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tokenHash?: Prisma.StringFieldUpdateOperationsInput | string
-  clientId?: Prisma.IntFieldUpdateOperationsInput | number
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
   scope?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -622,7 +578,7 @@ export type AccessTokenUncheckedUpdateWithoutUserInput = {
 export type AccessTokenUncheckedUpdateManyWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   tokenHash?: Prisma.StringFieldUpdateOperationsInput | string
-  clientId?: Prisma.IntFieldUpdateOperationsInput | number
+  clientId?: Prisma.StringFieldUpdateOperationsInput | string
   scope?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -735,7 +691,7 @@ export type $AccessTokenPayload<ExtArgs extends runtime.Types.Extensions.Interna
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     tokenHash: string
-    clientId: number
+    clientId: string
     userId: string
     scope: string
     expiresAt: Date
@@ -1167,7 +1123,7 @@ export interface Prisma__AccessTokenClient<T, Null = never, ExtArgs extends runt
 export interface AccessTokenFieldRefs {
   readonly id: Prisma.FieldRef<"AccessToken", 'String'>
   readonly tokenHash: Prisma.FieldRef<"AccessToken", 'String'>
-  readonly clientId: Prisma.FieldRef<"AccessToken", 'Int'>
+  readonly clientId: Prisma.FieldRef<"AccessToken", 'String'>
   readonly userId: Prisma.FieldRef<"AccessToken", 'String'>
   readonly scope: Prisma.FieldRef<"AccessToken", 'String'>
   readonly expiresAt: Prisma.FieldRef<"AccessToken", 'DateTime'>

@@ -48,7 +48,7 @@ export const tokenService = {
     // Issue a full token set
     async IssueTokenSet(params: {
         userId: string;
-        clientId: number;
+        clientId: string;
         clientUuid: string;
         scope: string;
         role: string;
@@ -135,6 +135,69 @@ export const tokenService = {
             expiresIn,
             tokenType: "Bearer",
             scope: params.scope,
+        };
+    },
+
+    async IssueDirectLoginTokenSet(params: {
+        userId: string;
+        clientId: string;
+        clientUuid: string;
+        role: string;
+        email: string;
+    }): Promise<Omit<TokenSet, 'idToken'>> {
+
+        const activeKey = await keyService.getActiveKey();
+        const expiresIn = this.parseExpiry(env.JWT_ACCESS_TOKEN_EXPIRY);
+
+        // Access token only (no id_token)
+        const accessPayload: TokenPayload = {
+            sub: params.userId,
+            clientId: params.clientUuid,
+            scope: "openid profile email",  // Default scope for dashboard
+            role: params.role,
+        };
+
+        const accessToken = jwt.sign(accessPayload, activeKey.privateKey, {
+            algorithm: "RS256",
+            expiresIn: env.JWT_ACCESS_TOKEN_EXPIRY as jwt.SignOptions["expiresIn"],
+            keyid: activeKey.kid,
+        });
+
+        // Refresh token (opaque)
+        const rawRefreshToken = crypto.randomBytes(64).toString("hex");
+        const refreshTokenHash = this.hash(rawRefreshToken);
+        const refreshExpiresAt = new Date(Date.now() + this.parseExpiry(env.JWT_REFRESH_TOKEN_EXPIRY) * 1000);
+
+        // Store hashes in Postgres
+        const accessTokenHash = this.hash(accessToken);
+        const accessExpiresAt = new Date(Date.now() + expiresIn * 1000);
+
+        await prisma.accessToken.create({
+            data: {
+                tokenHash: accessTokenHash,
+                clientId: params.clientId,
+                userId: params.userId,
+                scope: "openid profile email",
+                expiresAt: accessExpiresAt,
+            },
+        });
+
+        await prisma.refreshToken.create({
+            data: {
+                tokenHash: refreshTokenHash,
+                clientId: params.clientId,
+                userId: params.userId,
+                family: crypto.randomUUID(),
+                expiresAt: refreshExpiresAt,
+            },
+        });
+
+        return {
+            accessToken,
+            refreshToken: rawRefreshToken,
+            expiresIn,
+            tokenType: "Bearer",
+            scope: "openid profile email",
         };
     },
 
@@ -225,7 +288,7 @@ export const tokenService = {
         return this.IssueTokenSet({
             userId: stored.userId,
             clientId: stored.clientId,
-            clientUuid: stored.client.clientId,
+            clientUuid: stored.client.id,
             scope: stored.client.allowedScopes,
             role: stored.user.role,
             email: stored.user.email,

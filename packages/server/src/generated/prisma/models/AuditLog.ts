@@ -20,24 +20,14 @@ export type AuditLogModel = runtime.Types.Result.DefaultSelection<Prisma.$AuditL
 
 export type AggregateAuditLog = {
   _count: AuditLogCountAggregateOutputType | null
-  _avg: AuditLogAvgAggregateOutputType | null
-  _sum: AuditLogSumAggregateOutputType | null
   _min: AuditLogMinAggregateOutputType | null
   _max: AuditLogMaxAggregateOutputType | null
-}
-
-export type AuditLogAvgAggregateOutputType = {
-  clientId: number | null
-}
-
-export type AuditLogSumAggregateOutputType = {
-  clientId: number | null
 }
 
 export type AuditLogMinAggregateOutputType = {
   id: string | null
   userId: string | null
-  clientId: number | null
+  clientId: string | null
   action: $Enums.AuditAction | null
   status: string | null
   ip: string | null
@@ -48,7 +38,7 @@ export type AuditLogMinAggregateOutputType = {
 export type AuditLogMaxAggregateOutputType = {
   id: string | null
   userId: string | null
-  clientId: number | null
+  clientId: string | null
   action: $Enums.AuditAction | null
   status: string | null
   ip: string | null
@@ -69,14 +59,6 @@ export type AuditLogCountAggregateOutputType = {
   _all: number
 }
 
-
-export type AuditLogAvgAggregateInputType = {
-  clientId?: true
-}
-
-export type AuditLogSumAggregateInputType = {
-  clientId?: true
-}
 
 export type AuditLogMinAggregateInputType = {
   id?: true
@@ -151,18 +133,6 @@ export type AuditLogAggregateArgs<ExtArgs extends runtime.Types.Extensions.Inter
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
-   * Select which fields to average
-  **/
-  _avg?: AuditLogAvgAggregateInputType
-  /**
-   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-   * 
-   * Select which fields to sum
-  **/
-  _sum?: AuditLogSumAggregateInputType
-  /**
-   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-   * 
    * Select which fields to find the minimum value
   **/
   _min?: AuditLogMinAggregateInputType
@@ -193,8 +163,6 @@ export type AuditLogGroupByArgs<ExtArgs extends runtime.Types.Extensions.Interna
   take?: number
   skip?: number
   _count?: AuditLogCountAggregateInputType | true
-  _avg?: AuditLogAvgAggregateInputType
-  _sum?: AuditLogSumAggregateInputType
   _min?: AuditLogMinAggregateInputType
   _max?: AuditLogMaxAggregateInputType
 }
@@ -202,7 +170,7 @@ export type AuditLogGroupByArgs<ExtArgs extends runtime.Types.Extensions.Interna
 export type AuditLogGroupByOutputType = {
   id: string
   userId: string | null
-  clientId: number | null
+  clientId: string | null
   action: $Enums.AuditAction
   status: string
   ip: string | null
@@ -210,8 +178,6 @@ export type AuditLogGroupByOutputType = {
   details: runtime.JsonValue | null
   createdAt: Date
   _count: AuditLogCountAggregateOutputType | null
-  _avg: AuditLogAvgAggregateOutputType | null
-  _sum: AuditLogSumAggregateOutputType | null
   _min: AuditLogMinAggregateOutputType | null
   _max: AuditLogMaxAggregateOutputType | null
 }
@@ -237,7 +203,7 @@ export type AuditLogWhereInput = {
   NOT?: Prisma.AuditLogWhereInput | Prisma.AuditLogWhereInput[]
   id?: Prisma.UuidFilter<"AuditLog"> | string
   userId?: Prisma.UuidNullableFilter<"AuditLog"> | string | null
-  clientId?: Prisma.IntNullableFilter<"AuditLog"> | number | null
+  clientId?: Prisma.UuidNullableFilter<"AuditLog"> | string | null
   action?: Prisma.EnumAuditActionFilter<"AuditLog"> | $Enums.AuditAction
   status?: Prisma.StringFilter<"AuditLog"> | string
   ip?: Prisma.StringNullableFilter<"AuditLog"> | string | null
@@ -268,7 +234,7 @@ export type AuditLogWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.AuditLogWhereInput[]
   NOT?: Prisma.AuditLogWhereInput | Prisma.AuditLogWhereInput[]
   userId?: Prisma.UuidNullableFilter<"AuditLog"> | string | null
-  clientId?: Prisma.IntNullableFilter<"AuditLog"> | number | null
+  clientId?: Prisma.UuidNullableFilter<"AuditLog"> | string | null
   action?: Prisma.EnumAuditActionFilter<"AuditLog"> | $Enums.AuditAction
   status?: Prisma.StringFilter<"AuditLog"> | string
   ip?: Prisma.StringNullableFilter<"AuditLog"> | string | null
@@ -290,10 +256,8 @@ export type AuditLogOrderByWithAggregationInput = {
   details?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.AuditLogCountOrderByAggregateInput
-  _avg?: Prisma.AuditLogAvgOrderByAggregateInput
   _max?: Prisma.AuditLogMaxOrderByAggregateInput
   _min?: Prisma.AuditLogMinOrderByAggregateInput
-  _sum?: Prisma.AuditLogSumOrderByAggregateInput
 }
 
 export type AuditLogScalarWhereWithAggregatesInput = {
@@ -302,7 +266,7 @@ export type AuditLogScalarWhereWithAggregatesInput = {
   NOT?: Prisma.AuditLogScalarWhereWithAggregatesInput | Prisma.AuditLogScalarWhereWithAggregatesInput[]
   id?: Prisma.UuidWithAggregatesFilter<"AuditLog"> | string
   userId?: Prisma.UuidNullableWithAggregatesFilter<"AuditLog"> | string | null
-  clientId?: Prisma.IntNullableWithAggregatesFilter<"AuditLog"> | number | null
+  clientId?: Prisma.UuidNullableWithAggregatesFilter<"AuditLog"> | string | null
   action?: Prisma.EnumAuditActionWithAggregatesFilter<"AuditLog"> | $Enums.AuditAction
   status?: Prisma.StringWithAggregatesFilter<"AuditLog"> | string
   ip?: Prisma.StringNullableWithAggregatesFilter<"AuditLog"> | string | null
@@ -326,7 +290,7 @@ export type AuditLogCreateInput = {
 export type AuditLogUncheckedCreateInput = {
   id?: string
   userId?: string | null
-  clientId?: number | null
+  clientId?: string | null
   action: $Enums.AuditAction
   status: string
   ip?: string | null
@@ -350,7 +314,7 @@ export type AuditLogUpdateInput = {
 export type AuditLogUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  clientId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  clientId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   action?: Prisma.EnumAuditActionFieldUpdateOperationsInput | $Enums.AuditAction
   status?: Prisma.StringFieldUpdateOperationsInput | string
   ip?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -362,7 +326,7 @@ export type AuditLogUncheckedUpdateInput = {
 export type AuditLogCreateManyInput = {
   id?: string
   userId?: string | null
-  clientId?: number | null
+  clientId?: string | null
   action: $Enums.AuditAction
   status: string
   ip?: string | null
@@ -384,7 +348,7 @@ export type AuditLogUpdateManyMutationInput = {
 export type AuditLogUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  clientId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  clientId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   action?: Prisma.EnumAuditActionFieldUpdateOperationsInput | $Enums.AuditAction
   status?: Prisma.StringFieldUpdateOperationsInput | string
   ip?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -415,10 +379,6 @@ export type AuditLogCountOrderByAggregateInput = {
   createdAt?: Prisma.SortOrder
 }
 
-export type AuditLogAvgOrderByAggregateInput = {
-  clientId?: Prisma.SortOrder
-}
-
 export type AuditLogMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
@@ -439,10 +399,6 @@ export type AuditLogMinOrderByAggregateInput = {
   ip?: Prisma.SortOrder
   userAgent?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
-}
-
-export type AuditLogSumOrderByAggregateInput = {
-  clientId?: Prisma.SortOrder
 }
 
 export type AuditLogCreateNestedManyWithoutUserInput = {
@@ -533,14 +489,6 @@ export type EnumAuditActionFieldUpdateOperationsInput = {
   set?: $Enums.AuditAction
 }
 
-export type NullableIntFieldUpdateOperationsInput = {
-  set?: number | null
-  increment?: number
-  decrement?: number
-  multiply?: number
-  divide?: number
-}
-
 export type AuditLogCreateWithoutUserInput = {
   id?: string
   action: $Enums.AuditAction
@@ -554,7 +502,7 @@ export type AuditLogCreateWithoutUserInput = {
 
 export type AuditLogUncheckedCreateWithoutUserInput = {
   id?: string
-  clientId?: number | null
+  clientId?: string | null
   action: $Enums.AuditAction
   status: string
   ip?: string | null
@@ -595,7 +543,7 @@ export type AuditLogScalarWhereInput = {
   NOT?: Prisma.AuditLogScalarWhereInput | Prisma.AuditLogScalarWhereInput[]
   id?: Prisma.UuidFilter<"AuditLog"> | string
   userId?: Prisma.UuidNullableFilter<"AuditLog"> | string | null
-  clientId?: Prisma.IntNullableFilter<"AuditLog"> | number | null
+  clientId?: Prisma.UuidNullableFilter<"AuditLog"> | string | null
   action?: Prisma.EnumAuditActionFilter<"AuditLog"> | $Enums.AuditAction
   status?: Prisma.StringFilter<"AuditLog"> | string
   ip?: Prisma.StringNullableFilter<"AuditLog"> | string | null
@@ -654,7 +602,7 @@ export type AuditLogUpdateManyWithWhereWithoutClientInput = {
 
 export type AuditLogCreateManyUserInput = {
   id?: string
-  clientId?: number | null
+  clientId?: string | null
   action: $Enums.AuditAction
   status: string
   ip?: string | null
@@ -676,7 +624,7 @@ export type AuditLogUpdateWithoutUserInput = {
 
 export type AuditLogUncheckedUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  clientId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  clientId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   action?: Prisma.EnumAuditActionFieldUpdateOperationsInput | $Enums.AuditAction
   status?: Prisma.StringFieldUpdateOperationsInput | string
   ip?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -687,7 +635,7 @@ export type AuditLogUncheckedUpdateWithoutUserInput = {
 
 export type AuditLogUncheckedUpdateManyWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  clientId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  clientId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   action?: Prisma.EnumAuditActionFieldUpdateOperationsInput | $Enums.AuditAction
   status?: Prisma.StringFieldUpdateOperationsInput | string
   ip?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -819,7 +767,7 @@ export type $AuditLogPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     userId: string | null
-    clientId: number | null
+    clientId: string | null
     action: $Enums.AuditAction
     status: string
     ip: string | null
@@ -1253,7 +1201,7 @@ export interface Prisma__AuditLogClient<T, Null = never, ExtArgs extends runtime
 export interface AuditLogFieldRefs {
   readonly id: Prisma.FieldRef<"AuditLog", 'String'>
   readonly userId: Prisma.FieldRef<"AuditLog", 'String'>
-  readonly clientId: Prisma.FieldRef<"AuditLog", 'Int'>
+  readonly clientId: Prisma.FieldRef<"AuditLog", 'String'>
   readonly action: Prisma.FieldRef<"AuditLog", 'AuditAction'>
   readonly status: Prisma.FieldRef<"AuditLog", 'String'>
   readonly ip: Prisma.FieldRef<"AuditLog", 'String'>

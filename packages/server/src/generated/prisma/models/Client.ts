@@ -20,23 +20,12 @@ export type ClientModel = runtime.Types.Result.DefaultSelection<Prisma.$ClientPa
 
 export type AggregateClient = {
   _count: ClientCountAggregateOutputType | null
-  _avg: ClientAvgAggregateOutputType | null
-  _sum: ClientSumAggregateOutputType | null
   _min: ClientMinAggregateOutputType | null
   _max: ClientMaxAggregateOutputType | null
 }
 
-export type ClientAvgAggregateOutputType = {
-  id: number | null
-}
-
-export type ClientSumAggregateOutputType = {
-  id: number | null
-}
-
 export type ClientMinAggregateOutputType = {
-  id: number | null
-  clientId: string | null
+  id: string | null
   clientSecretHash: string | null
   name: string | null
   description: string | null
@@ -51,8 +40,7 @@ export type ClientMinAggregateOutputType = {
 }
 
 export type ClientMaxAggregateOutputType = {
-  id: number | null
-  clientId: string | null
+  id: string | null
   clientSecretHash: string | null
   name: string | null
   description: string | null
@@ -68,7 +56,6 @@ export type ClientMaxAggregateOutputType = {
 
 export type ClientCountAggregateOutputType = {
   id: number
-  clientId: number
   clientSecretHash: number
   name: number
   description: number
@@ -84,17 +71,8 @@ export type ClientCountAggregateOutputType = {
 }
 
 
-export type ClientAvgAggregateInputType = {
-  id?: true
-}
-
-export type ClientSumAggregateInputType = {
-  id?: true
-}
-
 export type ClientMinAggregateInputType = {
   id?: true
-  clientId?: true
   clientSecretHash?: true
   name?: true
   description?: true
@@ -110,7 +88,6 @@ export type ClientMinAggregateInputType = {
 
 export type ClientMaxAggregateInputType = {
   id?: true
-  clientId?: true
   clientSecretHash?: true
   name?: true
   description?: true
@@ -126,7 +103,6 @@ export type ClientMaxAggregateInputType = {
 
 export type ClientCountAggregateInputType = {
   id?: true
-  clientId?: true
   clientSecretHash?: true
   name?: true
   description?: true
@@ -179,18 +155,6 @@ export type ClientAggregateArgs<ExtArgs extends runtime.Types.Extensions.Interna
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
-   * Select which fields to average
-  **/
-  _avg?: ClientAvgAggregateInputType
-  /**
-   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-   * 
-   * Select which fields to sum
-  **/
-  _sum?: ClientSumAggregateInputType
-  /**
-   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-   * 
    * Select which fields to find the minimum value
   **/
   _min?: ClientMinAggregateInputType
@@ -221,15 +185,12 @@ export type ClientGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalA
   take?: number
   skip?: number
   _count?: ClientCountAggregateInputType | true
-  _avg?: ClientAvgAggregateInputType
-  _sum?: ClientSumAggregateInputType
   _min?: ClientMinAggregateInputType
   _max?: ClientMaxAggregateInputType
 }
 
 export type ClientGroupByOutputType = {
-  id: number
-  clientId: string
+  id: string
   clientSecretHash: string | null
   name: string
   description: string | null
@@ -242,8 +203,6 @@ export type ClientGroupByOutputType = {
   createdAt: Date
   updatedAt: Date
   _count: ClientCountAggregateOutputType | null
-  _avg: ClientAvgAggregateOutputType | null
-  _sum: ClientSumAggregateOutputType | null
   _min: ClientMinAggregateOutputType | null
   _max: ClientMaxAggregateOutputType | null
 }
@@ -267,8 +226,7 @@ export type ClientWhereInput = {
   AND?: Prisma.ClientWhereInput | Prisma.ClientWhereInput[]
   OR?: Prisma.ClientWhereInput[]
   NOT?: Prisma.ClientWhereInput | Prisma.ClientWhereInput[]
-  id?: Prisma.IntFilter<"Client"> | number
-  clientId?: Prisma.StringFilter<"Client"> | string
+  id?: Prisma.UuidFilter<"Client"> | string
   clientSecretHash?: Prisma.StringNullableFilter<"Client"> | string | null
   name?: Prisma.StringFilter<"Client"> | string
   description?: Prisma.StringNullableFilter<"Client"> | string | null
@@ -291,7 +249,6 @@ export type ClientWhereInput = {
 
 export type ClientOrderByWithRelationInput = {
   id?: Prisma.SortOrder
-  clientId?: Prisma.SortOrder
   clientSecretHash?: Prisma.SortOrderInput | Prisma.SortOrder
   name?: Prisma.SortOrder
   description?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -313,8 +270,7 @@ export type ClientOrderByWithRelationInput = {
 }
 
 export type ClientWhereUniqueInput = Prisma.AtLeast<{
-  id?: number
-  clientId?: string
+  id?: string
   AND?: Prisma.ClientWhereInput | Prisma.ClientWhereInput[]
   OR?: Prisma.ClientWhereInput[]
   NOT?: Prisma.ClientWhereInput | Prisma.ClientWhereInput[]
@@ -336,11 +292,10 @@ export type ClientWhereUniqueInput = Prisma.AtLeast<{
   refreshTokens?: Prisma.RefreshTokenListRelationFilter
   consents?: Prisma.UserConsentListRelationFilter
   auditLogs?: Prisma.AuditLogListRelationFilter
-}, "id" | "clientId">
+}, "id">
 
 export type ClientOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
-  clientId?: Prisma.SortOrder
   clientSecretHash?: Prisma.SortOrderInput | Prisma.SortOrder
   name?: Prisma.SortOrder
   description?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -353,18 +308,15 @@ export type ClientOrderByWithAggregationInput = {
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.ClientCountOrderByAggregateInput
-  _avg?: Prisma.ClientAvgOrderByAggregateInput
   _max?: Prisma.ClientMaxOrderByAggregateInput
   _min?: Prisma.ClientMinOrderByAggregateInput
-  _sum?: Prisma.ClientSumOrderByAggregateInput
 }
 
 export type ClientScalarWhereWithAggregatesInput = {
   AND?: Prisma.ClientScalarWhereWithAggregatesInput | Prisma.ClientScalarWhereWithAggregatesInput[]
   OR?: Prisma.ClientScalarWhereWithAggregatesInput[]
   NOT?: Prisma.ClientScalarWhereWithAggregatesInput | Prisma.ClientScalarWhereWithAggregatesInput[]
-  id?: Prisma.IntWithAggregatesFilter<"Client"> | number
-  clientId?: Prisma.StringWithAggregatesFilter<"Client"> | string
+  id?: Prisma.UuidWithAggregatesFilter<"Client"> | string
   clientSecretHash?: Prisma.StringNullableWithAggregatesFilter<"Client"> | string | null
   name?: Prisma.StringWithAggregatesFilter<"Client"> | string
   description?: Prisma.StringNullableWithAggregatesFilter<"Client"> | string | null
@@ -379,7 +331,7 @@ export type ClientScalarWhereWithAggregatesInput = {
 }
 
 export type ClientCreateInput = {
-  clientId?: string
+  id?: string
   clientSecretHash?: string | null
   name: string
   description?: string | null
@@ -400,8 +352,7 @@ export type ClientCreateInput = {
 }
 
 export type ClientUncheckedCreateInput = {
-  id?: number
-  clientId?: string
+  id?: string
   clientSecretHash?: string | null
   name: string
   description?: string | null
@@ -422,7 +373,7 @@ export type ClientUncheckedCreateInput = {
 }
 
 export type ClientUpdateInput = {
-  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -443,8 +394,7 @@ export type ClientUpdateInput = {
 }
 
 export type ClientUncheckedUpdateInput = {
-  id?: Prisma.IntFieldUpdateOperationsInput | number
-  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -465,8 +415,7 @@ export type ClientUncheckedUpdateInput = {
 }
 
 export type ClientCreateManyInput = {
-  id?: number
-  clientId?: string
+  id?: string
   clientSecretHash?: string | null
   name: string
   description?: string | null
@@ -481,7 +430,7 @@ export type ClientCreateManyInput = {
 }
 
 export type ClientUpdateManyMutationInput = {
-  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -495,8 +444,7 @@ export type ClientUpdateManyMutationInput = {
 }
 
 export type ClientUncheckedUpdateManyInput = {
-  id?: Prisma.IntFieldUpdateOperationsInput | number
-  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -522,7 +470,6 @@ export type ClientOrderByRelationAggregateInput = {
 
 export type ClientCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
-  clientId?: Prisma.SortOrder
   clientSecretHash?: Prisma.SortOrder
   name?: Prisma.SortOrder
   description?: Prisma.SortOrder
@@ -536,13 +483,8 @@ export type ClientCountOrderByAggregateInput = {
   updatedAt?: Prisma.SortOrder
 }
 
-export type ClientAvgOrderByAggregateInput = {
-  id?: Prisma.SortOrder
-}
-
 export type ClientMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
-  clientId?: Prisma.SortOrder
   clientSecretHash?: Prisma.SortOrder
   name?: Prisma.SortOrder
   description?: Prisma.SortOrder
@@ -558,7 +500,6 @@ export type ClientMaxOrderByAggregateInput = {
 
 export type ClientMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
-  clientId?: Prisma.SortOrder
   clientSecretHash?: Prisma.SortOrder
   name?: Prisma.SortOrder
   description?: Prisma.SortOrder
@@ -570,10 +511,6 @@ export type ClientMinOrderByAggregateInput = {
   ownerId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
-}
-
-export type ClientSumOrderByAggregateInput = {
-  id?: Prisma.SortOrder
 }
 
 export type ClientScalarRelationFilter = {
@@ -719,7 +656,7 @@ export type ClientUpdateOneWithoutAuditLogsNestedInput = {
 }
 
 export type ClientCreateWithoutOwnerInput = {
-  clientId?: string
+  id?: string
   clientSecretHash?: string | null
   name: string
   description?: string | null
@@ -739,8 +676,7 @@ export type ClientCreateWithoutOwnerInput = {
 }
 
 export type ClientUncheckedCreateWithoutOwnerInput = {
-  id?: number
-  clientId?: string
+  id?: string
   clientSecretHash?: string | null
   name: string
   description?: string | null
@@ -789,8 +725,7 @@ export type ClientScalarWhereInput = {
   AND?: Prisma.ClientScalarWhereInput | Prisma.ClientScalarWhereInput[]
   OR?: Prisma.ClientScalarWhereInput[]
   NOT?: Prisma.ClientScalarWhereInput | Prisma.ClientScalarWhereInput[]
-  id?: Prisma.IntFilter<"Client"> | number
-  clientId?: Prisma.StringFilter<"Client"> | string
+  id?: Prisma.UuidFilter<"Client"> | string
   clientSecretHash?: Prisma.StringNullableFilter<"Client"> | string | null
   name?: Prisma.StringFilter<"Client"> | string
   description?: Prisma.StringNullableFilter<"Client"> | string | null
@@ -805,7 +740,7 @@ export type ClientScalarWhereInput = {
 }
 
 export type ClientCreateWithoutRedirectUrisInput = {
-  clientId?: string
+  id?: string
   clientSecretHash?: string | null
   name: string
   description?: string | null
@@ -825,8 +760,7 @@ export type ClientCreateWithoutRedirectUrisInput = {
 }
 
 export type ClientUncheckedCreateWithoutRedirectUrisInput = {
-  id?: number
-  clientId?: string
+  id?: string
   clientSecretHash?: string | null
   name: string
   description?: string | null
@@ -862,7 +796,7 @@ export type ClientUpdateToOneWithWhereWithoutRedirectUrisInput = {
 }
 
 export type ClientUpdateWithoutRedirectUrisInput = {
-  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -882,8 +816,7 @@ export type ClientUpdateWithoutRedirectUrisInput = {
 }
 
 export type ClientUncheckedUpdateWithoutRedirectUrisInput = {
-  id?: Prisma.IntFieldUpdateOperationsInput | number
-  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -903,7 +836,7 @@ export type ClientUncheckedUpdateWithoutRedirectUrisInput = {
 }
 
 export type ClientCreateWithoutAuthCodesInput = {
-  clientId?: string
+  id?: string
   clientSecretHash?: string | null
   name: string
   description?: string | null
@@ -923,8 +856,7 @@ export type ClientCreateWithoutAuthCodesInput = {
 }
 
 export type ClientUncheckedCreateWithoutAuthCodesInput = {
-  id?: number
-  clientId?: string
+  id?: string
   clientSecretHash?: string | null
   name: string
   description?: string | null
@@ -960,7 +892,7 @@ export type ClientUpdateToOneWithWhereWithoutAuthCodesInput = {
 }
 
 export type ClientUpdateWithoutAuthCodesInput = {
-  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -980,8 +912,7 @@ export type ClientUpdateWithoutAuthCodesInput = {
 }
 
 export type ClientUncheckedUpdateWithoutAuthCodesInput = {
-  id?: Prisma.IntFieldUpdateOperationsInput | number
-  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1001,7 +932,7 @@ export type ClientUncheckedUpdateWithoutAuthCodesInput = {
 }
 
 export type ClientCreateWithoutAccessTokensInput = {
-  clientId?: string
+  id?: string
   clientSecretHash?: string | null
   name: string
   description?: string | null
@@ -1021,8 +952,7 @@ export type ClientCreateWithoutAccessTokensInput = {
 }
 
 export type ClientUncheckedCreateWithoutAccessTokensInput = {
-  id?: number
-  clientId?: string
+  id?: string
   clientSecretHash?: string | null
   name: string
   description?: string | null
@@ -1058,7 +988,7 @@ export type ClientUpdateToOneWithWhereWithoutAccessTokensInput = {
 }
 
 export type ClientUpdateWithoutAccessTokensInput = {
-  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1078,8 +1008,7 @@ export type ClientUpdateWithoutAccessTokensInput = {
 }
 
 export type ClientUncheckedUpdateWithoutAccessTokensInput = {
-  id?: Prisma.IntFieldUpdateOperationsInput | number
-  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1099,7 +1028,7 @@ export type ClientUncheckedUpdateWithoutAccessTokensInput = {
 }
 
 export type ClientCreateWithoutRefreshTokensInput = {
-  clientId?: string
+  id?: string
   clientSecretHash?: string | null
   name: string
   description?: string | null
@@ -1119,8 +1048,7 @@ export type ClientCreateWithoutRefreshTokensInput = {
 }
 
 export type ClientUncheckedCreateWithoutRefreshTokensInput = {
-  id?: number
-  clientId?: string
+  id?: string
   clientSecretHash?: string | null
   name: string
   description?: string | null
@@ -1156,7 +1084,7 @@ export type ClientUpdateToOneWithWhereWithoutRefreshTokensInput = {
 }
 
 export type ClientUpdateWithoutRefreshTokensInput = {
-  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1176,8 +1104,7 @@ export type ClientUpdateWithoutRefreshTokensInput = {
 }
 
 export type ClientUncheckedUpdateWithoutRefreshTokensInput = {
-  id?: Prisma.IntFieldUpdateOperationsInput | number
-  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1197,7 +1124,7 @@ export type ClientUncheckedUpdateWithoutRefreshTokensInput = {
 }
 
 export type ClientCreateWithoutConsentsInput = {
-  clientId?: string
+  id?: string
   clientSecretHash?: string | null
   name: string
   description?: string | null
@@ -1217,8 +1144,7 @@ export type ClientCreateWithoutConsentsInput = {
 }
 
 export type ClientUncheckedCreateWithoutConsentsInput = {
-  id?: number
-  clientId?: string
+  id?: string
   clientSecretHash?: string | null
   name: string
   description?: string | null
@@ -1254,7 +1180,7 @@ export type ClientUpdateToOneWithWhereWithoutConsentsInput = {
 }
 
 export type ClientUpdateWithoutConsentsInput = {
-  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1274,8 +1200,7 @@ export type ClientUpdateWithoutConsentsInput = {
 }
 
 export type ClientUncheckedUpdateWithoutConsentsInput = {
-  id?: Prisma.IntFieldUpdateOperationsInput | number
-  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1295,7 +1220,7 @@ export type ClientUncheckedUpdateWithoutConsentsInput = {
 }
 
 export type ClientCreateWithoutAuditLogsInput = {
-  clientId?: string
+  id?: string
   clientSecretHash?: string | null
   name: string
   description?: string | null
@@ -1315,8 +1240,7 @@ export type ClientCreateWithoutAuditLogsInput = {
 }
 
 export type ClientUncheckedCreateWithoutAuditLogsInput = {
-  id?: number
-  clientId?: string
+  id?: string
   clientSecretHash?: string | null
   name: string
   description?: string | null
@@ -1352,7 +1276,7 @@ export type ClientUpdateToOneWithWhereWithoutAuditLogsInput = {
 }
 
 export type ClientUpdateWithoutAuditLogsInput = {
-  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1372,8 +1296,7 @@ export type ClientUpdateWithoutAuditLogsInput = {
 }
 
 export type ClientUncheckedUpdateWithoutAuditLogsInput = {
-  id?: Prisma.IntFieldUpdateOperationsInput | number
-  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1393,8 +1316,7 @@ export type ClientUncheckedUpdateWithoutAuditLogsInput = {
 }
 
 export type ClientCreateManyOwnerInput = {
-  id?: number
-  clientId?: string
+  id?: string
   clientSecretHash?: string | null
   name: string
   description?: string | null
@@ -1408,7 +1330,7 @@ export type ClientCreateManyOwnerInput = {
 }
 
 export type ClientUpdateWithoutOwnerInput = {
-  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1428,8 +1350,7 @@ export type ClientUpdateWithoutOwnerInput = {
 }
 
 export type ClientUncheckedUpdateWithoutOwnerInput = {
-  id?: Prisma.IntFieldUpdateOperationsInput | number
-  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1449,8 +1370,7 @@ export type ClientUncheckedUpdateWithoutOwnerInput = {
 }
 
 export type ClientUncheckedUpdateManyWithoutOwnerInput = {
-  id?: Prisma.IntFieldUpdateOperationsInput | number
-  clientId?: Prisma.StringFieldUpdateOperationsInput | string
+  id?: Prisma.StringFieldUpdateOperationsInput | string
   clientSecretHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1541,7 +1461,6 @@ export type ClientCountOutputTypeCountAuditLogsArgs<ExtArgs extends runtime.Type
 
 export type ClientSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
-  clientId?: boolean
   clientSecretHash?: boolean
   name?: boolean
   description?: boolean
@@ -1565,7 +1484,6 @@ export type ClientSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
 
 export type ClientSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
-  clientId?: boolean
   clientSecretHash?: boolean
   name?: boolean
   description?: boolean
@@ -1582,7 +1500,6 @@ export type ClientSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
 
 export type ClientSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
-  clientId?: boolean
   clientSecretHash?: boolean
   name?: boolean
   description?: boolean
@@ -1599,7 +1516,6 @@ export type ClientSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
 
 export type ClientSelectScalar = {
   id?: boolean
-  clientId?: boolean
   clientSecretHash?: boolean
   name?: boolean
   description?: boolean
@@ -1613,7 +1529,7 @@ export type ClientSelectScalar = {
   updatedAt?: boolean
 }
 
-export type ClientOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "clientId" | "clientSecretHash" | "name" | "description" | "logoUri" | "websiteUri" | "clientType" | "allowedScopes" | "isActive" | "ownerId" | "createdAt" | "updatedAt", ExtArgs["result"]["client"]>
+export type ClientOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "clientSecretHash" | "name" | "description" | "logoUri" | "websiteUri" | "clientType" | "allowedScopes" | "isActive" | "ownerId" | "createdAt" | "updatedAt", ExtArgs["result"]["client"]>
 export type ClientInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   owner?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   redirectUris?: boolean | Prisma.Client$redirectUrisArgs<ExtArgs>
@@ -1643,8 +1559,7 @@ export type $ClientPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     auditLogs: Prisma.$AuditLogPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
-    id: number
-    clientId: string
+    id: string
     clientSecretHash: string | null
     name: string
     description: string | null
@@ -2086,8 +2001,7 @@ export interface Prisma__ClientClient<T, Null = never, ExtArgs extends runtime.T
  * Fields of the Client model
  */
 export interface ClientFieldRefs {
-  readonly id: Prisma.FieldRef<"Client", 'Int'>
-  readonly clientId: Prisma.FieldRef<"Client", 'String'>
+  readonly id: Prisma.FieldRef<"Client", 'String'>
   readonly clientSecretHash: Prisma.FieldRef<"Client", 'String'>
   readonly name: Prisma.FieldRef<"Client", 'String'>
   readonly description: Prisma.FieldRef<"Client", 'String'>
