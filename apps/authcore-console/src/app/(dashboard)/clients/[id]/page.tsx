@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { ArrowLeft, Copy, Check, RefreshCw, Trash2, Loader2, ExternalLink, Shield, Globe } from "lucide-react"
 import { AuthGuard } from "@/components/auth-guard"
+import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
 import Link from "next/link"
 import axios from "axios"
@@ -27,6 +28,7 @@ export default function ClientDetailPage() {
     const params = useParams();
     const router = useRouter();
     const api = useApi();
+    const { user } = useAuth();
 
     const clientId = params.id as string
 
@@ -45,11 +47,13 @@ export default function ClientDetailPage() {
 
     useEffect(() => {
 
+        if (!user) return;
+
         api.get<Client>(`/clients/${clientId}`)
             .then((res) => setClient(res.data))
             .catch(() => setError("Client not found"))
             .finally(() => setloading(false));
-    }, [clientId]);
+    }, [clientId, user]);
 
     const copy = async (text: string, key: string) => {
 
@@ -65,7 +69,7 @@ export default function ClientDetailPage() {
 
         try {
 
-            const res = await api.post<{ clientSecret: string }>(`/clients//${clientId}/rotate-secret`);
+            const res = await api.post<{ clientSecret: string }>(`/clients/${clientId}/rotate-secret`);
 
             setNewSecret(res.data.clientSecret);
         } catch (err: unknown) {

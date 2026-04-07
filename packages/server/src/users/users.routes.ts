@@ -9,6 +9,12 @@ import { AppError } from "../middleware/error.middleware";
 import type { Request, Response, NextFunction } from "express"
 import { prisma } from "../lib/prisma";
 import { tokenService } from "../token";
+import crypto from "crypto"
+import { auditService } from "../audit/audit.service";
+import { keyService } from "../keys/key.service";
+import { env } from "../lib/env"
+import { redis } from "../lib/redis";
+import jwt from "jsonwebtoken"
 
 export const userRoutes = Router();
 
@@ -97,4 +103,152 @@ userRoutes.delete("/me/consents/:clientId", authenticate, async (req: Request, r
     } catch (err) {
         next(err);
     }
-}) 
+});
+
+// Slient token refresh for frontend apps (Accounts & Console)
+// Token refresh for frontend apps (Accounts & Console)
+userRoutes.post("/refresh-token", async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const { refresh_token } = req.body as { refresh_token: string };
+
+        if (!refresh_token) {
+            throw new AppError(400, "invalid_request", "refresh_token required");
+        }
+
+        const tokenHash = crypto.createHash("sha256").update(refresh_token).digest("hex");
+        
+        // Use transaction for atomicity
+        const result = await prisma.$transaction(async (tx) => {
+            // 1. Find and lock the token row
+            const storedToken = await tx.refreshToken.findUnique({
+                where: { tokenHash },
+                include: { 
+                    user: true,
+                    client: true 
+                }
+            });
+
+            if (!storedToken) {
+                throw new AppError(401, "invalid_grant", "Invalid refresh token");
+            }
+
+            // 2. Verify this is a system client token (your own apps)
+            if (storedToken.client.name !== "system") {
+                throw new AppError(401, "invalid_grant", "This endpoint is only for internal apps");
+            }
+
+            // 3. Check for token reuse (already revoked)
+            if (storedToken.revokedAt) {
+                // Token reuse detected - revoke entire family
+                await tx.refreshToken.updateMany({
+                    where: { family: storedToken.family, revokedAt: null },
+                    data: { revokedAt: new Date() },
+                });
+                
+                await tx.accessToken.updateMany({
+                    where: { userId: storedToken.userId },
+                    data: { revokedAt: new Date() },
+                });
+                
+                // Add to blacklist
+                const pipeline = redis.pipeline();
+                const familyTokens = await tx.refreshToken.findMany({
+                    where: { family: storedToken.family }
+                });
+                
+                for (const t of familyTokens) {
+                    pipeline.setex(`${t.tokenHash}`, 60 * 60 * 24, "1");
+                }
+                await pipeline.exec();
+                
+                await auditService.logTokenReuseDetected(storedToken.userId, req.ip);
+                
+                throw new AppError(401, "invalid_grant", "Token reuse detected - all sessions revoked");
+            }
+
+            // 4. Check expiry
+            if (storedToken.expiresAt < new Date()) {
+                throw new AppError(401, "invalid_grant", "Refresh token expired");
+            }
+
+            // 5. Revoke the old token
+            await tx.refreshToken.update({
+                where: { tokenHash },
+                data: { revokedAt: new Date() },
+            });
+
+            // 6. Add old token to blacklist
+            await redis.setex(`blacklist:${tokenHash}`, 60 * 60 * 24, "1");
+
+            // 7. Generate new tokens using your existing service
+            // Note: We need to call tokenService methods, but they use their own Prisma instance
+            // So we do the token generation here within the transaction
+            
+            const activeKey = await keyService.getActiveKey();
+            const expiresIn = tokenService.parseExpiry(env.JWT_ACCESS_TOKEN_EXPIRY);
+
+            // New access token
+            const accessPayload = {
+                sub: storedToken.userId,
+                clientId: storedToken.clientId,
+                scope: "openid profile email",
+                role: storedToken.user.role,
+            };
+
+            const newAccessToken = jwt.sign(accessPayload, activeKey.privateKey, {
+                algorithm: "RS256",
+                expiresIn: env.JWT_ACCESS_TOKEN_EXPIRY as jwt.SignOptions["expiresIn"],
+                keyid: activeKey.kid,
+            });
+
+            // New refresh token
+            const newRawRefreshToken = crypto.randomBytes(64).toString("hex");
+            const newRefreshTokenHash = tokenService.hash(newRawRefreshToken);
+            const newRefreshExpiresAt = new Date(Date.now() + tokenService.parseExpiry(env.JWT_REFRESH_TOKEN_EXPIRY) * 1000);
+
+            // Store new refresh token (same family for rotation tracking)
+            await tx.refreshToken.create({
+                data: {
+                    tokenHash: newRefreshTokenHash,
+                    clientId: storedToken.clientId,
+                    userId: storedToken.userId,
+                    family: storedToken.family, // Keep the same family!
+                    expiresAt: newRefreshExpiresAt,
+                },
+            });
+
+            // Store new access token hash
+            const newAccessTokenHash = tokenService.hash(newAccessToken);
+            await tx.accessToken.create({
+                data: {
+                    tokenHash: newAccessTokenHash,
+                    clientId: storedToken.clientId,
+                    userId: storedToken.userId,
+                    scope: "openid profile email",
+                    expiresAt: new Date(Date.now() + expiresIn * 1000),
+                },
+            });
+
+            return {
+                accessToken: newAccessToken,
+                refreshToken: newRawRefreshToken,
+                expiresIn,
+                userId: storedToken.userId,
+                clientId: storedToken.clientId,
+            };
+        });
+
+        // Log successful refresh (outside transaction)
+        await auditService.logTokenRefreshed(result.userId, result.clientId, req.ip, req.get("User-Agent"));
+
+        res.json({
+            access_token: result.accessToken,
+            refresh_token: result.refreshToken,
+            token_type: "Bearer",
+            expires_in: result.expiresIn,
+        });
+
+    } catch (err) {
+        next(err);
+    }
+});

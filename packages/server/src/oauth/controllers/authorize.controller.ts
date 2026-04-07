@@ -75,6 +75,7 @@ export const authorizeController = {
                 consentUrl.searchParams.set("session_id", session_id);
                 consentUrl.searchParams.set("user_id", user_id);
                 consentUrl.searchParams.set("client_name", (await prisma.client.findUnique({ where: { id: oauthSession.clientId}, select: { name: true } }))?.name ?? "Unknown App");
+                consentUrl.searchParams.set("scope", oauthSession.scope)
 
                 return res.json({ redirect: consentUrl.toString() });
             }
@@ -166,4 +167,32 @@ export const authorizeController = {
             next(err);
         }
     },
+
+    async deny(req: Request, res: Response, next: NextFunction) {
+
+        try {
+
+            const { session_id} = req.body as { session_id: string };
+
+            if (!session_id) {
+                throw new AppError(400, "invalid_request", "session_id required")
+            }
+
+            const oauthSession = await authorizationCodeService.getOAuthSession(session_id);
+
+            const redirectUrl = new URL(oauthSession.redirectUri);
+            redirectUrl.searchParams.set("error", "access_denied");
+            redirectUrl.searchParams.set("error_description", "The user denied the request");
+
+            if (oauthSession.state) {
+                redirectUrl.searchParams.set("state", oauthSession.state);
+            }
+
+            await authorizationCodeService.deleteOAuthSession(session_id);
+
+            res.json({ redirect: redirectUrl.toString() });
+        } catch (err) {
+            next(err);
+        }
+    }
 };

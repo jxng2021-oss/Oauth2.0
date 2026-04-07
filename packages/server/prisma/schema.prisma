@@ -32,6 +32,7 @@ enum AuditAction {
   TOKEN_ISSUED
   TOKEN_REFRESHED
   TOKEN_REVOKED
+  TOKEN_REUSE_DETECTED
   AUTH_CODE_GENERATED
   CONSENT_GRANTED
   CONSENT_REVOKED
@@ -164,6 +165,7 @@ model AccessToken {
   user        User     @relation(fields: [userId], references: [id])
   scope       String
   expiresAt   DateTime @map("expires_at")
+  revokedAt   DateTime? @map("revoked_at")
   createdAt   DateTime @default(now())
   
   @@index([tokenHash])

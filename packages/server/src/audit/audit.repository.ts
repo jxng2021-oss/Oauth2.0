@@ -1,5 +1,5 @@
 import { prisma } from "../lib/prisma";
-import type { AuditAction } from "@prisma/client";
+import type { AuditAction } from "../generated/prisma/enums";
 
 export interface AuditLogFilters {
     userId?: string;

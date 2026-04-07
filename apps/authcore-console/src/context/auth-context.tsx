@@ -34,6 +34,34 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 const TOKEN_KEY = "authcore_console_tokens";
 
+const refreshAccessToken = async (): Promise<string | null> => {
+
+    const stored = localStorage.getItem(TOKEN_KEY);
+
+    if (!stored) return null;
+
+    try {
+        const { refreshToken } = JSON.parse(stored);
+        
+        const res = await axios.post(
+            `${process.env.NEXT_PUBLIC_API_URL}/users/refresh-token`,
+            { refresh_token: refreshToken }
+        );
+        
+        const newTokens = {
+            accessToken: res.data.access_token,
+            refreshToken: res.data.refresh_token
+        };
+        
+        localStorage.setItem(TOKEN_KEY, JSON.stringify(newTokens));
+        return newTokens.accessToken;
+        
+    } catch (error) {
+        localStorage.removeItem(TOKEN_KEY);
+        return null;
+    }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
 
     const router = useRouter();
@@ -43,33 +71,65 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     useEffect(() => {
 
-        const stored = localStorage.getItem(TOKEN_KEY);
+        const restoreSession = async () => {
 
-        if (stored) {
+            const stored = localStorage.getItem(TOKEN_KEY);
 
-            const parsed = JSON.parse(stored) as AuthTokens;
-            setTokens(parsed);
-            fetchUser(parsed.accessToken).finally(() => setLoading(false));
-        } else {
-            setLoading(false);
+            if (stored) {
+
+                try {
+
+                    const parsed = JSON.parse(stored) as AuthTokens;
+
+                    setTokens(parsed);
+                    await fetchUser(parsed.accessToken).finally(() => setLoading(false));
+
+                } catch (err) {
+                    console.error("Failed to restore session", err);
+                    localStorage.removeItem(TOKEN_KEY);
+                    setUser(null);
+                    setTokens(null);
+                }
+            } else {
+                setLoading(false)
+            }
         }
+        restoreSession();
     }, []);
 
-    const fetchUser = async (accessToken: string) => {
+    const fetchUser = async (accessToken: string, retried = false) => {
 
         try {
 
             const res = await axios.get(
-                `${process.env.NEXT_PUBLC_API_URL}/users/me`,
+                `${process.env.NEXT_PUBLIC_API_URL}/users/me`,
                 { headers: { Authorization: `Bearer ${accessToken}` } }
             );
 
             setUser(res.data as AuthUser);
-        } catch {
+        } catch (error: any) {
 
+            if (error.response?.status === 401 && !retried) {
+
+                const newToken = await refreshAccessToken();
+
+                if (newToken) {
+                    // update tokens in state
+                    const stored = localStorage.getItem(TOKEN_KEY);
+
+                    if (stored) {
+                        setTokens(JSON.parse(stored));
+                    }
+
+                    return fetchUser(newToken, true);
+                }
+            }
+
+            // Refresh failed or other error
             localStorage.removeItem(TOKEN_KEY);
             setUser(null);
             setTokens(null);
+            throw error;
         }
     };
 

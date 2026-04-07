@@ -1,5 +1,5 @@
 import { auditRepository } from "./audit.repository";
-import type { AuditAction } from "@prisma/client";
+import type { AuditAction } from "../generated/prisma/enums";
 
 export const auditService = {
 
@@ -45,6 +45,16 @@ export const auditService = {
     async logTokenRevoked(userId: string, ip?: string, userAgent?: string) {
         return await this.log({ userId, action: "TOKEN_REVOKED", status: "success", ip, userAgent });
     },
+
+    async logTokenReuseDetected(userId: string, ip?: string) {
+    return this.log({
+        userId,
+        action: "TOKEN_REUSE_DETECTED" as AuditAction,
+        status: "failure",
+        ip,
+        details: { reason: "Refresh token reused - all sessions revoked" }
+    });
+},
 
     async logAuthCodeGenerated(userId: string, clientId: string, ip?: string, userAgent?: string) {
         return await this.log({ userId, clientId, action: "AUTH_CODE_GENERATED", status: "success", ip, userAgent });

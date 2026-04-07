@@ -27,3 +27,6 @@ oauthRoutes.get("/userinfo", authenticate, userinfoController.getUserInfo);
 
 // Revocation 
 oauthRoutes.post("/revoke", authenticate, revokeController.revoke);
+
+// Consent denied
+oauthRoutes.post("/deny", rateLimitByIp("api"), authorizeController.deny);

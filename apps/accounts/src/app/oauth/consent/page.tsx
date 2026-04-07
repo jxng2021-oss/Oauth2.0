@@ -97,9 +97,26 @@ export default function OAuthConsentPage() {
         }
     };
 
-    const handleDeny = () => {
-        // Redirect back with error
-        router.push(`oauth/login?error=access_denied`);
+    const handleDeny = async () => {
+        
+        setLoading(true);
+        setError("");
+
+        try {
+
+            const res = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/oauth/deny`,
+                { session_id: sessionId }
+            );
+
+            router.push(res.data.redirect);
+        } catch (err: unknown) {
+            if (axios.isAxiosError(err)) {
+                setError(err.response?.data?.message ?? "Something went wrong");
+            } else {
+                setError("Something went wrong")
+            }
+            setLoading(false);
+        }
     };
 
     return (

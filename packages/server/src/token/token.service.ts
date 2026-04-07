@@ -144,7 +144,7 @@ export const tokenService = {
         clientUuid: string;
         role: string;
         email: string;
-    }): Promise<Omit<TokenSet, 'idToken'>> {
+    }): Promise<Omit<TokenSet, 'idToken' | 'scope'>> {
 
         const activeKey = await keyService.getActiveKey();
         const expiresIn = this.parseExpiry(env.JWT_ACCESS_TOKEN_EXPIRY);
@@ -197,7 +197,6 @@ export const tokenService = {
             refreshToken: rawRefreshToken,
             expiresIn,
             tokenType: "Bearer",
-            scope: "openid profile email",
         };
     },
 

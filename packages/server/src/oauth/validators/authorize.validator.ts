@@ -43,7 +43,7 @@ export const authorizeValidator = {
             scope,
             nonce,
         } = query;
-
+        console.log(query);
         // Required params
         if (!client_id || !redirect_uri || !response_type || !state || !code_challenge || !code_challenge_method || !scope || !nonce) {
             throw new AppError(400, "invalid_request", "Missing required authorization parameters");

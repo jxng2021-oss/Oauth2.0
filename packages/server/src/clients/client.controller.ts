@@ -49,7 +49,9 @@ export const clientController = {
     // List own clients
     async listMine(req: Request, res: Response, next: NextFunction) {
         try {
+        
             const clients = await clientRepository.findAllByOwner(req.user!.id);
+
             const userClients = clients.filter((c) => c.name !== "system");
             res.json(userClients.map(clientService.sanitize));
         } catch (err) {

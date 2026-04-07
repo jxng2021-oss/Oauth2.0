@@ -31,6 +31,7 @@ export type AccessTokenMinAggregateOutputType = {
   userId: string | null
   scope: string | null
   expiresAt: Date | null
+  revokedAt: Date | null
   createdAt: Date | null
 }
 
@@ -41,6 +42,7 @@ export type AccessTokenMaxAggregateOutputType = {
   userId: string | null
   scope: string | null
   expiresAt: Date | null
+  revokedAt: Date | null
   createdAt: Date | null
 }
 
@@ -51,6 +53,7 @@ export type AccessTokenCountAggregateOutputType = {
   userId: number
   scope: number
   expiresAt: number
+  revokedAt: number
   createdAt: number
   _all: number
 }
@@ -63,6 +66,7 @@ export type AccessTokenMinAggregateInputType = {
   userId?: true
   scope?: true
   expiresAt?: true
+  revokedAt?: true
   createdAt?: true
 }
 
@@ -73,6 +77,7 @@ export type AccessTokenMaxAggregateInputType = {
   userId?: true
   scope?: true
   expiresAt?: true
+  revokedAt?: true
   createdAt?: true
 }
 
@@ -83,6 +88,7 @@ export type AccessTokenCountAggregateInputType = {
   userId?: true
   scope?: true
   expiresAt?: true
+  revokedAt?: true
   createdAt?: true
   _all?: true
 }
@@ -166,6 +172,7 @@ export type AccessTokenGroupByOutputType = {
   userId: string
   scope: string
   expiresAt: Date
+  revokedAt: Date | null
   createdAt: Date
   _count: AccessTokenCountAggregateOutputType | null
   _min: AccessTokenMinAggregateOutputType | null
@@ -197,6 +204,7 @@ export type AccessTokenWhereInput = {
   userId?: Prisma.UuidFilter<"AccessToken"> | string
   scope?: Prisma.StringFilter<"AccessToken"> | string
   expiresAt?: Prisma.DateTimeFilter<"AccessToken"> | Date | string
+  revokedAt?: Prisma.DateTimeNullableFilter<"AccessToken"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"AccessToken"> | Date | string
   client?: Prisma.XOR<Prisma.ClientScalarRelationFilter, Prisma.ClientWhereInput>
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
@@ -209,6 +217,7 @@ export type AccessTokenOrderByWithRelationInput = {
   userId?: Prisma.SortOrder
   scope?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
+  revokedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   client?: Prisma.ClientOrderByWithRelationInput
   user?: Prisma.UserOrderByWithRelationInput
@@ -224,6 +233,7 @@ export type AccessTokenWhereUniqueInput = Prisma.AtLeast<{
   userId?: Prisma.UuidFilter<"AccessToken"> | string
   scope?: Prisma.StringFilter<"AccessToken"> | string
   expiresAt?: Prisma.DateTimeFilter<"AccessToken"> | Date | string
+  revokedAt?: Prisma.DateTimeNullableFilter<"AccessToken"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"AccessToken"> | Date | string
   client?: Prisma.XOR<Prisma.ClientScalarRelationFilter, Prisma.ClientWhereInput>
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
@@ -236,6 +246,7 @@ export type AccessTokenOrderByWithAggregationInput = {
   userId?: Prisma.SortOrder
   scope?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
+  revokedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.AccessTokenCountOrderByAggregateInput
   _max?: Prisma.AccessTokenMaxOrderByAggregateInput
@@ -252,6 +263,7 @@ export type AccessTokenScalarWhereWithAggregatesInput = {
   userId?: Prisma.UuidWithAggregatesFilter<"AccessToken"> | string
   scope?: Prisma.StringWithAggregatesFilter<"AccessToken"> | string
   expiresAt?: Prisma.DateTimeWithAggregatesFilter<"AccessToken"> | Date | string
+  revokedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"AccessToken"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"AccessToken"> | Date | string
 }
 
@@ -260,6 +272,7 @@ export type AccessTokenCreateInput = {
   tokenHash: string
   scope: string
   expiresAt: Date | string
+  revokedAt?: Date | string | null
   createdAt?: Date | string
   client: Prisma.ClientCreateNestedOneWithoutAccessTokensInput
   user: Prisma.UserCreateNestedOneWithoutAccessTokensInput
@@ -272,6 +285,7 @@ export type AccessTokenUncheckedCreateInput = {
   userId: string
   scope: string
   expiresAt: Date | string
+  revokedAt?: Date | string | null
   createdAt?: Date | string
 }
 
@@ -280,6 +294,7 @@ export type AccessTokenUpdateInput = {
   tokenHash?: Prisma.StringFieldUpdateOperationsInput | string
   scope?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   client?: Prisma.ClientUpdateOneRequiredWithoutAccessTokensNestedInput
   user?: Prisma.UserUpdateOneRequiredWithoutAccessTokensNestedInput
@@ -292,6 +307,7 @@ export type AccessTokenUncheckedUpdateInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   scope?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -302,6 +318,7 @@ export type AccessTokenCreateManyInput = {
   userId: string
   scope: string
   expiresAt: Date | string
+  revokedAt?: Date | string | null
   createdAt?: Date | string
 }
 
@@ -310,6 +327,7 @@ export type AccessTokenUpdateManyMutationInput = {
   tokenHash?: Prisma.StringFieldUpdateOperationsInput | string
   scope?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -320,6 +338,7 @@ export type AccessTokenUncheckedUpdateManyInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   scope?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -340,6 +359,7 @@ export type AccessTokenCountOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   scope?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
+  revokedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -350,6 +370,7 @@ export type AccessTokenMaxOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   scope?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
+  revokedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -360,6 +381,7 @@ export type AccessTokenMinOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   scope?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
+  revokedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -452,6 +474,7 @@ export type AccessTokenCreateWithoutUserInput = {
   tokenHash: string
   scope: string
   expiresAt: Date | string
+  revokedAt?: Date | string | null
   createdAt?: Date | string
   client: Prisma.ClientCreateNestedOneWithoutAccessTokensInput
 }
@@ -462,6 +485,7 @@ export type AccessTokenUncheckedCreateWithoutUserInput = {
   clientId: string
   scope: string
   expiresAt: Date | string
+  revokedAt?: Date | string | null
   createdAt?: Date | string
 }
 
@@ -501,6 +525,7 @@ export type AccessTokenScalarWhereInput = {
   userId?: Prisma.UuidFilter<"AccessToken"> | string
   scope?: Prisma.StringFilter<"AccessToken"> | string
   expiresAt?: Prisma.DateTimeFilter<"AccessToken"> | Date | string
+  revokedAt?: Prisma.DateTimeNullableFilter<"AccessToken"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"AccessToken"> | Date | string
 }
 
@@ -509,6 +534,7 @@ export type AccessTokenCreateWithoutClientInput = {
   tokenHash: string
   scope: string
   expiresAt: Date | string
+  revokedAt?: Date | string | null
   createdAt?: Date | string
   user: Prisma.UserCreateNestedOneWithoutAccessTokensInput
 }
@@ -519,6 +545,7 @@ export type AccessTokenUncheckedCreateWithoutClientInput = {
   userId: string
   scope: string
   expiresAt: Date | string
+  revokedAt?: Date | string | null
   createdAt?: Date | string
 }
 
@@ -554,6 +581,7 @@ export type AccessTokenCreateManyUserInput = {
   clientId: string
   scope: string
   expiresAt: Date | string
+  revokedAt?: Date | string | null
   createdAt?: Date | string
 }
 
@@ -562,6 +590,7 @@ export type AccessTokenUpdateWithoutUserInput = {
   tokenHash?: Prisma.StringFieldUpdateOperationsInput | string
   scope?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   client?: Prisma.ClientUpdateOneRequiredWithoutAccessTokensNestedInput
 }
@@ -572,6 +601,7 @@ export type AccessTokenUncheckedUpdateWithoutUserInput = {
   clientId?: Prisma.StringFieldUpdateOperationsInput | string
   scope?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -581,6 +611,7 @@ export type AccessTokenUncheckedUpdateManyWithoutUserInput = {
   clientId?: Prisma.StringFieldUpdateOperationsInput | string
   scope?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -590,6 +621,7 @@ export type AccessTokenCreateManyClientInput = {
   userId: string
   scope: string
   expiresAt: Date | string
+  revokedAt?: Date | string | null
   createdAt?: Date | string
 }
 
@@ -598,6 +630,7 @@ export type AccessTokenUpdateWithoutClientInput = {
   tokenHash?: Prisma.StringFieldUpdateOperationsInput | string
   scope?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutAccessTokensNestedInput
 }
@@ -608,6 +641,7 @@ export type AccessTokenUncheckedUpdateWithoutClientInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   scope?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -617,6 +651,7 @@ export type AccessTokenUncheckedUpdateManyWithoutClientInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   scope?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -629,6 +664,7 @@ export type AccessTokenSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   userId?: boolean
   scope?: boolean
   expiresAt?: boolean
+  revokedAt?: boolean
   createdAt?: boolean
   client?: boolean | Prisma.ClientDefaultArgs<ExtArgs>
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -641,6 +677,7 @@ export type AccessTokenSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   userId?: boolean
   scope?: boolean
   expiresAt?: boolean
+  revokedAt?: boolean
   createdAt?: boolean
   client?: boolean | Prisma.ClientDefaultArgs<ExtArgs>
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -653,6 +690,7 @@ export type AccessTokenSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   userId?: boolean
   scope?: boolean
   expiresAt?: boolean
+  revokedAt?: boolean
   createdAt?: boolean
   client?: boolean | Prisma.ClientDefaultArgs<ExtArgs>
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -665,10 +703,11 @@ export type AccessTokenSelectScalar = {
   userId?: boolean
   scope?: boolean
   expiresAt?: boolean
+  revokedAt?: boolean
   createdAt?: boolean
 }
 
-export type AccessTokenOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tokenHash" | "clientId" | "userId" | "scope" | "expiresAt" | "createdAt", ExtArgs["result"]["accessToken"]>
+export type AccessTokenOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tokenHash" | "clientId" | "userId" | "scope" | "expiresAt" | "revokedAt" | "createdAt", ExtArgs["result"]["accessToken"]>
 export type AccessTokenInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   client?: boolean | Prisma.ClientDefaultArgs<ExtArgs>
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -695,6 +734,7 @@ export type $AccessTokenPayload<ExtArgs extends runtime.Types.Extensions.Interna
     userId: string
     scope: string
     expiresAt: Date
+    revokedAt: Date | null
     createdAt: Date
   }, ExtArgs["result"]["accessToken"]>
   composites: {}
@@ -1127,6 +1167,7 @@ export interface AccessTokenFieldRefs {
   readonly userId: Prisma.FieldRef<"AccessToken", 'String'>
   readonly scope: Prisma.FieldRef<"AccessToken", 'String'>
   readonly expiresAt: Prisma.FieldRef<"AccessToken", 'DateTime'>
+  readonly revokedAt: Prisma.FieldRef<"AccessToken", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"AccessToken", 'DateTime'>
 }
     

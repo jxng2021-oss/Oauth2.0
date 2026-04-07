@@ -157,6 +157,7 @@ export const AccessTokenScalarFieldEnum = {
   userId: 'userId',
   scope: 'scope',
   expiresAt: 'expiresAt',
+  revokedAt: 'revokedAt',
   createdAt: 'createdAt'
 } as const
 
