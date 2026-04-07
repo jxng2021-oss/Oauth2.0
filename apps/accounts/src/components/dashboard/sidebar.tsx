@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Home, User, ShieldCheck, KeyRound, AppWindow, Database, Users, Wallet, LogOut} from "lucide-react"
+import { Home, User, ShieldCheck, KeyRound, AppWindow, Database, Users, Wallet, LogOut, Key } from "lucide-react"
 import { AuthCoreLogo } from "../authcore-logo"
 import { useAuth } from "@/hooks/use-auth"
 
@@ -28,6 +28,12 @@ const NAV_SECTIONS = [
             { href: "/wallet", label: "Wallet", icon: Wallet },
         ],
     },
+    {
+        label: "OAuth",
+        items: [
+            { href: "http://localhost:3001/auth/login", label: "Developer Console", icon: Key}
+        ]
+    }
 ];
 
 export function Sidebar() {

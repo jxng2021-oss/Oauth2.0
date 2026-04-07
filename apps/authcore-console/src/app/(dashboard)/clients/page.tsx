@@ -1,0 +1,174 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { Plus, AppWindow, MoreHorizontal, ExternalLink } from "lucide-react"
+import { AuthGuard } from "@/components/auth-guard"
+import { useAuth } from "@/hooks/use-auth"
+import { useApi } from "@/hooks/use-api"
+import Link from "next/link"
+
+interface Client {
+    id: string;
+    name: string;
+    description: string | null;
+    clientType: string;
+    allowedScopes: string;
+    isActive: boolean;
+    createdAt: string;
+    redirectUris: { id: string; redirectUri: string }[];
+}
+
+function timeAgo(date: string) {
+
+    const days = Math.floor((Date.now() - new Date(date).getTime()) / 86400000);
+
+    if (days === 0) return "Today";
+    if (days === 1) return "Yesterday";
+    if (days < 30) return `${days}d ago`;
+
+    return `${Math.floor(days / 30)}mo ago`;
+}
+
+export default function ClientsPage() {
+
+    const { user } = useAuth();
+    const api = useApi();
+
+    const [clients, setClients] = useState<Client[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+
+        if (!user) return;
+
+        api.get<Client[]>("/clients/mine")
+            .then((res) => setClients(res.data))
+            .finally(() => setLoading(false));
+    }, [user]);
+
+    return (
+        <AuthGuard>
+        <div className="flex-1 p-7 fade-up">
+            {/* Header */}
+            <div className="flex items-center justify-between mb-7">
+            <div>
+                <h1
+                className="text-lg font-semibold mb-0.5"
+                style={{ color: "var(--text-primary)" }}
+                >
+                OAuth Clients
+                </h1>
+                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                {clients.length} client{clients.length !== 1 ? "s" : ""} registered
+                </p>
+            </div>
+            <Link href="/clients/new" className="btn-primary">
+                <Plus size={14} />
+                New client
+            </Link>
+            </div>
+
+            {loading ? (
+            <div className="space-y-2">
+                {[1, 2, 3].map((i) => (
+                <div
+                    key={i}
+                    className="h-20 rounded-xl animate-pulse"
+                    style={{ background: "rgba(255,255,255,0.03)" }}
+                />
+                ))}
+            </div>
+            ) : clients.length === 0 ? (
+            <div
+                className="card p-14 text-center"
+            >
+                <AppWindow
+                size={28}
+                className="mx-auto mb-3"
+                style={{ color: "rgba(255,255,255,0.1)" }}
+                />
+                <p
+                className="text-sm font-medium mb-1"
+                style={{ color: "var(--text-secondary)" }}
+                >
+                No clients yet
+                </p>
+                <p
+                className="text-xs mb-4"
+                style={{ color: "var(--text-tertiary)" }}
+                >
+                Register your first OAuth client to start building
+                </p>
+                <Link href="/clients/new" className="btn-primary">
+                <Plus size={13} />
+                Create client
+                </Link>
+            </div>
+            ) : (
+            <div className="space-y-2">
+                {clients.map((client, i) => (
+                <Link
+                    key={client.id}
+                    href={`/clients/${client.id}`}
+                    className="card p-4 flex items-center justify-between gap-4 transition-colors block"
+                    style={{ animationDelay: `${i * 0.04}s`, textDecoration: "none" }}
+                    onMouseEnter={(e) => {
+                    e.currentTarget.style.borderColor = "var(--border-strong)";
+                    e.currentTarget.style.background = "rgba(255,255,255,0.04)";
+                    }}
+                    onMouseLeave={(e) => {
+                    e.currentTarget.style.borderColor = "var(--border)";
+                    e.currentTarget.style.background = "var(--bg-surface)";
+                    }}
+                >
+                    <div className="flex items-center gap-3">
+                    <div
+                        className="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-semibold flex-shrink-0"
+                        style={{
+                        background: "rgba(99,102,241,0.1)",
+                        color: "var(--accent)",
+                        }}
+                    >
+                        {client.name[0]?.toUpperCase()}
+                    </div>
+                    <div>
+                        <p
+                        className="text-sm font-medium mb-0.5"
+                        style={{ color: "var(--text-primary)" }}
+                        >
+                        {client.name}
+                        </p>
+                        <p
+                        className="text-xs"
+                        style={{ color: "var(--text-tertiary)" }}
+                        >
+                        {client.description ?? "No description"}
+                        </p>
+                    </div>
+                    </div>
+                    <div className="flex items-center gap-3 flex-shrink-0">
+                    <span className={`badge ${client.clientType === "CONFIDENTIAL" ? "badge-purple" : "badge-gray"}`}>
+                        {client.clientType === "CONFIDENTIAL" ? "Confidential" : "Public"}
+                    </span>
+                    <span className={`badge ${client.isActive ? "badge-green" : "badge-red"}`}>
+                        {client.isActive ? "Active" : "Inactive"}
+                    </span>
+                    <span
+                        className="text-xs"
+                        style={{ color: "var(--text-tertiary)" }}
+                    >
+                        {timeAgo(client.createdAt)}
+                    </span>
+                    <ExternalLink
+                        size={12}
+                        style={{ color: "var(--text-tertiary)" }}
+                    />
+                    </div>
+                </Link>
+                ))}
+            </div>
+            )}
+        </div>
+        </AuthGuard>
+    );
+}
