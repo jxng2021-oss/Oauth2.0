@@ -179,6 +179,26 @@ export const authController = {
                 email: user.email,
             });
 
+            const origin = req.headers.origin || '';
+            const appType = req.headers['x-app-type'] as string || (origin.includes(':3001') ? 'console' : 'accounts');
+
+            const accessTokenName = appType === 'console' ? 'console_access_token' : 'accounts_access_token';
+            const refreshTokenName = appType === 'console' ? 'console_refresh_token' : 'accounts_refresh_token';
+
+            res.cookie(accessTokenName, tokens.accessToken, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax',
+                maxAge: 1 * 60 * 1000, // 15 mins
+            });
+
+            res.cookie(refreshTokenName, tokens.refreshToken, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax',
+                maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+            })
+
             res.json({ user: userServices.sanitize(user), ...tokens });
         } catch (err) {
             next(err)

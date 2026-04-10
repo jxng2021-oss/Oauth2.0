@@ -45,7 +45,6 @@ export default function LoginPage() {
                 router.push("/");
             }
         } catch (err: unknown) {
-            console.error('Login error:', err);
             if (axios.isAxiosError(err)) {
                 setError(err.response?.data?.message ?? "Login failed");
             } else {
@@ -88,7 +87,7 @@ export default function LoginPage() {
                 { withCredentials: true }
             );
 
-            await refreshUser();
+            await refreshUser(true);
             router.push("/");
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
