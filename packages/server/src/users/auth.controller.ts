@@ -6,6 +6,7 @@ import { prisma } from "../lib/prisma";
 import { AppError } from "../middleware/error.middleware";
 import { z } from "zod"
 import { auditService } from "../audit/audit.service";
+import crypto from "crypto"
 
 const registerSchema = z.object({
     email: z.email(),
@@ -98,9 +99,29 @@ export const authController = {
                 email: user.email,
             });
 
+            const origin = req.headers.origin || '';
+            const appType = req.headers['x-app-type'] as string || (origin.includes(':3001') ? 'console' : 'accounts');
+
+            const accessTokenName = appType === 'console' ? 'console_access_token' : 'accounts_access_token';
+            const refreshTokenName = appType === 'console' ? 'console_refresh_token' : 'accounts_refresh_token';
+
+            res.cookie(accessTokenName, tokens.accessToken, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax',
+                maxAge: 1 * 60 * 1000, // 15 mins
+            });
+
+            res.cookie(refreshTokenName, tokens.refreshToken, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax',
+                maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+            })
+
             await auditService.logLogin(user.id, req.ip, req.get("User-Agent"));
 
-            res.json({ user: userServices.sanitize(user), ...tokens });
+            res.json({ user: userServices.sanitize(user) });
         } catch (err) {
             next(err);
         }
@@ -168,13 +189,22 @@ export const authController = {
 
         try {
 
-            const authHeader = req.headers.authorization;
+            const origin = req.headers.origin || '';
+            const appType = req.headers['x-app-type'] as string || 
+                            (origin.includes(':3001') ? 'console' : 'accounts');
 
-            if (authHeader?.startsWith("Bearer ")) {
+            const refreshTokenName = appType === 'console' ? 'console_refresh_token' : 'accounts_refresh_token';
+            const accessTokenName = appType === 'console' ? 'console_access_token' : 'accounts_access_token';
 
-                const token = authHeader.split(" ")[1];
-                await tokenService.revokeToken(token, "ACCESS");
+            const refresh_token = req.cookies[refreshTokenName];
+            console.log('refresh token logout:', refresh_token)
+
+            if (refresh_token) {              
+                await tokenService.revokeToken(refresh_token, "REFRESH");  
             }
+
+            res.clearCookie(accessTokenName);
+            res.clearCookie(refreshTokenName);
 
             res.json({ message: "Logged out successfully"});
         } catch (err) {

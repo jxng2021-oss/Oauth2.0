@@ -108,8 +108,19 @@ userRoutes.delete("/me/consents/:clientId", authenticate, async (req: Request, r
 // Slient token refresh for frontend apps (Accounts & Console)
 // Token refresh for frontend apps (Accounts & Console)
 userRoutes.post("/refresh-token", async (req: Request, res: Response, next: NextFunction) => {
+
     try {
-        const { refresh_token } = req.body as { refresh_token: string };
+
+        const origin = req.headers.origin || '';
+        const appType = req.headers['x-app-type'] as string || 
+                        (origin.includes(':3001') ? 'console' : 'accounts');
+
+        const refreshTokenName = appType === 'console' ? 'console_refresh_token' : 'accounts_refresh_token';
+        const accessTokenName = appType === 'console' ? 'console_access_token' : 'accounts_access_token';
+        console.log(refreshTokenName);
+        const refresh_token = req.cookies[refreshTokenName];
+        console.log("refresh token:", refresh_token);
+
 
         if (!refresh_token) {
             throw new AppError(400, "invalid_request", "refresh_token required");
@@ -128,13 +139,22 @@ userRoutes.post("/refresh-token", async (req: Request, res: Response, next: Next
                 }
             });
 
+            const isRevoked = await tx.tokenBlacklist.findUnique({
+                where: { tokenHash }
+            });
+
+
+            if (isRevoked) {
+                throw new AppError(403, "invalid_grant", "Refresh token has been revoked");
+            }
+
             if (!storedToken) {
-                throw new AppError(401, "invalid_grant", "Invalid refresh token");
+                throw new AppError(403, "invalid_grant", "Invalid refresh token");
             }
 
             // 2. Verify this is a system client token (your own apps)
             if (storedToken.client.name !== "system") {
-                throw new AppError(401, "invalid_grant", "This endpoint is only for internal apps");
+                throw new AppError(403, "invalid_grant", "This endpoint is only for internal apps");
             }
 
             // 3. Check for token reuse (already revoked)
@@ -229,6 +249,20 @@ userRoutes.post("/refresh-token", async (req: Request, res: Response, next: Next
                 },
             });
 
+            res.cookie(accessTokenName, newAccessToken, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax',
+                maxAge: 15 * 60 * 1000,
+            });
+
+            res.cookie(refreshTokenName, newRawRefreshToken, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax',
+                maxAge: 7 * 24 * 60 * 60 * 1000,
+            });
+
             return {
                 accessToken: newAccessToken,
                 refreshToken: newRawRefreshToken,
@@ -241,12 +275,9 @@ userRoutes.post("/refresh-token", async (req: Request, res: Response, next: Next
         // Log successful refresh (outside transaction)
         await auditService.logTokenRefreshed(result.userId, result.clientId, req.ip, req.get("User-Agent"));
 
-        res.json({
-            access_token: result.accessToken,
-            refresh_token: result.refreshToken,
-            token_type: "Bearer",
-            expires_in: result.expiresIn,
-        });
+        
+
+        res.json({ success: true, expires_in: result.expiresIn });
 
     } catch (err) {
         next(err);

@@ -31,7 +31,7 @@ const NAV_SECTIONS = [
     {
         label: "OAuth",
         items: [
-            { href: "http://localhost:3001/auth/login", label: "Developer Console", icon: Key}
+            { href: "http://localhost:3001", label: "Developer Console", icon: Key}
         ]
     }
 ];
@@ -50,7 +50,7 @@ export function Sidebar() {
 
     return (
         <aside
-        className="w-56 flex-shrink-0 flex flex-col min-h-screen sticky top-0"
+        className="w-52 shrink-0 flex flex-col min-h-screen sticky top-0"
         style={{
             background: "rgba(255,255,255,0.02)",
             borderRight: "1px solid rgba(255,255,255,0.06)",
@@ -58,19 +58,19 @@ export function Sidebar() {
         >
         {/* Logo */}
         <div
-            className="px-4 py-5"
+            className="px-4 py-4"
             style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}
         >
             <AuthCoreLogo size="sm" />
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto">
+        <nav className="flex-1 px-2 py-4 space-y-4 overflow-y-auto">
             {NAV_SECTIONS.map((section, si) => (
             <div key={si}>
                 {section.label && (
                 <p
-                    className="text-xs font-medium px-2 mb-1.5 tracking-wider uppercase"
+                    className="text-[11px] font-medium px-2 mb-2 tracking-wider uppercase"
                     style={{ color: "rgba(255,255,255,0.25)" }}
                 >
                     {section.label}
@@ -83,7 +83,7 @@ export function Sidebar() {
                     <Link
                         key={href}
                         href={href}
-                        className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm transition-all"
+                        className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-all"
                         style={{
                         background: active
                             ? "rgba(99,102,241,0.12)"
@@ -123,7 +123,7 @@ export function Sidebar() {
         >
             <div className="flex items-center gap-2.5 px-2 py-2 rounded-lg mb-1">
             <div
-                className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold flex-shrink-0"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold shrink-0"
                 style={{ background: "#6366f1", color: "white" }}
             >
                 {initials}

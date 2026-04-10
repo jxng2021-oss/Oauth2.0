@@ -20,7 +20,7 @@ oauthRoutes.post("/callback", rateLimitByIp("api"), authorizeController.callback
 oauthRoutes.post("/consent", rateLimitByIp("api"), authorizeController.consent);
 
 // Token endpoints
-oauthRoutes.post("token", rateLimitByIp("auth"), tokenController.issueToken);
+oauthRoutes.post("/token", rateLimitByIp("auth"), tokenController.issueToken);
 
 // Resource endpoints
 oauthRoutes.get("/userinfo", authenticate, userinfoController.getUserInfo);

@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { LayoutDashboard, AppWindow, Key, ScrollText, Settings, LogOut, ChevronRight } from "lucide-react"
+import { LayoutDashboard, AppWindow, Key, ScrollText, Settings, LogOut, ChevronRight, BookOpen } from "lucide-react"
 import { ConsoleLogo } from "./console-logo"
 import { useAuth } from "@/hooks/use-auth"
 
@@ -11,6 +11,7 @@ const NAV = [
     { href: "/clients", label: "OAuth Clients", icon: AppWindow },
     { href: "/keys", label: "Signing Keys", icon: Key },
     { href: "/audit-logs", label: "Audit Logs", icon: ScrollText },
+    { href: "/learn", label: "How to use", icon: BookOpen },
 ];
 
 export function ConsoleSidebar() {
@@ -24,14 +25,14 @@ export function ConsoleSidebar() {
 
     return (
         <aside
-        className="w-52 flex-shrink-0 flex flex-col min-h-screen sticky top-0"
+        className="w-58 shrink-0 flex flex-col min-h-screen sticky top-0"
         style={{
             background: "rgba(255,255,255,0.015)",
             borderRight: "1px solid var(--border)",
         }}
         >
         {/* Logo */}
-        <div className="px-4 py-4" style={{ borderBottom: "1px solid var(--border)" }}>
+        <div className="px-5 py-5" style={{ borderBottom: "1px solid var(--border)" }}>
             <ConsoleLogo size="sm" />
         </div>
 
@@ -45,7 +46,7 @@ export function ConsoleSidebar() {
                 <Link
                 key={href}
                 href={href}
-                className="flex items-center justify-between px-2.5 py-2 rounded-lg text-xs mb-0.5 transition-all group"
+                className="flex items-center justify-between px-2.5 py-3 rounded-lg text-xs mb-0.5 transition-all group"
                 style={{
                     background: active ? "rgba(99,102,241,0.1)" : "transparent",
                     color: active ? "var(--text-primary)" : "var(--text-secondary)",
@@ -77,7 +78,7 @@ export function ConsoleSidebar() {
             style={{ background: "rgba(255,255,255,0.02)" }}
             >
             <div
-                className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold flex-shrink-0"
+                className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold shrink-0"
                 style={{ background: "var(--accent)", color: "white" }}
             >
                 {initials}

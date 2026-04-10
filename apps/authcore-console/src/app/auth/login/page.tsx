@@ -124,20 +124,6 @@ export default function ConsoleLoginPage() {
             </div>
           </form>
         </div>
-
-        <p className="text-center text-xs mt-4" style={{ color: "var(--text-tertiary)" }}>
-          Don&apos;t have an account?{" "}
-          <Link href="/auth/signup" style={{ color: "var(--accent)" }}>
-            Sign up
-          </Link>
-          {" · "}
-          <a
-            href={process.env.NEXT_PUBLIC_ACCOUNTS_URL}
-            style={{ color: "var(--text-tertiary)" }}
-          >
-            Back to AuthCore
-          </a>
-        </p>
       </div>
     </div>
   );

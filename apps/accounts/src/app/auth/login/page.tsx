@@ -11,7 +11,7 @@ import axios from "axios"
 export default function LoginPage() {
 
     const router = useRouter();
-    const { login, setSession } = useAuth();
+    const { login, refreshUser } = useAuth();
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -41,9 +41,11 @@ export default function LoginPage() {
                 setMfaRequired(true);
                 setUserId(result.userId ?? "");
             } else {
+                console.log('Login successful, redirecting to dashboard');
                 router.push("/");
             }
         } catch (err: unknown) {
+            console.error('Login error:', err);
             if (axios.isAxiosError(err)) {
                 setError(err.response?.data?.message ?? "Login failed");
             } else {
@@ -80,14 +82,13 @@ export default function LoginPage() {
 
         try {
 
-            const res = await axios.post(
+            await axios.post(
                 `${process.env.NEXT_PUBLIC_API_URL}/users/verify-mfa`,
-                { userId, totpCode: code }
+                { userId, totpCode: code },
+                { withCredentials: true }
             );
 
-            const { user, accessToken, refreshToken } = res.data;
-
-            setSession(user, { accessToken, refreshToken });
+            await refreshUser();
             router.push("/");
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {

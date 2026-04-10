@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
-import axios from "axios"
+import { useApi } from "@/hooks/use-api";
 
 export interface AuthUser {
     id: string;
@@ -16,176 +16,101 @@ export interface AuthUser {
     emailVerified: boolean;
 }
 
-interface AuthTokens {
-    accessToken: string;
-    refreshToken: string;
-}
-
 interface AuthContextValue {
     user: AuthUser | null;
-    tokens: AuthTokens | null;
     loading: boolean;
     login: (email: string, password: string) => Promise<{ mfaRequired: boolean; userId?: string }>;
     logout: () => void;
-    setSession: (user: AuthUser, tokens: AuthTokens) => void;
     refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-const TOKEN_KEY = "authcore_console_tokens";
-
-const refreshAccessToken = async (): Promise<string | null> => {
-
-    const stored = localStorage.getItem(TOKEN_KEY);
-
-    if (!stored) return null;
-
-    try {
-        const { refreshToken } = JSON.parse(stored);
-        
-        const res = await axios.post(
-            `${process.env.NEXT_PUBLIC_API_URL}/users/refresh-token`,
-            { refresh_token: refreshToken }
-        );
-        
-        const newTokens = {
-            accessToken: res.data.access_token,
-            refreshToken: res.data.refresh_token
-        };
-        
-        localStorage.setItem(TOKEN_KEY, JSON.stringify(newTokens));
-        return newTokens.accessToken;
-        
-    } catch (error) {
-        localStorage.removeItem(TOKEN_KEY);
-        return null;
-    }
-}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
 
     const router = useRouter();
     const [user, setUser] = useState<AuthUser | null>(null);
-    const [tokens, setTokens] = useState<AuthTokens | null>(null);
     const [loading, setLoading] = useState(true);
+    const api = useApi();
 
-    useEffect(() => {
+    // Fetch user with automatic refresh on 401
+    const fetchUser = useCallback(async (skipPathCheck = false): Promise<AuthUser | null> => {
 
-        const restoreSession = async () => {
-
-            const stored = localStorage.getItem(TOKEN_KEY);
-
-            if (stored) {
-
-                try {
-
-                    const parsed = JSON.parse(stored) as AuthTokens;
-
-                    setTokens(parsed);
-                    await fetchUser(parsed.accessToken).finally(() => setLoading(false));
-
-                } catch (err) {
-                    console.error("Failed to restore session", err);
-                    localStorage.removeItem(TOKEN_KEY);
-                    setUser(null);
-                    setTokens(null);
-                }
-            } else {
-                setLoading(false)
-            }
+        if (!skipPathCheck && typeof window !== 'undefined') {
+        const pathname = window.location.pathname;
+        if (pathname === '/auth/login') {
+            return null;
         }
-        restoreSession();
-    }, []);
-
-    const fetchUser = async (accessToken: string, retried = false) => {
+    }
 
         try {
-
-            const res = await axios.get(
+            const res = await api.get(
                 `${process.env.NEXT_PUBLIC_API_URL}/users/me`,
-                { headers: { Authorization: `Bearer ${accessToken}` } }
+                { withCredentials: true }
             );
-
-            setUser(res.data as AuthUser);
+            setUser(res.data);
+            return res.data;
         } catch (error: any) {
-
-            if (error.response?.status === 401 && !retried) {
-
-                const newToken = await refreshAccessToken();
-
-                if (newToken) {
-                    // update tokens in state
-                    const stored = localStorage.getItem(TOKEN_KEY);
-
-                    if (stored) {
-                        setTokens(JSON.parse(stored));
-                    }
-
-                    return fetchUser(newToken, true);
-                }
-            }
-
-            // Refresh failed or other error
-            localStorage.removeItem(TOKEN_KEY);
+            console.log('fetchUser error:', error.response?.status);
+            // Other error or refresh failed
             setUser(null);
-            setTokens(null);
-            throw error;
+            return null;
         }
-    };
+    }, [api]);
+
+
+    // Restore session on mount
+    useEffect(() => {
+        const restoreSession = async () => {
+            setLoading(true);
+            await fetchUser();  // ✅ No try-catch needed since fetchUser doesn't throw
+            setLoading(false);
+        };
+        restoreSession();
+    }, [fetchUser]);
+
+
 
     const login = async (email: string, password: string) => {
-
-        const res = await axios.post(
+        const res = await api.post(
             `${process.env.NEXT_PUBLIC_API_URL}/users/login`,
-            { email, password }
+            { email, password },
+            { withCredentials: true }
         );
 
         if (res.data.mfaRequired) {
             return { mfaRequired: true, userId: res.data.userId as string };
         }
 
-        const newTokens: AuthTokens = {
-            accessToken: res.data.accessToken as string,
-            refreshToken: res.data.refreshToken as string,
-        }
+        // Fetch user after successful login (cookies are already set)
+        const userData = await fetchUser(true);
+        console.log('Login - user fetched:', userData);
 
-        localStorage.setItem(TOKEN_KEY, JSON.stringify(newTokens));
-        setTokens(newTokens);
-        setUser(res.data.user as AuthUser);
         return { mfaRequired: false };
     };
 
-    const logout = useCallback(() => {
-
-        if (tokens?.accessToken) {
-            axios.post(
+    const logout = useCallback(async () => {
+        try {
+            await api.post(
                 `${process.env.NEXT_PUBLIC_API_URL}/users/logout`,
                 {},
-                { headers: { Authorization: `Bearer ${tokens.accessToken}` } }
-            )
-            .catch(() => {});
+                { withCredentials: true }
+            );
+        } catch (error) {
+            // Ignore logout errors
         }
-
-        localStorage.removeItem(TOKEN_KEY);
         setUser(null);
-        setTokens(null);
         router.push("/auth/login");
-    }, [tokens, router]);
-    
-    const setSession = (newUser: AuthUser, newTokens: AuthTokens) => {
+    }, [router]);
 
-        localStorage.setItem(TOKEN_KEY, JSON.stringify(newTokens));
-        setTokens(newTokens);
-        setUser(newUser);
-    };
+    const refreshUser = useCallback(async () => {
+        await fetchUser();
+    }, [fetchUser]);
 
-    const refreshUser = async () => {
-        if (tokens?.accessToken) await fetchUser(tokens.accessToken);
-    };
 
     return (
         <AuthContext.Provider
-        value={{ user, tokens, loading, login, logout, setSession, refreshUser }}
+        value={{ user, loading, login, logout, refreshUser }}
         >
         {children}
         </AuthContext.Provider>

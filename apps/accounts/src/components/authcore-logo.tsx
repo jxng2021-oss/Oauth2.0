@@ -40,6 +40,17 @@ export function AuthCoreLogo({ size = "md"}: { size?: "sm" | "md" | "lg" }) {
             >
                 Auth<span style={{ color: "var(--accent)" }}>Core</span>
             </span>
+            <span
+            className="ml-1.5 text-xs px-1.5 py-0.5 rounded"
+            style={{
+                background: "var(--accent-glow)",
+                color: "var(--accent-hover)",
+                border: "1px solid var(--accent-border)",
+                fontSize: "10px",
+            }}
+            >
+            Accounts
+            </span>
         </div>
     );
 }

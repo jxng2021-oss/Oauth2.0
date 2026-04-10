@@ -10,13 +10,13 @@ export const authenticate = async (
 
     try {
 
-        const authHeader = req.headers.authorization;
+        const origin = req.headers.origin || '';
+        const appType = req.headers['x-app-type'] as string || 
+            (origin.includes(':3001') ? 'console' : 'accounts');
 
-        if (!authHeader || !authHeader.startsWith("Bearer ")) {
-            throw new AppError(401, "missing_token", "Authorization header required");
-        }
+        const accessTokenName = appType === 'console' ? 'console_access_token' : 'accounts_access_token';
 
-        const token = authHeader.split(" ")[1];
+        const token = req.cookies[accessTokenName];
 
         if (!token) {
             throw new AppError(401, "missing_token", "Bearer token required");

@@ -11,9 +11,8 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     const router = useRouter();
 
     useEffect(() => {
-        console.log("AuthGuard - loading:", loading, "user:", user?.email);
+        
         if (!loading && !user) {
-            console.log("AuthGuard - redirecting to login");
             router.push("/auth/login");
         }
     }, [user, loading, router])

@@ -317,6 +317,18 @@ export const tokenService = {
             create: { tokenHash, tokenType },
             update: { revokedAt: new Date() },
         });
+
+        if (tokenType === "REFRESH") {
+            await prisma.refreshToken.update({
+                where: { tokenHash },
+                data: { revokedAt: new Date() },
+            });
+        } else {
+            await prisma.accessToken.update({
+                where: { tokenHash },
+                data: { revokedAt: new Date() },
+            });
+        }
     },
 
     // Revoke all tokens for a user

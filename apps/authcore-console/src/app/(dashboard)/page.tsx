@@ -259,7 +259,7 @@ export default function OverviewPage() {
                     >
                         <div className="flex items-center gap-2">
                         <div
-                            className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+                            className="w-1.5 h-1.5 rounded-full shrink-0"
                             style={{
                             background:
                                 log.status === "success"
