@@ -61,7 +61,7 @@ export const authController = {
             const user = await userServices.validateCredentials(
                 body.data.email,
                 body.data.password,
-                 req.ip,
+                req.ip,
                 req.get("User-Agent")
             );
 

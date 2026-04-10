@@ -21,7 +21,7 @@ interface AuthContextValue {
     loading: boolean;
     login: (email: string, password: string) => Promise<{ mfaRequired: boolean; userId?: string }>;
     logout: () => void;
-    refreshUser: () => Promise<void>;
+    refreshUser: (skipPathCheck?: boolean) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -37,11 +37,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const fetchUser = useCallback(async (skipPathCheck = false): Promise<AuthUser | null> => {
 
         if (!skipPathCheck && typeof window !== 'undefined') {
-        const pathname = window.location.pathname;
-        if (pathname === '/auth/login') {
-            return null;
+            const pathname = window.location.pathname;
+            if (pathname === '/auth/login') {
+                return null;
+            }
         }
-    }
 
         try {
             const res = await api.get(
@@ -103,8 +103,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         router.push("/auth/login");
     }, [router]);
 
-    const refreshUser = useCallback(async () => {
-        await fetchUser();
+    const refreshUser = useCallback(async (skipPathCheck = false) => {
+        await fetchUser(skipPathCheck);
     }, [fetchUser]);
 
 
