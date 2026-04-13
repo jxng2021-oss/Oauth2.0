@@ -34,6 +34,7 @@ export type SigningKeyMinAggregateOutputType = {
   createdAt: Date | null
   rotatedAt: Date | null
   expiresAt: Date | null
+  encryptionIv: string | null
 }
 
 export type SigningKeyMaxAggregateOutputType = {
@@ -46,6 +47,7 @@ export type SigningKeyMaxAggregateOutputType = {
   createdAt: Date | null
   rotatedAt: Date | null
   expiresAt: Date | null
+  encryptionIv: string | null
 }
 
 export type SigningKeyCountAggregateOutputType = {
@@ -58,6 +60,7 @@ export type SigningKeyCountAggregateOutputType = {
   createdAt: number
   rotatedAt: number
   expiresAt: number
+  encryptionIv: number
   _all: number
 }
 
@@ -72,6 +75,7 @@ export type SigningKeyMinAggregateInputType = {
   createdAt?: true
   rotatedAt?: true
   expiresAt?: true
+  encryptionIv?: true
 }
 
 export type SigningKeyMaxAggregateInputType = {
@@ -84,6 +88,7 @@ export type SigningKeyMaxAggregateInputType = {
   createdAt?: true
   rotatedAt?: true
   expiresAt?: true
+  encryptionIv?: true
 }
 
 export type SigningKeyCountAggregateInputType = {
@@ -96,6 +101,7 @@ export type SigningKeyCountAggregateInputType = {
   createdAt?: true
   rotatedAt?: true
   expiresAt?: true
+  encryptionIv?: true
   _all?: true
 }
 
@@ -181,6 +187,7 @@ export type SigningKeyGroupByOutputType = {
   createdAt: Date
   rotatedAt: Date | null
   expiresAt: Date | null
+  encryptionIv: string | null
   _count: SigningKeyCountAggregateOutputType | null
   _min: SigningKeyMinAggregateOutputType | null
   _max: SigningKeyMaxAggregateOutputType | null
@@ -214,6 +221,7 @@ export type SigningKeyWhereInput = {
   createdAt?: Prisma.DateTimeFilter<"SigningKey"> | Date | string
   rotatedAt?: Prisma.DateTimeNullableFilter<"SigningKey"> | Date | string | null
   expiresAt?: Prisma.DateTimeNullableFilter<"SigningKey"> | Date | string | null
+  encryptionIv?: Prisma.StringNullableFilter<"SigningKey"> | string | null
 }
 
 export type SigningKeyOrderByWithRelationInput = {
@@ -226,6 +234,7 @@ export type SigningKeyOrderByWithRelationInput = {
   createdAt?: Prisma.SortOrder
   rotatedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   expiresAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  encryptionIv?: Prisma.SortOrderInput | Prisma.SortOrder
 }
 
 export type SigningKeyWhereUniqueInput = Prisma.AtLeast<{
@@ -241,6 +250,7 @@ export type SigningKeyWhereUniqueInput = Prisma.AtLeast<{
   createdAt?: Prisma.DateTimeFilter<"SigningKey"> | Date | string
   rotatedAt?: Prisma.DateTimeNullableFilter<"SigningKey"> | Date | string | null
   expiresAt?: Prisma.DateTimeNullableFilter<"SigningKey"> | Date | string | null
+  encryptionIv?: Prisma.StringNullableFilter<"SigningKey"> | string | null
 }, "id" | "kid">
 
 export type SigningKeyOrderByWithAggregationInput = {
@@ -253,6 +263,7 @@ export type SigningKeyOrderByWithAggregationInput = {
   createdAt?: Prisma.SortOrder
   rotatedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   expiresAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  encryptionIv?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.SigningKeyCountOrderByAggregateInput
   _max?: Prisma.SigningKeyMaxOrderByAggregateInput
   _min?: Prisma.SigningKeyMinOrderByAggregateInput
@@ -271,6 +282,7 @@ export type SigningKeyScalarWhereWithAggregatesInput = {
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"SigningKey"> | Date | string
   rotatedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"SigningKey"> | Date | string | null
   expiresAt?: Prisma.DateTimeNullableWithAggregatesFilter<"SigningKey"> | Date | string | null
+  encryptionIv?: Prisma.StringNullableWithAggregatesFilter<"SigningKey"> | string | null
 }
 
 export type SigningKeyCreateInput = {
@@ -283,6 +295,7 @@ export type SigningKeyCreateInput = {
   createdAt?: Date | string
   rotatedAt?: Date | string | null
   expiresAt?: Date | string | null
+  encryptionIv?: string | null
 }
 
 export type SigningKeyUncheckedCreateInput = {
@@ -295,6 +308,7 @@ export type SigningKeyUncheckedCreateInput = {
   createdAt?: Date | string
   rotatedAt?: Date | string | null
   expiresAt?: Date | string | null
+  encryptionIv?: string | null
 }
 
 export type SigningKeyUpdateInput = {
@@ -307,6 +321,7 @@ export type SigningKeyUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   rotatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  encryptionIv?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type SigningKeyUncheckedUpdateInput = {
@@ -319,6 +334,7 @@ export type SigningKeyUncheckedUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   rotatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  encryptionIv?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type SigningKeyCreateManyInput = {
@@ -331,6 +347,7 @@ export type SigningKeyCreateManyInput = {
   createdAt?: Date | string
   rotatedAt?: Date | string | null
   expiresAt?: Date | string | null
+  encryptionIv?: string | null
 }
 
 export type SigningKeyUpdateManyMutationInput = {
@@ -343,6 +360,7 @@ export type SigningKeyUpdateManyMutationInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   rotatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  encryptionIv?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type SigningKeyUncheckedUpdateManyInput = {
@@ -355,6 +373,7 @@ export type SigningKeyUncheckedUpdateManyInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   rotatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  encryptionIv?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type SigningKeyCountOrderByAggregateInput = {
@@ -367,6 +386,7 @@ export type SigningKeyCountOrderByAggregateInput = {
   createdAt?: Prisma.SortOrder
   rotatedAt?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
+  encryptionIv?: Prisma.SortOrder
 }
 
 export type SigningKeyMaxOrderByAggregateInput = {
@@ -379,6 +399,7 @@ export type SigningKeyMaxOrderByAggregateInput = {
   createdAt?: Prisma.SortOrder
   rotatedAt?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
+  encryptionIv?: Prisma.SortOrder
 }
 
 export type SigningKeyMinOrderByAggregateInput = {
@@ -391,6 +412,7 @@ export type SigningKeyMinOrderByAggregateInput = {
   createdAt?: Prisma.SortOrder
   rotatedAt?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
+  encryptionIv?: Prisma.SortOrder
 }
 
 
@@ -405,6 +427,7 @@ export type SigningKeySelect<ExtArgs extends runtime.Types.Extensions.InternalAr
   createdAt?: boolean
   rotatedAt?: boolean
   expiresAt?: boolean
+  encryptionIv?: boolean
 }, ExtArgs["result"]["signingKey"]>
 
 export type SigningKeySelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -417,6 +440,7 @@ export type SigningKeySelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ex
   createdAt?: boolean
   rotatedAt?: boolean
   expiresAt?: boolean
+  encryptionIv?: boolean
 }, ExtArgs["result"]["signingKey"]>
 
 export type SigningKeySelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -429,6 +453,7 @@ export type SigningKeySelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ex
   createdAt?: boolean
   rotatedAt?: boolean
   expiresAt?: boolean
+  encryptionIv?: boolean
 }, ExtArgs["result"]["signingKey"]>
 
 export type SigningKeySelectScalar = {
@@ -441,9 +466,10 @@ export type SigningKeySelectScalar = {
   createdAt?: boolean
   rotatedAt?: boolean
   expiresAt?: boolean
+  encryptionIv?: boolean
 }
 
-export type SigningKeyOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "kid" | "publicKey" | "privateKey" | "algorithm" | "isActive" | "createdAt" | "rotatedAt" | "expiresAt", ExtArgs["result"]["signingKey"]>
+export type SigningKeyOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "kid" | "publicKey" | "privateKey" | "algorithm" | "isActive" | "createdAt" | "rotatedAt" | "expiresAt" | "encryptionIv", ExtArgs["result"]["signingKey"]>
 
 export type $SigningKeyPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "SigningKey"
@@ -458,6 +484,7 @@ export type $SigningKeyPayload<ExtArgs extends runtime.Types.Extensions.Internal
     createdAt: Date
     rotatedAt: Date | null
     expiresAt: Date | null
+    encryptionIv: string | null
   }, ExtArgs["result"]["signingKey"]>
   composites: {}
 }
@@ -890,6 +917,7 @@ export interface SigningKeyFieldRefs {
   readonly createdAt: Prisma.FieldRef<"SigningKey", 'DateTime'>
   readonly rotatedAt: Prisma.FieldRef<"SigningKey", 'DateTime'>
   readonly expiresAt: Prisma.FieldRef<"SigningKey", 'DateTime'>
+  readonly encryptionIv: Prisma.FieldRef<"SigningKey", 'String'>
 }
     
 

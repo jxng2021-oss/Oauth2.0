@@ -46,7 +46,7 @@ export default function OAuthLoginPage() {
 
             // If MFA is required, redirect to MFA page
             if (loginRes.data.mfaRequired) {
-                router.push(`oauth/mfa?session_id=${sessionId}&user_id=${loginRes.data.userId}&client_name=${encodeURIComponent(clientName)}`);
+                router.push(`/oauth/mfa?session_id=${sessionId}&user_id=${loginRes.data.userId}&client_name=${encodeURIComponent(clientName)}`);
                 return;
             };
 

@@ -5,6 +5,7 @@ import { redis } from "../lib/redis"
 import { keyService } from "../keys/key.service"
 import { AppError } from "../middleware/error.middleware"
 import { env } from "../lib/env"
+import { blacklistService } from "./blacklist.service"
 
 export interface TokenPayload {
     sub: string;    // user id
@@ -63,6 +64,18 @@ export const tokenService = {
 
         const activeKey = await keyService.getActiveKey();
 
+        let privateKey: crypto.KeyObject | string = activeKey.decryptedPrivateKey;
+
+        try {
+
+            // Try to create a KeyObject (jsonwebtoken accepts this)
+            privateKey = crypto.createPrivateKey(activeKey.decryptedPrivateKey);
+            console.log('✅ Converted to KeyObject successfully');
+        } catch (err) {
+            console.log('Failed to convert to KeyObject, using PEM string');
+        }
+
+
         const expiresIn = this.parseExpiry(env.JWT_ACCESS_TOKEN_EXPIRY);
 
         // Access token 
@@ -73,7 +86,7 @@ export const tokenService = {
             role: params.role,
         };
 
-        const accessToken = jwt.sign(accessPayload, activeKey.privateKey, {
+        const accessToken = jwt.sign(accessPayload, privateKey, {
             algorithm: "RS256",
             expiresIn: env.JWT_ACCESS_TOKEN_EXPIRY as jwt.SignOptions["expiresIn"],
             keyid: activeKey.kid,
@@ -93,7 +106,7 @@ export const tokenService = {
             iss: env.AUTH_SERVER_URL,
         };
 
-        const idToken = jwt.sign(IdPayload, activeKey.privateKey, {
+        const idToken = jwt.sign(IdPayload, privateKey, {
             algorithm: "RS256",
             expiresIn: env.JWT_ACCESS_TOKEN_EXPIRY as jwt.SignOptions["expiresIn"],
             keyid: activeKey.kid,
@@ -147,6 +160,18 @@ export const tokenService = {
     }): Promise<Omit<TokenSet, 'idToken' | 'scope'>> {
 
         const activeKey = await keyService.getActiveKey();
+
+        let privateKey: crypto.KeyObject | string = activeKey.decryptedPrivateKey;
+
+        try {
+
+            // Try to create a KeyObject (jsonwebtoken accepts this)
+            privateKey = crypto.createPrivateKey(activeKey.decryptedPrivateKey);
+            console.log('✅ Converted to KeyObject successfully');
+        } catch (err) {
+            console.log('Failed to convert to KeyObject, using PEM string');
+        }
+
         const expiresIn = this.parseExpiry(env.JWT_ACCESS_TOKEN_EXPIRY);
 
         // Access token only (no id_token)
@@ -157,7 +182,7 @@ export const tokenService = {
             role: params.role,
         };
 
-        const accessToken = jwt.sign(accessPayload, activeKey.privateKey, {
+        const accessToken = jwt.sign(accessPayload, privateKey, {
             algorithm: "RS256",
             expiresIn: env.JWT_ACCESS_TOKEN_EXPIRY as jwt.SignOptions["expiresIn"],
             keyid: activeKey.kid,
@@ -205,7 +230,7 @@ export const tokenService = {
 
         // Check blacklist first
         const tokenHash = this.hash(token);
-        const isBlacklisted = await redis.get(`${BLACKLIST_PREFIX}${tokenHash}`);
+        const isBlacklisted = await blacklistService.isBlacklisted(tokenHash);
 
         if (isBlacklisted) {
             throw new AppError(401, "token_revoked", "Token has been revoked");

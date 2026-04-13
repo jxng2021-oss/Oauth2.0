@@ -205,6 +205,18 @@ userRoutes.post("/refresh-token", async (req: Request, res: Response, next: Next
             // So we do the token generation here within the transaction
             
             const activeKey = await keyService.getActiveKey();
+
+            let privateKey: crypto.KeyObject | string = activeKey.decryptedPrivateKey;
+            
+                try {
+            
+                     // Try to create a KeyObject (jsonwebtoken accepts this)
+                    privateKey = crypto.createPrivateKey(activeKey.decryptedPrivateKey);
+                    console.log('✅ Converted to KeyObject successfully');
+                } catch (err) {
+                    console.log('Failed to convert to KeyObject, using PEM string');
+                }
+            
             const expiresIn = tokenService.parseExpiry(env.JWT_ACCESS_TOKEN_EXPIRY);
 
             // New access token
@@ -215,7 +227,7 @@ userRoutes.post("/refresh-token", async (req: Request, res: Response, next: Next
                 role: storedToken.user.role,
             };
 
-            const newAccessToken = jwt.sign(accessPayload, activeKey.privateKey, {
+            const newAccessToken = jwt.sign(accessPayload, privateKey, {
                 algorithm: "RS256",
                 expiresIn: env.JWT_ACCESS_TOKEN_EXPIRY as jwt.SignOptions["expiresIn"],
                 keyid: activeKey.kid,

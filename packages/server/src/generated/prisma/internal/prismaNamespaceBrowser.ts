@@ -249,7 +249,8 @@ export const SigningKeyScalarFieldEnum = {
   isActive: 'isActive',
   createdAt: 'createdAt',
   rotatedAt: 'rotatedAt',
-  expiresAt: 'expiresAt'
+  expiresAt: 'expiresAt',
+  encryptionIv: 'encryptionIv'
 } as const
 
 export type SigningKeyScalarFieldEnum = (typeof SigningKeyScalarFieldEnum)[keyof typeof SigningKeyScalarFieldEnum]

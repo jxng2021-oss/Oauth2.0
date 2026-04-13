@@ -1,23 +1,98 @@
 services:
   postgres:
     image: postgres:16-alpine
+    container_name: oauth-postgres
     environment:
-      POSTGRES_USER: oauth2
-      POSTGRES_PASSWORD: oauth2pass
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres123
       POSTGRES_DB: oauth2db
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - oauth-network
+    restart: unless-stopped
 
   redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
+    container_name: oauth-redis
+    command: redis-server --appendonly yes
     volumes:
       - redis_data:/data
-    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - oauth-network
+    restart: unless-stopped
+
+  server:
+    build: ./packages/server
+    container_name: oauth-server
+    environment:
+      NODE_ENV: development
+      PORT: 4000
+      DATABASE_URL: postgresql://postgres:postgres123@postgres:5432/oauth2db
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_ACCESS_TOKEN_EXPIRY: 15m
+      JWT_REFRESH_TOKEN_EXPIRY: 7d
+      SESSION_SECRET: your-super-secret-session-key-minimum-32-chars
+      AUTH_SERVER_URL: http://localhost:4000
+      ACCOUNTS_URL: http://localhost:3000
+      CONSOLE_URL: http://localhost:3001
+      KEY_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    ports:
+      - "4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - oauth-network
+
+  accounts:
+    build: ./apps/accounts
+    container_name: oauth-accounts
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - server
+    networks:
+      - oauth-network
+
+  authcore-console:
+    build: ./apps/authcore-console
+    container_name: oauth-console
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      NEXT_PUBLIC_ACCOUNTS_URL: http://localhost:3000
+    ports:
+      - "3001:3001"
+    depends_on:
+      - server
+    networks:
+      - oauth-network
 
 volumes:
   postgres_data:
   redis_data:
+
+networks:
+  oauth-network:
+    driver: bridge
