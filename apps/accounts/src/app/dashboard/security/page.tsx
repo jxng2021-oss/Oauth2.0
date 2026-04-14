@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
-import { ShieldCheck, ShieldOff, Loader2, Monitor, MapPin, AlertCircle } from "lucide-react"
+import { ShieldCheck, ShieldOff, Loader2, Monitor, MapPin, AlertCircle, CheckCircle, Mail, Send } from "lucide-react"
 import { AuthGuard } from "@/components/dashboard/auth-guard"
 import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
@@ -42,6 +42,11 @@ export default function SecurityPage() {
 
     const { user, refreshUser } = useAuth();
     const api = useApi();
+
+    // Email verification state
+    const [sendingVerification, setSendingVerification] = useState(false);
+    const [verificationSent, setVerificationSent] = useState(false);
+    const [verificationError, setVerificationError] = useState("");
 
     // MFA setup state
     const [mfaStep, setMfaStep] = useState<"idle" | "setup" | "verify">("idle");
@@ -119,6 +124,25 @@ export default function SecurityPage() {
         }
     };
 
+    const sendVerificationEmail = async () => {
+        setSendingVerification(true);
+        setVerificationError("");
+        setVerificationSent(false);
+
+        try {
+            await api.post("/users/me/send-verification");
+            setVerificationSent(true);
+        } catch (err: unknown) {
+            if (axios.isAxiosError(err)) {
+                setVerificationError(err.response?.data?.message ?? "Failed to send verification email");
+            } else {
+                setVerificationError("Something went wrong");
+            }
+        } finally {
+            setSendingVerification(false);
+        }
+    };
+
     if (!user) return null;
 
     return (
@@ -135,6 +159,105 @@ export default function SecurityPage() {
                 Manage your account security settings and authentication methods
             </p>
             </div>
+
+            {/* Email Verification Section */}
+            <Section
+                title="Email verification"
+                description="Verify your email address to secure your account"
+            >
+                {user.emailVerified ? (
+                    <div className="flex items-center gap-3">
+                        <div
+                            className="w-8 h-8 rounded-lg flex items-center justify-center"
+                            style={{ background: "rgba(52,211,153,0.1)" }}
+                        >
+                            <CheckCircle size={16} style={{ color: "#34d399" }} />
+                        </div>
+                        <div>
+                            <p
+                                className="text-sm font-medium"
+                                style={{ color: "var(--text-primary)" }}
+                            >
+                                Email verified
+                            </p>
+                            <p
+                                className="text-xs"
+                                style={{ color: "var(--text-secondary)" }}
+                            >
+                                Your email {user.email} has been verified
+                            </p>
+                        </div>
+                    </div>
+                ) : (
+                    <div>
+                        <div className="flex items-center gap-3 mb-4">
+                            <div
+                                className="w-8 h-8 rounded-lg flex items-center justify-center"
+                                style={{ background: "rgba(248,113,113,0.1)" }}
+                            >
+                                <Mail size={16} style={{ color: "#f87171" }} />
+                            </div>
+                            <div>
+                                <p
+                                    className="text-sm font-medium"
+                                    style={{ color: "var(--text-primary)" }}
+                                >
+                                    Email not verified
+                                </p>
+                                <p
+                                    className="text-xs"
+                                    style={{ color: "var(--text-secondary)" }}
+                                >
+                                    Please verify your email to secure your account
+                                </p>
+                            </div>
+                        </div>
+
+                        {verificationError && (
+                            <div className="error-msg mb-3">{verificationError}</div>
+                        )}
+
+                        {verificationSent ? (
+                            <div
+                                className="rounded-xl p-4"
+                                style={{
+                                    background: "rgba(52,211,153,0.06)",
+                                    border: "1px solid rgba(52,211,153,0.15)",
+                                }}
+                            >
+                                <p
+                                    className="text-sm font-medium mb-1"
+                                    style={{ color: "#34d399" }}
+                                >
+                                    Verification email sent!
+                                </p>
+                                <p
+                                    className="text-xs"
+                                    style={{ color: "var(--text-secondary)" }}
+                                >
+                                    Check your inbox at {user.email} and click the verification link.
+                                    The link will expire in 1 hour.
+                                </p>
+                            </div>
+                        ) : (
+                            <button
+                                onClick={sendVerificationEmail}
+                                disabled={sendingVerification}
+                                className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm transition-colors hover:cursor-pointer"
+                                style={{
+                                    background: "rgba(99,102,241,0.1)",
+                                    border: "1px solid rgba(99,102,241,0.2)",
+                                    color: "var(--accent)",
+                                }}
+                            >
+                                {sendingVerification && <Loader2 size={13} className="animate-spin" />}
+                                <Send size={13} />
+                                Send verification email
+                            </button>
+                        )}
+                    </div>
+                )}
+            </Section>
 
             {/* MFA Section */}
             <Section

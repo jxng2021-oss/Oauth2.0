@@ -15,6 +15,7 @@ import { keyService } from "../keys/key.service";
 import { env } from "../lib/env"
 import { redis } from "../lib/redis";
 import jwt from "jsonwebtoken"
+import { verficationController } from "../email/verification.controller";
 
 export const userRoutes = Router();
 
@@ -30,6 +31,8 @@ userRoutes.post("/logout", authenticate, authController.logout);
 userRoutes.get("/me", authenticate, profileController.getMe);
 userRoutes.put("/me", authenticate, rateLimitByUser("api"), profileController.updateMe);
 userRoutes.post("/me/change-password", authenticate, rateLimitByUser("sensitive"), profileController.changePassword);
+userRoutes.post("/me/send-verification", authenticate, verficationController.sendVerification);
+userRoutes.get("/verify-email", verficationController.verifyEmail);
 
 // MFA
 userRoutes.get("/me/mfa/status", authenticate, profileController.getMfaStatus);

@@ -1,0 +1,124 @@
+"use client"
+
+import React, { useState } from "react"
+import Link from "next/link"
+import { ArrowLeft, Loader2, CheckCircle } from "lucide-react"
+import { AuthCoreLogo } from "@/components/authcore-logo"
+import axios from "axios"
+
+export default function ForgotPasswordPage() {
+
+    const [email, setEmail] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [submitted, setSubmitted] = useState(false);
+    const [error, setError] = useState("");
+
+    const handleSubmit = async (e: React.FormEvent) => {
+
+        e.preventDefault();
+        setLoading(true);
+        setError("");
+
+        try {
+
+            await axios.post(
+                `${process.env.NEXT_PUBLIC_API_URL}/users/forgot-password`,
+                { email }
+            );
+            setSubmitted(true);
+        } catch (err: any) {
+             if (axios.isAxiosError(err)) {
+                setError(err.response?.data?.message ?? "Something went wrong");
+            } else {
+                setError("Something went wrong");
+            }
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    if (submitted) {
+        return (
+            <div className="min-h-screen flex items-center justify-center p-4">
+                <div className="glass-card p-8 max-w-md w-full text-center animate-fade-up">
+                    <div className="flex justify-center mb-6">
+                        <AuthCoreLogo size="md" />
+                    </div>
+                    <div className="w-12 h-12 rounded-full bg-green-500/10 flex items-center justify-center mx-auto mb-4">
+                        <CheckCircle size={24} className="text-green-500" />
+                    </div>
+                    <h1 className="text-xl font-semibold mb-2">Check your email</h1>
+                    <p className="text-sm text-gray-400 mb-6">
+                        If an account exists for <strong>{email}</strong>, you'll receive
+                        password reset instructions shortly.
+                    </p>
+                    <Link
+                        href="/auth/login"
+                        className="text-indigo-400 hover:text-indigo-300 text-sm"
+                    >
+                        ← Back to sign in
+                    </Link>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="min-h-screen flex items-center justify-center p-4">
+            <div className="glass-card p-8 max-w-md w-full animate-fade-up">
+                <div className="flex justify-center mb-6">
+                    <AuthCoreLogo size="md" />
+                </div>
+
+                <div className="text-center mb-6">
+                    <h1 className="text-xl font-semibold mb-2">Reset your password</h1>
+                    <p className="text-sm text-gray-400">
+                        Enter your email address and we'll send you a link to reset your password.
+                    </p>
+                </div>
+
+                {error && (
+                    <div className="error-msg mb-4">{error}</div>
+                )}
+
+                <form onSubmit={handleSubmit} className="space-y-4">
+                    <div>
+                        <label className="block text-xs font-medium mb-1.5 text-gray-300">
+                            Email address
+                        </label>
+                        <div className="relative">
+                            <input
+                                type="email"
+                                className="input-base pl-10"
+                                placeholder="you@example.com"
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                required
+                                autoFocus
+                            />
+                        </div>
+                    </div>
+
+                    <button
+                        type="submit"
+                        disabled={loading}
+                        className="btn-primary flex items-center justify-center gap-2 w-full"
+                    >
+                        {loading && <Loader2 size={16} className="animate-spin" />}
+                        {loading ? "Sending..." : "Send reset link"}
+                    </button>
+                </form>
+
+                <div className="mt-6 text-center">
+                    <Link
+                        href="/auth/login"
+                        className="text-sm text-gray-400 hover:text-gray-300 flex items-center justify-center gap-1"
+                    >
+                        <ArrowLeft size={14} />
+                        Back to sign in
+                    </Link>
+                </div>
+            </div>
+        </div>
+    );
+}

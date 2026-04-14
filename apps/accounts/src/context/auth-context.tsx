@@ -23,6 +23,7 @@ interface AuthContextValue {
     login: (email: string, password: string) => Promise<{ mfaRequired: boolean; userId?: string }>;
     logout: () => void;
     refreshUser: (skipPathCheck?: boolean) => Promise<void>;
+    logoutOnLanding: (skipPathCheck?: boolean) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -100,8 +101,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // Ignore logout errors
         }
         setUser(null);
-        router.push("/auth/login");
+        window.location.href = "/";
     }, [router]);
+
+    const logoutOnLanding = useCallback(async () => {
+
+        try {
+            await api.post(
+                `${process.env.NEXT_PUBLIC_API_URL}/users/logout`,
+                {},
+                { withCredentials: true }
+            );
+        } catch (error) {
+            // Ignore logout errors
+        }
+        setUser(null);
+    }, [router])
 
     const refreshUser = useCallback(async (skipPathCheck = false) => {
         await fetchUser(skipPathCheck);
@@ -110,7 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return (
         <AuthContext.Provider
-        value={{ user, loading, login, logout, refreshUser }}
+        value={{ user, loading, login, logout, refreshUser, logoutOnLanding }}
         >
         {children}
         </AuthContext.Provider>

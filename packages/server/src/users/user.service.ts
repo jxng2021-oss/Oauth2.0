@@ -4,6 +4,7 @@ import { AppError } from "../middleware/error.middleware"
 import { prisma } from "../lib/prisma"
 import type { User } from "@prisma/client"
 import { auditService } from "../audit/audit.service"
+import { emailService } from "../email/email.service"
 
 const SALT_ROUNDS = 12;
 const MAX_FAILED_ATTEMPTS = 5;
@@ -161,6 +162,18 @@ export const userServices = {
         // Always return success to prevent email enumeration
         if (!user) return "ok";
 
+        if (!user.emailVerified) {
+
+            const verificationToken = await this.createVerificationToken(user.id);
+        
+            // Send the VERIFICATION email instead of a RESET email
+            await emailService.SendVerificationEmail(user.email, verificationToken);
+            
+            // Return a dummy value so the controller thinks a "reset" was initiated
+            return "unverified_process_triggered";
+
+        }
+
         const crypto = await import("crypto");
         const rawToken = crypto.randomBytes(32).toString('hex');
         const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
@@ -175,6 +188,30 @@ export const userServices = {
 
         // In production, email rawToken to the user
         // For now return it for testing
+
+        await emailService.sendPasswordResetEmail(user.email, rawToken);
+        
+        return rawToken;
+    },
+
+    async createVerificationToken(userId: string): Promise<string> {
+        const crypto = await import("crypto");
+        // 1. Generate a secure random token
+        const rawToken = crypto.randomBytes(32).toString('hex');
+        const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+        
+        // 2. Calculate expiration (e.g., 24 hours from now)
+        const expires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+        // 3. Save it to your Prisma VerificationToken table
+        await prisma.verificationToken.create({
+            data: {
+                userId: userId,
+                token: tokenHash,
+                expiresAt: expires,
+            },
+        });
+
         return rawToken;
     },
 

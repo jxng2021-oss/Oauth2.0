@@ -17,7 +17,7 @@ function PrivacyCard({ icon, title, description, action, href, danger }: { icon:
         >
         <div className="flex items-start gap-3 flex-1">
             <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5"
+            className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
             style={{
                 background: danger
                 ? "rgba(248,113,113,0.08)"
@@ -41,7 +41,7 @@ function PrivacyCard({ icon, title, description, action, href, danger }: { icon:
         {href ? (
             <Link
             href={href}
-            className="text-xs px-3 py-1.5 rounded-lg flex-shrink-0 transition-colors"
+            className="text-xs px-3 py-1.5 rounded-lg shrink-0 transition-colors"
             style={{
                 border: `1px solid ${
                 danger
@@ -55,7 +55,7 @@ function PrivacyCard({ icon, title, description, action, href, danger }: { icon:
             </Link>
         ) : (
             <button
-            className="text-xs px-3 py-1.5 rounded-lg flex-shrink-0 transition-colors"
+            className="text-xs px-3 py-1.5 rounded-lg shrink-0 transition-colors"
             style={{
                 border: `1px solid ${
                 danger

@@ -142,7 +142,7 @@ export default function HomePage() {
             >
                 <AlertCircle
                 size={16}
-                className="mt-0.5 flex-shrink-0"
+                className="mt-0.5 shrink-0"
                 style={{ color: "#f87171" }}
                 />
                 <div>
@@ -205,7 +205,7 @@ export default function HomePage() {
                     >
                     <div className="flex items-center gap-3">
                         <div
-                        className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+                        className="w-1.5 h-1.5 rounded-full shrink-0"
                         style={{
                             background:
                             log.status === "success" ? "#34d399" : "#f87171",
@@ -229,7 +229,7 @@ export default function HomePage() {
                         </div>
                     </div>
                     <span
-                        className="text-xs flex-shrink-0"
+                        className="text-xs shrink-0"
                         style={{ color: "var(--text-tertiary)" }}
                     >
                         {timeAgo(log.createdAt)}

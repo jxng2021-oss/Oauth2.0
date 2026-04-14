@@ -92,6 +92,5 @@ apiInstance.interceptors.response.use(
 
 // ✅ Return the same instance every time
 export function useApi() {
-    console.log('useApi called, returning instance')
     return apiInstance;
 }

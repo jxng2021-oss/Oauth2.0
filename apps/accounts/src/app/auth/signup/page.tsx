@@ -42,7 +42,7 @@ export default function SignupPage() {
             );
 
             await login(form.email, form.password);
-            router.push("/");
+            router.push("/dashboard");
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
                 setError(err.response?.data?.message ?? "Registration failed.");

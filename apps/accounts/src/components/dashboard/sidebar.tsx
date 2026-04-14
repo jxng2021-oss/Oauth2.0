@@ -9,23 +9,23 @@ import { useAuth } from "@/hooks/use-auth"
 const NAV_SECTIONS = [
     {
         items: [
-            { href: "/", label: "Home", icon: Home },
-            { href: "/personal-info", label: "Personal info", icon: User },
-            { href: "/security", label: "Security", icon: ShieldCheck },
-            { href: "/sign-in-and-password", label: "Sign-in & password", icon: KeyRound }
+            { href: "/dashboard", label: "Home", icon: Home },
+            { href: "/dashboard/personal-info", label: "Personal info", icon: User },
+            { href: "/dashboard/security", label: "Security", icon: ShieldCheck },
+            { href: "/dashboard/sign-in-and-password", label: "Sign-in & password", icon: KeyRound }
         ],
     },
     {
         label: "Privacy",
         items: [
-            { href: "/third-party-apps", label: "Third-party apps", icon: AppWindow },
-            { href: "/data-and-privacy", label: "Data & Privacy", icon: Database },
-            { href: "/people-and-sharing", label: "People & Sharing", icon: Users },
+            { href: "/dashboard/third-party-apps", label: "Third-party apps", icon: AppWindow },
+            { href: "/dashboard/data-and-privacy", label: "Data & Privacy", icon: Database },
+            { href: "/dashboard/people-and-sharing", label: "People & Sharing", icon: Users },
         ],
     },
     {
         items: [
-            { href: "/wallet", label: "Wallet", icon: Wallet },
+            { href: "/dashboard/wallet", label: "Wallet", icon: Wallet },
         ],
     },
     {

@@ -102,6 +102,11 @@ export type UserSession = Prisma.UserSessionModel
  */
 export type SigningKey = Prisma.SigningKeyModel
 /**
+ * Model VerificationToken
+ * 
+ */
+export type VerificationToken = Prisma.VerificationTokenModel
+/**
  * Model AuditLog
  * 
  */

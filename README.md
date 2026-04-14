@@ -1,8 +1,8 @@
 # AuthCore
 
-> A production-grade OAuth 2.0 / OIDC Authorization Server built from scratch — independently, during Year 1 of a Diploma in Information Technology.
+> A production-grade OAuth 2.0 / OIDC Authorization Server built from scratch.
 
-AuthCore is not a wrapper around Auth0 or Firebase. It **is** the authorization server — the piece in the middle that makes "Sign in with X" possible. Built to deeply understand every component: the security decisions, the attack vectors each feature prevents, and the infrastructure that makes delegated authentication work at scale.
+AuthCore is not a wrapper around Auth0 or Firebase. It **is** the authorization server, the piece in the middle that makes "Sign in with X" possible. Built to deeply understand every component: the security decisions, the attack vectors each feature prevents, and the infrastructure that makes delegated authentication work at scale.
 
 ---
 

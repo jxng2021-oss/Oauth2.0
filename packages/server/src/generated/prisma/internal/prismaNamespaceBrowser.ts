@@ -63,6 +63,7 @@ export const ModelName = {
   PasswordReset: 'PasswordReset',
   UserSession: 'UserSession',
   SigningKey: 'SigningKey',
+  VerificationToken: 'VerificationToken',
   AuditLog: 'AuditLog'
 } as const
 
@@ -254,6 +255,18 @@ export const SigningKeyScalarFieldEnum = {
 } as const
 
 export type SigningKeyScalarFieldEnum = (typeof SigningKeyScalarFieldEnum)[keyof typeof SigningKeyScalarFieldEnum]
+
+
+export const VerificationTokenScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  token: 'token',
+  expiresAt: 'expiresAt',
+  used: 'used',
+  createdAt: 'createdAt'
+} as const
+
+export type VerificationTokenScalarFieldEnum = (typeof VerificationTokenScalarFieldEnum)[keyof typeof VerificationTokenScalarFieldEnum]
 
 
 export const AuditLogScalarFieldEnum = {

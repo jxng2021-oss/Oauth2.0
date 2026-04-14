@@ -77,7 +77,10 @@ apiInstance.interceptors.response.use(
                 processQueue(refreshError);
                 
                 // ✅ Only redirect if refresh fails with 403 (invalid/expired refresh token)
-                if (refreshError.response?.status === 403 || refreshError.response?.status === 400) {
+                const isOnProtectedPage = window.location.pathname !== '/' && 
+                                          window.location.pathname !== '/auth/login';
+                
+                if (isOnProtectedPage && (refreshError.response?.status === 403 || refreshError.response?.status === 400)) {
                     window.location.href = "/auth/login";
                 }
                 return Promise.reject(refreshError);
@@ -92,6 +95,5 @@ apiInstance.interceptors.response.use(
 
 // ✅ Return the same instance every time
 export function useApi() {
-    console.log('useApi called, returning instance')
     return apiInstance;
 }

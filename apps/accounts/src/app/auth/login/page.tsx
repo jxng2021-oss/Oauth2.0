@@ -42,7 +42,7 @@ export default function LoginPage() {
                 setUserId(result.userId ?? "");
             } else {
                 console.log('Login successful, redirecting to dashboard');
-                router.push("/");
+                router.push("/dashboard");
             }
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
@@ -88,7 +88,7 @@ export default function LoginPage() {
             );
 
             await refreshUser(true);
-            router.push("/");
+            router.push("/dashboard");
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
                 setError(err.response?.data?.message ?? "Invalid code.");

@@ -91,7 +91,7 @@ export const profileController = {
 
             // In production this would be email, returning for dev convenience
             res.json({
-                message: "If that email exists, a reset link has been sent",
+                message: "If an account is associated with this email, you will receive instructions shortly.",
                 ...(process.env.NODE_ENV === "development" && { devToken: token }),
             });
         } catch (err) {

@@ -43,10 +43,21 @@ export const auditRepository = {
         return prisma.auditLog.create({ data: createData });
     },
 
-    async findMany(filters: AuditLogFilters) {
+    async findMany(userId: string, filters: AuditLogFilters) {
+
+        const userClients = await prisma.client.findMany({
+            where: { ownerId: userId },
+            select: { id: true }
+        });
+    
+    const clientIds = userClients.map(c => c.id);
 
         return prisma.auditLog.findMany({
             where: {
+                OR: [
+                    { userId: userId },  // User's own actions
+                    { clientId: { in: clientIds } }  // Actions on user's clients
+                ],
                 ...(filters.userId && { userId: filters.userId }),
                 ...(filters.clientId && { clientId: filters.clientId }),
                 ...(filters.action && { action: filters.action }),

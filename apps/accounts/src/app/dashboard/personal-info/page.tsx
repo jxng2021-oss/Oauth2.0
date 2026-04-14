@@ -94,7 +94,7 @@ function Field({ label, value, onSave, type = "text", editable = true}: { label:
             )}
         </div>
         {editable && (
-            <div className="flex items-center gap-2 flex-shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
             {saved && <Check size={14} style={{ color: "var(--success)" }} />}
             {editing ? (
                 <>
