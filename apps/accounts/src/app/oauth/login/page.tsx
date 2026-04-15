@@ -121,7 +121,7 @@ export default function OAuthLoginPage() {
                 {requestedScopes.map((s) => (
                 <div key={s} className="flex items-center gap-2">
                     <div
-                    className="w-1 h-1 rounded-full flex-shrink-0"
+                    className="w-1 h-1 rounded-full shrink-0"
                     style={{ background: "var(--accent)" }}
                     />
                     <span

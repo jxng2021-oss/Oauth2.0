@@ -64,7 +64,8 @@ export const ModelName = {
   UserSession: 'UserSession',
   SigningKey: 'SigningKey',
   VerificationToken: 'VerificationToken',
-  AuditLog: 'AuditLog'
+  AuditLog: 'AuditLog',
+  WebhookSubscription: 'WebhookSubscription'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -282,6 +283,20 @@ export const AuditLogScalarFieldEnum = {
 } as const
 
 export type AuditLogScalarFieldEnum = (typeof AuditLogScalarFieldEnum)[keyof typeof AuditLogScalarFieldEnum]
+
+
+export const WebhookSubscriptionScalarFieldEnum = {
+  id: 'id',
+  url: 'url',
+  events: 'events',
+  secret: 'secret',
+  ownerId: 'ownerId',
+  isActive: 'isActive',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type WebhookSubscriptionScalarFieldEnum = (typeof WebhookSubscriptionScalarFieldEnum)[keyof typeof WebhookSubscriptionScalarFieldEnum]
 
 
 export const SortOrder = {

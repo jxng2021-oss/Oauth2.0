@@ -109,7 +109,7 @@ export const authController = {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',
                 sameSite: 'lax',
-                maxAge: 1 * 60 * 1000, // 15 mins
+                maxAge: 15 * 60 * 1000, // 15 mins
             });
 
             res.cookie(refreshTokenName, tokens.refreshToken, {

@@ -87,3 +87,8 @@ export type VerificationToken = Prisma.VerificationTokenModel
  * 
  */
 export type AuditLog = Prisma.AuditLogModel
+/**
+ * Model WebhookSubscription
+ * 
+ */
+export type WebhookSubscription = Prisma.WebhookSubscriptionModel

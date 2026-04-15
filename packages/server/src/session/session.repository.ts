@@ -1,0 +1,54 @@
+import { prisma } from "../lib/prisma";
+import type { UserSession } from "../generated/prisma/client";
+
+export const sessionRepository = {
+
+    async create(data: {
+        userId: string;
+        sessionToken: string;
+        ipAddress?: string;
+        userAgent?: string;
+        expiresAt: Date;
+    }): Promise<UserSession> {
+        return prisma.userSession.create({ data });
+    },
+
+    async findByToken(sessionToken: string): Promise<UserSession | null> {
+
+        return prisma.userSession.findUnique({
+            where: { sessionToken },
+            include: { user: true },
+        });
+    },
+
+    async findAllByUser(userId: string): Promise<UserSession[]> {
+
+        return prisma.userSession.findMany({
+            where: { userId, revokedAt: null },
+            orderBy: { createdAt: "desc" },
+        });
+    },
+
+    async revoke(sessionToken: string): Promise<void> {
+        
+        await prisma.userSession.update({
+            where: { sessionToken },
+            data: { revokedAt: new Date() },
+        });
+    },
+
+    async revokeAllUserSessions(userId: string): Promise<void> {
+
+        await prisma.userSession.updateMany({
+            where: { userId, revokedAt: null },
+            data: { revokedAt: new Date() },
+        });
+    },
+
+    async cleanupExpired(): Promise<void> {
+
+        await prisma.userSession.deleteMany({
+            where: { expiresAt: { lt: new Date() } },
+        });
+    },
+};

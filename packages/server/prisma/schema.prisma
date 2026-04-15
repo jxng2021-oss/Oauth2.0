@@ -91,6 +91,7 @@ model User {
   auditLogs       AuditLog[]
   sessions        UserSession[]
   verificationTokens VerificationToken[]
+  webhookSubscriptions WebhookSubscription[]
 
   @@map("users")
 }
@@ -268,6 +269,7 @@ model UserSession {
   
   @@index([userId])
   @@index([expiresAt])
+  @@index([revokedAt])
   @@map("user_sessions")
 }
 
@@ -332,3 +334,24 @@ model AuditLog {
   @@index([createdAt])
   @@map("audit_logs")
 }
+
+// ==============================
+// WEBHOOK MANAGEMENT
+// ==============================
+
+model WebhookSubscription {
+  id        String   @id @default(uuid()) @db.Uuid
+  url       String   @db.Text
+  events    String[] // Array of event types
+  secret    String   @db.Text
+  ownerId   String   @map("owner_id") @db.Uuid
+  owner     User     @relation(fields: [ownerId], references: [id])
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  
+  @@index([ownerId])
+  @@index([isActive])
+  @@map("webhook_subscriptions")
+}
+
