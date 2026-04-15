@@ -76,6 +76,10 @@ AuthCore enables any application to implement "Sign in with AuthCore" the same w
 - **Comprehensive audit logging** of every security-relevant event with typed enum actions
 - **HttpOnly cookie token storage** — tokens are never accessible to JavaScript
 - **Silent token refresh** with a queued request interceptor so users never see 401 errors
+- **Email verification** with nodemailer — MailHog in development, SMTP in production
+- **Password reset flow** with secure SHA-256 hashed tokens and email delivery
+- **Framework-agnostic OAuth client SDK** (`authcore-passport.ts`) with PKCE, state, nonce, and ID token validation — supports Next.js, Express, React, Nuxt, SvelteKit, FastAPI
+- **Docker production setup** with multi-stage builds, health checks, and volume persistence for all three services
 
 ---
 
@@ -96,6 +100,12 @@ AuthCore enables any application to implement "Sign in with AuthCore" the same w
 | Client IDs | Integer PKs exposed | UUID throughout |
 | ID tokens | Issued on dashboard login | OAuth flow only (correct OIDC semantics) |
 | Separation | OAuth + identity mixed | Strictly separated modules |
+| Email verification | Not implemented | Nodemailer + MailHog + SHA-256 hashed tokens |
+| Password reset | Basic (no email) | Full email flow with 1-hour expiry tokens |
+| Client SDK | Not implemented | Framework-agnostic SDK with PKCE, state, nonce, JWKS validation |
+| Docker | Not implemented | Multi-stage builds, health checks, volume persistence |
+| Landing page | Static, no auth state | Dynamic — shows user profile when logged in, silent token refresh |
+| Audit log UI | Basic table | Grouped by category, pagination, search, modal views |
 
 ---
 
@@ -785,6 +795,100 @@ grant_type=refresh_token
 | `GET` | `/audit/stats` | Cookie + Admin | Event counts grouped by action |
 | `GET` | `/audit/user/:userId` | Cookie + Admin | Logs for specific user |
 | `GET` | `/audit/client/:clientId` | Cookie + Admin | Logs for specific client |
+
+---
+
+## Email Service
+
+AuthCore uses **nodemailer** for transactional emails with **MailHog** as the local development mail server.
+
+### Development Setup
+
+MailHog runs as a Docker service and catches all outgoing emails locally. View all sent emails at `http://localhost:8025`.
+
+```bash
+# Start MailHog (included in docker-compose.yml)
+docker-compose up mailhog
+```
+
+### Email Types
+
+| Email | Trigger | Token TTL |
+|---|---|---|
+| Email verification | On registration, or manual resend from security settings | 24 hours |
+| Password reset | POST /users/forgot-password | 1 hour |
+
+### Verification Flow
+
+User registers
+→ server generates rawToken = crypto.randomBytes(32).toString('hex')
+→ stores SHA-256 hash in password_resets / email_verifications table
+→ emails rawToken as a link to user
+→ user clicks link → GET /users/verify-email?token=...
+→ server hashes incoming token, finds record, marks emailVerified = true
+→ redirects to verification success page
+
+### Security Properties
+
+- Tokens stored as SHA-256 hashes — database breach cannot be used to verify emails on behalf of users
+- Always returns success on `/forgot-password` even if email does not exist — prevents email enumeration
+- Tokens are single-use and marked as `used: true` after consumption
+- 24-hour expiry on verification, 1-hour on password reset
+
+---
+
+## OAuth Client SDK
+
+AuthCore ships a framework-agnostic OAuth 2.0 client (`authcore-passport.ts`) that handles the full authorization code flow with PKCE, state, nonce, and ID token verification.
+
+### What it does
+
+- Generates `code_verifier`, `code_challenge` (S256), `state`, and `nonce` before redirecting
+- Builds the `/oauth/authorize` URL with all required parameters
+- Handles the callback: validates `state`, exchanges the code at `/oauth/token` with `code_verifier`
+- Verifies the ID token signature using AuthCore's JWKS endpoint
+- Validates `nonce` in the ID token to prevent replay attacks
+
+### Supported Frameworks
+
+| Framework | Approach |
+|---|---|
+| Next.js | API route handler for callback |
+| Express | Route middleware |
+| React SPA | Browser-side PKCE with sessionStorage for verifier |
+| Nuxt | Server route handler |
+| SvelteKit | `+server.ts` endpoint |
+| FastAPI | Python callback endpoint (concept port) |
+
+### Quick Start
+
+```typescript
+import { AuthCoreClient } from './authcore-passport';
+
+const client = new AuthCoreClient({
+  clientId: 'your-client-uuid',
+  clientSecret: 'your-client-secret',
+  redirectUri: 'http://localhost:3000/callback',
+  scopes: ['openid', 'profile', 'email'],
+  authServerUrl: 'http://localhost:4000',
+});
+
+// 1. Generate the authorization URL (redirect user here)
+const { url, state, codeVerifier, nonce } = await client.getAuthorizationUrl();
+
+// 2. After callback — exchange code for tokens
+const tokens = await client.exchangeCode({
+  code: req.query.code,
+  state: req.query.state,
+  savedState: session.state,
+  codeVerifier: session.codeVerifier,
+  nonce: session.nonce,
+});
+
+// 3. tokens.idToken is verified against JWKS automatically
+```
+
+Full integration examples for every framework are available in the Console at `/docs`.
 
 ---
 

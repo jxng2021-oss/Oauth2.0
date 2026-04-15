@@ -43,9 +43,7 @@ export default function keyPage() {
     const [health, setHealth] = useState<KeyHealth | null>(null);
     const [jwks, setJwks] = useState<JwksKey[]>([]);
     const [loading, setloading] = useState(true);
-    const [rotating, setRotating] = useState(false);
     const [error, setError] = useState("");
-    const [confirmRotate, setConfirmRotate] = useState(false);
 
     const load = async () => {
 
@@ -68,26 +66,6 @@ export default function keyPage() {
     useEffect(() => {
         if (user) load();
     }, [user]);
-
-    const rotateKey = async () => {
-
-        setRotating(true);
-        setError("");
-
-        try {
-
-            await api.post("/keys/rotate");
-
-            setConfirmRotate(false);
-            await load();
-        } catch (err: unknown) {
-            if (axios.isAxiosError(err)) {
-                setError(err.response?.data?.message ?? "Rotation failed");
-            }
-        } finally {
-            setRotating(false);
-        }
-    };
 
     return (
         <AuthGuard>
@@ -198,68 +176,6 @@ export default function keyPage() {
                     Clients should cache and refresh based on the kid header in JWTs
                 </p>
                 </div>
-
-                {/* Key rotation */}
-                {user?.role === "ADMIN" && (
-                <div
-                    className="card p-5"
-                    style={{ borderColor: "var(--danger-border)" }}
-                >
-                    <h2
-                    className="text-xs font-medium mb-3"
-                    style={{ color: "var(--danger)" }}
-                    >
-                    Key rotation
-                    </h2>
-                    {confirmRotate ? (
-                    <div>
-                        <p className="text-xs mb-3" style={{ color: "var(--text-secondary)" }}>
-                        This will generate a new key pair. Existing tokens remain valid
-                        until they expire since old keys are kept for verification.
-                        New tokens will use the new key.
-                        </p>
-                        <div className="flex gap-2">
-                        <button
-                            onClick={rotateKey}
-                            disabled={rotating}
-                            className="btn-danger"
-                        >
-                            {rotating && <Loader2 size={12} className="animate-spin" />}
-                            <RefreshCw size={12} />
-                            Rotate now
-                        </button>
-                        <button
-                            onClick={() => setConfirmRotate(false)}
-                            className="btn-secondary"
-                        >
-                            Cancel
-                        </button>
-                        </div>
-                    </div>
-                    ) : (
-                    <div className="flex items-center justify-between">
-                        <div>
-                        <p
-                            className="text-xs font-medium mb-0.5"
-                            style={{ color: "var(--text-primary)" }}
-                        >
-                            Rotate signing key
-                        </p>
-                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                            Generate a new RSA key pair for signing tokens
-                        </p>
-                        </div>
-                        <button
-                        onClick={() => setConfirmRotate(true)}
-                        className="btn-secondary flex items-center gap-1.5"
-                        >
-                        <RefreshCw size={12} />
-                        Rotate key
-                        </button>
-                    </div>
-                    )}
-                </div>
-                )}
             </>
             )}
         </div>

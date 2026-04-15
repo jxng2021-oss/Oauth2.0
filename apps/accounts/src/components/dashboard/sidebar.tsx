@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Home, User, ShieldCheck, KeyRound, AppWindow, Database, Users, Wallet, LogOut, Key } from "lucide-react"
+import { Home, User, ShieldCheck, KeyRound, AppWindow, Database, Users, Wallet, LogOut, Key, Monitor, ScrollText, Bell } from "lucide-react"
 import { AuthCoreLogo } from "../authcore-logo"
 import { useAuth } from "@/hooks/use-auth"
 
@@ -16,16 +16,29 @@ const NAV_SECTIONS = [
         ],
     },
     {
+        label: "Security",
+        items: [
+            { href: "/dashboard/sessions", label: "Sessions & devices (Not Ready)", icon: Monitor },  
+            { href: "/dashboard/activity", label: "Activity log (Not Ready)", icon: ScrollText },    
+        ],
+    },
+    {
         label: "Privacy",
         items: [
-            { href: "/dashboard/third-party-apps", label: "Third-party apps", icon: AppWindow },
-            { href: "/dashboard/data-and-privacy", label: "Data & Privacy", icon: Database },
-            { href: "/dashboard/people-and-sharing", label: "People & Sharing", icon: Users },
+            { href: "/dashboard/third-party-apps", label: "Third-party apps (Not Ready)", icon: AppWindow },
+            { href: "/dashboard/people-and-sharing", label: "People & Sharing (Not Ready)", icon: Users },
         ],
     },
     {
         items: [
-            { href: "/dashboard/wallet", label: "Wallet", icon: Wallet },
+            { href: "/dashboard/wallet", label: "Wallet (Not Ready)", icon: Wallet },
+        ],
+    },
+    {
+        label: "Preferences",
+        items: [
+            { href: "/dashboard/notifications", label: "Notifications (Not Ready)", icon: Bell }, 
+            { href: "/dashboard/data-and-privacy", label: "Data & Privacy (Not Ready)", icon: Database },
         ],
     },
     {
@@ -50,7 +63,7 @@ export function Sidebar() {
 
     return (
         <aside
-        className="w-52 shrink-0 flex flex-col min-h-screen sticky top-0"
+        className="w-60 shrink-0 flex flex-col min-h-screen sticky top-0"
         style={{
             background: "rgba(255,255,255,0.02)",
             borderRight: "1px solid rgba(255,255,255,0.06)",

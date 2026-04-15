@@ -5,6 +5,7 @@ import { prisma } from "../lib/prisma"
 import type { User } from "@prisma/client"
 import { auditService } from "../audit/audit.service"
 import { emailService } from "../email/email.service"
+import { passwordValidator } from "../password/password.service"
 
 const SALT_ROUNDS = 12;
 const MAX_FAILED_ATTEMPTS = 5;
@@ -20,6 +21,7 @@ export const userServices = {
         givenName?: string;
         familyName?: string;
     }): Promise<User> {
+
         const [existingEmail, existingUsername] = await Promise.all([
             userRepository.findByEmail(data.email),
             userRepository.findByUserName(data.username),
@@ -31,6 +33,12 @@ export const userServices = {
 
         if (existingUsername) {
             throw new AppError(409, "username_taken", "Username is already taken");
+        }
+
+        const pwnedCheck = await passwordValidator.validate(data.password, [data.email, data.username]);
+
+        if (!pwnedCheck.isValid) {
+            throw new AppError(400, "weak_password", `${pwnedCheck.reason}`);
         }
 
         const passwordHash = await bcrypt.hash(data.password, SALT_ROUNDS);
