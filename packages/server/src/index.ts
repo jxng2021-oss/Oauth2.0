@@ -19,6 +19,7 @@ import { webhookRoutes } from "./webhooks/webhooks.routes"
 import { keyStoreService } from "./keys/key-store.service.js";
 import { adminRoutes } from "./admin/admin.routes"
 import { metricsMiddleware } from "./metrics/metrics.middleware"
+import { sessionMiddleware } from "./session/session.middleware"
 
 
 const app = express();
@@ -36,6 +37,7 @@ app.use(express.json());
 app.use(cookieParser());
 app.use(express.urlencoded({ extended: true }));
 app.use(metricsMiddleware);
+app.use(sessionMiddleware);
 
 app.use("/oauth", oauthRoutes);
 app.use("/users", userRoutes);
@@ -44,7 +46,7 @@ app.use("/keys", keyRoutes);
 app.use("/audit", auditRoutes);
 app.use("/health", healthRoutes);
 app.use("/metrics", metricsRoute);
-app.use("/session", sessionRoutes);
+app.use("/sessions", sessionRoutes);
 app.use("/webhooks", webhookRoutes);
 app.use("/admin", adminRoutes);
 

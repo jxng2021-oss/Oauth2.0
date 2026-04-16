@@ -18,7 +18,7 @@ const NAV_SECTIONS = [
     {
         label: "Security",
         items: [
-            { href: "/dashboard/sessions", label: "Sessions & devices (Not Ready)", icon: Monitor },  
+            { href: "/dashboard/sessions", label: "Sessions & devices", icon: Monitor },  
             { href: "/dashboard/activity", label: "Activity log (Not Ready)", icon: ScrollText },    
         ],
     },

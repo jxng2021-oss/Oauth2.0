@@ -10,10 +10,7 @@ export const sessionController = {
 
             const sessions = await sessionService.getUserSessions(req.user!.id);
 
-            // Dont send the session token itself 
-            const safeSessions = sessions.map(({ sessionToken, ...session }) => session);
-
-            res.json(safeSessions);
+            res.json(sessions);
         } catch (err) {
             next(err);
         }

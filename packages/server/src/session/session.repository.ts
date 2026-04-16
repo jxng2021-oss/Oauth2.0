@@ -8,15 +8,21 @@ export const sessionRepository = {
         sessionToken: string;
         ipAddress?: string;
         userAgent?: string;
+        deviceInfo?: string;
         expiresAt: Date;
     }): Promise<UserSession> {
-        return prisma.userSession.create({ data });
+        return prisma.userSession.create({
+            data: {
+                ...data,
+                lastActiveAt: new Date(),
+            },
+        });
     },
 
     async findByToken(sessionToken: string): Promise<UserSession | null> {
-
+        
         return prisma.userSession.findUnique({
-            where: { sessionToken },
+            where: { id: sessionToken },
             include: { user: true },
         });
     },
@@ -24,15 +30,40 @@ export const sessionRepository = {
     async findAllByUser(userId: string): Promise<UserSession[]> {
 
         return prisma.userSession.findMany({
-            where: { userId, revokedAt: null },
-            orderBy: { createdAt: "desc" },
+            where: {
+                userId,
+                revokedAt: null,
+                expiresAt: { gt: new Date() },
+            },
+            distinct: ["userAgent", "ipAddress"], // ← Returns unique combinations
+            orderBy: { lastActiveAt: "desc" },
+        });
+    },
+
+    async updateLastActive(sessionToken: string): Promise<void> {
+
+        await prisma.userSession.update({
+            where: { sessionToken },
+            data: { lastActiveAt: new Date() },
+        });
+    },
+
+    async revokeAllExcept(userId: string, sessionToken: string): Promise<void> {
+
+        await prisma.userSession.updateMany({
+            where: {
+                userId,
+                sessionToken: { not: sessionToken },
+                revokedAt: null, 
+            },
+            data: { revokedAt: new Date() },
         });
     },
 
     async revoke(sessionToken: string): Promise<void> {
         
         await prisma.userSession.update({
-            where: { sessionToken },
+            where: { id: sessionToken },
             data: { revokedAt: new Date() },
         });
     },

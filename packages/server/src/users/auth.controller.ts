@@ -7,6 +7,7 @@ import { AppError } from "../middleware/error.middleware";
 import { z } from "zod"
 import { auditService } from "../audit/audit.service";
 import crypto from "crypto"
+import { sessionService } from "../session/session.service";
 
 const registerSchema = z.object({
     email: z.email(),
@@ -91,6 +92,11 @@ export const authController = {
                 throw new AppError(500, "system_error", "No system client found");
             }
 
+            const userAgent = req.get("user-agent");
+            const ipAddress = req.ip;
+
+            const sessionToken = await sessionService.createSession(user.id, userAgent, ipAddress);
+
             const tokens = await tokenService.IssueDirectLoginTokenSet({
                 userId: user.id,
                 clientId: systemClient.id,
@@ -98,6 +104,13 @@ export const authController = {
                 role: user.role,
                 email: user.email,
             });
+
+            res.cookie("session_token", sessionToken, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === "production",
+                sameSite: "lax",
+                maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+            })
 
             const origin = req.headers.origin || '';
             const appType = req.headers['x-app-type'] as string || (origin.includes(':3001') ? 'console' : 'accounts');
@@ -171,12 +184,23 @@ export const authController = {
                 throw new AppError(500, "system_error", "No system client found");
             }
 
+            const userAgent = req.get("user-agent");
+            const ipAddress = req.ip;
+            const sessionToken = await sessionService.createSession(user.id, userAgent, ipAddress);
+
             const tokens = await tokenService.IssueDirectLoginTokenSet({
                 userId: user.id,
                 clientId: systemClient.id,
                 clientUuid: systemClient.id,
                 role: user.role,
                 email: user.email,
+            });
+
+            res.cookie("session_token", sessionToken, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === "production",
+                sameSite: "lax",
+                maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
             });
 
             const origin = req.headers.origin || '';

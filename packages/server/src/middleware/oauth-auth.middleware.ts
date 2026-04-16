@@ -1,0 +1,75 @@
+import type { Request, Response, NextFunction } from "express"
+import { tokenService } from "../token"
+import { AppError } from "./error.middleware"
+import { prisma } from "../lib/prisma";
+import { sessionService } from "../session/session.service";
+
+export const authenticate = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
+
+    try {
+        const origin = req.headers.origin || '';
+        const appType = req.headers['x-app-type'] as string || 
+            (origin.includes(':3001') ? 'console' : 'accounts');
+
+        const accessTokenName = appType === 'console' ? 'console_access_token' : 'accounts_access_token';
+
+        const token = req.cookies[accessTokenName];
+
+        if (!token) {
+            throw new AppError(401, "missing_token", "Bearer token required");
+        }
+
+        const payload = await tokenService.verifyAccessToken(token);
+
+        req.user = {
+            id: payload.sub,
+            clientId: payload.clientId,
+            scope: payload.scope,
+            role: payload.role,
+        };
+
+        next();
+    } catch (err) {
+        next(err)
+    }
+};
+
+export const requireAdmin = (
+    req: Request,
+    _res: Response,
+    next: NextFunction
+): void => {
+
+    if (!req.user) {
+        return next(new AppError(401, "unauthorized", "Authentication required"));
+    }
+
+    if (req.user.role !== "ADMIN") {
+        return next(new AppError(403, "forbidden", "Admin access required"));
+    }
+
+    next();
+};
+
+export const requireScope = (...scopes: string[]) => {
+
+    return (req: Request, _res: Response, next: NextFunction): void => {
+
+        if (!req.user) {
+            return next(new AppError(401, "unauthorized", "Authentication required"));
+        }
+
+        const userScopes = req.user.scope.split(" ");
+        const hasScope = scopes.every((s) => userScopes.includes(s));
+
+        if (!hasScope) {
+            return next(new AppError(403, "insufficient_scope", `Required scopes: ${scopes.join(", ")}`));
+        }
+
+        next();
+    };
+};

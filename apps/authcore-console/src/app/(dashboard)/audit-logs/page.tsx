@@ -74,7 +74,7 @@ export default function AuditLogsPage() {
     useEffect(() => {
         if (!user) return;
 
-        api.get<AuditLog[]>("/audit/mine", { params: { limit: 500 } })
+        api.get<AuditLog[]>("/audit/mine", { params: { limit: 100 } })
             .then((res) => {
                 setAllLogs(res.data);
                 setLogs(res.data.slice(0, 10));

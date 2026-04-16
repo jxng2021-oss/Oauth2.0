@@ -1,6 +1,8 @@
 import type { Request, Response, NextFunction } from "express"
 import { tokenService } from "../token"
 import { AppError } from "./error.middleware"
+import { prisma } from "../lib/prisma";
+import { sessionService } from "../session/session.service";
 
 export const authenticate = async (
     req: Request,
@@ -9,6 +11,40 @@ export const authenticate = async (
 ): Promise<void> => {
 
     try {
+
+        const sessionToken = req.cookies?.session_token;
+            
+        if (!sessionToken) {
+            throw new AppError(401, "missing_session", "Session token required")
+        }
+
+        const validSession = await sessionService.validateSession(sessionToken);
+
+        if (!validSession.isValid) {
+            throw new AppError(401, "missing_session", "Session token required")
+        }
+
+        const session = await prisma.userSession.findUnique({
+            where: { sessionToken },
+            include: { user: true },
+        });
+                
+        if (session && !session.revokedAt && session.expiresAt > new Date()) {
+            // Session is valid - authenticate using session's user
+            req.user = {
+                id: session.user.id,
+                clientId: "system",
+                scope: "openid profile email",
+                role: session.user.role,
+            };
+                    
+            // Update last active in background
+            prisma.userSession.update({
+                where: { id: session.id },
+                data: { lastActiveAt: new Date() },
+            }).catch(() => {});
+        }
+        
 
         const origin = req.headers.origin || '';
         const appType = req.headers['x-app-type'] as string || 

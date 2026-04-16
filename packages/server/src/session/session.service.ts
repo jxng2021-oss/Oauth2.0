@@ -3,12 +3,22 @@ import { sessionRepository } from "./session.repository"
 import { metricsService } from "../metrics/metrics.service"
 import { env } from "../lib/env"
 import { prisma } from "../lib/prisma"
+import { Request } from "express"
+import { UAParser } from "ua-parser-js"
 
 const SESSION_TTL = 7 * 24 * 60 * 60 // 7 days in seconds
 
 export const sessionService = {
 
-    async createSession(userId: string, ipAddress?: string, userAgent?: string): Promise<string> {
+    async createSession(userId: string, userAgent?: string, ipAddress?: string): Promise<string> {
+
+        const parser = new UAParser(userAgent);
+        const deviceInfo = {
+            browser: parser.getBrowser().name || "Unknown",
+            os: parser.getOS().name || "Unknown",
+            device: parser.getDevice().type || "Desktop",
+            deviceName: parser.getDevice().model || (parser.getDevice().type === "mobile" ? "Mobile Device" : "Desktop"),
+        }
 
         const sessionToken = crypto.randomBytes(32).toString('hex');
         const expiresAt = new Date(Date.now() + SESSION_TTL * 1000);
@@ -18,18 +28,70 @@ export const sessionService = {
             sessionToken,
             ipAddress,
             userAgent,
+            deviceInfo: JSON.stringify(deviceInfo),
             expiresAt,
         });
 
         return sessionToken;
     },
 
+    async validateSession(sessionToken: string): Promise<{ userId: string; isValid: boolean }> {
+        if (!sessionToken) return { userId: "", isValid: false };
+        
+        const session = await prisma.userSession.findUnique({
+            where: { sessionToken },
+        });
+        
+        if (!session) return { userId: "", isValid: false };
+        if (session.revokedAt) return { userId: "", isValid: false };
+        if (session.expiresAt < new Date()) return { userId: "", isValid: false };
+        
+        // Update last active in background (don't await)
+        prisma.userSession.update({
+            where: { id: session.id },
+            data: { lastActiveAt: new Date() },
+        }).catch(() => {});
+        
+        return { userId: session.userId, isValid: true };
+    },
+
     async getSession(sessionToken: string) {
         return sessionRepository.findByToken(sessionToken);
     },
 
-    async getUserSessions(userId: string) {
-        return sessionRepository.findAllByUser(userId);
+    async getUserSessions(userId: string, currentToken?: string) {
+        const sessions = await sessionRepository.findAllByUser(userId);
+
+        // Enrich device info
+        return sessions.map(session => ({
+            id: session.id,
+            device: this.parseDeviceInfo(session.userAgent as string),
+            ipAddress: session.ipAddress,
+            lastActive: session.lastActiveAt || session.createdAt,
+            isCurrent: session.sessionToken === currentToken, // Compare with cookie
+            createdAt: session.createdAt,
+        }));
+    },
+
+    parseDeviceInfo(userAgent: string) {
+
+        const parser = new UAParser(userAgent);
+        const browser = parser.getBrowser();
+        const os = parser.getOS();
+        const device = parser.getDevice();
+
+        return {
+            browser: browser.name || "Unknown",
+            browserVersion: browser.version,
+            os: os.name || "Unknown",
+            osVersion: os.version,
+            deviceType: device.type || "desktop",
+            deviceName: device.model || (device.type === "mobile" ? "Mobile Device" : "Desktop Computer"),
+        };
+    },
+
+    async revokeAllOtherSessions(userId: string, currentSessionToken: string) {
+        await sessionRepository.revokeAllExcept(userId, currentSessionToken);
     },
 
     async revokeSession(sessionToken: string) {

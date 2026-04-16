@@ -3,7 +3,7 @@ import { authorizeController } from "./controllers/authorize.controller";
 import { tokenController } from "./controllers/token.controller";
 import { userinfoController } from "./controllers/userinfo.controller";
 import { revokeController } from "./controllers/revoke.controller";
-import { authenticate } from "../middleware/auth.middleware";
+import { authenticate } from "../middleware/oauth-auth.middleware";
 import { rateLimitByIp } from "../middleware/rate-limit.middleware";
 
 export const oauthRoutes = Router();
