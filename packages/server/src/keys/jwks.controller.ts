@@ -4,6 +4,7 @@ import { keyService } from "./key.service.js";
 export const jwksController = {
 
     async getJwks(req: Request, res: Response, next: NextFunction) {
+
         try {
             // Ensure keys exist (auto-generates on first call)
             await keyService.getActiveKey();
@@ -17,6 +18,7 @@ export const jwksController = {
     },
 
     async rotateKeys(req: Request, res: Response, next: NextFunction) {
+
         try {
             const newKey = await keyService.rotateKeys();
             
@@ -31,6 +33,7 @@ export const jwksController = {
     },
 
     async getHealth(req: Request, res: Response, next: NextFunction) {
+        
         try {
             const key = await keyService.getActiveKey();
             
@@ -44,4 +47,17 @@ export const jwksController = {
             next(err);
         }
     },
+
+    async getKeyStatus(req: Request, res: Response, next: NextFunction) {
+
+        try {
+
+            const { kid } = req.params;
+
+            const status = await keyService.getKeyStatus(kid as string);
+            res.json(status);
+        } catch (err) {
+            next(err);
+        }
+    }
 };

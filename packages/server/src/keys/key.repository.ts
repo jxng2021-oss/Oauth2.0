@@ -20,6 +20,10 @@ export const keyRepository = {
         // Encrypt private key before storing
         const { encrypted, iv, authTag } = encryptionService.encrypt(data.privateKey);
 
+        const now = new Date();
+        const ACTIVE_PHASE_DAYS = 10;
+        const TOTAL_LIFESPAN_DAYS = 20; // 10 active + 10 deprecated
+
         return prisma.signingKey.create({
             data: {
                 kid: data.kid,
@@ -28,6 +32,8 @@ export const keyRepository = {
                 encryptionIv: `${iv}:${authTag}`,
                 algorithm: data.algorithm,
                 isActive: true,
+                activeUntil: new Date(now.getTime() + ACTIVE_PHASE_DAYS * 24 * 60 * 60 * 1000),
+                expiresAt: new Date(now.getTime() + TOTAL_LIFESPAN_DAYS * 24 * 60 * 60 * 1000),
                 createdAt: new Date(),
             },
         });
@@ -35,16 +41,45 @@ export const keyRepository = {
 
     async findActive(): Promise<SigningKey | null> {
 
+        const now = new Date();
+
         return prisma.signingKey.findFirst({
-            where: { isActive: true },
+            where: { isActive: true, activeUntil: { gt: now } },
+            orderBy: { createdAt: "desc" },
+        });
+    },
+
+    // Find key that is still valid for verification (includes deprecated)
+    async findValidForVerification(kid: string): Promise<SigningKey | null> {
+
+        const now = new Date();
+
+        return prisma.signingKey.findFirst({
+            where: {
+                kid,
+                expiresAt: { gt: now }, // Not expired yet
+            },
+        });
+    },
+
+    async findAllValid(): Promise<SigningKey[]> {
+
+        const now = new Date();
+
+        return prisma.signingKey.findMany({
+            where: {
+                expiresAt: { gt: now },
+            },
             orderBy: { createdAt: "desc" },
         });
     },
 
     async findActiveWithDecryptedKey(): Promise<KeyWithPrivateKey | null> {
 
+        const now = new Date();
+
         const key = await prisma.signingKey.findFirst({
-            where: { isActive: true },
+            where: { isActive: true, activeUntil: { gt: now } },
             orderBy: { createdAt: 'desc' },
         });
 
@@ -57,6 +92,18 @@ export const keyRepository = {
             ...key,
             decryptedPrivateKey
         }
+    },
+
+    async deleteExpiredKeys(): Promise<number> {
+        
+        const now = new Date();
+
+        const result = await prisma.signingKey.deleteMany({
+            where: {
+                expiresAt: { lt: now },
+            },
+        });
+        return result.count;
     },
 
     async findByKid(kid: string): Promise<SigningKey | null> {

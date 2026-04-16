@@ -244,6 +244,7 @@ export const tokenService = {
         }
 
         const kid = decoded.header.kid;
+        console.log("kid", kid);
 
         if (!kid) {
             throw new AppError(401, "invalid_token", "Token missing kid header");

@@ -287,6 +287,7 @@ model SigningKey {
   privateKey  String   @db.Text  // Encrypted at rest
   algorithm   String   @default("RS256")
   isActive    Boolean  @default(true)
+  activeUntil DateTime? 
   createdAt   DateTime @default(now())
   rotatedAt   DateTime? @map("rotated_at")
   expiresAt   DateTime? @map("expires_at")
@@ -294,6 +295,7 @@ model SigningKey {
   encryptionIv String? @db.Text 
   
   @@index([isActive])
+  @@index([activeUntil])
   @@index([rotatedAt])
   @@map("signing_keys")
 }

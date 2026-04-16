@@ -13,3 +13,6 @@ keyRoutes.get("/health", jwksController.getHealth);
 
 // Admin Only - rotate keys
 keyRoutes.post("/rotate", rateLimitByIp("sensitive"), authenticate, requireAdmin, jwksController.rotateKeys);
+
+// Get key status
+keyRoutes.get("/:kid/status", authenticate, requireAdmin, jwksController.getKeyStatus);

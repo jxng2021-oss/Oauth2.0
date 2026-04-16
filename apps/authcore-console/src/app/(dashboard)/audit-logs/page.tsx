@@ -172,7 +172,7 @@ export default function AuditLogsPage() {
     if (loading) {
         return (
             <AuthGuard>
-                <div className="flex-1 flex items-center justify-center min-h-[400px]">
+                <div className="flex-1 flex items-center justify-center min-h-100">
                     <Loader2 size={24} className="animate-spin" style={{ color: "var(--text-tertiary)" }} />
                 </div>
             </AuthGuard>
