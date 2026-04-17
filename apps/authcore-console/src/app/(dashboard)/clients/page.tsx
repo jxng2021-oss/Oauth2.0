@@ -110,7 +110,7 @@ export default function ClientsPage() {
                 <Link
                     key={client.id}
                     href={`/clients/${client.id}`}
-                    className="card p-4 flex items-center justify-between gap-4 transition-colors block"
+                    className="card p-4 flex items-center justify-between gap-4 transition-colors"
                     style={{ animationDelay: `${i * 0.04}s`, textDecoration: "none" }}
                     onMouseEnter={(e) => {
                     e.currentTarget.style.borderColor = "var(--border-strong)";
@@ -123,7 +123,7 @@ export default function ClientsPage() {
                 >
                     <div className="flex items-center gap-3">
                     <div
-                        className="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-semibold flex-shrink-0"
+                        className="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-semibold shrink-0"
                         style={{
                         background: "rgba(99,102,241,0.1)",
                         color: "var(--accent)",
@@ -146,7 +146,7 @@ export default function ClientsPage() {
                         </p>
                     </div>
                     </div>
-                    <div className="flex items-center gap-3 flex-shrink-0">
+                    <div className="flex items-center gap-3 shrink-0">
                     <span className={`badge ${client.clientType === "CONFIDENTIAL" ? "badge-purple" : "badge-gray"}`}>
                         {client.clientType === "CONFIDENTIAL" ? "Confidential" : "Public"}
                     </span>

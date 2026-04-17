@@ -5,7 +5,6 @@ import { Key as KeyIcon, RefreshCw, Loader2, Shield, Clock } from "lucide-react"
 import { AuthGuard } from "@/components/auth-guard"
 import { useApi } from "@/hooks/use-api"
 import { useAuth } from "@/hooks/use-auth"
-import axios from "axios"
 
 interface KeyHealth {
     status: string;

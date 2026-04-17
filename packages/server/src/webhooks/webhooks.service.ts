@@ -1,4 +1,4 @@
-import crypto, { sign } from "crypto"
+import crypto from "crypto"
 import { webhookRepository } from "./webhooks.repository"
 import type { WebhookEvent, WebhookPayload } from "./webhooks.types"
 

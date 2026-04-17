@@ -1,8 +1,6 @@
 import type { Request, Response, NextFunction } from "express"
 import { tokenService } from "../token"
 import { AppError } from "./error.middleware"
-import { prisma } from "../lib/prisma";
-import { sessionService } from "../session/session.service";
 
 export const authenticate = async (
     req: Request,

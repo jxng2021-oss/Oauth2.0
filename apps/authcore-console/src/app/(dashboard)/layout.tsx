@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { ConsoleSidebar } from "@/components/console-sidebar";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {

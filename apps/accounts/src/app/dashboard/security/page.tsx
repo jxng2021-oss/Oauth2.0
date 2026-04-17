@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
-import { ShieldCheck, ShieldOff, Loader2, Monitor, MapPin, AlertCircle, CheckCircle, Mail, Send } from "lucide-react"
+import { ShieldCheck, ShieldOff, Loader2, AlertCircle, CheckCircle, Mail, Send } from "lucide-react"
 import { AuthGuard } from "@/components/dashboard/auth-guard"
 import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"

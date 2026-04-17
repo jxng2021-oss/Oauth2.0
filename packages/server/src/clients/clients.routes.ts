@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { clientController } from "./client.controller";
 import { authenticate,requireAdmin } from "../middleware/auth.middleware";
-import { rateLimitByUser, rateLimitByIp } from "../middleware/rate-limit.middleware";
+import { rateLimitByUser } from "../middleware/rate-limit.middleware";
 
 export const clientRoutes = Router();
 

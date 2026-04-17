@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { LogOut, User as UserIcon, Settings } from "lucide-react";
+import { LogOut, User as UserIcon } from "lucide-react";
 
 const OAUTH_FLOW_STEPS = [
   { step: "01", title: "Client registers", desc: "Developer registers an OAuth client in the Console, receives a client_id and client_secret." },

@@ -5,7 +5,6 @@ import bcrypt from "bcrypt"
 import { prisma } from "../lib/prisma";
 import { userRepository } from "./user.repository";
 import { AppError } from "../middleware/error.middleware";
-import { env } from "../lib/env";
 
 const BACKUP_CODE_COUNT = 10;
 const BACKUP_CODE_SALT_ROUNDS = 10;
@@ -51,8 +50,6 @@ export const mfaService = {
             window: 1,
             algorithm: "sha1" // ← Explicitly add this - Google Authenticator uses SHA1
         });
-
-        console.log("Verification result:", valid);
 
         if (!valid) {
             throw new AppError(400, "invalid_totp", "Invalid TOTP Code");

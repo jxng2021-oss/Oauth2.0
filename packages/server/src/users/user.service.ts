@@ -73,8 +73,7 @@ export const userServices = {
         ip?: string,
         userAgent?: string
     ): Promise<User> {
-        console.log(email);
-        console.log(password)
+
         const user = await userRepository.findByEmail(email);
 
         if (!user) {            

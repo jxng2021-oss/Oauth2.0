@@ -4,6 +4,8 @@ import { mfaService } from "./mfa.service";
 import { userRepository } from "./user.repository";
 import { AppError } from "../middleware/error.middleware";
 import { z } from "zod"
+import { prisma } from "../lib/prisma";
+import { tokenService } from "../token";
 
 const updateProfileSchema = z.object({
     givenName: z.string().optional(),
@@ -201,6 +203,44 @@ export const profileController = {
             }
 
             res.json({ message: "Backup code verified" });
+        } catch (err) {
+            next(err);
+        }
+    },
+
+    async getConsents(req: Request, res: Response, next: NextFunction) {
+    
+        try {
+    
+            const consents = await prisma.userConsent.findMany({
+                where: { userId: req.user!.id, isActive: true },
+                include: { client: { select: { id: true, name: true, logoUri: true } } }, 
+            });
+            
+            res.json(consents);
+        } catch (err) {
+            next(err);
+        }
+    },
+
+    async revokeConsent(req: Request, res: Response, next: NextFunction) {
+    
+        try {
+    
+            const clientId = req.params.clientId as string
+    
+            await prisma.userConsent.updateMany({
+                where: {
+                    userId: req.user!.id,
+                    clientId: clientId as string,
+                },
+                data: { isActive: false },
+            });
+    
+            // Also revoke all tokens for this client + user combination
+            await tokenService.revokeAllUserTokensForClient(req.user!.id, clientId);
+    
+            res.json({ message: "Access revoked successfully" });
         } catch (err) {
             next(err);
         }

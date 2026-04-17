@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Copy, Check, ChevronRight, Terminal, Server, Globe, Code, Shield, Zap, BookOpen } from "lucide-react"
+import { Copy, Check, ChevronRight, Terminal, Zap } from "lucide-react"
 import { AuthGuard } from "@/components/auth-guard"
 
 const snippets = {

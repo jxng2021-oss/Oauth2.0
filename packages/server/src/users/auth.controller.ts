@@ -6,7 +6,6 @@ import { prisma } from "../lib/prisma";
 import { AppError } from "../middleware/error.middleware";
 import { z } from "zod"
 import { auditService } from "../audit/audit.service";
-import crypto from "crypto"
 import { sessionService } from "../session/session.service";
 
 const registerSchema = z.object({
@@ -241,7 +240,6 @@ export const authController = {
             const accessTokenName = appType === 'console' ? 'console_access_token' : 'accounts_access_token';
 
             const refresh_token = req.cookies[refreshTokenName];
-            console.log('refresh token logout:', refresh_token)
 
             if (refresh_token) {              
                 await tokenService.revokeToken(refresh_token, "REFRESH");  

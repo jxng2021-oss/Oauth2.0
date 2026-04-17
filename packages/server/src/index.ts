@@ -21,7 +21,6 @@ import { adminRoutes } from "./admin/admin.routes"
 import { metricsMiddleware } from "./metrics/metrics.middleware"
 import { sessionMiddleware } from "./session/session.middleware"
 
-
 const app = express();
 
 app.set("trust proxy", 1);

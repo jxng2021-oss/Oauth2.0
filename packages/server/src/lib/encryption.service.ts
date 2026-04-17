@@ -1,5 +1,4 @@
 import crypto from "crypto"
-import { AppError } from "../middleware/error.middleware"
 
 const ENCRYPTION_KEY = process.env.KEY_ENCRYPTION_KEY;
 const ALGORITHM = 'aes-256-gcm';

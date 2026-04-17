@@ -41,7 +41,6 @@ export default function LoginPage() {
                 setMfaRequired(true);
                 setUserId(result.userId ?? "");
             } else {
-                console.log('Login successful, redirecting to dashboard');
                 router.push("/dashboard");
             }
         } catch (err: unknown) {

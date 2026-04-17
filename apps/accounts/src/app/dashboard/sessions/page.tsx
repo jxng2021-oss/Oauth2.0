@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { useApi } from "@/hooks/use-api";
-import { Laptop, Smartphone, Monitor, Tablet, Compass, Globe, LogOut } from "lucide-react";
+import { Smartphone, Monitor, Tablet, Compass, Globe, LogOut } from "lucide-react";
 import { AuthGuard } from "@/components/dashboard/auth-guard";
 
 interface Session {

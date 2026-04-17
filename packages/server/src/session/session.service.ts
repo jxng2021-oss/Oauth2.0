@@ -1,9 +1,7 @@
 import crypto from "crypto"
 import { sessionRepository } from "./session.repository"
 import { metricsService } from "../metrics/metrics.service"
-import { env } from "../lib/env"
 import { prisma } from "../lib/prisma"
-import { Request } from "express"
 import { UAParser } from "ua-parser-js"
 
 const SESSION_TTL = 7 * 24 * 60 * 60 // 7 days in seconds

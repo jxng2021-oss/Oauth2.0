@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { Check, Loader2, ShieldAlert } from "lucide-react"
 import { AuthCoreLogo } from "@/components/authcore-logo"
@@ -180,7 +180,7 @@ export default function OAuthConsentPage() {
                     }}
                 >
                     <div
-                    className="w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 transition-all"
+                    className="w-5 h-5 rounded-md flex items-center justify-center shrink-0 transition-all"
                     style={{
                         background: isApproved ? "var(--accent)" : "transparent",
                         border: `1.5px solid ${

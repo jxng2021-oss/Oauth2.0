@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Search, Filter, Loader2, X, ChevronLeft, ChevronRight, User, Shield, AppWindow, Settings, Eye, KeyIcon } from "lucide-react"
+import { Search, Loader2, X, ChevronLeft, ChevronRight, User, Shield, AppWindow, Settings, Eye, KeyIcon } from "lucide-react"
 import { AuthGuard } from "@/components/auth-guard"
 import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"

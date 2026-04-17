@@ -3,15 +3,10 @@ import crypto from "crypto";
 import { redis } from "../lib/redis.js";
 import { keyRepository, type KeyWithPrivateKey } from "./key.repository.js";
 import { AppError } from "../middleware/error.middleware.js";
-import { encryptionService } from "../lib/encryption.service.js";
 
 const REDIS_ACTIVE_KEY = "keys:active";
 const REDIS_KEY_PREFIX = "keys:kid:";
-const CACHE_TTL = 60 * 60; // 1 hour
-
-const ACTIVE_PHASE_DAYS = 10;
-const DEPRECATED_PHASE_DAYS = 10;
-const TOTAL_LIFESPAN_DAYS = ACTIVE_PHASE_DAYS + DEPRECATED_PHASE_DAYS; 
+const CACHE_TTL = 60 * 60; // 1 hour 
 
 export const keyService = {
 
@@ -27,10 +22,10 @@ export const keyService = {
         const kid = crypto.randomUUID();
 
         const key = await keyRepository.create({
-        kid,
-        publicKey,
-        privateKey,  // Will be encrypted by repository
-        algorithm: "RS256",
+            kid,
+            publicKey,
+            privateKey,  // Will be encrypted by repository
+            algorithm: "RS256",
         });
 
         // Get the key with decrypted private key for caching

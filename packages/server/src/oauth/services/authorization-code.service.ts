@@ -1,8 +1,7 @@
-import crypto, { verify } from "crypto"
+import crypto from "crypto"
 import { prisma } from "../../lib/prisma"
 import { redis } from "../../lib/redis"
 import { AppError } from "../../middleware/error.middleware"
-import type { ValidatedAuthorizeParams } from "../validators/authorize.validator"
 
 // OAuth session stored in redis while user logs in
 export interface OAuthSession {

@@ -51,7 +51,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setUser(res.data);
             return res.data;
         } catch (error: any) {
-            console.log('fetchUser error:', error.response?.status);
             // Other error or refresh failed
             setUser(null);
             return null;
@@ -84,7 +83,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         // Fetch user after successful login (cookies are already set)
         const userData = await fetchUser(true);
-        console.log('Login - user fetched:', userData);
 
         return { mfaRequired: false };
     };

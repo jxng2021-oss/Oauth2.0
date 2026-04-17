@@ -70,7 +70,7 @@ export const tokenService = {
 
             // Try to create a KeyObject (jsonwebtoken accepts this)
             privateKey = crypto.createPrivateKey(activeKey.decryptedPrivateKey);
-            console.log('✅ Converted to KeyObject successfully');
+            console.log('Converted to KeyObject successfully');
         } catch (err) {
             console.log('Failed to convert to KeyObject, using PEM string');
         }
@@ -244,7 +244,6 @@ export const tokenService = {
         }
 
         const kid = decoded.header.kid;
-        console.log("kid", kid);
 
         if (!kid) {
             throw new AppError(401, "invalid_token", "Token missing kid header");

@@ -2,8 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import Link from "next/link"
-import { Eye, EyeOff, Loader2, Terminal } from "lucide-react"
+import { Eye, EyeOff, Loader2 } from "lucide-react"
 import { ConsoleLogo } from "@/components/console-logo"
 import { useAuth } from "@/hooks/use-auth"
 import axios from "axios"

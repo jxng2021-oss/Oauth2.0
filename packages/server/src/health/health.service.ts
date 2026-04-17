@@ -1,7 +1,6 @@
 import { prisma } from "../lib/prisma";
 import { redis } from "../lib/redis";
 import { keyService } from "../keys/key.service";
-import { get } from "node:http";
 
 export const healthService = {
 

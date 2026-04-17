@@ -59,21 +59,19 @@ apiInstance.interceptors.response.use(
             isRefreshing = true;
 
             try {
-                console.log("🔄 Refreshing token...");
+
                 const refreshRes = await axios.post(
                     `${process.env.NEXT_PUBLIC_API_URL}/users/refresh-token`,
                     {},
                     { withCredentials: true }
                 );
-                console.log("✅ Refresh response:", refreshRes.status);
                 
                 processQueue();
-                console.log("🔄 Retrying original request:", originalRequest.url);
+
                 const retryResult = await apiInstance(originalRequest);
-                console.log("✅ Retry successful:", retryResult.status);
                 return retryResult;
             } catch (refreshError: any) {
-                console.log("❌ Refresh or retry failed:", refreshError);
+
                 processQueue(refreshError);
                 
                 // ✅ Only redirect if refresh fails with 403 (invalid/expired refresh token)

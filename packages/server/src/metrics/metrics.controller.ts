@@ -1,6 +1,5 @@
 import { Request, Response, NextFunction } from "express";
 import { metricsService } from "./metrics.service";
-import { prisma } from "../lib/prisma";
 
 export const metricsController = {
 

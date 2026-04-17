@@ -355,7 +355,7 @@ export default function NewClientPage() {
                         }}
                     >
                         <div
-                        className="w-3.5 h-3.5 rounded flex items-center justify-center flex-shrink-0"
+                        className="w-3.5 h-3.5 rounded flex items-center justify-center shrink-0"
                         style={{
                             background: selected ? "var(--accent)" : "transparent",
                             border: `1.5px solid ${selected ? "var(--accent)" : "var(--border-strong)"}`,
@@ -413,7 +413,7 @@ export default function NewClientPage() {
                         <button
                         type="button"
                         onClick={() => removeRedirectUri(i)}
-                        className="flex-shrink-0 p-2 rounded-lg transition-colors"
+                        className="shrink-0 p-2 rounded-lg transition-colors"
                         style={{ color: "var(--text-tertiary)" }}
                         onMouseEnter={(e) => {
                             e.currentTarget.style.color = "var(--danger)";

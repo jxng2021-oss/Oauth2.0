@@ -467,7 +467,7 @@ export default function ClientDetailPage() {
                                 ...p,
                                 redirectUris: p.redirectUris.filter((_, idx) => idx !== i),
                             }))}
-                            className="flex-shrink-0 p-2 rounded-lg transition-colors"
+                            className="shrink-0 p-2 rounded-lg transition-colors"
                             style={{ color: "var(--text-tertiary)" }}
                             onMouseEnter={e => {
                                 e.currentTarget.style.color = "var(--danger)";
