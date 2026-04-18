@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { auditRepository } from "./audit.repository";
-import type { AuditAction } from "@prisma/client";
+import type { AuditAction } from "../generated/prisma/enums";
 
 export const auditController = {
 
