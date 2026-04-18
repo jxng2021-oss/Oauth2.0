@@ -45,8 +45,8 @@ export const keyService = {
         let activeKey = await keyRepository.findActiveWithDecryptedKey();
 
         if (!activeKey) {
-        // No keys exist yet, generate one on first boot
-        activeKey = await this.generateAndStore();
+            // No keys exist yet, generate one on first boot
+            activeKey = await this.generateAndStore();
         }
 
         return activeKey;

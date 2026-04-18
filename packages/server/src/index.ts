@@ -16,10 +16,10 @@ import { healthRoutes } from "./health/health.routes"
 import { metricsRoute } from "./metrics/metrics.routes"
 import { sessionRoutes } from "./session/session.routes"
 import { webhookRoutes } from "./webhooks/webhooks.routes"
-import { keyStoreService } from "./keys/key-store.service.js";
 import { adminRoutes } from "./admin/admin.routes"
 import { metricsMiddleware } from "./metrics/metrics.middleware"
 import { sessionMiddleware } from "./session/session.middleware"
+import { keyService } from "./keys/key.service"
 
 const app = express();
 
@@ -65,6 +65,8 @@ async function start() {
         await redis.ping();
         console.log("Redis: connected");
 
+        await initializeServer(); 
+
         app.listen(env.PORT, () => {
             console.log(`Server running on http://localhost:${env.PORT}`);
         });
@@ -77,13 +79,18 @@ async function start() {
 }
 
 async function initializeServer() {
+    console.log("🛡️ Initializing Cryptographic Key Store...");
     // Ensure key store exists (creates if not)
-    await keyStoreService.ensureKeyStore();
-    console.log("✅ Key store initialized");
-    
-    // Rest of your server setup...
-}
+    const jwks = await keyService.getJwks();
 
-await initializeServer();
+    if (!jwks || !jwks.keys) {
+        console.error("Failed to initialize Key Store.");
+        return;
+    }
+
+    const kids = (jwks.keys as any[]).map(k => k.kid);
+
+    console.log("Key Store active. Current Key IDs:", kids);
+}
 
 start();
