@@ -79,7 +79,13 @@ AuthCore enables any application to implement "Sign in with AuthCore" the same w
 - **Email verification** with nodemailer — MailHog in development, SMTP in production
 - **Password reset flow** with secure SHA-256 hashed tokens and email delivery
 - **Framework-agnostic OAuth client SDK** (`authcore-passport.ts`) with PKCE, state, nonce, and ID token validation — supports Next.js, Express, React, Nuxt, SvelteKit, FastAPI
-- **Docker production setup** with multi-stage builds, health checks, and volume persistence for all three services
+- **Database-backed session management** with multi-device support, device fingerprinting, and individual session revocation
+- **Real-time password strength validation** with entropy calculation, breach checking via Have I Been Pwned API, and common pattern detection
+- **Three-phase RSA key rotation** (10-day active → 10-day deprecated → expired) with AES-256-GCM encrypted private keys in PostgreSQL
+- **Webhook system** with event delivery, exponential backoff retry, and HMAC signature verification
+- **Health check and metrics endpoints** with Prometheus-compatible metrics, per-endpoint tracking, and readiness/liveness probes
+- **Admin API** for system statistics, user management, and client oversight
+- **Production deployment** on Render with Aiven PostgreSQL, Upstash Redis, and Docker Hub image registry
 
 ---
 
@@ -106,6 +112,14 @@ AuthCore enables any application to implement "Sign in with AuthCore" the same w
 | Docker | Not implemented | Multi-stage builds, health checks, volume persistence |
 | Landing page | Static, no auth state | Dynamic — shows user profile when logged in, silent token refresh |
 | Audit log UI | Basic table | Grouped by category, pagination, search, modal views |
+| Session management | Redis-based, single device | PostgreSQL-backed, multi-device, device fingerprinting |
+| Password validation | Minimum length only | Entropy check, breach API, pattern detection, user info detection |
+| Key storage | Filesystem JSON | PostgreSQL with AES-256-GCM encrypted private keys |
+| Key rotation | Manual, no phases | Automated 10-10-10 day lifecycle |
+| Webhooks | Not implemented | Event delivery with retry and HMAC signature verification |
+| Health checks | None | /health, /health/readiness, /health/liveness, /metrics/prometheus |
+| Deployment | Local only | Render + Supabase + Upstash + Docker Hub |
+| Email verification | Not implemented | Required for account and console access, SHA-256 hashed tokens |
 
 ---
 
@@ -270,7 +284,7 @@ Every security feature in AuthCore was designed by first asking: **what attack d
 **Attack prevented:** With HS256 (symmetric), every service that verifies tokens also holds the signing secret — if any service is compromised, all tokens can be forged. With RS256, only AuthCore holds the private key. Any service can verify tokens using only the public key from the JWKS endpoint.
 
 ```typescript
-// keys/key-store.service.ts
+// keys/key.service.ts
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', {
   modulusLength: 2048,
   publicKeyEncoding: { type: 'spki', format: 'pem' },
@@ -370,6 +384,20 @@ const result = await prisma.$transaction(async (tx) => {
 });
 ```
 
+### Password Strength Validation
+
+AuthCore enforces password quality at registration using a multi-layer validator running on the frontend before the request is ever sent:
+
+| Check | Requirement | Method |
+|---|---|---|
+| Entropy | 60+ bits required | Shannon entropy calculation on character space × length |
+| Breach check | Must not appear in known breaches | Have I Been Pwned API (k-anonymity model — only first 5 chars of SHA-1 hash sent) |
+| Pattern detection | No sequences, repeats, keyboard walks | Regex + sliding window analysis |
+| User info detection | Cannot contain email or username | Substring match against registration fields |
+| Length | Minimum 8 characters | Hard minimum |
+
+The Have I Been Pwned check uses the **k-anonymity model** — the full password hash is never sent to the API. Only the first 5 characters of the SHA-1 hash are transmitted, and the response is a list of matching suffixes. This means the breach check reveals nothing about the actual password to the external service.
+
 ### HttpOnly Cookie Token Storage
 
 **Attack prevented:** XSS token theft. In v1, tokens were stored in `localStorage` — any JavaScript on the page (including injected malicious scripts) could read them. HttpOnly cookies cannot be accessed by JavaScript at all.
@@ -442,55 +470,68 @@ apiInstance.interceptors.response.use(
 
 ### RSA Key Management
 
-**Design decision:** Storing private keys in a database — even encrypted — means the decryption key must live somewhere, reducing security to wherever that key is stored. AuthCore stores private keys in a filesystem JSON file (`keys/key-store.json`) that is gitignored and never committed.
+**Design decision:** Storing private keys in a database — even encrypted — means the decryption key must live somewhere, reducing security to wherever that key is stored.
+
+**Architecture change from v2.0:** Private keys are no longer stored in a filesystem JSON file. They are now stored as AES-256-GCM encrypted ciphertext in PostgreSQL. Only public keys are cached in Redis.
+
+**Key lifecycle — 10-10-10 day phases:**
 
 ```
-Source of truth: packages/server/keys/key-store.json (gitignored)
-    ↓
-Redis cache (1-hour TTL, keys:active + keys:kid:{kid})
-    ↓ (cache miss)
-Filesystem read → repopulate Redis
-
-Key rotation:
-  1. Read key store from filesystem
-  2. Mark current active key isActive: false, set rotatedAt
-  3. Generate new RSA 2048-bit key pair
-  4. Push new key, set as activeKid
-  5. Keep last 5 keys (old tokens remain verifiable until expiry)
-  6. Write updated store to filesystem
-  7. Invalidate Redis cache
+Day 0:  New key generated → status: ACTIVE
+↓ Signs all new JWTs
+↓ Public key served via JWKS
+Day 10: Next rotation scheduled → old key: DEPRECATED
+↓ No longer signs new tokens
+↓ Still verifies existing valid tokens
+↓ Still in JWKS endpoint
+Day 20: Key → EXPIRED
+↓ Deleted from database
+↓ Removed from JWKS
+↓ Any tokens signed by this key are now unverifiable (they should have expired by now)
 ```
+
+**Why this works:** Access tokens have a 15-minute TTL. Refresh tokens have a 7-day TTL. By the time a key reaches DEPRECATED status at day 10, any access token it signed has long expired. Refresh tokens might still be valid — so DEPRECATED keys remain in the JWKS until day 20, covering the full 7-day refresh token window with buffer.
+
+**Storage architecture:**
+
+```
+PostgreSQL: encrypted private key (AES-256-GCM) + public key + status + metadata
+↓ (on startup and cache miss)
+Redis: public key only (TTL 1 hour) — private key never cached
+↓ (on signing request)
+Decrypt private key from Postgres → sign JWT → discard plaintext from memory
+```
+
+**JWKS endpoint** returns all ACTIVE and DEPRECATED public keys so clients can verify tokens signed by either the current or previous key without re-fetching.
 
 ```typescript
-// keys/key-store.service.ts
-async rotateKeys(): Promise<KeyEntry> {
-  const store = await this.readKeyStore();
+// keys/key.service.ts
+async rotateKeys(): Promise<KeyWithPrivateKey> {
 
-  // Deactivate current
-  const current = store.keys.find(k => k.kid === store.activeKid);
-  if (current) {
-    current.isActive = false;
-    current.rotatedAt = new Date().toISOString();
-  }
+    // Deactivate all current keys in database
+    await keyRepository.deactivateAll();
 
-  // Generate new pair
-  const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', {
-    modulusLength: 2048,
-    publicKeyEncoding: { type: 'spki', format: 'pem' },
-    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-  });
+    // Invalidate Redis cache
+    await redis.del(REDIS_ACTIVE_KEY);
+        
+    // Clear all kid caches
+    const activeKeys = await keyRepository.findAllActive();
+    for (const key of activeKeys) {
+        await redis.del(`${REDIS_KEY_PREFIX}${key.kid}`);
+    }
 
-  const newKey = { kid: crypto.randomUUID(), publicKey, privateKey, algorithm: 'RS256', isActive: true, createdAt: new Date().toISOString() };
-  store.activeKid = newKey.kid;
-  store.keys.push(newKey);
+    // Generate new key
+    const newKey = await this.generateAndStore();
 
-  // Keep only last 5
-  if (store.keys.length > 5) store.keys = store.keys.slice(-5);
+    // Clean up expired keys
+    const deletedCount = await keyRepository.deleteExpiredKeys();
 
-  await this.writeKeyStore(store);
-  await this.cacheKey(newKey);
-  return newKey;
-}
+    if (deletedCount > 0) {
+        console.log(`🗑️ Deleted ${deletedCount} expired keys`);
+    }
+
+    return newKey;
+},
 ```
 
 ### Nonce — ID Token Replay Prevention
@@ -672,6 +713,21 @@ model AuditLog {
 ```
 
 ---
+### New Models (v2.1+)
+
+**VerificationToken**
+Email verification tokens. SHA-256 hashed, 24-hour TTL, single-use. Required before account access is granted.
+
+**UserSession**
+Database-backed sessions replacing Redis-only session storage. One row per active device. Tracks `sessionToken` (SHA-256 hashed), `ipAddress`, `userAgent`, `lastActiveAt`, `expiresAt`, and `revokedAt`. 30-day expiry. Enables multi-device listing and individual revocation.
+
+**WebhookSubscription**
+Stores registered webhook endpoints per client owner. `events` is a Postgres string array of subscribed event types. `secret` is used for HMAC-SHA256 payload signing. Supports exponential backoff retry on delivery failure.
+
+**SigningKey (updated)**
+Private keys now stored as AES-256-GCM encrypted ciphertext in PostgreSQL rather than plaintext in a filesystem JSON file. Public keys cached in Redis. Three status values: `ACTIVE` (signing new tokens), `DEPRECATED` (verifying existing tokens only), `EXPIRED` (deleted). Automated 10-10-10 day lifecycle.
+
+---
 
 ## API Reference
 
@@ -795,6 +851,99 @@ grant_type=refresh_token
 | `GET` | `/audit/stats` | Cookie + Admin | Event counts grouped by action |
 | `GET` | `/audit/user/:userId` | Cookie + Admin | Logs for specific user |
 | `GET` | `/audit/client/:clientId` | Cookie + Admin | Logs for specific client |
+
+---
+## Health Checks & Metrics
+
+### Health endpoints
+
+| Endpoint | Purpose | Checks |
+|---|---|---|
+| `GET /health` | General health overview | Database, Redis, active signing key |
+| `GET /health/readiness` | Ready to serve traffic | All dependencies reachable |
+| `GET /health/liveness` | Process is alive | In-memory ping only — no external checks |
+| `GET /metrics/prometheus` | Prometheus-compatible metrics | Request count, error rate, response time per endpoint |
+
+The liveness and readiness distinction matters for container orchestration — Kubernetes uses liveness to decide whether to restart a container and readiness to decide whether to send it traffic.
+
+### Metrics collected
+
+- Total request count per endpoint
+- Error rate per endpoint
+- P50/P95/P99 response times
+- Active session count
+- Token issuance rate
+
+---
+## Session Management
+
+AuthCore v2.1 replaces the Redis-only session approach with a full database-backed session system.
+
+### How it works
+
+On every successful login, a session record is created in the `user_sessions` table:
+
+POST /users/login
+→ generate rawSessionToken = crypto.randomBytes(32).toString('hex')
+→ store SHA-256 hash in user_sessions
+→ parse User-Agent for device fingerprint (browser, OS, device type)
+→ set session_token HttpOnly cookie (30-day expiry)
+→ on every subsequent request: session middleware validates cookie against DB
+
+---
+### Multi-device support
+
+Each login from a new device creates a new session row. Users can view all active sessions from the Security page in the Accounts dashboard, showing device type, browser, OS, IP address, and last active timestamp.
+
+### Session revocation
+
+| Action | Endpoint | Effect |
+|---|---|---|
+| Revoke one session | `DELETE /users/me/sessions/:sessionId` | Marks single session `revokedAt` |
+| Revoke all other devices | `DELETE /users/me/sessions` | Revokes all sessions except current |
+| Logout | `POST /users/logout` | Revokes current session, clears cookie |
+
+### Security properties
+
+- Session tokens stored as SHA-256 hashes — database breach cannot be used to hijack sessions
+- 30-day expiry with `lastActiveAt` tracking per device
+- Session middleware runs on every authenticated request — revoked sessions are rejected immediately
+- Console access requires both verified email and MFA enabled
+
+---
+## Webhook System
+
+AuthCore can deliver real-time event notifications to registered endpoints when security-relevant actions occur.
+
+### Subscribed events
+
+| Event | Triggered by |
+|---|---|
+| `user.login` | Successful authentication |
+| `token.issued` | New token set issued via OAuth flow |
+| `consent.granted` | User approves OAuth scopes |
+| `consent.revoked` | User revokes app access |
+| `user.mfa_enabled` | MFA activated on account |
+| `user.password_changed` | Password updated |
+
+### Delivery & retry
+
+Failed deliveries retry with exponential backoff: 1 min → 5 min → 30 min → 2 hours → 24 hours. After 5 failed attempts the subscription is marked inactive.
+
+### Payload signature verification
+
+Every webhook payload is signed with HMAC-SHA256 using the subscription secret:
+
+```typescript
+const signature = crypto
+  .createHmac('sha256', subscription.secret)
+  .update(JSON.stringify(payload))
+  .digest('hex');
+
+// Sent as header: X-AuthCore-Signature: sha256=<hex>
+```
+
+Receiving servers should verify this signature before processing the payload to ensure it genuinely came from AuthCore and was not tampered with in transit.
 
 ---
 
@@ -1285,23 +1434,91 @@ cd ../apps/console && npm run dev -- -p 3001   # terminal 3: console
 ```
 
 ---
+## Deployment
+
+AuthCore is deployed to production using the following stack:
+
+| Service | Provider | Purpose |
+|---|---|---|
+| Backend server | Render | Express API — auto-deploys from Docker Hub |
+| Accounts app | Render | Next.js frontend — port 3000 |
+| Console app | Render | Next.js frontend — port 3001 |
+| PostgreSQL | Supabase (Aiven backup) | Primary database |
+| Redis | Upstash | Session cache, rate limiting, key cache |
+| Container registry | Docker Hub | Built images pushed via CI |
+| Email (dev) | MailHog | Local SMTP catch-all at localhost:8025 |
+
+### Docker setup
+
+Each service has a multi-stage Dockerfile:
+
+```dockerfile
+# Stage 1: build
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+# Stage 2: production image
+FROM node:20-alpine AS runner
+WORKDIR /app
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/node_modules ./node_modules
+EXPOSE 4000
+CMD ["node", "dist/index.js"]
+```
+
+### Cross-domain cookie configuration
+
+With accounts, console, and the API on different Render subdomains, cookies are configured with:
+
+```typescript
+res.cookie('access_token', token, {
+  httpOnly: true,
+  secure: true,                    // always HTTPS on Render
+  sameSite: 'none',                // required for cross-subdomain
+  domain: '.onrender.com',         // shared parent domain
+  maxAge: 15 * 60 * 1000,
+});
+```
+
+`sameSite: 'none'` requires `secure: true` — browsers reject non-secure cross-site cookies entirely.
+
+### Environment-specific settings
+
+```typescript
+const isProduction = process.env.NODE_ENV === 'production';
+
+cookieOptions = {
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: isProduction ? 'none' : 'lax',
+  domain: isProduction ? '.onrender.com' : undefined,
+};
+```
+
+---
 
 ## Known Limitations & Planned Improvements
 
 | Area | Current state | Planned |
 |---|---|---|
 | Token cleanup | No scheduled job — expired tokens accumulate | Scheduled cron to prune expired rows |
-| Key storage | Filesystem JSON (suitable for single server) | HashiCorp Vault or AWS KMS for multi-server |
 | Rate limiting | IP + user ID based | Add device fingerprinting |
 | Logout | Revokes access token only | Revoke all user tokens server-side on logout |
-| Email | Password reset token logged to console in dev | SMTP integration (Resend or Nodemailer) |
 | Tests | None written | Unit tests (token.service, PKCE), integration tests (OAuth flow end-to-end) |
 | CORS | Basic origin whitelist | Full CORS policy refinement for production |
 | Backup codes | Generated and stored | Email delivery on MFA setup |
 | Input sanitization | Server validated | Add DOMPurify on frontend inputs |
-| Deployment | Local only | Docker + AWS (EC2, RDS, ElastiCache) |
 | People & Sharing | Stub page | Profile visibility controls |
 | Wallet | Stub page | Billing and subscription management |
+| Webhook UI | Structure in place | Full webhook management UI in Console |
+| Metrics | Prometheus endpoint exists | Grafana dashboard integration |
+| SDK | authcore-passport.ts exists locally | Published npm package with full TypeScript types |
+| Key encryption | AES-256-GCM in Postgres | HSM or AWS KMS for enterprise key protection |
+| Email templates | Functional plain HTML | Responsive branded templates |
 
 ---
 

@@ -6,7 +6,7 @@ const createRedisClient = () => {
     host: env.REDIS_HOST,
     port: env.REDIS_PORT,
     password: env.REDIS_PASSWORD || undefined,
-    //tls: {}, // Only enable in prod
+    tls: process.env.NODE_ENV === "production" ? {} : undefined,
     maxRetriesPerRequest: null,
     retryStrategy(times) {
       if (times > 5) {
