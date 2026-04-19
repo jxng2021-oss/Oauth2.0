@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { Check, Loader2, ShieldAlert } from "lucide-react"
 import { AuthCoreLogo } from "@/components/authcore-logo"
@@ -38,7 +38,7 @@ const SCOPE_META: Record<string, { label: string, description: string}> = {
     },
 };
 
-export default function OAuthConsentPage() {
+function OAuthConsentForm() {
 
     const searchParams = useSearchParams();
     const router = useRouter();
@@ -244,5 +244,17 @@ export default function OAuthConsentPage() {
             You can revoke access at any time from your AuthCore account
         </p>
         </div>
+    );
+}
+
+export default function OAuthConsentPage() {
+    return (
+        <Suspense fallback={
+            <div className="min-h-screen flex items-center justify-center p-4">
+                <Loader2 size={32} className="animate-spin text-indigo-500" />
+            </div>
+        }>
+            <OAuthConsentForm />
+        </Suspense>
     );
 }

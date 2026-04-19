@@ -6,7 +6,8 @@ const createRedisClient = () => {
     host: env.REDIS_HOST,
     port: env.REDIS_PORT,
     password: env.REDIS_PASSWORD || undefined,
-    maxRetriesPerRequest: 3,
+    //tls: {}, // Only enable in prod
+    maxRetriesPerRequest: null,
     retryStrategy(times) {
       if (times > 5) {
         console.error("Redis: max retries reached, giving up");

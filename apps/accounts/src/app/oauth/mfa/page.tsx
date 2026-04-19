@@ -1,12 +1,12 @@
 "use client"
 
-import { useState, useRef, useEffect } from "react"
+import { useState, useRef, useEffect, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { Loader2, ShieldCheck } from "lucide-react"
 import { AuthCoreLogo } from "@/components/authcore-logo"
 import axios from "axios"
 
-export default function OAuthMfaPage() {
+function OAuthMfaForm() {
 
     const searchParams = useSearchParams();
     const router = useRouter();
@@ -174,5 +174,17 @@ export default function OAuthMfaPage() {
             Secured by AuthCore
         </p>
         </div>
+    );
+}
+
+export default function OAuthMfaPage() {
+    return (
+        <Suspense fallback={
+            <div className="min-h-screen flex items-center justify-center p-4">
+                <Loader2 size={32} className="animate-spin text-indigo-500" />
+            </div>
+        }>
+            <OAuthMfaForm />
+        </Suspense>
     );
 }

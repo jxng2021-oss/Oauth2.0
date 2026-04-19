@@ -107,7 +107,7 @@ export const authController = {
             res.cookie("session_token", sessionToken, {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === "production",
-                sameSite: "lax",
+                sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
                 maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
             })
 
@@ -120,14 +120,14 @@ export const authController = {
             res.cookie(accessTokenName, tokens.accessToken, {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',
-                sameSite: 'lax',
+                sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
                 maxAge: 15 * 60 * 1000, // 15 mins
             });
 
             res.cookie(refreshTokenName, tokens.refreshToken, {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',
-                sameSite: 'lax',
+                sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
                 maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
             })
 
@@ -198,7 +198,7 @@ export const authController = {
             res.cookie("session_token", sessionToken, {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === "production",
-                sameSite: "lax",
+                sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
                 maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
             });
 
@@ -211,14 +211,14 @@ export const authController = {
             res.cookie(accessTokenName, tokens.accessToken, {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',
-                sameSite: 'lax',
-                maxAge: 1 * 60 * 1000, // 15 mins
+                sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+                maxAge: 15 * 60 * 1000, // 15 mins
             });
 
             res.cookie(refreshTokenName, tokens.refreshToken, {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',
-                sameSite: 'lax',
+                sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
                 maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
             })
 
@@ -245,8 +245,17 @@ export const authController = {
                 await tokenService.revokeToken(refresh_token, "REFRESH");  
             }
 
-            res.clearCookie(accessTokenName);
-            res.clearCookie(refreshTokenName);
+            const isProd = process.env.NODE_ENV === 'production';
+        
+            const clearOptions = {
+                httpOnly: true,
+                secure: isProd,
+                sameSite: (isProd ? 'none' : 'lax') as 'none' | 'lax',
+                path: '/', 
+            };
+
+            res.clearCookie(accessTokenName, clearOptions);
+            res.clearCookie(refreshTokenName, clearOptions);
 
             res.json({ message: "Logged out successfully"});
         } catch (err) {

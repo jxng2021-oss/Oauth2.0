@@ -1,13 +1,13 @@
 "use client"
 
-import { useState } from "react"
+import { useState, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import { Eye, EyeOff, Loader2, CheckCircle } from "lucide-react"
 import { AuthCoreLogo } from "@/components/authcore-logo"
 import axios from "axios"
 
-export default function OAuthSignupPage() {
+function OAuthSignupForm() {
 
     const searchParams = useSearchParams();
     const router = useRouter();
@@ -250,5 +250,17 @@ export default function OAuthSignupPage() {
             Secured by AuthCore · Your credentials are never shared
         </p>
         </div>
+    );
+}
+
+export default function OAuthSignupPage() {
+    return (
+        <Suspense fallback={
+            <div className="min-h-screen flex items-center justify-center p-4">
+                <Loader2 size={32} className="animate-spin text-indigo-500" />
+            </div>
+        }>
+            <OAuthSignupForm />
+        </Suspense>
     );
 }

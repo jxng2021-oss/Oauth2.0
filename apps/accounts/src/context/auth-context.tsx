@@ -41,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         if (!skipPathCheck && typeof window !== 'undefined') {
         const pathname = window.location.pathname;
-        if (pathname === '/auth/login') {
+        if (pathname === '/auth/login' || pathname.startsWith('/oauth/')) {
             return null;
         }
     }

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, Suspense } from "react"
 import { Copy, Check, ChevronRight, Terminal, Zap } from "lucide-react"
 import { AuthGuard } from "@/components/auth-guard"
 
@@ -590,7 +590,8 @@ const frameworks: Framework[] = [
   { id: "sveltekit", name: "SvelteKit", icon: "🎯", description: "Svelte framework with SSR" },
 ];
 
-export default function LearnPage() {
+function LearnContent() {
+
   const [selectedFramework, setSelectedFramework] = useState<string>("documentation");
   const [copied, setCopied] = useState(false);
 
@@ -723,6 +724,16 @@ export default function LearnPage() {
           </div>
         </div>
       </div>
+    </AuthGuard>
+  );
+}
+
+export default function LearnPage() {
+  return (
+    <AuthGuard>
+      <Suspense fallback={<div>Loading Documentation...</div>}>
+        <LearnContent />
+      </Suspense>
     </AuthGuard>
   );
 }

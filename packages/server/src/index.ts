@@ -36,9 +36,9 @@ app.use(express.json());
 app.use(cookieParser());
 app.use(express.urlencoded({ extended: true }));
 app.use(metricsMiddleware);
-app.use(sessionMiddleware);
 
 app.use("/oauth", oauthRoutes);
+
 app.use("/users", userRoutes);
 app.use("/clients", clientRoutes);
 app.use("/keys", keyRoutes);
@@ -63,12 +63,12 @@ async function start() {
         console.log("Postgres: connected");
 
         await redis.ping();
-        console.log("Redis: connected");
+        console.log("Redis: connected"); 
 
-        await initializeServer(); 
-
-        app.listen(env.PORT, () => {
+        app.listen(env.PORT, '0.0.0.0', async () => {
             console.log(`Server running on http://localhost:${env.PORT}`);
+
+            await initializeServer();
         });
     } catch (err) {
         console.error("Failed to start server:", err);
@@ -81,16 +81,25 @@ async function start() {
 async function initializeServer() {
     console.log("🛡️ Initializing Cryptographic Key Store...");
     // Ensure key store exists (creates if not)
-    const jwks = await keyService.getJwks();
+     
+    try {
 
-    if (!jwks || !jwks.keys) {
-        console.error("Failed to initialize Key Store.");
-        return;
+        const res = await fetch(`http://127.0.0.1:${env.PORT || 4000}/keys/.well-known/jwks.json`, {
+            method: 'GET',
+            headers: { 'Content-Type': 'application/json' }
+        });
+
+        const data = await res.json();
+
+        if (data.keys) {
+            const kids = data.keys.map((k: any) => k.kid);
+            console.log("✅ Key Store active. IDs:", kids);
+        } else {
+            console.log("✅ Key Store check complete:", data.message || "OK");
+        }
+    } catch (err) {
+        console.error("❌ Failed to reach key initialization endpoint:", err);
     }
-
-    const kids = (jwks.keys as any[]).map(k => k.kid);
-
-    console.log("Key Store active. Current Key IDs:", kids);
 }
 
 start();

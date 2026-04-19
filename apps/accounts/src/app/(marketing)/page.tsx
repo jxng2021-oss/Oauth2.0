@@ -523,7 +523,7 @@ export default function LandingPage() {
           <p style={subStyle}>
             All requests to the AuthCore backend at{" "}
             <code style={{ fontFamily: "monospace", fontSize: 13, color: "#818cf8" }}>
-              localhost:4000
+                localhost:4000
             </code>
             . Tokens are passed via HttpOnly cookies for browser clients or{" "}
             <code style={{ fontFamily: "monospace", fontSize: 13, color: "#818cf8" }}>
@@ -626,7 +626,7 @@ export default function LandingPage() {
           <div style={{ display: "flex", gap: 24 }}>
             {[
               { label: "Accounts", href: "/auth/login" },
-              { label: "Console", href: "http://localhost:3001" },
+              { label: "Console", href: process.env.NEXT_PUBLIC_AUTHCORE_CONSOLE || "http://localhost:3001" },
               { label: "API", href: "http://localhost:4000/health" },
               { label: "JWKS", href: "http://localhost:4000/keys/.well-known/jwks.json" },
             ].map(({ label, href }) => (

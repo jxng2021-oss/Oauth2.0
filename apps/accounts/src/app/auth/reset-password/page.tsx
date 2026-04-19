@@ -1,13 +1,13 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import { Eye, EyeOff, Loader2, CheckCircle, XCircle } from "lucide-react"
 import { AuthCoreLogo } from "@/components/authcore-logo"
 import axios from "axios"
 
-export default function ResetPasswordPage() {
+function ResetPasswordForm() {
 
     const searchParams = useSearchParams();
     const router = useRouter();
@@ -181,5 +181,17 @@ export default function ResetPasswordPage() {
                 </div>
             </div>
         </div>
+    );
+}
+
+export default function ResetPasswordPage() {
+    return (
+        <Suspense fallback={
+            <div className="min-h-screen flex items-center justify-center p-4">
+                <Loader2 size={32} className="animate-spin text-indigo-500" />
+            </div>
+        }>
+            <ResetPasswordForm />
+        </Suspense>
     );
 }
