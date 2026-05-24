@@ -263,7 +263,7 @@ export default function LandingPage() {
           fontSize: 18, lineHeight: 1.7, color: "rgba(255,255,255,0.45)",
           maxWidth: 580, marginBottom: 40,
         }}>
-          AuthCore implements the full OAuth 2.0 authorization code flow from scratch —
+          AuthCore implements the full OAuth 2.0 authorization code flow from scratch,
           not a wrapper around Auth0 or Firebase. Every token, every security decision,
           every RFC. Built independently during Year 1 of a Diploma in IT.
         </p>
