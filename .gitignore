@@ -7,3 +7,4 @@ server/generated/
 # keys/
 keys/*.json
 !keys/.gitkeep
+project-architecture

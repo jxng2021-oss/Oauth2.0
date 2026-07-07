@@ -8,18 +8,19 @@ import { prisma } from "./lib/prisma"
 import { redis } from "./lib/redis"
 import { errorMiddleware } from "./middleware/error.middleware"
 import { oauthRoutes } from "./oauth/oauth.routes"
+import { discoveryRoutes } from "./discovery/discovery.routes"
 import { userRoutes } from "./users/users.routes"
 import { clientRoutes } from "./clients/clients.routes"
-import { keyRoutes } from "./keys/keys.routes"
 import { auditRoutes } from "./audit/audit.routes"
 import { healthRoutes } from "./health/health.routes"
 import { metricsRoute } from "./metrics/metrics.routes"
 import { sessionRoutes } from "./session/session.routes"
-import { webhookRoutes } from "./webhooks/webhooks.routes"
 import { adminRoutes } from "./admin/admin.routes"
+import { workspaceRoutes } from "./workspaces/workspaces.routes"
 import { metricsMiddleware } from "./metrics/metrics.middleware"
 import { sessionMiddleware } from "./session/session.middleware"
-import { keyService } from "./keys/key.service"
+import { startClientRetentionJob } from "./clients/client-retention.job"
+import { deriveKeyStatus } from "./keys/key.service"
 
 const app = express();
 
@@ -27,7 +28,7 @@ app.set("trust proxy", 1);
 app.use(helmet());
 app.use(
     cors({
-        origin: [env.ACCOUNTS_URL, env.CONSOLE_URL],
+        origin: [env.ACCOUNTS_URL, env.CONSOLE_URL, env.OAUTH_URL],
         credentials: true
     })
 );
@@ -37,17 +38,17 @@ app.use(cookieParser());
 app.use(express.urlencoded({ extended: true }));
 app.use(metricsMiddleware);
 
+app.use(discoveryRoutes);
 app.use("/oauth", oauthRoutes);
 
 app.use("/users", userRoutes);
 app.use("/clients", clientRoutes);
-app.use("/keys", keyRoutes);
 app.use("/audit", auditRoutes);
 app.use("/health", healthRoutes);
 app.use("/metrics", metricsRoute);
 app.use("/sessions", sessionRoutes);
-app.use("/webhooks", webhookRoutes);
 app.use("/admin", adminRoutes);
+app.use("/workspaces", workspaceRoutes);
 
 app.get("/health", (_req, res) => {
     res.json({ status: "ok", timestamp: new Date().toISOString() });
@@ -79,26 +80,46 @@ async function start() {
 }
 
 async function initializeServer() {
-    console.log("🛡️ Initializing Cryptographic Key Store...");
-    // Ensure key store exists (creates if not)
-     
-    try {
+    startClientRetentionJob();
 
-        const res = await fetch(`http://127.0.0.1:${env.PORT || 4000}/keys/.well-known/jwks.json`, {
-            method: 'GET',
-            headers: { 'Content-Type': 'application/json' }
+    // Signing keys are per-application and lazily provisioned on first use (see
+    // keyService.getActiveKey), so there's no single global JWKS endpoint to warm up —
+    // instead, confirm the key store itself is reachable and log whatever keys already exist.
+    console.log("🛡️ Checking Cryptographic Key Store...");
+
+    try {
+        const activeKeys = await prisma.signingKey.findMany({
+            where: { isActive: true },
+            select: {
+                kid: true,
+                activeUntil: true,
+                expiresAt: true,
+                client: {
+                    select: {
+                        id: true,
+                        name: true,
+                        owner: { select: { id: true, email: true } },
+                    },
+                },
+            },
         });
 
-        const data = await res.json();
+        const loggableKeys = activeKeys.filter((key) => key.client.name !== "system");
+        const clientCount = new Set(loggableKeys.map((key) => key.client.id)).size;
 
-        if (data.keys) {
-            const kids = data.keys.map((k: any) => k.kid);
-            console.log("✅ Key Store active. IDs:", kids);
-        } else {
-            console.log("✅ Key Store check complete:", data.message || "OK");
-        }
+        console.log(`✅ Key Store active. ${loggableKeys.length} active key(s) across ${clientCount} client(s):`);
+        console.table(
+            loggableKeys.map((key) => ({
+                "Key ID": key.kid,
+                Status: deriveKeyStatus({ isActive: true, activeUntil: key.activeUntil, expiresAt: key.expiresAt }),
+                Application: key.client.name,
+                "Application ID": key.client.id,
+                "Owner Email": key.client.owner.email,
+                "Owner ID": key.client.owner.id,
+            }))
+        );
     } catch (err) {
-        console.error("❌ Failed to reach key initialization endpoint:", err);
+        console.error("❌ Failed to reach key store:", err);
     }
 }
 

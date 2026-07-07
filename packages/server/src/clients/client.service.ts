@@ -17,11 +17,30 @@ const ALLOWED_SCOPES = [
     "write",
 ];
 
+const ALLOWED_SIGN_IN_METHODS = ["email", "phone", "username", "google", "github"];
+
+function validateSignInMethods(signInMethods: string): string {
+    const methods = signInMethods.split(" ").filter(Boolean);
+
+    if (methods.length === 0) {
+        throw new AppError(400, "invalid_sign_in_methods", "At least one sign-in method is required");
+    }
+
+    const invalid = methods.filter((m) => !ALLOWED_SIGN_IN_METHODS.includes(m));
+
+    if (invalid.length > 0) {
+        throw new AppError(400, "invalid_sign_in_methods", `Invalid sign-in methods: ${invalid.join(", ")}`);
+    }
+
+    return methods.join(" ");
+}
+
 export const clientService = {
 
-    // Register new client (FIXED: was 'regsiter')
+    // Register new client
     async register(
         ownerId: string,
+        workspaceId: string,
         data: {
             name: string;
             description?: string;
@@ -29,12 +48,14 @@ export const clientService = {
             websiteUri?: string;
             clientType: "PUBLIC" | "CONFIDENTIAL";
             allowedScopes: string;
+            signInMethods?: string;
+            appearance?: string;
             redirectUris: string[];
         }
     ): Promise<{ client: ClientWithRedirectUris; rawSecret?: string }> {
 
         // Validate scopes
-        const requestedScopes = data.allowedScopes.split(" ");
+        const requestedScopes = data.allowedScopes.split(" ").filter(Boolean);
         const invalidScopes = requestedScopes.filter((s) => !ALLOWED_SCOPES.includes(s));
 
         if (invalidScopes.length > 0) {
@@ -54,6 +75,8 @@ export const clientService = {
             throw new AppError(400, "invalid_redirect_uri", "At least one redirect URI is required");
         }
 
+        const signInMethods = validateSignInMethods(data.signInMethods ?? "email");
+
         let rawSecret: string | undefined;
         let clientSecretHash: string | undefined;
 
@@ -63,13 +86,24 @@ export const clientService = {
         }
 
         const client = await clientRepository.create({
-            ...data,
+            name: data.name,
+            description: data.description,
+            logoUri: data.logoUri,
+            websiteUri: data.websiteUri,
+            clientType: data.clientType,
+            allowedScopes: data.allowedScopes,
+            signInMethods,
+            appearance: data.appearance ?? "light",
             ownerId,
+            workspaceId,
             clientSecretHash,
+            redirectUris: data.redirectUris,
         });
 
         return { client, rawSecret };
     },
+
+    validateSignInMethods,
 
     // Rotate client secret
     async rotateSecret(
@@ -113,7 +147,6 @@ export const clientService = {
 
         const client = await clientRepository.findByClientId(clientId);
 
-        // FIXED: was '!client || client.isActive' - wrong logic
         if (!client || !client.isActive) {
             throw new AppError(401, "invalid_client", "Client not found or inactive");
         }

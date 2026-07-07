@@ -2,8 +2,11 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { Eye, EyeOff, Loader2 } from "lucide-react"
+import Link from "next/link"
+import { ArrowLeft, Eye, EyeOff, Loader2 } from "lucide-react"
 import { ConsoleLogo } from "@/components/console-logo"
+import { GoogleIcon } from "@/components/google-icon"
+import { GitHubIcon } from "@/components/github-icon"
 import { useAuth } from "@/hooks/use-auth"
 import axios from "axios"
 
@@ -41,7 +44,7 @@ export default function ConsoleLoginPage() {
                 setMfaRequired(true);
                 setUserId(result.userId ?? "");
             } else {
-                router.push("/");
+                router.push(result.user?.onboardingCompletedAt ? "/overview" : "/onboarding");
             }
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
@@ -86,8 +89,8 @@ export default function ConsoleLoginPage() {
                 { withCredentials: true }
             );
 
-            await refreshUser(true);
-            router.push("/");
+            const refreshed = await refreshUser(true);
+            router.push(refreshed?.onboardingCompletedAt ? "/overview" : "/onboarding");
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
                 setError(err.response?.data?.message ?? "Invalid code.");
@@ -134,8 +137,8 @@ export default function ConsoleLoginPage() {
                     disabled={loading}
                     className="w-11 h-12 text-center text-lg font-semibold rounded-xl transition-all"
                     style={{
-                        background: "rgba(255,255,255,0.04)",
-                        border: `1px solid ${digit ? "var(--border-focus)" : "var(--border)"}`,
+                        background: "var(--color-canvas)",
+                        border: `1px solid ${digit ? "var(--color-ink)" : "var(--color-hairline)"}`,
                         color: "var(--text-primary)",
                         outline: "none",
                     }}
@@ -163,7 +166,17 @@ export default function ConsoleLoginPage() {
       className="min-h-screen flex items-center justify-center p-4"
       style={{ position: "relative", zIndex: 1 }}
     >
+      <Link
+        href="/"
+        className="flex items-center gap-1.5 text-xs font-medium"
+        style={{ position: "absolute", top: 20, left: 20, color: "var(--text-secondary)" }}
+      >
+        <ArrowLeft size={14} />
+        Back to home
+      </Link>
+
       <div className="w-full max-w-sm fade-up">
+
         {/* Header */}
         <div className="flex justify-center mb-8">
           <ConsoleLogo size="md" />
@@ -184,6 +197,29 @@ export default function ConsoleLoginPage() {
           </div>
 
           {error && <div className="error-msg mb-4">{error}</div>}
+
+          <div className="space-y-2 mb-4">
+            <a
+              href={`${process.env.NEXT_PUBLIC_API_URL}/users/auth/google?app=console`}
+              className="btn-secondary w-full flex items-center justify-center gap-2"
+            >
+              <GoogleIcon size={15} />
+              Sign in with Google
+            </a>
+            <a
+              href={`${process.env.NEXT_PUBLIC_API_URL}/users/auth/github?app=console`}
+              className="btn-secondary w-full flex items-center justify-center gap-2"
+            >
+              <GitHubIcon size={15} />
+              Sign in with GitHub
+            </a>
+          </div>
+
+          <div className="flex items-center gap-3 mb-4">
+            <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
+            <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>or</span>
+            <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
+          </div>
 
           <form onSubmit={handleSubmit} className="space-y-3">
             <div>
@@ -236,6 +272,13 @@ export default function ConsoleLoginPage() {
               </button>
             </div>
           </form>
+
+          <p className="text-center text-xs mt-5" style={{ color: "var(--text-tertiary)" }}>
+            Don&apos;t have an account?{" "}
+            <Link href="/auth/signup" style={{ color: "var(--text-primary)", fontWeight: 500 }}>
+              Sign up
+            </Link>
+          </p>
         </div>
       </div>
     </div>

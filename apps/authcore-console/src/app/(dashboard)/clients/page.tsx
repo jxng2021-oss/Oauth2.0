@@ -11,11 +11,18 @@ interface Client {
     id: string;
     name: string;
     description: string | null;
+    logoUri: string | null;
     clientType: string;
-    allowedScopes: string;
     isActive: boolean;
+    deactivatedAt: string | null;
     createdAt: string;
-    redirectUris: { id: string; redirectUri: string }[];
+}
+
+const RETENTION_DAYS = 30;
+
+function daysLeft(deactivatedAt: string): number {
+    const deadline = new Date(deactivatedAt).getTime() + RETENTION_DAYS * 86400000;
+    return Math.max(0, Math.ceil((deadline - Date.now()) / 86400000));
 }
 
 function timeAgo(date: string) {
@@ -56,15 +63,15 @@ export default function ClientsPage() {
                 className="text-lg font-semibold mb-0.5"
                 style={{ color: "var(--text-primary)" }}
                 >
-                OAuth Clients
+                Applications
                 </h1>
                 <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                {clients.length} client{clients.length !== 1 ? "s" : ""} registered
+                {clients.length} application{clients.length !== 1 ? "s" : ""} registered
                 </p>
             </div>
             <Link href="/clients/new" className="btn-primary">
                 <Plus size={14} />
-                New client
+                New Application
             </Link>
             </div>
 
@@ -74,7 +81,7 @@ export default function ClientsPage() {
                 <div
                     key={i}
                     className="h-20 rounded-xl animate-pulse"
-                    style={{ background: "rgba(255,255,255,0.03)" }}
+                    style={{ background: "var(--color-surface-card)" }}
                 />
                 ))}
             </div>
@@ -85,23 +92,23 @@ export default function ClientsPage() {
                 <AppWindow
                 size={28}
                 className="mx-auto mb-3"
-                style={{ color: "rgba(255,255,255,0.1)" }}
+                style={{ color: "var(--color-hairline)" }}
                 />
                 <p
                 className="text-sm font-medium mb-1"
                 style={{ color: "var(--text-secondary)" }}
                 >
-                No clients yet
+                No applications yet
                 </p>
                 <p
                 className="text-xs mb-4"
                 style={{ color: "var(--text-tertiary)" }}
                 >
-                Register your first OAuth client to start building
+                Create your first application to start building
                 </p>
                 <Link href="/clients/new" className="btn-primary">
                 <Plus size={13} />
-                Create client
+                Create application
                 </Link>
             </div>
             ) : (
@@ -114,7 +121,7 @@ export default function ClientsPage() {
                     style={{ animationDelay: `${i * 0.04}s`, textDecoration: "none" }}
                     onMouseEnter={(e) => {
                     e.currentTarget.style.borderColor = "var(--border-strong)";
-                    e.currentTarget.style.background = "rgba(255,255,255,0.04)";
+                    e.currentTarget.style.background = "var(--color-surface-soft)";
                     }}
                     onMouseLeave={(e) => {
                     e.currentTarget.style.borderColor = "var(--border)";
@@ -123,13 +130,18 @@ export default function ClientsPage() {
                 >
                     <div className="flex items-center gap-3">
                     <div
-                        className="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-semibold shrink-0"
+                        className="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-semibold shrink-0 overflow-hidden"
                         style={{
-                        background: "rgba(99,102,241,0.1)",
+                        background: "var(--color-surface-card)",
                         color: "var(--accent)",
                         }}
                     >
-                        {client.name[0]?.toUpperCase()}
+                        {client.logoUri ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={client.logoUri} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                        client.name[0]?.toUpperCase()
+                        )}
                     </div>
                     <div>
                         <p
@@ -150,9 +162,14 @@ export default function ClientsPage() {
                     <span className={`badge ${client.clientType === "CONFIDENTIAL" ? "badge-purple" : "badge-gray"}`}>
                         {client.clientType === "CONFIDENTIAL" ? "Confidential" : "Public"}
                     </span>
-                    <span className={`badge ${client.isActive ? "badge-green" : "badge-red"}`}>
-                        {client.isActive ? "Active" : "Inactive"}
+                    <span className={`badge ${client.isActive ? "badge-green" : "badge-amber"}`}>
+                        {client.isActive ? "Active" : "Deactivated"}
                     </span>
+                    {!client.isActive && client.deactivatedAt && (
+                        <span className="text-xs" style={{ color: "var(--warning)" }}>
+                        {daysLeft(client.deactivatedAt)}d until deletion
+                        </span>
+                    )}
                     <span
                         className="text-xs"
                         style={{ color: "var(--text-tertiary)" }}

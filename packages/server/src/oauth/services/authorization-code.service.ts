@@ -51,6 +51,7 @@ export const authorizationCodeService = {
         codeChallenge: string;
         codeChallengeMethod: string;
         nonce: string;
+        correlationId?: string;
     }): Promise<string> {
 
         const rawCode = crypto.randomBytes(32).toString("hex");
@@ -66,6 +67,7 @@ export const authorizationCodeService = {
                 codeChallenge: params.codeChallenge,
                 codeChallengeMethod: params.codeChallengeMethod,
                 nonce: params.nonce,
+                correlationId: params.correlationId,
                 expiresAt: new Date(Date.now() + CODE_TTL * 1000),
             },
         });
@@ -79,7 +81,7 @@ export const authorizationCodeService = {
         clientId: string;
         redirectUri: string;
         codeVerifier: string;
-    }): Promise<{ userId: string; scope: string; nonce: string | null; }> {
+    }): Promise<{ userId: string; scope: string; nonce: string | null; correlationId: string | null; }> {
 
         const codeHash = crypto.createHash("sha256").update(params.rawCode).digest("hex");
 
@@ -120,6 +122,7 @@ export const authorizationCodeService = {
             userId: stored.userId,
             scope: stored.scope,
             nonce: stored.nonce,
+            correlationId: stored.correlationId,
         };
     },
 

@@ -4,6 +4,7 @@ import { encryptionService } from "../lib/encryption.service";
 
 export interface CreateKeyData {
     kid: string;
+    clientId: string;
     publicKey: string;
     privateKey: string;
     algorithm: string;
@@ -14,7 +15,7 @@ export interface KeyWithPrivateKey extends SigningKey {
 }
 
 export const keyRepository = {
-    
+
     async create(data: CreateKeyData): Promise<SigningKey> {
 
         // Encrypt private key before storing
@@ -27,6 +28,7 @@ export const keyRepository = {
         return prisma.signingKey.create({
             data: {
                 kid: data.kid,
+                clientId: data.clientId,
                 publicKey: data.publicKey,
                 privateKey: encrypted, // store encrypted
                 encryptionIv: `${iv}:${authTag}`,
@@ -39,12 +41,12 @@ export const keyRepository = {
         });
     },
 
-    async findActive(): Promise<SigningKey | null> {
+    async findActive(clientId: string): Promise<SigningKey | null> {
 
         const now = new Date();
 
         return prisma.signingKey.findFirst({
-            where: { isActive: true, activeUntil: { gt: now } },
+            where: { clientId, isActive: true, activeUntil: { gt: now } },
             orderBy: { createdAt: "desc" },
         });
     },
@@ -62,24 +64,25 @@ export const keyRepository = {
         });
     },
 
-    async findAllValid(): Promise<SigningKey[]> {
+    async findAllValid(clientId: string): Promise<SigningKey[]> {
 
         const now = new Date();
 
         return prisma.signingKey.findMany({
             where: {
+                clientId,
                 expiresAt: { gt: now },
             },
             orderBy: { createdAt: "desc" },
         });
     },
 
-    async findActiveWithDecryptedKey(): Promise<KeyWithPrivateKey | null> {
+    async findActiveWithDecryptedKey(clientId: string): Promise<KeyWithPrivateKey | null> {
 
         const now = new Date();
 
         const key = await prisma.signingKey.findFirst({
-            where: { isActive: true, activeUntil: { gt: now } },
+            where: { clientId, isActive: true, activeUntil: { gt: now } },
             orderBy: { createdAt: 'desc' },
         });
 
@@ -95,7 +98,7 @@ export const keyRepository = {
     },
 
     async deleteExpiredKeys(): Promise<number> {
-        
+
         const now = new Date();
 
         const result = await prisma.signingKey.deleteMany({
@@ -125,18 +128,18 @@ export const keyRepository = {
         };
     },
 
-    async findAllActive(): Promise<SigningKey[]> {
-        
+    async findAllActive(clientId: string): Promise<SigningKey[]> {
+
         return prisma.signingKey.findMany({
-            where: { isActive: true },
+            where: { clientId, isActive: true },
             orderBy: { createdAt: "desc" },
         });
     },
 
-    async deactivateAll(): Promise<void> {
+    async deactivateAll(clientId: string): Promise<void> {
 
         await prisma.signingKey.updateMany({
-            where: { isActive: true },
+            where: { clientId, isActive: true },
             data: { isActive: false, rotatedAt: new Date() },
         });
     },

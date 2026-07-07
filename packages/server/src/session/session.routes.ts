@@ -7,5 +7,6 @@ export const sessionRoutes = Router();
 sessionRoutes.use(authenticate);
 
 sessionRoutes.get("/", sessionController.getSessions);
-sessionRoutes.delete("/:sessionToken", sessionController.revokeSession);
+sessionRoutes.delete("/others", sessionController.revokeAllOtherSessions);
 sessionRoutes.delete("/revoke-all-sessions", sessionController.revokeAllSessions);
+sessionRoutes.delete("/:sessionToken", sessionController.revokeSession);

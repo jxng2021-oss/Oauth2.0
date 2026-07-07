@@ -7,6 +7,63 @@ import { AppError } from "../middleware/error.middleware";
 import { z } from "zod"
 import { auditService } from "../audit/audit.service";
 import { sessionService } from "../session/session.service";
+import { googleAuthService, type ConsoleApp } from "./google-auth.service";
+import { githubAuthService } from "./github-auth.service";
+import { systemClientService } from "../clients/system-client.service";
+import { env } from "../lib/env";
+import type { User } from "../generated/prisma/client";
+
+const socialAppUrl = (app: ConsoleApp) => (app === "console" ? env.CONSOLE_URL : env.ACCOUNTS_URL);
+const socialDashboardPath = (app: ConsoleApp) => (app === "console" ? "/overview" : "/dashboard");
+
+/**
+ * Shared by every social-login callback (Google, GitHub, ...): once we've resolved a real
+ * `User` row, this issues the same cookies a password login would and redirects the browser
+ * straight into the dashboard.
+ */
+async function establishSocialLoginSession(req: Request, res: Response, user: User, app: ConsoleApp): Promise<void> {
+
+    const systemClient = await systemClientService.getGlobalSystemClient();
+
+    const sessionToken = await sessionService.createSession(user.id, req.get("user-agent"), req.ip);
+
+    const tokens = await tokenService.IssueDirectLoginTokenSet({
+        userId: user.id,
+        clientId: systemClient.id,
+        clientUuid: systemClient.id,
+        role: user.role,
+        email: user.email,
+    });
+
+    const isProd = process.env.NODE_ENV === "production";
+    const accessTokenName = app === "console" ? "console_access_token" : "accounts_access_token";
+    const refreshTokenName = app === "console" ? "console_refresh_token" : "accounts_refresh_token";
+
+    res.cookie("session_token", sessionToken, {
+        httpOnly: true,
+        secure: isProd,
+        sameSite: isProd ? "none" : "lax",
+        maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+    });
+
+    res.cookie(accessTokenName, tokens.accessToken, {
+        httpOnly: true,
+        secure: isProd,
+        sameSite: isProd ? "none" : "lax",
+        maxAge: 15 * 60 * 1000, // 15 mins
+    });
+
+    res.cookie(refreshTokenName, tokens.refreshToken, {
+        httpOnly: true,
+        secure: isProd,
+        sameSite: isProd ? "none" : "lax",
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+    });
+
+    await auditService.logLogin(user.id, req.ip, req.get("User-Agent"));
+
+    res.redirect(`${socialAppUrl(app)}${socialDashboardPath(app)}`);
+}
 
 const registerSchema = z.object({
     email: z.email(),
@@ -14,6 +71,15 @@ const registerSchema = z.object({
     password: z.string().min(8),
     givenName: z.string().optional(),
     familyName: z.string().optional(),
+});
+
+const verifySignupSchema = z.object({
+    email: z.email(),
+    code: z.string().length(6),
+});
+
+const resendSignupCodeSchema = z.object({
+    email: z.email(),
 });
 
 const loginSchema = z.object({
@@ -27,7 +93,8 @@ const mfaSchema = z.object({
 
 export const authController = {
 
-    async register(req: Request, res: Response, next: NextFunction) {
+    // Step 1 of signup — validates the form and emails a 6-digit code. No account exists yet.
+    async startSignup(req: Request, res: Response, next: NextFunction) {
 
         try {
 
@@ -37,12 +104,52 @@ export const authController = {
                 throw new AppError(400, "validation_error", body.error.issues[0].message);
             }
 
-            const user = await userServices.register(body.data);
+            await userServices.startSignup(body.data);
+
+            return res.status(200).json({
+                message: "Verification code sent",
+                email: body.data.email,
+            });
+        } catch (err) {
+            next(err);
+        }
+    },
+
+    // Step 2 of signup — confirming the code is what actually creates the account.
+    async verifySignup(req: Request, res: Response, next: NextFunction) {
+
+        try {
+
+            const body = verifySignupSchema.safeParse(req.body);
+
+            if (!body.success) {
+                throw new AppError(400, "validation_error", body.error.issues[0].message);
+            }
+
+            const user = await userServices.verifySignupCode(body.data.email, body.data.code);
 
             return res.status(201).json({
                 message: "Registration successful",
                 user: userServices.sanitize(user),
             });
+        } catch (err) {
+            next(err);
+        }
+    },
+
+    async resendSignupCode(req: Request, res: Response, next: NextFunction) {
+
+        try {
+
+            const body = resendSignupCodeSchema.safeParse(req.body);
+
+            if (!body.success) {
+                throw new AppError(400, "validation_error", body.error.issues[0].message);
+            }
+
+            await userServices.resendSignupCode(body.data.email);
+
+            return res.status(200).json({ message: "Verification code resent" });
         } catch (err) {
             next(err);
         }
@@ -81,15 +188,9 @@ export const authController = {
                 return;
             }
 
-            // No MFA, issue tokens directly 
-            // For dashboard login use a system client
-            const systemClient = await prisma.client.findFirst({
-                where: { name: "system", ownerId: user.id },
-            });
-
-            if (!systemClient) {
-                throw new AppError(500, "system_error", "No system client found");
-            }
+            // No MFA, issue tokens directly
+            // For dashboard login use the single global AuthCore system client
+            const systemClient = await systemClientService.getGlobalSystemClient();
 
             const userAgent = req.get("user-agent");
             const ipAddress = req.ip;
@@ -164,9 +265,11 @@ export const authController = {
             const valid = await mfaService.verifyTotp(userId, totpCode);
 
             if (!valid) {
+                await auditService.logMfaEvent(userId, "MFA_FAILED", req.ip, req.get("User-Agent"));
                 throw new AppError(401, "invalid_totp", "Invalid TOTP code");
             }
 
+            await auditService.logMfaEvent(userId, "MFA_VERIFIED", req.ip, req.get("User-Agent"));
             await redis.del(pendingKey);
 
             const user = await prisma.user.findUnique({ where: { id: userId } });
@@ -175,13 +278,7 @@ export const authController = {
                 throw new AppError(404, "user_not_found", "User not found");
             }
 
-            const systemClient = await prisma.client.findFirst({
-                where: { name: "system", ownerId: user.id },
-            });
-
-            if (!systemClient) {
-                throw new AppError(500, "system_error", "No system client found");
-            }
+            const systemClient = await systemClientService.getGlobalSystemClient();
 
             const userAgent = req.get("user-agent");
             const ipAddress = req.ip;
@@ -241,24 +338,135 @@ export const authController = {
 
             const refresh_token = req.cookies[refreshTokenName];
 
-            if (refresh_token) {              
-                await tokenService.revokeToken(refresh_token, "REFRESH");  
+            if (refresh_token) {
+                const revoked = await tokenService.revokeToken(refresh_token, "REFRESH");
+                if (revoked) {
+                    await auditService.logTokenRevoked(revoked.userId, revoked.clientId, req.ip, req.get("User-Agent"));
+                }
+            }
+
+            const session_token = req.cookies?.session_token;
+
+            if (session_token) {
+                await sessionService.revokeSessionByToken(session_token);
+                await auditService.logSessionRevoked(req.user!.id, "logout", req.ip, req.get("User-Agent"));
             }
 
             const isProd = process.env.NODE_ENV === 'production';
-        
+
             const clearOptions = {
                 httpOnly: true,
                 secure: isProd,
                 sameSite: (isProd ? 'none' : 'lax') as 'none' | 'lax',
-                path: '/', 
+                path: '/',
             };
 
             res.clearCookie(accessTokenName, clearOptions);
             res.clearCookie(refreshTokenName, clearOptions);
+            res.clearCookie("session_token", clearOptions);
 
             res.json({ message: "Logged out successfully"});
         } catch (err) {
+            next(err);
+        }
+    },
+
+    // Redirects the browser to Google's consent screen. `app` tells the callback which
+    // frontend to send the user back to afterwards.
+    async googleLogin(req: Request, res: Response, next: NextFunction) {
+
+        try {
+
+            const app: ConsoleApp = req.query.app === "console" ? "console" : "accounts";
+            const url = await googleAuthService.getAuthUrl(app);
+
+            res.redirect(url);
+        } catch (err) {
+            next(err);
+        }
+    },
+
+    // Google redirects the browser back here after the user approves the consent screen.
+    // This is a full-page navigation, not an XHR call — on success we set cookies and
+    // redirect straight into the dashboard, same as a normal password login would.
+    async googleCallback(req: Request, res: Response, next: NextFunction) {
+
+        let app: ConsoleApp = "accounts";
+
+        try {
+
+            const { code, state, error } = req.query as { code?: string; state?: string; error?: string };
+
+            if (state) app = await googleAuthService.consumeState(state);
+
+            if (error || !code) {
+                res.redirect(`${socialAppUrl(app)}/auth/login?error=google_auth_cancelled`);
+                return;
+            }
+
+            const profile = await googleAuthService.exchangeCode(code);
+            const user = await googleAuthService.findOrCreateUser(profile);
+
+            if (!user.isActive) {
+                res.redirect(`${socialAppUrl(app)}/auth/login?error=account_deactivated`);
+                return;
+            }
+
+            await establishSocialLoginSession(req, res, user, app);
+        } catch (err) {
+            if (err instanceof AppError) {
+                res.redirect(`${socialAppUrl(app)}/auth/login?error=google_auth_failed`);
+                return;
+            }
+            next(err);
+        }
+    },
+
+    // Redirects the browser to GitHub's consent screen. `app` tells the callback which
+    // frontend to send the user back to afterwards.
+    async githubLogin(req: Request, res: Response, next: NextFunction) {
+
+        try {
+
+            const app: ConsoleApp = req.query.app === "console" ? "console" : "accounts";
+            const url = await githubAuthService.getAuthUrl(app);
+
+            res.redirect(url);
+        } catch (err) {
+            next(err);
+        }
+    },
+
+    // GitHub redirects the browser back here after the user approves the consent screen.
+    async githubCallback(req: Request, res: Response, next: NextFunction) {
+
+        let app: ConsoleApp = "accounts";
+
+        try {
+
+            const { code, state, error } = req.query as { code?: string; state?: string; error?: string };
+
+            if (state) app = await githubAuthService.consumeState(state);
+
+            if (error || !code) {
+                res.redirect(`${socialAppUrl(app)}/auth/login?error=github_auth_cancelled`);
+                return;
+            }
+
+            const { profile, email } = await githubAuthService.exchangeCode(code);
+            const user = await githubAuthService.findOrCreateUser(profile, email);
+
+            if (!user.isActive) {
+                res.redirect(`${socialAppUrl(app)}/auth/login?error=account_deactivated`);
+                return;
+            }
+
+            await establishSocialLoginSession(req, res, user, app);
+        } catch (err) {
+            if (err instanceof AppError) {
+                res.redirect(`${socialAppUrl(app)}/auth/login?error=github_auth_failed`);
+                return;
+            }
             next(err);
         }
     },

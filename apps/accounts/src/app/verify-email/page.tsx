@@ -4,7 +4,8 @@
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { CheckCircle, XCircle, Loader2 } from "lucide-react";
+import { CheckCircle, XCircle } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 
 function VerifyEmailContent() {
     const searchParams = useSearchParams();
@@ -49,41 +50,41 @@ function VerifyEmailContent() {
             <div className="glass-card p-8 max-w-md w-full text-center">
                 {status === "loading" && (
                     <>
-                        <Loader2 size={40} className="animate-spin mx-auto mb-4" style={{ color: "var(--accent)" }} />
-                        <h1 className="text-xl font-semibold mb-2">Verifying your email...</h1>
-                        <p className="text-sm text-gray-400">Please wait while we verify your email address.</p>
+                        <Skeleton className="h-10 w-10 rounded-full mx-auto mb-4" />
+                        <Skeleton className="h-5 w-48 mx-auto mb-2" />
+                        <Skeleton className="h-4 w-64 mx-auto" />
                     </>
                 )}
-                
+
                 {status === "success" && (
                     <>
-                        <CheckCircle size={40} className="mx-auto mb-4" style={{ color: "#34d399" }} />
-                        <h1 className="text-xl font-semibold mb-2">Email Verified!</h1>
-                        <p className="text-sm text-gray-400 mb-6">{message}</p>
+                        <CheckCircle size={40} className="mx-auto mb-4" style={{ color: "var(--color-success)" }} />
+                        <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>Email Verified!</h1>
+                        <p className="text-sm mb-6" style={{ color: "var(--text-secondary)" }}>{message}</p>
                         <Link
                             href="/auth/login"
-                            className="inline-flex items-center gap-2 px-6 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition"
+                            className="btn-primary"
                         >
                             Sign in to your account
                         </Link>
                     </>
                 )}
-                
+
                 {status === "error" && (
                     <>
-                        <XCircle size={40} className="mx-auto mb-4" style={{ color: "#f87171" }} />
-                        <h1 className="text-xl font-semibold mb-2">Verification Failed</h1>
-                        <p className="text-sm text-gray-400 mb-6">{message}</p>
+                        <XCircle size={40} className="mx-auto mb-4" style={{ color: "var(--color-error)" }} />
+                        <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>Verification Failed</h1>
+                        <p className="text-sm mb-6" style={{ color: "var(--text-secondary)" }}>{message}</p>
                         <div className="space-y-3">
                             <Link
                                 href="/auth/login"
-                                className="block w-full py-2 rounded-lg border border-white/10 hover:bg-white/5 text-gray-300 transition"
+                                className="btn-ghost"
                             >
                                 Back to login
                             </Link>
                             <button
                                 onClick={() => window.location.href = "/security"}
-                                className="block w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition"
+                                className="btn-primary"
                             >
                                 Request new verification email
                             </button>
@@ -99,7 +100,11 @@ export default function VerifyEmailPage() {
     return (
         <Suspense fallback={
             <div className="min-h-screen flex items-center justify-center p-4">
-                <Loader2 size={40} className="animate-spin text-indigo-500" />
+                <div className="glass-card p-8 max-w-md w-full text-center">
+                    <Skeleton className="h-10 w-10 rounded-full mx-auto mb-4" />
+                    <Skeleton className="h-5 w-48 mx-auto mb-2" />
+                    <Skeleton className="h-4 w-64 mx-auto" />
+                </div>
             </div>
         }>
             <VerifyEmailContent />

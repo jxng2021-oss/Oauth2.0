@@ -111,7 +111,21 @@ export const adminService = {
         });
     },
 
+    // Rotates the signing key for every application that currently has one — apps that
+    // have never issued a token yet have no key to rotate; they'll lazily get one on
+    // first use instead.
     async rotateAllKeys() {
-        return keyService.rotateKeys();
+        const clients = await prisma.signingKey.findMany({
+            distinct: ["clientId"],
+            select: { clientId: true },
+        });
+
+        const rotated = [];
+        for (const { clientId } of clients) {
+            const newKey = await keyService.rotateKeys(clientId);
+            rotated.push({ clientId, kid: newKey.kid });
+        }
+
+        return rotated;
     }
 }

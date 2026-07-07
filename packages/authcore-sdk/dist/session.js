@@ -1,0 +1,65 @@
+import crypto from "node:crypto";
+import { ConfigurationError } from "./errors.js";
+/** Reads a bearer token from an Authorization header, or falls back to a named cookie. */
+export function extractBearerToken(headers, cookies, cookieName = "authcore_access_token") {
+    const authHeader = headers.authorization;
+    if (authHeader?.startsWith("Bearer ")) {
+        return authHeader.slice("Bearer ".length).trim();
+    }
+    const cookieToken = cookies?.[cookieName];
+    return cookieToken ?? null;
+}
+export function isExpired(claims, skewSeconds = 0) {
+    return Date.now() / 1000 >= claims.exp - skewSeconds;
+}
+export function buildSessionCookieOptions(overrides = {}) {
+    return {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        ...overrides,
+    };
+}
+const ENCRYPTION_ALGORITHM = "aes-256-gcm";
+function deriveKey(secret) {
+    return crypto.createHash("sha256").update(secret).digest();
+}
+/** Encrypts a session payload into an opaque string suitable for storing in a cookie. */
+export function encryptSession(secret, payload) {
+    const key = deriveKey(secret);
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv(ENCRYPTION_ALGORITHM, key, iv);
+    const plaintext = Buffer.from(JSON.stringify(payload), "utf8");
+    const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+    const authTag = cipher.getAuthTag();
+    return [iv, authTag, encrypted].map((buf) => buf.toString("base64url")).join(".");
+}
+/** Decrypts a cookie value produced by {@link encryptSession}. Returns `null` if it's missing, malformed, or tampered with. */
+export function decryptSession(secret, cookieValue) {
+    const parts = cookieValue.split(".");
+    if (parts.length !== 3)
+        return null;
+    const [ivPart, tagPart, dataPart] = parts;
+    try {
+        const key = deriveKey(secret);
+        const iv = Buffer.from(ivPart, "base64url");
+        const authTag = Buffer.from(tagPart, "base64url");
+        const data = Buffer.from(dataPart, "base64url");
+        const decipher = crypto.createDecipheriv(ENCRYPTION_ALGORITHM, key, iv);
+        decipher.setAuthTag(authTag);
+        const decrypted = Buffer.concat([decipher.update(data), decipher.final()]);
+        return JSON.parse(decrypted.toString("utf8"));
+    }
+    catch {
+        // Wrong/rotated secret, corrupted cookie, or tampering — treat as no session.
+        return null;
+    }
+}
+export function requireSessionSecret(secret) {
+    if (!secret) {
+        throw new ConfigurationError("Session helpers require `sessionSecret` (or AUTHCORE_SESSION_SECRET) to be configured, at least 32 characters long");
+    }
+    return secret;
+}
+//# sourceMappingURL=session.js.map

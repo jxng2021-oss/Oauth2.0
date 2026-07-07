@@ -1,125 +1,101 @@
 # AuthCore
 
-> A production-grade OAuth 2.0 / OIDC Authorization Server built from scratch.
+> A production-grade OAuth 2.0 / OIDC Authorization Server, developer console, and client SDK — built from scratch.
 
-AuthCore is not a wrapper around Auth0 or Firebase. It **is** the authorization server, the piece in the middle that makes "Sign in with X" possible. Built to deeply understand every component: the security decisions, the attack vectors each feature prevents, and the infrastructure that makes delegated authentication work at scale.
+[![Build Status](https://img.shields.io/badge/build-not_configured-lightgrey)]()
+[![License](https://img.shields.io/badge/license-unspecified-lightgrey)]()
+[![Version](https://img.shields.io/badge/version-1.0.0-blue)]()
+[![Node](https://img.shields.io/badge/node-20%2B-339933?logo=node.js&logoColor=white)]()
+[![TypeScript](https://img.shields.io/badge/typescript-5%2F6-3178C6?logo=typescript&logoColor=white)]()
+
+AuthCore is not a wrapper around Auth0 or Firebase. It **is** the authorization server — the piece in the middle that makes "Sign in with X" possible. It is a full monorepo: an Express/Prisma authorization server, three first-party Next.js applications (end-user account dashboard, developer console, hosted OAuth UI), a framework-agnostic relying-party SDK (`@authcore/sdk`), and an internal architecture-visualization tool.
 
 ---
 
 ## Table of Contents
 
-- [Motivation](#motivation)
-- [What AuthCore Does](#what-authcore-does)
-- [V1 vs V2 — What Changed](#v1-vs-v2--what-changed)
+- [Overview](#overview)
+- [Key Features](#key-features)
 - [Architecture](#architecture)
   - [Monorepo Structure](#monorepo-structure)
   - [Separation of Concerns](#separation-of-concerns)
   - [Request Flow](#request-flow)
-- [Security Architecture](#security-architecture)
-  - [RS256 Asymmetric JWT Signing](#rs256-asymmetric-jwt-signing)
-  - [PKCE — Proof Key for Code Exchange](#pkce--proof-key-for-code-exchange)
-  - [Authorization Code & Token Hashing](#authorization-code--token-hashing)
-  - [Refresh Token Rotation with Family Tracking](#refresh-token-rotation-with-family-tracking)
-  - [HttpOnly Cookie Token Storage](#httponly-cookie-token-storage)
-  - [Silent Token Refresh with Request Queue](#silent-token-refresh-with-request-queue)
-  - [RSA Key Management](#rsa-key-management)
-  - [Nonce — ID Token Replay Prevention](#nonce--id-token-replay-prevention)
-  - [State — CSRF Prevention](#state--csrf-prevention)
-  - [Account Lockout](#account-lockout)
-  - [Rate Limiting](#rate-limiting)
-  - [Bcrypt Password & Secret Hashing](#bcrypt-password--secret-hashing)
-  - [Scope System](#scope-system)
-  - [Audit Logging](#audit-logging)
-- [Database Schema](#database-schema)
+- [Directory Structure](#directory-structure)
+- [Prerequisites](#prerequisites)
+- [Installation](#installation)
+- [Configuration](#configuration)
+- [Usage](#usage)
 - [API Reference](#api-reference)
-  - [OAuth 2.0 Endpoints](#oauth-20-endpoints)
-  - [User Endpoints](#user-endpoints)
-  - [Client Endpoints](#client-endpoints)
-  - [Key Management Endpoints](#key-management-endpoints)
-  - [Audit Endpoints](#audit-endpoints)
-- [OAuth 2.0 Flow — Step by Step](#oauth-20-flow--step-by-step)
-- [Token Architecture](#token-architecture)
+- [SDK Reference — `@authcore/sdk`](#sdk-reference--authcoresdk)
+- [Database Schema](#database-schema)
+- [Security Architecture](#security-architecture)
+- [Data Flow / Core Logic — OAuth 2.0 Authorization Code Flow](#data-flow--core-logic--oauth-20-authorization-code-flow)
 - [Frontend Applications](#frontend-applications)
-  - [Accounts App](#accounts-app)
-  - [Console App](#console-app)
-- [Tech Stack](#tech-stack)
-- [Project Setup](#project-setup)
-- [Environment Variables](#environment-variables)
-- [Quick Start](#quick-start)
-- [Known Limitations & Planned Improvements](#known-limitations--planned-improvements)
-- [What I Learned](#what-i-learned)
-- [References](#references)
+- [Internal Tooling — `apps/project-architecture`](#internal-tooling--appsproject-architecture)
+- [Feature Docs (`docs/`)](#feature-docs-docs)
+- [Testing](#testing)
+- [Build & Deployment](#build--deployment)
+- [Troubleshooting / FAQ](#troubleshooting--faq)
+- [Known Limitations & Gaps](#known-limitations--gaps)
+- [Contributing](#contributing)
+- [License](#license)
+- [Changelog / Version History](#changelog--version-history)
+- [Acknowledgments / Credits](#acknowledgments--credits)
 
 ---
 
-## Motivation
+## Overview
 
-Have you ever wondered what actually happens when you click "Sign in with Google" on a website?
+AuthCore enables any application to implement "Sign in with AuthCore" the same way applications implement "Sign in with Google." It is built and maintained by a single developer as a from-scratch, learning-through-building implementation of the OAuth 2.0 / OpenID Connect specifications — every security decision documents the attack it prevents, not just the feature it adds.
 
-Most developers take it for granted — one click and you're authenticated without creating a new account or sharing your password with the third party. Most OAuth implementations just use a library. I built the server itself to understand every line of the specification.
+**Who it's for:** developers who want to run their own OAuth/OIDC identity provider, or who want to study a complete, real (not toy) implementation of PKCE, RS256 JWT signing, refresh-token rotation, JWKS key rotation, and relying-party SDK design.
 
-This project started as a CommonJS JavaScript monolith (v1). After completing that, I rebuilt it entirely (v2 = AuthCore) with TypeScript, a monorepo architecture, PostgreSQL, Prisma 7, Next.js 16 for both frontends, and a significantly more secure token storage model. Every weakness in v1 became a design requirement for v2.
+**Why it exists:** the project started as a CommonJS monolith (v1). After completing that, it was rebuilt entirely (v2 = **AuthCore**) with TypeScript, a monorepo architecture, PostgreSQL + Prisma 7, Next.js 16, and a much stronger token-storage model. Every weakness in v1 became a design requirement for v2. See [V1 vs V2 — What Changed](#v1-vs-v2--what-changed) below.
 
----
-
-## What AuthCore Does
-
-AuthCore enables any application to implement "Sign in with AuthCore" the same way applications implement "Sign in with Google". It provides:
-
-- A complete **OAuth 2.0 authorization code flow** with PKCE (RFC 6749, RFC 7636)
-- **OpenID Connect (OIDC)** ID tokens for user identity verification
-- **RS256 asymmetric JWT signing** with a JWKS endpoint for distributed token verification
-- **Multi-factor authentication** with TOTP (RFC 6238) and hashed backup codes
-- A **Google Account-style user dashboard** for managing identity, security settings, MFA, and connected apps
-- A **developer console** for registering and managing OAuth client applications
-- **Redis-backed** token blacklisting, session management, rate limiting, and key caching
-- **Comprehensive audit logging** of every security-relevant event with typed enum actions
-- **HttpOnly cookie token storage** — tokens are never accessible to JavaScript
-- **Silent token refresh** with a queued request interceptor so users never see 401 errors
-- **Email verification** with nodemailer — MailHog in development, SMTP in production
-- **Password reset flow** with secure SHA-256 hashed tokens and email delivery
-- **Framework-agnostic OAuth client SDK** (`authcore-passport.ts`) with PKCE, state, nonce, and ID token validation — supports Next.js, Express, React, Nuxt, SvelteKit, FastAPI
-- **Database-backed session management** with multi-device support, device fingerprinting, and individual session revocation
-- **Real-time password strength validation** with entropy calculation, breach checking via Have I Been Pwned API, and common pattern detection
-- **Three-phase RSA key rotation** (10-day active → 10-day deprecated → expired) with AES-256-GCM encrypted private keys in PostgreSQL
-- **Webhook system** with event delivery, exponential backoff retry, and HMAC signature verification
-- **Health check and metrics endpoints** with Prometheus-compatible metrics, per-endpoint tracking, and readiness/liveness probes
-- **Admin API** for system statistics, user management, and client oversight
-- **Production deployment** on Render with Aiven PostgreSQL, Upstash Redis, and Docker Hub image registry
-
----
-
-## V1 vs V2 — What Changed
+### V1 vs V2 — What Changed
 
 | Area | V1 (Original) | V2 (AuthCore) |
 |---|---|---|
 | Language | JavaScript (CommonJS) | TypeScript (ESM) |
 | Database | MySQL | PostgreSQL |
-| ORM | Knex.js | Prisma 7 with pg adapter |
-| Architecture | Monolith (mixed modules) | Monorepo (3 workspaces) |
-| Frontend | Server-rendered HTML | Next.js 16 (App Router) |
+| ORM | Knex.js | Prisma 7 with `pg` adapter |
+| Architecture | Monolith (mixed modules) | Monorepo (npm workspaces, 4 apps + 2 packages) |
+| Frontend | Server-rendered HTML | Next.js 16 (App Router) × 3 apps |
 | Token storage | `localStorage` | HttpOnly cookies |
-| Key storage | In-memory (lost on restart) | Filesystem JSON + Redis cache |
-| Token refresh | Manual, no auto-refresh | Silent interceptor with request queue |
-| Audit logging | Basic string actions | Typed `AuditAction` enum |
+| Key storage | In-memory (lost on restart) | Per-application RSA keys, AES-256-GCM encrypted in Postgres |
+| Token refresh | Manual, no auto-refresh | Silent Axios interceptor with request queue |
+| Audit logging | Basic string actions | Typed `AuditAction` enum, categorized, correlation IDs |
 | Type safety | None | End-to-end TypeScript + Zod validation |
 | Client IDs | Integer PKs exposed | UUID throughout |
-| ID tokens | Issued on dashboard login | OAuth flow only (correct OIDC semantics) |
-| Separation | OAuth + identity mixed | Strictly separated modules |
-| Email verification | Not implemented | Nodemailer + MailHog + SHA-256 hashed tokens |
-| Password reset | Basic (no email) | Full email flow with 1-hour expiry tokens |
-| Client SDK | Not implemented | Framework-agnostic SDK with PKCE, state, nonce, JWKS validation |
-| Docker | Not implemented | Multi-stage builds, health checks, volume persistence |
-| Landing page | Static, no auth state | Dynamic — shows user profile when logged in, silent token refresh |
-| Audit log UI | Basic table | Grouped by category, pagination, search, modal views |
-| Session management | Redis-based, single device | PostgreSQL-backed, multi-device, device fingerprinting |
-| Password validation | Minimum length only | Entropy check, breach API, pattern detection, user info detection |
-| Key storage | Filesystem JSON | PostgreSQL with AES-256-GCM encrypted private keys |
-| Key rotation | Manual, no phases | Automated 10-10-10 day lifecycle |
-| Webhooks | Not implemented | Event delivery with retry and HMAC signature verification |
-| Health checks | None | /health, /health/readiness, /health/liveness, /metrics/prometheus |
-| Deployment | Local only | Render + Supabase + Upstash + Docker Hub |
-| Email verification | Not implemented | Required for account and console access, SHA-256 hashed tokens |
+| Multi-tenancy | None | Workspaces — every Client/ApiKey/Webhook/AuditLog is workspace-scoped |
+| Client SDK | Not implemented | `@authcore/sdk` — discovery, PKCE, JWKS verification, sessions, Express middleware, Passport strategy |
+| Social login | Not implemented | Google + GitHub, both as first-party login and as "bring your own" credentials per OAuth client |
+| API Keys | Not implemented | Per-client API keys (v1 — issuance/display/revocation; not yet used to authenticate requests) |
+| Webhooks | Not implemented | Event delivery with HMAC signatures and retry/backoff |
+| Docker | Not implemented | Multi-stage builds per app/service |
+
+---
+
+## Key Features
+
+- Complete **OAuth 2.0 authorization code flow with PKCE** (RFC 6749, RFC 7636)
+- **OpenID Connect (OIDC)** ID tokens, discovery document (`/.well-known/openid-configuration`), and JWKS
+- **RS256 asymmetric JWT signing**, generated **per OAuth client/application** and cached in Redis
+- **Multi-factor authentication** (TOTP, RFC 6238) with hashed backup codes
+- **Silent-SSO "choose account" picker** — recognizes a browser across multiple logins via `SsoSession`
+- **Social login** with Google and GitHub — both as first-party sign-in and as bring-your-own credentials per client (`ClientOAuthProvider`)
+- **Multi-tenant Workspaces** — every developer resource (clients, API keys, webhooks, audit logs) is scoped to a workspace via `X-Workspace-Id`
+- **Per-application API Keys** (v1) — issuance, masked display, expiry, revocation
+- **Webhook delivery system** — HMAC-SHA256 signed payloads, retry with backoff, 8 wired event types
+- **Usage & Analytics dashboard** — derived entirely from the audit log (token issuance trends, active clients, consents)
+- **Database-backed multi-device sessions** with device fingerprinting and individual/bulk revocation
+- **Comprehensive typed audit logging** across account, console, and organisation categories
+- **HttpOnly cookie token storage** with a silent-refresh Axios interceptor and request queue (no user-visible 401s)
+- **Email verification and password reset** via nodemailer, SHA-256 hashed single-use tokens
+- **Framework-agnostic relying-party SDK** (`@authcore/sdk`) with Express middleware and an optional Passport strategy
+- **Health checks and Prometheus-compatible metrics** for container orchestration
+- **Admin API** for platform-wide stats, user/client management, and forced key rotation
+- **Internal architecture-visualization app** (`apps/project-architecture`) rendering `architecture-map.json` as interactive dependency graphs
 
 ---
 
@@ -127,89 +103,56 @@ AuthCore enables any application to implement "Sign in with AuthCore" the same w
 
 ### Monorepo Structure
 
-AuthCore uses npm workspaces to organise three independent packages in a single repository. Each has its own dependencies, TypeScript config, and dev server.
+npm workspaces (`apps/*`, `packages/*`) organize four Next.js/Express applications and two shared packages.
 
 ```
-oauth2-server/                        ← monorepo root
-├── package.json                      ← npm workspaces config
-├── tsconfig.base.json                ← shared TS config
-├── docker-compose.yml                ← postgres + redis (optional)
+Oauth2.0/                              ← monorepo root
+├── package.json                       ← npm workspaces config
+├── tsconfig.base.json                 ← shared TS config (ES2022, ESM, strict)
+├── docker-compose.yml                 ← postgres + redis + server + 3 frontends
+├── architecture-map.json              ← generated endpoint/consumer/gap audit (source for apps/project-architecture)
+├── DESIGN.md                          ← an unrelated Cal.com design-system reference doc (not part of AuthCore's own design)
+├── design_images/                     ← reference screenshots
+├── docs/                              ← feature-specific design docs (API keys, audit logging, SDK, usage analytics, webhooks)
+├── scripts/                           ← standalone dev utilities (directory-tree printers)
 │
 ├── apps/
-│   ├── accounts/                     ← Next.js 16 · port 3000
-│   │   └── src/app/
-│   │       ├── (dashboard)/          ← account management pages
-│   │       │   ├── page.tsx          ← home / overview
-│   │       │   ├── personal-info/
-│   │       │   ├── security/
-│   │       │   ├── sign-in-and-password/
-│   │       │   ├── third-party-apps/
-│   │       │   ├── data-and-privacy/
-│   │       │   ├── people-and-sharing/
-│   │       │   └── wallet/
-│   │       ├── oauth/                ← OAuth flow UI (login, signup, consent, MFA)
-│   │       └── auth/                 ← regular dashboard login/signup
-│   │
-│   └── console/                      ← Next.js 16 · port 3001
-│       └── src/app/
-│           ├── (dashboard)/
-│           │   ├── page.tsx          ← overview
-│           │   ├── clients/          ← list, create, detail
-│           │   ├── keys/             ← JWKS, key rotation
-│           │   └── audit-logs/       ← searchable event log
-│           └── auth/                 ← console login/signup
+│   ├── accounts/                      ← Next.js 16 · port 3000 · end-user account dashboard
+│   ├── authcore-console/              ← Next.js 16 · port 3001 · developer console
+│   ├── oauth/                         ← Next.js 16 · port 3002 · hosted OAuth/OIDC UI
+│   └── project-architecture/          ← Next.js 16 · port 3003 · internal architecture visualizer
 │
 └── packages/
-    └── server/                       ← Express · port 4000
-        ├── src/
-        │   ├── oauth/                ← authorization code flow
-        │   │   ├── controllers/      ← authorize, token, userinfo, revoke
-        │   │   ├── services/         ← authorization-code.service, scope.service
-        │   │   └── validators/       ← authorize.validator, token.validator
-        │   ├── users/                ← identity management
-        │   │   ├── controllers/      ← auth.controller, profile.controller
-        │   │   ├── services/         ← user.service, mfa.service
-        │   │   └── repositories/     ← user.repository
-        │   ├── clients/              ← client registry
-        │   │   ├── controllers/      ← client.controller
-        │   │   ├── services/         ← client.service
-        │   │   └── repositories/     ← client.repository
-        │   ├── token/                ← JWT lifecycle (service only, no routes)
-        │   │   ├── token.service.ts
-        │   │   └── blacklist.service.ts
-        │   ├── keys/                 ← RSA key management
-        │   │   ├── key.service.ts
-        │   │   ├── key-store.service.ts
-        │   │   └── jwks.controller.ts
-        │   ├── audit/                ← security event logging
-        │   ├── middleware/           ← auth, rate-limit, error
-        │   ├── lib/                  ← prisma, redis, env singletons
-        │   └── types/                ← express.d.ts augmentation
-        ├── prisma/
-        │   ├── schema.prisma
-        │   └── seed.ts
-        └── keys/
-            └── key-store.json        ← gitignored · RSA key pairs
+    ├── server/                        ← Express 5 · port 4000 · the authorization server
+    └── authcore-sdk/                  ← @authcore/sdk · relying-party OAuth/OIDC client
 ```
 
 ### Separation of Concerns
 
-The most important architectural decision in AuthCore v2 was strict separation between three domains that were mixed together in v1:
-
-| Module | Owns | Does NOT touch |
+| Module (`packages/server/src/`) | Owns | Does NOT touch |
 |---|---|---|
-| `oauth/` | Authorization code flow, consent, PKCE, token exchange | User management, client CRUD |
-| `users/` | Registration, login, MFA, password reset, profile, cookies | OAuth flow, client secrets |
-| `clients/` | Client registration, secret rotation, redirect URI validation | User auth, token signing |
+| `oauth/` | Authorization code flow, consent, PKCE, token exchange, revocation | User management, client CRUD |
+| `sso/` | Silent-SSO browser recognition (`choose-account`) | Token issuance itself |
+| `users/` | Registration, login, MFA, password reset, Google/GitHub first-party login, profile | OAuth flow, client secrets |
+| `clients/` | Client ("Application") registration, secret rotation, redirect URIs, bring-your-own OAuth provider credentials, retention/soft-delete | User auth, token signing |
 | `token/` | JWT signing (RS256), refresh rotation, revocation, blacklist | No routes — pure service |
-| `keys/` | RSA key generation, filesystem storage, Redis caching, JWKS | Token logic — key lifecycle only |
-| `audit/` | Security event logging, query, filter, export | No business logic |
+| `keys/` | Per-application RSA key generation, encrypted storage, Redis caching, JWKS | Token logic — key lifecycle only |
+| `api-keys/` | Per-client API key issuance/listing/revocation | Request authentication (not wired yet — see [Known Limitations](#known-limitations--gaps)) |
+| `webhooks/` | Subscription CRUD, HMAC signing, retry/backoff delivery | Audit querying |
+| `audit/` | Security event logging, query, filters, usage-analytics aggregation | Business logic |
+| `workspaces/` | Workspace CRUD, `X-Workspace-Id` scoping | Auth itself |
+| `admin/` | Platform-wide stats, user/client management, forced key rotation | Regular user-facing flows |
+| `session/` | Database-backed multi-device dashboard sessions (`UserSession`) | OAuth session state |
+| `email/` | Nodemailer sending, verification token issuance/consumption | — |
+| `discovery/` | `/.well-known/openid-configuration` | — |
+| `health/`, `metrics/` | Liveness/readiness probes, Prometheus exposition | — |
+| `middleware/` | `authenticate`, `requireAdmin`, `requireWorkspace`, rate limiting, error handling | Route-specific logic |
+| `lib/` | Prisma client, Redis client, env validation (Zod), encryption helpers, singletons | — |
 
-There are also two separate login flows that must never be confused:
+There are two login flows that must never be confused:
 
-**Dashboard login** (`/users/login`) issues an access token + refresh token as HttpOnly cookies for the accounts/console UI. No ID token — this is not an OIDC flow.
-
-**OAuth login** (`/oauth/token`) issues an access token + **ID token** + refresh token to a third-party client. ID tokens are an OIDC concept and only make sense when a client needs to verify a user's identity.
+- **Dashboard login** (`/users/login`) issues an access token + refresh token as HttpOnly cookies for the accounts/console UI. No ID token — this is not an OIDC flow.
+- **OAuth login** (`/oauth/token`) issues an access token + **ID token** + refresh token to a third-party client. ID tokens are an OIDC concept and only make sense when a client needs to verify a user's identity.
 
 ### Request Flow
 
@@ -222,1128 +165,237 @@ User submits credentials
     → MFA enabled? → return { mfaRequired: true, userId }
         → Frontend redirects to MFA page
         → POST /users/verify-mfa with TOTP code
-        → Verify Redis pending:mfa:{userId} session exists
-    → IssueDirectLoginTokenSet() — access token only, no ID token
-    → Set HttpOnly cookies: access_token + refresh_token
+    → issue access token + refresh token as HttpOnly cookies
+    → create UserSession row (device fingerprint, IP, user agent)
     → Frontend calls GET /users/me using cookie
     → AuthGuard renders dashboard
 ```
 
-#### OAuth 2.0 Authorization Code Flow
+#### OAuth 2.0 Authorization Code Flow (high level — full step-by-step below)
 
 ```
-Client app → GET /oauth/authorize?client_id=...&code_challenge=...&state=...&nonce=...
-    → authorizeValidator.validate() — checks all params, verifies client, redirect URI
-    → Store OAuth params in Redis: oauth:session:{sessionId} (10 min TTL)
-    → Redirect to accounts app: /oauth/login?session_id=...&client_name=...
+Third-party client → GET /oauth/authorize?client_id=...&code_challenge=...&state=...&nonce=...
+    → authorizeValidator validates params, verifies client + redirect URI
+    → stores OAuth session in Redis (10 min TTL)
+    → checks SsoSession — recognized browser? → /choose-account, else → /login (apps/oauth)
 
-User logs in on AuthCore login page
-    → POST /users/login (same as dashboard flow)
-    → Frontend POST /oauth/callback { session_id, user_id }
-    → Retrieve OAuth session from Redis
-    → Check UserConsent — has user approved these scopes before?
-        → Yes: skip consent screen
-        → No: redirect to /oauth/consent
+User authenticates (password + optional MFA, or picks a recognized account)
+    → POST /oauth/callback { session_id, user_id }
+    → checks UserConsent — previously approved these scopes? → skip consent, else → /consent
 
-User reviews and approves scopes on consent screen
-    → POST /oauth/consent { session_id, user_id, approved_scopes }
-    → Save UserConsent to database
-    → authorizationCodeService.generateCode()
-        → rawCode = crypto.randomBytes(32).toString('hex')
-        → codeHash = sha256(rawCode)  ← only hash stored in DB
-        → Store: codeHash, clientId, userId, redirectUri, codeChallenge, nonce
-    → DELETE oauth:session:{sessionId} from Redis
-    → Redirect to client: redirect_uri?code={rawCode}&state={state}
+User approves scopes → POST /oauth/consent
+    → authorizationCodeService.generateCode() — raw code returned, only SHA-256 hash stored
+    → redirect to client: redirect_uri?code={rawCode}&state={state}
 
-Client validates state === original state (CSRF check)
-    → POST /oauth/token
-        { grant_type: 'authorization_code', code, code_verifier, client_id, client_secret, redirect_uri }
-    → Validate client credentials (bcrypt compare secret)
-    → sha256(rawCode) → find stored codeHash
-    → Check: not used, not expired, clientId matches, redirectUri matches
-    → Verify PKCE: base64url(sha256(code_verifier)) === stored codeChallenge
-    → Mark code as used (single use enforced)
-    → issueTokenSet() — access token + ID token + refresh token
-    → Return tokens to client
+Client → POST /oauth/token (code + code_verifier + client credentials)
+    → validates client, code hash, expiry, single-use, redirect URI match, PKCE
+    → issues access token + ID token + refresh token
 
-Client → GET /.well-known/jwks.json
-    → Fetch public key matching kid in ID token header
-    → Verify RS256 signature
-    → Verify nonce matches original value
-    → User is authenticated ✅
+Client → GET /clients/{id}/keys/.well-known/jwks.json → verifies ID token (RS256, nonce, aud, iss)
 ```
 
 ---
 
-## Security Architecture
-
-Every security feature in AuthCore was designed by first asking: **what attack does this prevent?**
-
-### RS256 Asymmetric JWT Signing
-
-**Attack prevented:** With HS256 (symmetric), every service that verifies tokens also holds the signing secret — if any service is compromised, all tokens can be forged. With RS256, only AuthCore holds the private key. Any service can verify tokens using only the public key from the JWKS endpoint.
-
-```typescript
-// keys/key.service.ts
-const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', {
-  modulusLength: 2048,
-  publicKeyEncoding: { type: 'spki', format: 'pem' },
-  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-});
-
-// token.service.ts — signing
-const accessToken = jwt.sign(payload, activeKey.privateKey, {
-  algorithm: 'RS256',
-  expiresIn: '15m',
-  keyid: activeKey.kid,  // kid header lets clients fetch the right public key
-});
-
-// token.service.ts — verification
-const decoded = jwt.decode(token, { complete: true });
-const key = await keyService.getKeyByKid(decoded.header.kid);
-jwt.verify(token, key.publicKey, { algorithms: ['RS256'] });
-```
-
-### PKCE — Proof Key for Code Exchange
-
-**Attack prevented:** Authorization code interception. Without PKCE, an attacker who intercepts the authorization code (via malicious redirect, browser history, referrer header) can exchange it for tokens. With PKCE, the code is useless without the `code_verifier` that was never transmitted over the network.
+## Directory Structure
 
 ```
-Client:
-  code_verifier = crypto.randomBytes(32).toString('base64url')  ← secret, never transmitted
-  code_challenge = base64url(sha256(code_verifier))             ← sent in /authorize
-
-Server:
-  Stores code_challenge with the authorization code
-
-On token exchange:
-  Client sends code_verifier
-  Server computes base64url(sha256(code_verifier))
-  Must equal stored code_challenge — SHA256 is one-way, attacker can't reverse it
+Oauth2.0/
+├── apps/
+│   ├── accounts/                                  End-user account dashboard (port 3000)
+│   │   └── src/
+│   │       ├── app/
+│   │       │   ├── (marketing)/                   Public landing page + its layout
+│   │       │   ├── auth/{login,signup,forgot-password,reset-password}/  Auth pages
+│   │       │   ├── verify-email/                  Email-verification landing page (from emailed link)
+│   │       │   ├── api/debug/cookies/route.ts      Dev-only route to inspect current cookies
+│   │       │   └── dashboard/
+│   │       │       ├── page.tsx                    Home — connected apps, MFA/verification status, activity feed
+│   │       │       ├── activity/                   Full activity/audit feed for the current user
+│   │       │       ├── sessions/                   Multi-device session list + revoke
+│   │       │       ├── third-party-apps/           Connected OAuth apps — view scopes, revoke consent
+│   │       │       └── wallet/                     Stub — billing/subscription (not implemented)
+│   │       ├── components/
+│   │       │   ├── dashboard/                      Sidebar, user menu, settings modal + per-tab settings (account, appearance, security, data-privacy, language-region, general)
+│   │       │   └── ui/                              Shared primitives: avatar, badge, button, card, input, skeleton
+│   │       ├── context/auth-context.tsx             Global auth state — login/logout/session restore
+│   │       ├── hooks/{use-api,use-auth,use-local-preference}.ts  Axios instance w/ silent-refresh interceptor, auth hook, localStorage-backed preference hook
+│   │       └── lib/{activity-log,cn}.ts             Activity-feed formatting helpers, className merge utility
+│   │
+│   ├── authcore-console/                          Developer console (port 3001)
+│   │   └── src/
+│   │       ├── app/
+│   │       │   ├── (marketing)/                   Public landing page
+│   │       │   ├── auth/{login,signup}/            Console auth pages
+│   │       │   ├── onboarding/                     Post-signup multi-step wizard (sign-in options, appearance, workspace)
+│   │       │   ├── upgrade/                        Pricing/plans page (frontend-only; no billing backend wired)
+│   │       │   ├── docs/                           In-app integration docs (framework examples for the SDK)
+│   │       │   ├── clients/new/                    Legacy/top-level "new client" redirect target
+│   │       │   └── (dashboard)/
+│   │       │       ├── overview/                   Client count, recent clients, recent activity
+│   │       │       ├── organisations/              Stub page — no backend yet, gated by a local-storage feature flag
+│   │       │       └── clients/
+│   │       │           ├── page.tsx                All clients list (type badges, status)
+│   │       │           └── [id]/                   Per-client detail, scoped sub-resources:
+│   │       │               ├── page.tsx             Credentials, scopes, redirect URIs, secret rotation, deactivate/purge
+│   │       │               ├── api-keys/{page,new}  Per-client API key management
+│   │       │               ├── webhooks/{page,new}  Per-client webhook subscriptions
+│   │       │               ├── audit-logs/          Per-client audit trail
+│   │       │               └── usage/               Per-client usage & analytics
+│   │       ├── components/                         Sidebar, user menu, settings modal, workspace switcher + create/edit modals, provider icons
+│   │       ├── context/{auth-context,workspace-context}.tsx  Auth state + active-workspace state (persisted to localStorage)
+│   │       ├── hooks/{use-api,use-auth}.ts
+│   │       └── lib/{cn,signin-options}.tsx          className helper; shared sign-in-method/appearance option definitions (used by both onboarding and client creation)
+│   │
+│   ├── oauth/                                      Hosted OAuth/OIDC UI (port 3002) — shown to end users of THIRD-PARTY clients
+│   │   └── src/
+│   │       ├── app/{login,signup,mfa,consent,choose-account}/  Full mid-flow UI: credentials, MFA OTP, scope consent, recognized-account picker
+│   │       ├── components/                         Logo, GitHub/Google icons, skeleton
+│   │       └── lib/{appearance,cn}.ts               Per-client theme resolution (light/dark/blue/green/grey) driven by Client.appearance
+│   │
+│   └── project-architecture/                       Internal architecture visualizer (port 3003) — see dedicated section below
+│       └── src/{app,components,lib}/                Graph pages per component + shared graph-building/layout logic
+│
+├── packages/
+│   ├── server/                                     Express 5 API (port 4000)
+│   │   ├── prisma/{schema.prisma,seed.ts,migrations/}  Full schema + 25 chronological migrations + dev seed
+│   │   └── src/
+│   │       ├── oauth/{controllers,services,validators}/  authorize, token, userinfo, revoke
+│   │       ├── sso/                                 Silent-SSO controller/service
+│   │       ├── users/                               auth.controller (incl. Google/GitHub), mfa.service, profile.controller, user.repository/service
+│   │       ├── clients/                             client.controller/service/repository, client-oauth-provider.service, client-retention.job, client-users
+│   │       ├── token/                               token.service, blacklist.service (no routes — pure services)
+│   │       ├── keys/                                key.service, key-store.service, key.repository, jwks.controller
+│   │       ├── api-keys/                             api-keys.controller/repository
+│   │       ├── webhooks/                             webhooks.controller/service/repository
+│   │       ├── audit/                                audit.controller/service/repository
+│   │       ├── workspaces/                           workspace.controller/service/repository
+│   │       ├── admin/                                admin.controller/service
+│   │       ├── session/                              session.controller/service/repository/middleware
+│   │       ├── email/                                email.service, verification.controller
+│   │       ├── discovery/                            discovery.controller (OIDC discovery document)
+│   │       ├── health/, metrics/                     Health probes, Prometheus + JSON metrics
+│   │       ├── middleware/                           auth, oauth-auth, client, workspace, rate-limit, error
+│   │       ├── lib/                                  prisma, redis, env (Zod-validated), encryption.service, test-connections
+│   │       ├── types/express.d.ts                    Express `Request` augmentation
+│   │       └── generated/prisma/                     Prisma 7 generated client (gitignored in principle; present in working tree)
+│   │
+│   └── authcore-sdk/                                @authcore/sdk — relying-party OAuth/OIDC client
+│       └── src/{client,config,oauth,verify,jwks,middleware,passport,userinfo,session,errors,types,utils,index}.ts
+│
+├── docker-compose.yml                              postgres:16-alpine, redis:7-alpine, server, accounts, authcore-console, oauth
+├── instructions.md                                 Original SDK development/local-linking plan (npm link workflow, v0.1 scope)
+└── scripts/{list-file.js,list-fles2.js}             Dev utilities that print the CWD's file tree (two near-duplicate implementations)
 ```
 
-```typescript
-// oauth/services/authorization-code.service.ts
-verifyPkce(codeVerifier: string, storedChallenge: string, method: string): void {
-  const computed = crypto
-    .createHash('sha256')
-    .update(codeVerifier)
-    .digest('base64url');
+---
 
-  if (computed !== storedChallenge) {
-    throw new AppError(400, 'invalid_grant', 'PKCE verification failed');
-  }
-}
-```
+## Prerequisites
 
-### Authorization Code & Token Hashing
-
-**Attack prevented:** Database breach enabling code/token theft. If an attacker dumps the database, raw codes or tokens would let them immediately impersonate users. Only SHA-256 hashes are stored — the database dump is useless.
-
-```typescript
-// Authorization code — only hash stored, raw code returned to client
-const rawCode = crypto.randomBytes(32).toString('hex');
-const codeHash = crypto.createHash('sha256').update(rawCode).digest('hex');
-await prisma.authorizationCode.create({ data: { codeHash, ...params } });
-
-// On exchange: hash what arrived, find stored hash
-const codeHash = crypto.createHash('sha256').update(rawCode).digest('hex');
-const stored = await prisma.authorizationCode.findUnique({ where: { codeHash } });
-
-// Same pattern for access tokens and refresh tokens
-const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-await prisma.accessToken.create({ data: { tokenHash, ...params } });
-```
-
-### Refresh Token Rotation with Family Tracking
-
-**Attack prevented:** Refresh token theft going undetected indefinitely. With rotation, each use invalidates the old token and issues a new one. If a stolen token is used after the legitimate user has already used it, the server detects the reuse.
-
-Every refresh token belongs to a `family` (UUID). The family persists across rotations:
-
-```typescript
-// users.routes.ts — /users/refresh-token (Prisma transaction for atomicity)
-const result = await prisma.$transaction(async (tx) => {
-  const storedToken = await tx.refreshToken.findUnique({
-    where: { tokenHash },
-    include: { user: true, client: true }
-  });
-
-  // Token reuse detected — revoke entire family immediately
-  if (storedToken.revokedAt) {
-    await tx.refreshToken.updateMany({
-      where: { family: storedToken.family, revokedAt: null },
-      data: { revokedAt: new Date() }
-    });
-    throw new AppError(401, 'invalid_grant', 'Token reuse detected — all sessions revoked');
-  }
-
-  // Revoke old, issue new — same family for chain tracking
-  await tx.refreshToken.update({ where: { tokenHash }, data: { revokedAt: new Date() } });
-  await tx.refreshToken.create({ data: { ...newToken, family: storedToken.family } });
-});
-```
-
-### Password Strength Validation
-
-AuthCore enforces password quality at registration using a multi-layer validator running on the frontend before the request is ever sent:
-
-| Check | Requirement | Method |
+| Requirement | Version | Notes |
 |---|---|---|
-| Entropy | 60+ bits required | Shannon entropy calculation on character space × length |
-| Breach check | Must not appear in known breaches | Have I Been Pwned API (k-anonymity model — only first 5 chars of SHA-1 hash sent) |
-| Pattern detection | No sequences, repeats, keyboard walks | Regex + sliding window analysis |
-| User info detection | Cannot contain email or username | Substring match against registration fields |
-| Length | Minimum 8 characters | Hard minimum |
-
-The Have I Been Pwned check uses the **k-anonymity model** — the full password hash is never sent to the API. Only the first 5 characters of the SHA-1 hash are transmitted, and the response is a list of matching suffixes. This means the breach check reveals nothing about the actual password to the external service.
-
-### HttpOnly Cookie Token Storage
-
-**Attack prevented:** XSS token theft. In v1, tokens were stored in `localStorage` — any JavaScript on the page (including injected malicious scripts) could read them. HttpOnly cookies cannot be accessed by JavaScript at all.
-
-```typescript
-// After successful login — auth.controller.ts
-res.cookie('access_token', accessToken, {
-  httpOnly: true,                                          // JS cannot read this
-  secure: process.env.NODE_ENV === 'production',           // HTTPS only in prod
-  sameSite: 'lax',                                         // CSRF protection
-  maxAge: 15 * 60 * 1000,                                  // 15 minutes
-});
-
-res.cookie('refresh_token', refreshToken, {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite: 'lax',
-  path: '/users/refresh-token',                            // scoped to refresh endpoint only
-  maxAge: 7 * 24 * 60 * 60 * 1000,                        // 7 days
-});
-
-// middleware/auth.middleware.ts — reads from cookie, not Authorization header
-const token = req.cookies?.access_token ?? extractBearerToken(req);
-```
-
-> **Rule going forward:** Never store tokens in `localStorage` or `sessionStorage`. Always use HttpOnly cookies for authentication tokens.
-
-### Silent Token Refresh with Request Queue
-
-When an access token expires (15 min), the Axios interceptor silently refreshes it and retries the original request. If multiple requests fail simultaneously while a refresh is in-flight, they are queued and replayed after the refresh completes — the user never sees a 401 error.
-
-```typescript
-// hooks/use-api.ts — both accounts and console apps
-let isRefreshing = false;
-let failedQueue: Array<{ resolve: Function; reject: Function }> = [];
-
-apiInstance.interceptors.response.use(
-  response => response,
-  async error => {
-    const originalRequest = error.config;
-
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      if (isRefreshing) {
-        // Queue this request — another refresh is already in-flight
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        }).then(() => apiInstance(originalRequest));
-      }
-
-      originalRequest._retry = true;
-      isRefreshing = true;
-
-      try {
-        // Refresh using cookie — no token in JS
-        await axios.post('/users/refresh-token', {}, { withCredentials: true });
-        processQueue();                        // replay all queued requests
-        return apiInstance(originalRequest);   // retry original
-      } catch (refreshError) {
-        processQueue(refreshError);
-        window.location.href = '/auth/login?session_expired=true';
-        return Promise.reject(refreshError);
-      } finally {
-        isRefreshing = false;
-      }
-    }
-    return Promise.reject(error);
-  }
-);
-```
-
-### RSA Key Management
-
-**Design decision:** Storing private keys in a database — even encrypted — means the decryption key must live somewhere, reducing security to wherever that key is stored.
-
-**Architecture change from v2.0:** Private keys are no longer stored in a filesystem JSON file. They are now stored as AES-256-GCM encrypted ciphertext in PostgreSQL. Only public keys are cached in Redis.
-
-**Key lifecycle — 10-10-10 day phases:**
-
-```
-Day 0:  New key generated → status: ACTIVE
-↓ Signs all new JWTs
-↓ Public key served via JWKS
-Day 10: Next rotation scheduled → old key: DEPRECATED
-↓ No longer signs new tokens
-↓ Still verifies existing valid tokens
-↓ Still in JWKS endpoint
-Day 20: Key → EXPIRED
-↓ Deleted from database
-↓ Removed from JWKS
-↓ Any tokens signed by this key are now unverifiable (they should have expired by now)
-```
-
-**Why this works:** Access tokens have a 15-minute TTL. Refresh tokens have a 7-day TTL. By the time a key reaches DEPRECATED status at day 10, any access token it signed has long expired. Refresh tokens might still be valid — so DEPRECATED keys remain in the JWKS until day 20, covering the full 7-day refresh token window with buffer.
-
-**Storage architecture:**
-
-```
-PostgreSQL: encrypted private key (AES-256-GCM) + public key + status + metadata
-↓ (on startup and cache miss)
-Redis: public key only (TTL 1 hour) — private key never cached
-↓ (on signing request)
-Decrypt private key from Postgres → sign JWT → discard plaintext from memory
-```
-
-**JWKS endpoint** returns all ACTIVE and DEPRECATED public keys so clients can verify tokens signed by either the current or previous key without re-fetching.
-
-```typescript
-// keys/key.service.ts
-async rotateKeys(): Promise<KeyWithPrivateKey> {
-
-    // Deactivate all current keys in database
-    await keyRepository.deactivateAll();
-
-    // Invalidate Redis cache
-    await redis.del(REDIS_ACTIVE_KEY);
-        
-    // Clear all kid caches
-    const activeKeys = await keyRepository.findAllActive();
-    for (const key of activeKeys) {
-        await redis.del(`${REDIS_KEY_PREFIX}${key.kid}`);
-    }
-
-    // Generate new key
-    const newKey = await this.generateAndStore();
-
-    // Clean up expired keys
-    const deletedCount = await keyRepository.deleteExpiredKeys();
-
-    if (deletedCount > 0) {
-        console.log(`🗑️ Deleted ${deletedCount} expired keys`);
-    }
-
-    return newKey;
-},
-```
-
-### Nonce — ID Token Replay Prevention
-
-**Attack prevented:** ID token replay attacks. An attacker who steals an ID token could replay it to authenticate as the victim on other services. The nonce ties the ID token to a specific login attempt.
-
-```
-Client generates: nonce = crypto.randomUUID()  ← stored client-side
-Client sends nonce in /authorize request
-Server embeds nonce in ID token payload
-Client verifies: idToken.nonce === original nonce
-If they don't match → reject the token (it wasn't issued for this flow)
-```
-
-### State — CSRF Prevention
-
-**Attack prevented:** Cross-Site Request Forgery on the OAuth flow. Without state, an attacker could trick a victim into completing an OAuth flow the attacker initiated, associating the victim's account with the attacker's application session.
-
-```
-Client generates: state = crypto.randomUUID()  ← stored client-side before redirect
-Server returns state unchanged in redirect: redirect_uri?code=...&state=...
-Client verifies: returned state === original state
-```
-
-### Account Lockout
-
-After 5 consecutive failed login attempts, the account is locked for 30 minutes. The lock timestamp is persisted in the database. On successful login both the counter and lock are cleared.
-
-```typescript
-// users/user.service.ts
-const MAX_FAILED_ATTEMPTS = 5;
-const LOCK_DURATION_MINUTES = 30;
-
-// Check lock before attempting password comparison
-if (user.lockedUntil && user.lockedUntil > new Date()) {
-  const minutesLeft = Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60000);
-  throw new AppError(423, 'account_locked', `Account locked. Try again in ${minutesLeft} minutes`);
-}
-
-// Increment and lock if threshold reached
-const updated = await userRepository.incrementFailedLogins(user.id);
-if (updated.failedLoginAttempts >= MAX_FAILED_ATTEMPTS) {
-  const lockUntil = new Date(Date.now() + LOCK_DURATION_MINUTES * 60 * 1000);
-  await userRepository.lockAccount(user.id, lockUntil);
-}
-```
-
-### Rate Limiting
-
-Redis-backed rate limiting using `rate-limiter-flexible`. Three tiers applied by IP (unauthenticated) or user ID (authenticated):
-
-| Limiter | Points | Window | Block duration | Applied to |
-|---|---|---|---|---|
-| `auth` | 10 | 60s | 60s | Login, MFA verify, token exchange |
-| `sensitive` | 5 | 15 min | 15 min | Password reset, MFA disable, key rotation |
-| `api` | 60 | 60s | — | General authenticated endpoints |
-
-IP-only limiting is bypassable with VPNs. User-based limiting on authenticated endpoints is not.
-
-### Bcrypt Password & Secret Hashing
-
-All passwords and client secrets use bcrypt with cost factor 12. Bcrypt is intentionally slow (derived from Blowfish cipher). Cost factor 12 produces ~300ms hash time — acceptable for login, catastrophic for brute force at scale. The salt is generated per-hash and embedded in the output string, so no separate salt column is needed.
-
-### Scope System
-
-Clients register with a set of `allowedScopes`. Users approve scopes on the consent screen. Tokens only contain scopes that were both registered by the client AND approved by the user. Approved scopes are stored in `user_consents` and checked on subsequent OAuth flows (returning users skip the consent screen if scopes haven't changed).
-
-| Scope | Claims returned |
-|---|---|
-| `openid` | `sub` — always required for OIDC |
-| `profile` | `name`, `given_name`, `family_name`, `picture` |
-| `email` | `email`, `email_verified` |
-| `phone` | `phone_number`, `phone_number_verified` |
-| `offline_access` | Issues refresh token for long-lived sessions |
-| `read` | `name`, `email`, `given_name` (read access) |
-| `write` | Write access to user data |
-
-### Audit Logging
-
-Every security-relevant event is logged using a typed `AuditAction` enum — no raw strings that can drift or be mistyped. Logging is fire-and-forget (non-blocking) using `.catch()` to prevent audit failures from affecting the main request flow.
-
-```typescript
-// audit.service.ts — fire and forget pattern
-async log(data: { action: AuditAction; status: 'success' | 'failure'; ... }) {
-  auditRepository.create(data).catch(err => console.error('Audit log failed:', err));
-}
-```
-
-| Action | Triggered by |
-|---|---|
-| `LOGIN` / `FAILED_LOGIN` | `users/auth.controller.ts` |
-| `TOKEN_ISSUED` / `TOKEN_REFRESHED` / `TOKEN_REVOKED` | `token.service.ts` |
-| `AUTH_CODE_GENERATED` / `CONSENT_GRANTED` / `CONSENT_REVOKED` | `oauth/authorize.controller.ts` |
-| `MFA_SETUP` / `MFA_ENABLED` / `MFA_DISABLED` / `MFA_VERIFIED` / `MFA_FAILED` | `users/mfa.service.ts` |
-| `CLIENT_REGISTERED` / `CLIENT_UPDATED` / `CLIENT_SECRET_ROTATED` | `clients/client.service.ts` |
-| `PASSWORD_CHANGED` / `PASSWORD_RESET_REQUESTED` / `PASSWORD_RESET_COMPLETED` | `users/user.service.ts` |
-| `KEY_ROTATED` | `keys/jwks.controller.ts` |
-| `RATE_LIMIT_EXCEEDED` / `ACCOUNT_LOCKED` / `ACCOUNT_UNLOCKED` | middleware + `user.service.ts` |
+| Node.js | 20+ | All apps/packages target ES2022 |
+| PostgreSQL | 16 | Local install or Docker (`docker-compose.yml`) |
+| Redis | 7 | Session/rate-limit/JWKS cache — local install or Docker |
+| npm | workspaces-capable (npm 7+) | Monorepo uses `npm workspaces`, not Yarn/pnpm |
 
 ---
 
-## Database Schema
-
-PostgreSQL with Prisma 7 (pg adapter). All PKs are UUIDs. All categorical fields use enums.
-
-```prisma
-// Key models summary
-
-model User {
-  id                  String    @id @default(uuid()) @db.Uuid
-  email               String    @unique
-  username            String?   @unique
-  passwordHash        String
-  role                Role      @default(USER)          // USER | ADMIN
-  mfaEnabled          Boolean   @default(false)
-  mfaSecret           String?                           // TOTP base32 secret
-  failedLoginAttempts Int       @default(0)
-  lockedUntil         DateTime?
-  // relations: clients, authCodes, accessTokens, refreshTokens, consents,
-  //            mfaBackupCodes, passwordResets, auditLogs, sessions
-}
-
-model Client {
-  id               String     @id @default(uuid()) @db.Uuid  // this IS the client_id
-  clientSecretHash String?                                    // null for PUBLIC clients
-  clientType       ClientType                                 // PUBLIC | CONFIDENTIAL
-  allowedScopes    String                                     // space-separated
-  ownerId          String     @db.Uuid                        // FK → User
-  // relations: redirectUris, authCodes, accessTokens, refreshTokens, consents
-}
-
-model AuthorizationCode {
-  codeHash            String   @unique  // SHA-256 of raw code — raw never stored
-  codeChallenge       String            // PKCE S256 challenge
-  codeChallengeMethod String   @default("S256")
-  nonce               String?
-  used                Boolean  @default(false)  // single use enforced at DB level
-  expiresAt           DateTime
-}
-
-model RefreshToken {
-  tokenHash String    @unique   // SHA-256 of raw token
-  family    String?             // UUID — rotation chain tracking
-  revokedAt DateTime?           // null = valid, set = revoked (soft delete)
-  expiresAt DateTime
-}
-
-model TokenBlacklist {
-  tokenHash String    @unique
-  tokenType TokenType           // ACCESS | REFRESH
-  revokedAt DateTime  @default(now())
-  expiresAt DateTime?           // for cleanup jobs
-}
-
-model UserConsent {
-  userId    String    @db.Uuid
-  clientId  String    @db.Uuid
-  scopes    String              // approved scopes (space-separated)
-  isActive  Boolean   @default(true)  // soft revoke
-  @@unique([userId, clientId])
-}
-
-model SigningKey {
-  kid       String    @unique   // key ID used in JWT header
-  publicKey String    @db.Text  // PEM — used for JWKS endpoint
-  privateKey String   @db.Text  // PEM — NOTE: in practice stored in filesystem JSON
-  algorithm String    @default("RS256")
-  isActive  Boolean   @default(true)
-  rotatedAt DateTime?
-}
-
-model AuditLog {
-  action    AuditAction         // typed enum — no raw strings
-  status    String              // "success" | "failure" | "pending"
-  ip        String?
-  userAgent String?
-  details   Json?               // additional context
-}
-```
-
----
-### New Models (v2.1+)
-
-**VerificationToken**
-Email verification tokens. SHA-256 hashed, 24-hour TTL, single-use. Required before account access is granted.
-
-**UserSession**
-Database-backed sessions replacing Redis-only session storage. One row per active device. Tracks `sessionToken` (SHA-256 hashed), `ipAddress`, `userAgent`, `lastActiveAt`, `expiresAt`, and `revokedAt`. 30-day expiry. Enables multi-device listing and individual revocation.
-
-**WebhookSubscription**
-Stores registered webhook endpoints per client owner. `events` is a Postgres string array of subscribed event types. `secret` is used for HMAC-SHA256 payload signing. Supports exponential backoff retry on delivery failure.
-
-**SigningKey (updated)**
-Private keys now stored as AES-256-GCM encrypted ciphertext in PostgreSQL rather than plaintext in a filesystem JSON file. Public keys cached in Redis. Three status values: `ACTIVE` (signing new tokens), `DEPRECATED` (verifying existing tokens only), `EXPIRED` (deleted). Automated 10-10-10 day lifecycle.
-
----
-
-## API Reference
-
-**Base URL:** `http://localhost:4000`
-
-All cookie-authenticated endpoints expect the `access_token` HttpOnly cookie set by `/users/login`. Bearer token authentication (`Authorization: Bearer <token>`) is also supported for OAuth resource server use cases.
-
-### OAuth 2.0 Endpoints
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| `GET` | `/oauth/authorize` | None | Initiate flow. Validates all params, stores session in Redis, redirects to accounts login UI |
-| `POST` | `/oauth/callback` | Bearer | Called by accounts app after user authenticates. Checks consent, issues auth code or redirects to consent |
-| `POST` | `/oauth/consent` | None | Called by accounts app after user approves scopes. Saves consent record, issues authorization code |
-| `POST` | `/oauth/token` | Client credentials | Token exchange (`authorization_code` grant) or token rotation (`refresh_token` grant) |
-| `GET` | `/oauth/userinfo` | Bearer | Returns user claims based on approved scopes in access token |
-| `POST` | `/oauth/revoke` | Bearer | Revoke a token. RFC 7009 — always returns 200 |
-
-#### GET /oauth/authorize — Required Query Parameters
-
-| Parameter | Description |
-|---|---|
-| `client_id` | UUID of the registered client |
-| `redirect_uri` | Must exactly match a registered redirect URI |
-| `response_type` | Must be `code` |
-| `state` | Random value generated by client — returned unchanged for CSRF verification |
-| `code_challenge` | `base64url(sha256(code_verifier))` |
-| `code_challenge_method` | Must be `S256` |
-| `scope` | Space-separated scopes e.g. `openid profile email` |
-| `nonce` | Random value embedded in ID token for replay prevention |
-
-#### POST /oauth/token — Authorization Code Grant
-
-```
-POST /oauth/token
-Content-Type: application/x-www-form-urlencoded
-
-grant_type=authorization_code
-&code=<raw_code>
-&code_verifier=<original_verifier>
-&client_id=<uuid>
-&client_secret=<secret>        (confidential clients only)
-&redirect_uri=<uri>
-```
-
-Response:
-```json
-{
-  "access_token": "eyJhbGci...",
-  "id_token": "eyJhbGci...",
-  "refresh_token": "8e1d0dc97...",
-  "token_type": "Bearer",
-  "expires_in": 900,
-  "scope": "openid profile email"
-}
-```
-
-#### POST /oauth/token — Refresh Token Grant
-
-```
-POST /oauth/token
-Content-Type: application/x-www-form-urlencoded
-
-grant_type=refresh_token
-&refresh_token=<opaque_token>
-&client_id=<uuid>
-&client_secret=<secret>        (confidential clients only)
-```
-
-### User Endpoints
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| `POST` | `/users/register` | None | Create account. Auto-creates system client for dashboard login |
-| `POST` | `/users/login` | None | Authenticate. Sets HttpOnly cookies. Returns `mfaRequired: true` if MFA enabled |
-| `POST` | `/users/verify-mfa` | None | Complete MFA. Requires `userId` + `totpCode`. Sets cookies on success |
-| `POST` | `/users/logout` | Cookie | Clears cookies, revokes access token |
-| `POST` | `/users/refresh-token` | Cookie | Silent token rotation. New cookies set server-side. Detects and handles token reuse |
-| `GET` | `/users/me` | Cookie | Current user profile (sanitized — no password hash or MFA secret) |
-| `PUT` | `/users/me` | Cookie | Update `givenName`, `familyName`, `picture` |
-| `POST` | `/users/me/change-password` | Cookie | Change password. Requires `currentPassword` + `newPassword` |
-| `POST` | `/users/forgot-password` | None | Request password reset token. Always returns success (prevents email enumeration) |
-| `POST` | `/users/reset-password` | None | Complete reset with token + new password |
-| `GET` | `/users/me/consents` | Cookie | List active consents (connected third-party apps) |
-| `DELETE` | `/users/me/consents/:clientId` | Cookie | Revoke consent + all tokens for that client |
-| `POST` | `/users/me/mfa/setup` | Cookie | Generate TOTP secret + QR code data URL |
-| `POST` | `/users/me/mfa/enable` | Cookie | Verify first TOTP code and activate MFA. Returns 10 backup codes |
-| `POST` | `/users/me/mfa/disable` | Cookie | Disable MFA. Requires current TOTP code |
-| `GET` | `/users/me/mfa/status` | Cookie | `{ mfaEnabled: boolean }` |
-| `POST` | `/users/me/mfa/verify-backup` | Cookie | Consume a backup code |
-| `GET` | `/users` | Cookie + Admin | Search all users by email/name |
-| `GET` | `/users/:id` | Cookie + Admin | Get user by ID |
-
-### Client Endpoints
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| `POST` | `/clients` | Cookie | Register new OAuth client. `clientSecret` returned once only (confidential) |
-| `GET` | `/clients/mine` | Cookie | List caller's clients (excludes system clients) |
-| `GET` | `/clients/:id` | Cookie | Get client. Owner or admin only |
-| `PUT` | `/clients/:id` | Cookie | Update name, description, scopes, redirect URIs. Owner only |
-| `POST` | `/clients/:id/rotate-secret` | Cookie | Rotate client secret. New secret returned once only |
-| `DELETE` | `/clients/:id` | Cookie | Soft-delete (deactivate) client. Owner or admin |
-| `GET` | `/clients` | Cookie + Admin | List all clients |
-
-### Key Management Endpoints
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| `GET` | `/keys/.well-known/jwks.json` | None | Public JWKS — all active public keys in JWK format |
-| `GET` | `/keys/health` | None | Active key info: `kid`, `algorithm`, `createdAt` |
-| `POST` | `/keys/rotate` | Cookie + Admin | Generate new RSA key pair. Old keys kept for verification |
-
-### Audit Endpoints
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| `GET` | `/audit/mine` | Cookie | Current user's own audit logs (all roles) |
-| `GET` | `/audit` | Cookie + Admin | All logs with filters: `userId`, `clientId`, `action`, `status`, `from`, `to`, `limit`, `offset` |
-| `GET` | `/audit/today` | Cookie + Admin | Today's logs |
-| `GET` | `/audit/stats` | Cookie + Admin | Event counts grouped by action |
-| `GET` | `/audit/user/:userId` | Cookie + Admin | Logs for specific user |
-| `GET` | `/audit/client/:clientId` | Cookie + Admin | Logs for specific client |
-
----
-## Health Checks & Metrics
-
-### Health endpoints
-
-| Endpoint | Purpose | Checks |
-|---|---|---|
-| `GET /health` | General health overview | Database, Redis, active signing key |
-| `GET /health/readiness` | Ready to serve traffic | All dependencies reachable |
-| `GET /health/liveness` | Process is alive | In-memory ping only — no external checks |
-| `GET /metrics/prometheus` | Prometheus-compatible metrics | Request count, error rate, response time per endpoint |
-
-The liveness and readiness distinction matters for container orchestration — Kubernetes uses liveness to decide whether to restart a container and readiness to decide whether to send it traffic.
-
-### Metrics collected
-
-- Total request count per endpoint
-- Error rate per endpoint
-- P50/P95/P99 response times
-- Active session count
-- Token issuance rate
-
----
-## Session Management
-
-AuthCore v2.1 replaces the Redis-only session approach with a full database-backed session system.
-
-### How it works
-
-On every successful login, a session record is created in the `user_sessions` table:
-
-POST /users/login
-→ generate rawSessionToken = crypto.randomBytes(32).toString('hex')
-→ store SHA-256 hash in user_sessions
-→ parse User-Agent for device fingerprint (browser, OS, device type)
-→ set session_token HttpOnly cookie (30-day expiry)
-→ on every subsequent request: session middleware validates cookie against DB
-
----
-### Multi-device support
-
-Each login from a new device creates a new session row. Users can view all active sessions from the Security page in the Accounts dashboard, showing device type, browser, OS, IP address, and last active timestamp.
-
-### Session revocation
-
-| Action | Endpoint | Effect |
-|---|---|---|
-| Revoke one session | `DELETE /users/me/sessions/:sessionId` | Marks single session `revokedAt` |
-| Revoke all other devices | `DELETE /users/me/sessions` | Revokes all sessions except current |
-| Logout | `POST /users/logout` | Revokes current session, clears cookie |
-
-### Security properties
-
-- Session tokens stored as SHA-256 hashes — database breach cannot be used to hijack sessions
-- 30-day expiry with `lastActiveAt` tracking per device
-- Session middleware runs on every authenticated request — revoked sessions are rejected immediately
-- Console access requires both verified email and MFA enabled
-
----
-## Webhook System
-
-AuthCore can deliver real-time event notifications to registered endpoints when security-relevant actions occur.
-
-### Subscribed events
-
-| Event | Triggered by |
-|---|---|
-| `user.login` | Successful authentication |
-| `token.issued` | New token set issued via OAuth flow |
-| `consent.granted` | User approves OAuth scopes |
-| `consent.revoked` | User revokes app access |
-| `user.mfa_enabled` | MFA activated on account |
-| `user.password_changed` | Password updated |
-
-### Delivery & retry
-
-Failed deliveries retry with exponential backoff: 1 min → 5 min → 30 min → 2 hours → 24 hours. After 5 failed attempts the subscription is marked inactive.
-
-### Payload signature verification
-
-Every webhook payload is signed with HMAC-SHA256 using the subscription secret:
-
-```typescript
-const signature = crypto
-  .createHmac('sha256', subscription.secret)
-  .update(JSON.stringify(payload))
-  .digest('hex');
-
-// Sent as header: X-AuthCore-Signature: sha256=<hex>
-```
-
-Receiving servers should verify this signature before processing the payload to ensure it genuinely came from AuthCore and was not tampered with in transit.
-
----
-
-## Email Service
-
-AuthCore uses **nodemailer** for transactional emails with **MailHog** as the local development mail server.
-
-### Development Setup
-
-MailHog runs as a Docker service and catches all outgoing emails locally. View all sent emails at `http://localhost:8025`.
+## Installation
 
 ```bash
-# Start MailHog (included in docker-compose.yml)
-docker-compose up mailhog
-```
-
-### Email Types
-
-| Email | Trigger | Token TTL |
-|---|---|---|
-| Email verification | On registration, or manual resend from security settings | 24 hours |
-| Password reset | POST /users/forgot-password | 1 hour |
-
-### Verification Flow
-
-User registers
-→ server generates rawToken = crypto.randomBytes(32).toString('hex')
-→ stores SHA-256 hash in password_resets / email_verifications table
-→ emails rawToken as a link to user
-→ user clicks link → GET /users/verify-email?token=...
-→ server hashes incoming token, finds record, marks emailVerified = true
-→ redirects to verification success page
-
-### Security Properties
-
-- Tokens stored as SHA-256 hashes — database breach cannot be used to verify emails on behalf of users
-- Always returns success on `/forgot-password` even if email does not exist — prevents email enumeration
-- Tokens are single-use and marked as `used: true` after consumption
-- 24-hour expiry on verification, 1-hour on password reset
-
----
-
-## OAuth Client SDK
-
-AuthCore ships a framework-agnostic OAuth 2.0 client (`authcore-passport.ts`) that handles the full authorization code flow with PKCE, state, nonce, and ID token verification.
-
-### What it does
-
-- Generates `code_verifier`, `code_challenge` (S256), `state`, and `nonce` before redirecting
-- Builds the `/oauth/authorize` URL with all required parameters
-- Handles the callback: validates `state`, exchanges the code at `/oauth/token` with `code_verifier`
-- Verifies the ID token signature using AuthCore's JWKS endpoint
-- Validates `nonce` in the ID token to prevent replay attacks
-
-### Supported Frameworks
-
-| Framework | Approach |
-|---|---|
-| Next.js | API route handler for callback |
-| Express | Route middleware |
-| React SPA | Browser-side PKCE with sessionStorage for verifier |
-| Nuxt | Server route handler |
-| SvelteKit | `+server.ts` endpoint |
-| FastAPI | Python callback endpoint (concept port) |
-
-### Quick Start
-
-```typescript
-import { AuthCoreClient } from './authcore-passport';
-
-const client = new AuthCoreClient({
-  clientId: 'your-client-uuid',
-  clientSecret: 'your-client-secret',
-  redirectUri: 'http://localhost:3000/callback',
-  scopes: ['openid', 'profile', 'email'],
-  authServerUrl: 'http://localhost:4000',
-});
-
-// 1. Generate the authorization URL (redirect user here)
-const { url, state, codeVerifier, nonce } = await client.getAuthorizationUrl();
-
-// 2. After callback — exchange code for tokens
-const tokens = await client.exchangeCode({
-  code: req.query.code,
-  state: req.query.state,
-  savedState: session.state,
-  codeVerifier: session.codeVerifier,
-  nonce: session.nonce,
-});
-
-// 3. tokens.idToken is verified against JWKS automatically
-```
-
-Full integration examples for every framework are available in the Console at `/docs`.
-
----
-
-## OAuth 2.0 Flow — Step by Step
-
-This section shows the complete technical flow with all validation steps visible.
-
-```
-Step 1 — CLIENT REGISTRATION (one time)
-POST /clients
-{
-  "name": "My App",
-  "clientType": "CONFIDENTIAL",
-  "allowedScopes": "openid profile email offline_access",
-  "redirectUris": ["https://myapp.com/callback"]
-}
-→ Returns: { client: { id: "<uuid>" }, clientSecret: "<32-byte-hex>" }
-   Store clientSecret securely — shown once only
-
-Step 2 — GENERATE PKCE + STATE + NONCE (per login attempt)
-code_verifier = crypto.randomBytes(32).toString('base64url')
-code_challenge = base64url(sha256(code_verifier))
-state = crypto.randomUUID()
-nonce = crypto.randomUUID()
-
-Step 3 — REDIRECT USER TO AUTHCORE
-GET http://localhost:4000/oauth/authorize
-  ?client_id=<uuid>
-  &redirect_uri=https://myapp.com/callback
-  &response_type=code
-  &state=<state>
-  &code_challenge=<code_challenge>
-  &code_challenge_method=S256
-  &scope=openid profile email
-  &nonce=<nonce>
-
-Step 4 — AUTHCORE VALIDATES
-  ✓ client_id exists and is active
-  ✓ redirect_uri matches exactly one registered URI
-  ✓ response_type is 'code'
-  ✓ code_challenge_method is 'S256'
-  ✓ all scopes are in client's allowedScopes
-  ✓ all required params present
-  → Store OAuth params in Redis (10 min TTL)
-  → Redirect to accounts app login page
-
-Step 5 — USER AUTHENTICATES
-  User logs in with email + password on AuthCore login page
-  If MFA enabled: enters TOTP code
-  Frontend calls POST /oauth/callback { session_id, user_id }
-
-Step 6 — CONSENT CHECK
-  Has user previously approved these scopes for this client?
-  → Yes: skip to Step 8
-  → No: redirect to consent screen
-
-Step 7 — CONSENT SCREEN
-  User sees which scopes are requested with human-readable descriptions
-  User can deselect optional scopes
-  openid scope cannot be deselected (required for OIDC)
-  User clicks "Allow" → POST /oauth/consent { session_id, user_id, approved_scopes }
-  Consent saved to user_consents table
-
-Step 8 — AUTHORIZATION CODE ISSUED
-  rawCode = crypto.randomBytes(32).toString('hex')
-  codeHash = sha256(rawCode)              ← only this stored in DB
-  Stored: codeHash, clientId, userId, redirectUri, codeChallenge, nonce
-  Expiry: 10 minutes
-  → Redirect: https://myapp.com/callback?code=<rawCode>&state=<state>
-
-Step 9 — CLIENT VALIDATES STATE
-  assert(returnedState === originalState)  // CSRF check
-
-Step 10 — TOKEN EXCHANGE
-POST /oauth/token
-  grant_type=authorization_code
-  code=<rawCode>
-  code_verifier=<originalVerifier>
-  client_id=<uuid>
-  client_secret=<secret>
-  redirect_uri=https://myapp.com/callback
-
-Step 11 — SERVER VALIDATES TOKEN REQUEST
-  ✓ Client credentials verified (bcrypt compare)
-  ✓ sha256(rawCode) matches stored codeHash
-  ✓ Code not expired (< 10 minutes old)
-  ✓ Code not already used (single use)
-  ✓ redirect_uri matches what was in the auth code
-  ✓ PKCE: base64url(sha256(code_verifier)) === stored codeChallenge
-
-Step 12 — TOKENS ISSUED
-  Access Token  → RS256 signed JWT (15 min), contains: sub, clientId, scope, role
-  ID Token      → RS256 signed JWT (15 min), contains: sub, email, name, nonce, aud, iss
-  Refresh Token → opaque 64-byte hex (7 days), stored as SHA-256 hash
-
-Step 13 — CLIENT VERIFIES ID TOKEN
-  GET /keys/.well-known/jwks.json
-  Find public key where key.kid === idToken.header.kid
-  jwt.verify(idToken, publicKey, { algorithms: ['RS256'] })
-  assert(idToken.nonce === originalNonce)
-  assert(idToken.aud === clientId)
-  assert(idToken.iss === 'http://localhost:4000')
-  → User identity confirmed ✅
-
-Step 14 — ACCESSING PROTECTED RESOURCES
-  GET /oauth/userinfo
-  Authorization: Bearer <accessToken>
-  → Returns claims based on approved scopes
-```
-
----
-
-## Token Architecture
-
-### Access Token (JWT)
-
-```json
-// Header
-{
-  "alg": "RS256",
-  "typ": "JWT",
-  "kid": "41e8c2ce-9cea-43a3-b836-68a6923b14db"
-}
-
-// Payload
-{
-  "sub": "e7bbf4a2-88a5-4207-b87b-39c2e05f2eea",
-  "clientId": "system-test",
-  "scope": "openid profile email",
-  "role": "USER",
-  "iat": 1775383975,
-  "exp": 1775384875
-}
-```
-
-### ID Token (JWT — OAuth flow only)
-
-```json
-// Payload
-{
-  "sub": "e7bbf4a2-88a5-4207-b87b-39c2e05f2eea",
-  "email": "user@example.com",
-  "name": "Alex Chen",
-  "given_name": "Alex",
-  "family_name": "Chen",
-  "email_verified": true,
-  "nonce": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
-  "aud": "demo-client-uuid",
-  "iss": "http://localhost:4000",
-  "iat": 1775383975,
-  "exp": 1775384875
-}
-```
-
-### Refresh Token (opaque)
-
-```
-8e1d0dc97021c49748dc526955d49484304c60befc2c3c31be09bbcbc35904b8...
-(64 bytes, hex-encoded — only SHA-256 hash stored in DB)
-```
-
-### Token Blacklist (Redis + Postgres)
-
-```
-Redis key:  blacklist:{sha256(token)}  →  "1"  (TTL: 24h)
-Postgres:   token_blacklist.token_hash  (persistent fallback if Redis flushed)
-```
-
-On every authenticated request, `verifyAccessToken()` checks the blacklist before verifying the JWT signature. Redis is checked first (O(1) lookup). On cache miss, Postgres is checked and the result is re-cached in Redis.
-
----
-
-## Frontend Applications
-
-### Accounts App
-
-**URL:** `http://localhost:3000`
-
-The accounts app has two distinct sections with different layouts:
-
-**OAuth flow pages** (`/oauth/`) — minimal layout, no sidebar. Shown to users of third-party apps that use AuthCore for authentication. Design: trustworthy and clean (white frosted glass card on dark background with indigo atmospheric glow).
-
-- `/oauth/login` — OAuth login with scope preview and "what this app can access" display
-- `/oauth/signup` — OAuth signup that immediately continues the flow
-- `/oauth/mfa` — 6-digit OTP input with auto-submit and paste support
-- `/oauth/consent` — interactive scope approval with individual scope toggling
-
-**Dashboard pages** (`/(dashboard)/`) — sidebar layout. For users managing their own AuthCore identity. Design: dark modern with glassmorphism.
-
-- `/` — Home with connected apps count, MFA status, email verification status, recent activity feed
-- `/personal-info` — inline field editing for name and profile picture
-- `/security` — MFA setup with QR code, TOTP verification, disable flow, backup codes display
-- `/sign-in-and-password` — email/username display + password change form
-- `/third-party-apps` — list of apps with granted scopes, one-click revoke
-- `/data-and-privacy` — privacy information and account deletion
-- `/people-and-sharing` — (stub, coming soon)
-- `/wallet` — (stub, coming soon)
-
-### Console App
-
-**URL:** `http://localhost:3001`
-
-Developer console for registering and managing OAuth client applications. Design: dark technical aesthetic with grid texture background, DM Sans + DM Mono fonts.
-
-- `/` — Overview with client count, recent clients list, recent activity feed
-- `/clients` — All clients with type badges (Confidential/Public), status, creation date
-- `/clients/new` — Multi-step client registration: app details, client type selector, scope checkboxes, redirect URI manager. Shows client secret one-time after creation with copy button.
-- `/clients/:id` — Client detail: credentials panel, config panel (scopes, redirect URIs), secret rotation, deactivate with confirmation
-- `/keys` — Active signing key info, JWKS endpoint URL, key rotation (admin only)
-- `/audit-logs` — Full event log with search, status filter (all/success/failure), tabular display
-
----
-
-## Tech Stack
-
-| Category | Technology | Why |
-|---|---|---|
-| Runtime | Node.js | JavaScript everywhere, large ecosystem |
-| Framework | Express 5 | Minimal, flexible, async error propagation |
-| Language | TypeScript 5 | Type safety, Prisma generated types, Zod |
-| Database | PostgreSQL 16 | Relational data, complex joins, UUID native support |
-| ORM | Prisma 7 | Type-safe queries, migrations, pg adapter |
-| Cache / Session | Redis 7 | Sub-millisecond lookups for blacklist/rate limit/key cache |
-| JWT | jsonwebtoken | Industry standard JWT library |
-| Password hashing | bcrypt 6 | Purpose-built for passwords, intentionally slow |
-| MFA | speakeasy | RFC 6238 TOTP implementation |
-| QR Codes | qrcode | MFA setup QR generation |
-| Validation | Zod 4 | Schema validation for env vars and request bodies |
-| Rate limiting | rate-limiter-flexible | Redis-backed, IP and user-based limiting |
-| Cryptography | Node.js crypto | Built-in, no external dependency needed |
-| Frontend | Next.js 16 (App Router) | React Server Components, route groups, TypeScript |
-| HTTP client | Axios | Interceptors for silent token refresh |
-| Styling | Tailwind CSS 4 | Utility-first, no runtime overhead |
-
----
-
-## Project Setup
-
-### Prerequisites
-
-- Node.js 20+
-- PostgreSQL 16 (local install or Docker)
-- Redis 7 (local install or Docker)
-
-### 1. Clone and install
-
-```bash
+# 1. Clone and install every workspace
 git clone <repo>
-cd oauth2-server
-npm install   # installs all workspaces
-```
+cd Oauth2.0
+npm install
 
-### 2. Database setup
+# 2. Start Postgres + Redis (Docker) — or point at local installs
+docker-compose up -d postgres redis
 
-```bash
-# Create the database
-psql -U postgres -c "CREATE DATABASE oauth2db;"
+# 3. Configure environment files (see Configuration below)
+#    packages/server/.env, apps/accounts/.env, apps/authcore-console/.env, apps/oauth/.env
 
-# Run migrations
+# 4. Run migrations and seed data
 cd packages/server
-npx prisma migrate dev --name init
-
-# Seed with admin user, test user, and demo client
+npx prisma migrate deploy   # or: npx prisma migrate dev
 npm run db:seed
+
+# 5. Build the SDK (consumed via the workspace, not yet published to npm)
+cd ../authcore-sdk
+npm run build
 ```
 
-### 3. Redis
+### Per-package scripts
 
-```bash
-# Windows (winget)
-winget install Redis.Redis
-redis-server
+| Package | Scripts |
+|---|---|
+| `packages/server` | `dev` (tsx watch), `build` (prisma generate + tsc), `start` (node dist), `migrate`, `generate`, `db:migrate`, `db:seed`, `db:studio` |
+| `apps/accounts` | `dev`, `build`, `start`, `lint` |
+| `apps/authcore-console` | `dev`/`start` on `-p 3001`, `build`, `lint` |
+| `apps/oauth` | `dev`/`start` on `-p 3002`, `build`, `lint` |
+| `apps/project-architecture` | `dev`/`start` on `-p 3003`, `build`, `lint` |
+| `packages/authcore-sdk` | `build` (`tsc`), `dev` (`tsc --watch`) |
 
-# macOS
-brew install redis
-redis-server
+---
 
-# Linux
-sudo apt install redis-server
-sudo service redis-server start
-```
+## Configuration
 
-### 4. Generate initial signing key
+### `packages/server/.env`
 
-The first call to `/keys/.well-known/jwks.json` or `/keys/health` auto-generates a key pair if none exists. Alternatively, trigger it manually:
+| Variable | Required | Default / Example | Description |
+|---|---|---|---|
+| `NODE_ENV` | Optional | `development` | Enables `secure`/`sameSite: none` cookie mode + Redis TLS when `production` |
+| `PORT` | Optional | `4000` | API listen port |
+| `DATABASE_URL` | **Required** | `postgresql://postgres:postgres@localhost:5432/oauth2db` | Prisma/pg connection string |
+| `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | **Required** (host/port) | `localhost` / `6379` / — | Redis connection |
+| `JWT_ACCESS_TOKEN_EXPIRY` | Optional | `15m` | Access token TTL |
+| `JWT_REFRESH_TOKEN_EXPIRY` | Optional | `7d` | Refresh token TTL |
+| `SESSION_SECRET` | **Required** | 32+ char random string | Cookie-signing / general secret |
+| `AUTH_SERVER_URL` | **Required** | `http://localhost:4000` | Self URL — used as OIDC `iss` and in redirects |
+| `ACCOUNTS_URL` | **Required** | `http://localhost:3000` | CORS + redirect target |
+| `CONSOLE_URL` | **Required** | `http://localhost:3001` | CORS + redirect target |
+| `OAUTH_URL` | **Required** | `http://localhost:3002` | CORS + redirect target |
+| `KEY_ENCRYPTION_KEY` | **Required** | 64 hex chars | AES-256-GCM key used to encrypt per-application RSA private keys at rest |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | Optional (dev falls back to MailHog) | — | Nodemailer transactional email |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_REDIRECT_URI` | Optional | — | First-party "Continue with Google" |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` / `GITHUB_REDIRECT_URI` | Optional | — | First-party "Continue with GitHub" |
+| `PROVIDER_CREDENTIALS_ENCRYPTION_KEY` | Optional (required if using bring-your-own OAuth providers) | — | Encrypts each `ClientOAuthProvider.providerClientSecretEnc` |
+| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRO_PRICE_ID` / `STRIPE_BUSINESS_PRICE_ID` | Not specified in source — please verify | — | Present in `.env` but no billing/Stripe integration code was found wired up; the `/upgrade` console page is presently a static pricing display with no checkout call. Treat as reserved/future. |
 
-```bash
-curl http://localhost:4000/keys/health
-```
+### `apps/accounts/.env`
 
-This creates `packages/server/keys/key-store.json`. Add `keys/` to `.gitignore` immediately.
+| Variable | Required | Description |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | **Required** | Base URL of `packages/server` |
+| `NEXT_PUBLIC_AUTHCORE_CONSOLE` | Optional | Link target for cross-app navigation to the console |
 
-### 5. Start all services
+### `apps/authcore-console/.env` and `apps/oauth/.env`
+
+| Variable | Required | Description |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | **Required** | Base URL of `packages/server` |
+| `NEXT_PUBLIC_ACCOUNTS_URL` | **Required** | Base URL of `apps/accounts` (used for cross-app links and account-switcher flows) |
+
+---
+
+## Usage
+
+### Start everything locally
 
 ```bash
 # Terminal 1 — backend
-cd packages/server
-npm run dev
+cd packages/server && npm run dev
 
-# Terminal 2 — accounts app
-cd apps/accounts
-npm run dev
+# Terminal 2 — accounts dashboard (http://localhost:3000)
+cd apps/accounts && npm run dev
 
-# Terminal 3 — console app
-cd apps/console
-npm run dev -- --port 3001
+# Terminal 3 — developer console (http://localhost:3001)
+cd apps/authcore-console && npm run dev
+
+# Terminal 4 — hosted OAuth UI (http://localhost:3002)
+cd apps/oauth && npm run dev
+
+# Terminal 5 (optional) — architecture visualizer (http://localhost:3003)
+cd apps/project-architecture && npm run dev
 ```
 
 ### Seed credentials
@@ -1353,211 +405,558 @@ npm run dev -- --port 3001
 | Admin | admin@oauth2.dev | admin123 | ADMIN |
 | Test user | test@test.com | password123 | USER |
 
-Demo OAuth client:
-- Client ID: `demo-client`
-- Client Secret: `demo-secret-change-in-production`
-- Redirect URIs: `http://localhost:3000/callback`, `http://localhost:3001/callback`
-
----
-
-## Environment Variables
-
-### packages/server/.env
-
-```env
-NODE_ENV=development
-PORT=4000
-
-# PostgreSQL
-DATABASE_URL="postgresql://postgres:yourpassword@localhost:5432/oauth2db"
-
-# Redis
-REDIS_HOST=localhost
-REDIS_PORT=6379
-REDIS_PASSWORD=
-
-# JWT expiry
-JWT_ACCESS_TOKEN_EXPIRY=15m
-JWT_REFRESH_TOKEN_EXPIRY=7d
-
-# Cookie signing
-SESSION_SECRET=your-super-secret-session-key-minimum-32-chars
-
-# App URLs (used for CORS + OAuth redirects)
-AUTH_SERVER_URL=http://localhost:4000
-ACCOUNTS_URL=http://localhost:3000
-CONSOLE_URL=http://localhost:3001
-```
-
-### apps/accounts/.env.local
-
-```env
-NEXT_PUBLIC_API_URL=http://localhost:4000
-```
-
-### apps/console/.env.local
-
-```env
-NEXT_PUBLIC_API_URL=http://localhost:4000
-NEXT_PUBLIC_ACCOUNTS_URL=http://localhost:3000
-```
-
----
-
-## Quick Start
+### Drive a full OAuth 2.0 flow against a demo client
 
 ```bash
-# 1. Clone and install
-git clone <repo>
-cd oauth2-server
-npm install
+# 1. Register a client from the console (or use prisma/seed.ts's demo client if present)
+curl -X POST http://localhost:4000/clients \
+  -H "Content-Type: application/json" -H "Cookie: access_token=<dashboard-cookie>" \
+  -H "X-Workspace-Id: <workspace-uuid>" \
+  -d '{"name":"My App","clientType":"CONFIDENTIAL","allowedScopes":"openid profile email","redirectUris":["https://myapp.com/callback"]}'
 
-# 2. Start databases (Docker Compose)
-docker-compose up -d
+# 2. Redirect a browser to start the flow
+open "http://localhost:4000/oauth/authorize?client_id=<uuid>&redirect_uri=https://myapp.com/callback&response_type=code&state=abc&code_challenge=<challenge>&code_challenge_method=S256&scope=openid%20profile%20email&nonce=xyz"
 
-# 3. Run migrations and seed
-cd packages/server
-npx prisma migrate dev --name init
-npm run db:seed
+# 3. Exchange the returned code
+curl -X POST http://localhost:4000/oauth/token \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "grant_type=authorization_code&code=<rawCode>&code_verifier=<verifier>&client_id=<uuid>&client_secret=<secret>&redirect_uri=https://myapp.com/callback"
+```
 
-# 4. Generate signing key (auto-creates on first request)
-curl http://localhost:4000/keys/health
+### Use the SDK instead of calling the API by hand
 
-# 5. Start all services (3 terminals)
-npm run dev                    # terminal 1: server
-cd ../apps/accounts && npm run dev   # terminal 2: accounts (port 3000)
-cd ../apps/console && npm run dev -- -p 3001   # terminal 3: console
+```typescript
+import { AuthCore } from "@authcore/sdk";
 
-# 6. Test the full OAuth flow
-# Open browser to http://localhost:3000/oauth/login?session_id=test
-# Or use the demo client: client_id=demo-client, secret=demo-secret-change-in-production
+const authcore = new AuthCore({
+  issuer: "http://localhost:4000",
+  clientId: "<uuid>",
+  clientSecret: "<secret>",
+  redirectUri: "https://myapp.com/callback",
+});
+
+const { url, state, nonce, codeVerifier } = await authcore.getAuthorizationUrl();
+// redirect user to `url`, stash state/nonce/codeVerifier server-side
+
+const tokens = await authcore.exchangeCodeForTokens({ code, codeVerifier });
+const idClaims = await authcore.verifyIdToken(tokens.idToken, { nonce });
+```
+
+See the full [SDK Reference](#sdk-reference--authcoresdk) below.
+
+---
+
+## API Reference
+
+**Base URL:** `http://localhost:4000`. Cookie-authenticated endpoints expect the `access_token` HttpOnly cookie set by `/users/login`; OAuth resource-server calls use `Authorization: Bearer <token>`. Endpoints marked **Admin** additionally require `role: ADMIN`. Endpoints marked **Workspace** require an `X-Workspace-Id` header.
+
+### Discovery & Keys
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| GET | `/.well-known/openid-configuration` | Public | OIDC discovery document |
+| GET | `/keys/.well-known/jwks.json` | Public | Legacy/global JWKS |
+| GET | `/keys/health` | Public | Active signing key info |
+| POST | `/keys/rotate` | Admin, rate-limited | Manual key rotation |
+| GET | `/keys/:kid/status` | Admin | Key status lookup |
+| GET | `/clients/:id/keys/.well-known/jwks.json` | Public | **Per-application** JWKS — active + recently-rotated public keys for one client |
+| GET | `/clients/:id/keys/health` | Owner/Admin | That application's active key info |
+| POST | `/clients/:id/keys/rotate` | Owner/Admin | Rotate that application's RSA key pair |
+
+### OAuth 2.0 / OIDC
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| GET | `/oauth/authorize` | Rate-limited | Entry point; validates params, stores Redis session, redirects to `/choose-account` or `/login` |
+| POST | `/oauth/callback` | Rate-limited | First-party login callback into the pending `/oauth/authorize` session |
+| POST | `/oauth/consent` | Rate-limited | Scope approval → issues authorization code |
+| POST | `/oauth/deny` | Rate-limited | Scope denial / flow cancellation |
+| POST | `/oauth/token` | Rate-limited | Token issuance (`authorization_code`) or rotation (`refresh_token`) |
+| GET | `/oauth/userinfo` | Bearer | OIDC claims per approved scope |
+| POST | `/oauth/revoke` | Bearer | RFC 7009 token revocation (always 200) |
+| GET | `/oauth/sso/accounts` | Rate-limited | List recognized SSO accounts for this browser |
+| POST | `/oauth/sso/select` | Rate-limited | Continue the flow as a recognized account |
+
+### Users & Auth
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| POST | `/users/signup/start` | Rate-limited | Validates the form, emails a 6-digit code — no account created yet |
+| POST | `/users/signup/verify` | Rate-limited | Confirms the code; only now creates the account (already email-verified) |
+| POST | `/users/signup/resend` | Rate-limited | Resends the code for an in-progress signup |
+| POST | `/users/login` | Rate-limited | Email/password login; may return `{ mfaRequired: true }` |
+| POST | `/users/verify-mfa` | Rate-limited | Complete TOTP MFA, sets cookies |
+| GET | `/users/auth/google`, `/users/auth/google/callback` | Rate-limited | First-party Google sign-in (redirect legs) |
+| GET | `/users/auth/github`, `/users/auth/github/callback` | Rate-limited | First-party GitHub sign-in (redirect legs) |
+| POST | `/users/logout` | Cookie | Clears cookies, revokes tokens |
+| POST | `/users/forgot-password` | Rate-limited | Always returns success (prevents enumeration) |
+| POST | `/users/reset-password` | Rate-limited | Completes reset with hashed token |
+| GET | `/users/me` | Cookie | Current sanitized profile |
+| PUT | `/users/me` | Cookie | Update name/picture |
+| POST | `/users/me/change-password` | Cookie | Change password |
+| POST | `/users/me/send-verification` | Cookie | Resend email verification |
+| GET | `/users/verify-email` | Public | Confirm email via emailed token |
+| GET | `/users/me/mfa/status` | Cookie | `{ mfaEnabled }` — *no frontend consumer currently* |
+| POST | `/users/me/mfa/setup` | Cookie | Start TOTP enrollment (QR + secret) |
+| POST | `/users/me/mfa/enable` | Cookie | Confirm TOTP, returns backup codes |
+| POST | `/users/me/mfa/disable` | Cookie | Disable MFA |
+| POST | `/users/me/mfa/verify-backup` | Cookie | Consume a backup code — *no frontend consumer currently* |
+| GET / DELETE | `/users/me/consents`, `/users/me/consents/:clientId` | Cookie | List / revoke connected third-party apps |
+| GET | `/users`, `/users/:id` | Admin | User search / lookup |
+
+### Sessions (dashboard, `UserSession`)
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/sessions` | List this user's active devices |
+| DELETE | `/sessions/:sessionToken` | Revoke one session |
+| DELETE | `/sessions/others` | Revoke all but the current session |
+| DELETE | `/sessions/revoke-all-sessions` | Revoke every session, including current |
+
+### Clients ("Applications")
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| POST | `/clients` | Cookie, Workspace | Register a new OAuth client |
+| GET | `/clients/mine` | Cookie, Workspace | List own clients (excludes system clients) |
+| GET / PUT | `/clients/:id` | Cookie | Detail fetch / update |
+| POST | `/clients/:id/rotate-secret` | Cookie | Rotate client secret (shown once) |
+| DELETE | `/clients/:id` | Cookie | Soft-delete (30-day retention) |
+| POST | `/clients/:id/activate` | Cookie | Reactivate within retention window |
+| DELETE | `/clients/:id/purge` | Cookie | Skip retention, delete immediately |
+| GET / PUT / DELETE | `/clients/:id/oauth-providers[/:provider]` | Cookie | Bring-your-own Google/GitHub credentials per client |
+| GET | `/clients` | Admin | Platform-wide client listing |
+
+### API Keys, Webhooks, Audit, Usage
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| POST / GET | `/api-keys` | Cookie, Workspace | Create / list per-workspace API keys (raw key shown once) |
+| DELETE | `/api-keys/:id` | Cookie | Revoke a key |
+| POST / GET | `/webhooks` | Cookie, Workspace | Create / list webhook subscriptions (secret shown once) |
+| PUT | `/webhooks/:id` | Cookie | Update — *no console UI wired yet* |
+| DELETE | `/webhooks/:id` | Cookie | Delete subscription |
+| GET | `/audit/mine` | Cookie, Workspace | Own audit log, filterable |
+| GET | `/audit/usage-summary` | Cookie, Workspace | Usage & Analytics dashboard data |
+| GET | `/audit/mine/client/:clientId` | Cookie | Per-client event drill-down |
+| GET | `/audit/`, `/audit/today`, `/audit/stats`, `/audit/user/:userId`, `/audit/client/:clientId`, `/audit/correlation/:correlationId` | Admin | Platform-wide audit queries |
+
+### Workspaces
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/workspaces` | Create a workspace |
+| GET | `/workspaces/mine` | List own workspaces (populates the switcher) |
+| GET / PUT | `/workspaces/:id` | Get / update — *no settings UI consumes these yet* |
+
+### Admin, Health, Metrics
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/admin/stats` | System-wide stats |
+| GET | `/admin/users`, `/admin/users/:id` | User listing / detail |
+| POST | `/admin/users/:id/disable`, DELETE `/admin/users/:id` | Disable / delete a user |
+| GET | `/admin/clients` | Platform-wide client listing |
+| POST | `/admin/keys/rotate` | Force-rotate all signing keys |
+| GET | `/health/`, `/health/readiness`, `/health/liveness` | Container-orchestration probes |
+| GET | `/metrics/` | Admin-only JSON metrics |
+| GET | `/metrics/prometheus` | Public Prometheus exposition format |
+
+> A full endpoint-to-consumer-to-SDK-method cross-reference (including every known gap) is generated in [`architecture-map.json`](./architecture-map.json) at the repo root and rendered interactively by [`apps/project-architecture`](#internal-tooling--appsproject-architecture).
+
+---
+
+## SDK Reference — `@authcore/sdk`
+
+`packages/authcore-sdk` is a framework-agnostic relying-party client for third-party applications integrating "Sign in with AuthCore." It only wraps the **protocol-level** surface (discovery, PKCE, token exchange, JWKS verification, sessions) — it does not wrap AuthCore's own first-party product APIs (those are for AuthCore's own frontends). Not yet published to npm; consumed via the workspace or `npm link`. Package: `@authcore/sdk`, ESM, single runtime dependency `jose` (^5.9.6), optional peer dependency `express >=4`.
+
+**Entry points:** `.` (main), `./middleware` (Express — requires `express`), `./passport` (optional Passport strategy — does **not** require the `passport` package to be installed).
+
+### `AuthCore` class (`client.ts`)
+
+| Method | Description |
+|---|---|
+| `constructor(config?: AuthCoreConfig)` | Resolves config from explicit options + `AUTHCORE_ISSUER`/`AUTHCORE_CLIENT_ID`/`AUTHCORE_CLIENT_SECRET`/`AUTHCORE_REDIRECT_URI`/`AUTHCORE_SCOPE`/`AUTHCORE_SESSION_SECRET` env vars |
+| `getDiscoveryDocument()` | Lazy, cached fetch of `/.well-known/openid-configuration` |
+| `getAuthorizationUrl(options?)` | Generates PKCE + state + nonce, returns `{ url, state, nonce, codeVerifier }` |
+| `exchangeCodeForTokens({ code, codeVerifier, redirectUri? })` | `authorization_code` grant → `TokenSet` |
+| `refreshTokens(refreshToken)` | `refresh_token` grant. **Deduplicates concurrent refreshes** for the same token (in-flight map + 10s post-completion cache) so two near-simultaneous requests reading the same soon-to-expire cookie don't both trigger AuthCore's refresh-token-reuse detection, which would revoke the whole token family |
+| `verifyAccessToken(token)` / `verifyIdToken(token, { nonce? })` | JWKS-based RS256 verification |
+| `getUserInfo(accessToken)` | Calls `/oauth/userinfo` |
+| `createSession(tokens)` | Verifies the access token, builds a `SessionPayload`, AES-256-GCM encrypts it into an opaque cookie string |
+| `readSession(cookieValue)` | Decrypt only — no validation or refresh |
+| `getValidSession(cookieValue)` | Decrypt + re-verify against JWKS (never trusts cached claims); auto-refreshes via the stored refresh token if the access token is within `sessionRefreshSkewSeconds` of expiry; returns `null` on any unrecoverable failure |
+| `getSessionCookieName()` | Returns the configured cookie name |
+
+### Supporting modules
+
+| File | Exports | Purpose |
+|---|---|---|
+| `config.ts` | `resolveConfig`, `discoverEndpoints` | Env-var fallback + validation; OIDC discovery fetch |
+| `oauth.ts` | `generatePkce`, `generateState`, `generateNonce`, `buildAuthorizationUrl`, `exchangeAuthorizationCode`, `refreshAccessToken` | Low-level protocol primitives |
+| `verify.ts` | `verifyAccessToken`, `verifyIdToken` | `jose`-based RS256 verification incl. `iss`/`aud`/`nonce` checks |
+| `jwks.ts` | `JwksClient` | Per-`kid` key cache; rate-limited refresh (max once/5s) with single-flight dedup |
+| `userinfo.ts` | `getUserInfo` | Bearer-authenticated `userinfo_endpoint` call |
+| `session.ts` | `extractBearerToken`, `isExpired`, `buildSessionCookieOptions`, `encryptSession`, `decryptSession`, `requireSessionSecret` | AES-256-GCM session-cookie encryption (`iv.authTag.ciphertext`, key = SHA-256 of the configured secret) |
+| `errors.ts` | `AuthCoreError` + `ConfigurationError`, `DiscoveryError`, `JWKSDownloadError`, `InvalidTokenError`, `TokenExchangeError`, `UnauthorizedError` | Typed error hierarchy |
+| `types.ts` | All public TS types (`AuthCoreConfig`, `TokenSet`, `AccessTokenClaims`, `IdTokenClaims`, `UserInfo`, `SessionPayload`, …) | No runtime code |
+| `utils.ts` | `stripTrailingSlash`, `base64UrlEncode`, `parseJsonResponse` | Small internal helpers |
+
+### `./middleware` (Express)
+
+Augments `Request` with `authcore?: AccessTokenClaims` and `authcoreSession?: SessionPayload`.
+
+| Function | Behavior |
+|---|---|
+| `optionalAuth(authcore)` | Verifies bearer token if present, never rejects |
+| `requireAuth(authcore)` / `auth(authcore)` | Same, 401s if missing/invalid |
+| `establishSession(authcore, res, tokens)` | `createSession` + set cookie |
+| `destroySession(authcore, res)` | Clear cookie |
+| `optionalSession(authcore)` / `requireSession(authcore)` | Decrypt + validate session cookie, transparently refresh and re-issue if expiring soon |
+
+### `./passport` (optional)
+
+`AuthCoreStrategy` implements Passport's duck-typed `{ name, authenticate(req, options) }` contract directly, so the `passport` package is never a hard dependency. Handles the full redirect → callback → state check → code exchange → ID token verify → userinfo → app `verify()` callback chain.
+
+> Full narrative walkthroughs and an Express integration tutorial live in [`docs/SDK.md`](./docs/SDK.md).
+
+---
+
+## Database Schema
+
+PostgreSQL via Prisma 7 (`pg` adapter). All PKs are UUIDs (except `TokenBlacklist.id`, autoincrement int). All categorical fields use enums.
+
+### Enums
+
+`Role` (USER, ADMIN) · `ClientType` (PUBLIC, CONFIDENTIAL) · `TokenType` (ACCESS, REFRESH) · `AuditCategory` (ACCOUNT, CONSOLE, ORGANISATION) · `AuditSeverity` (INFO, WARNING, CRITICAL) · `AuditStatus` (SUCCESS, FAILURE, PENDING) · `AuditResourceType` (CLIENT, WEBHOOK, API_KEY, SIGNING_KEY, ORGANISATION, SESSION) · `AuditAction` — 30 values covering auth, tokens, MFA, clients, webhooks, API keys, passwords, keys, rate limiting, and lockouts (only ~8 are currently wired to real code paths — see [Known Limitations](#known-limitations--gaps)).
+
+### Core models
+
+| Model | Purpose | Key fields |
+|---|---|---|
+| `User` | Identity | email, username?, passwordHash, googleId?, githubId?, role, mfaEnabled/mfaSecret?, failedLoginAttempts, lockedUntil?, onboardingCompletedAt? |
+| `Client` | OAuth "Application" | clientSecretHash?, clientType, allowedScopes, signInMethods, appearance, ownerId, **workspaceId**, isActive/deactivatedAt? |
+| `ClientOAuthProvider` | Bring-your-own Google/GitHub per client | provider, providerClientId, providerClientSecretEnc |
+| `ClientRedirectUri` | Registered redirect URIs | unique per (clientId, redirectUri) |
+| `AuthorizationCode` | PKCE auth codes | codeHash (unique), codeChallenge, nonce?, used, expiresAt |
+| `AccessToken` / `RefreshToken` | Issued tokens | tokenHash (unique), family? (refresh rotation chain), revokedAt? |
+| `TokenBlacklist` | Explicit revocations | tokenHash, tokenType, expiresAt? |
+| `UserConsent` | Approved scopes per (user, client) | scopes, isActive, expiresAt? |
+| `SigningKey` | **Per-application** RSA keys | kid (unique), clientId, publicKey, privateKey (AES-256-GCM encrypted), isActive, activeUntil?, expiresAt? |
+| `MfaBackupCode` | TOTP backup codes | codeHash, used |
+| `PasswordReset` / `VerificationToken` | Hashed single-use tokens | tokenHash/token (unique), used, expiresAt |
+| `UserSession` | Dashboard multi-device sessions | sessionToken (unique), deviceInfo (Json), lastActiveAt, revokedAt? |
+| `SsoSession` | Browser-level silent-SSO recognition | browserToken (hashed), rolling 30-day expiry |
+| `Workspace` | Multi-tenant container | name, slug (unique), stage (dev/staging/prod — display-only), ownerId |
+| `ApiKey` | Per-client API keys | keyPrefix (shown), keyHash (unique, hidden), expiresAt? (null = never), revokedAt? |
+| `WebhookSubscription` | Event delivery targets | url, events (String[]), secret (plaintext — needed for HMAC), lastDeliveryAt?, lastResponseStatus? |
+| `AuditLog` | Every security-relevant event | category, severity, action, status, actorId?/targetUserId? (two named relations), clientId?, workspaceId?, resourceType?, correlationId? |
+
+---
+
+## Security Architecture
+
+Every security feature was designed by first asking: **what attack does this prevent?**
+
+### RS256 Asymmetric JWT Signing (per application)
+
+With HS256, every verifying service holds the signing secret — a single compromise forges all tokens. With RS256, each **OAuth client/application** has its own key pair; AuthCore holds the private key, any relying party verifies with the public key from that client's own JWKS endpoint (`GET /clients/:id/keys/.well-known/jwks.json`).
+
+```typescript
+const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, ... });
+const accessToken = jwt.sign(payload, activeKey.privateKey, { algorithm: 'RS256', expiresIn: '15m', keyid: activeKey.kid });
+```
+
+### PKCE — Proof Key for Code Exchange
+
+Prevents authorization-code interception: the code is useless without a `code_verifier` that was never transmitted over the network.
+
+```
+code_verifier  = crypto.randomBytes(32).toString('base64url')   ← never sent until token exchange
+code_challenge = base64url(sha256(code_verifier))                ← sent in /authorize
+On exchange: base64url(sha256(code_verifier)) must equal the stored code_challenge
+```
+
+### Authorization Code & Token Hashing
+
+Only SHA-256 hashes are stored (`AuthorizationCode.codeHash`, `AccessToken.tokenHash`, `RefreshToken.tokenHash`) — a database dump alone can't be used to impersonate users.
+
+### Refresh Token Rotation with Family Tracking
+
+Each refresh token belongs to a `family` (UUID) that persists across rotations. If a token that's already been rotated (`revokedAt` set) is presented again, the entire family is revoked immediately — theft detection, not just prevention. Wrapped in a Prisma `$transaction` to avoid a rotate/reuse race.
+
+### Silent-SSO Browser Recognition (`SsoSession`)
+
+A hashed `browserToken` (rolling 30-day expiry) lets `/oauth/authorize` present a "choose account" screen for browsers that have logged in before, without re-prompting for credentials — separate from the dashboard's `UserSession`.
+
+### HttpOnly Cookie Token Storage + Silent Refresh
+
+Tokens are never readable by JavaScript. An Axios response interceptor (`hooks/use-api.ts` in both `accounts` and `authcore-console`) queues concurrent 401s behind a single in-flight refresh call and retries transparently — users never see a session-expired error mid-action.
+
+### Per-Application RSA Key Lifecycle (10-10-10 days)
+
+```
+Day 0:  new key ACTIVE   → signs new JWTs, served via that client's JWKS
+Day 10: → DEPRECATED     → stops signing, still verifies + still in JWKS
+Day 20: → EXPIRED        → deleted, removed from JWKS
+```
+Private keys are AES-256-GCM encrypted in Postgres (`KEY_ENCRYPTION_KEY`); only public keys are cached in Redis (TTL 1h) — the private key is decrypted just-in-time to sign, then discarded from memory.
+
+### Nonce (ID token replay) & State (CSRF)
+
+Both are attacker-unguessable values generated client-side before redirect and echoed back for verification — nonce inside the signed ID token, state in the redirect query string.
+
+### Account Lockout & Rate Limiting
+
+5 failed logins → 30-minute lock. Redis-backed `rate-limiter-flexible` tiers: `auth` (10/60s), `sensitive` (5/15min), `api` (60/60s), applied by IP (unauthenticated) or user ID (authenticated).
+
+### Password Hashing & Strength Validation
+
+bcrypt, cost factor 12. Frontend-side entropy calculation, Have I Been Pwned k-anonymity breach check (only first 5 SHA-1 hash chars ever leave the browser), pattern/user-info detection.
+
+### Bring-Your-Own OAuth Provider Credentials
+
+`ClientOAuthProvider.providerClientSecretEnc` is symmetrically encrypted (reversible, unlike bcrypt) using `PROVIDER_CREDENTIALS_ENCRYPTION_KEY` — needed because AuthCore must present the raw secret to Google/GitHub on the client's behalf.
+
+### Webhook Payload Signing
+
+`X-Webhook-Signature: sha256=HMAC-SHA256(payload, subscription.secret)` — receivers must verify before trusting a payload. Delivery is fire-and-forget with up to 3 retries (1s/5s/15s backoff).
+
+### Audit Logging
+
+Every logged event uses a typed `AuditAction` enum (no raw strings), categorized (`ACCOUNT`/`CONSOLE`/`ORGANISATION`), with optional `correlationId` to trace a whole flow. Logging is fire-and-forget (`.catch()`) so a logging failure never breaks the main request.
+
+---
+
+## Data Flow / Core Logic — OAuth 2.0 Authorization Code Flow
+
+Full step-by-step, from client registration to verified identity:
+
+```
+1. CLIENT REGISTRATION (one time)
+   POST /clients (X-Workspace-Id required)
+   → { client: { id }, clientSecret } — store the secret; shown once
+
+2. PER-LOGIN-ATTEMPT PKCE + STATE + NONCE (client-side)
+   code_verifier, code_challenge = base64url(sha256(code_verifier)), state, nonce
+
+3. REDIRECT TO AUTHCORE
+   GET /oauth/authorize?client_id=...&redirect_uri=...&response_type=code
+       &state=...&code_challenge=...&code_challenge_method=S256&scope=...&nonce=...
+
+4. AUTHCORE VALIDATES
+   client active, redirect_uri exact match, response_type=code, method=S256,
+   scopes ⊆ allowedScopes, all required params present
+   → stores OAuth params in Redis (10 min TTL)
+   → checks SsoSession: recognized browser → /choose-account, else → /login
+
+5. USER AUTHENTICATES (password + optional MFA, or account picker)
+   → POST /oauth/callback { session_id, user_id }
+
+6. CONSENT CHECK
+   Previously approved these exact scopes? → skip to step 8. Else → /consent.
+
+7. CONSENT SCREEN
+   User reviews scopes (openid cannot be deselected) → POST /oauth/consent
+   → UserConsent saved
+
+8. AUTHORIZATION CODE ISSUED
+   rawCode = crypto.randomBytes(32).hex(); codeHash = sha256(rawCode) — only hash stored
+   → redirect: redirect_uri?code={rawCode}&state={state}
+
+9. CLIENT VALIDATES STATE  (assert returnedState === originalState)
+
+10. TOKEN EXCHANGE
+    POST /oauth/token { grant_type: authorization_code, code, code_verifier,
+                         client_id, client_secret?, redirect_uri }
+
+11. SERVER VALIDATES
+    client credentials (bcrypt), sha256(code) matches, not expired, not used,
+    redirect_uri matches, PKCE verifier matches challenge → marks code used
+
+12. TOKENS ISSUED
+    Access Token (RS256, 15m) · ID Token (RS256, 15m, includes nonce) ·
+    Refresh Token (opaque 64-byte hex, 7d, hash stored)
+
+13. CLIENT VERIFIES ID TOKEN
+    GET /clients/{id}/keys/.well-known/jwks.json → match kid → verify RS256 →
+    assert nonce/aud/iss → identity confirmed
+
+14. ACCESS PROTECTED RESOURCES
+    GET /oauth/userinfo  (Authorization: Bearer <accessToken>)
 ```
 
 ---
-## Deployment
 
-AuthCore is deployed to production using the following stack:
+## Frontend Applications
+
+### Accounts (`apps/accounts`, port 3000)
+
+End-user account dashboard. Pages: dashboard home (connected-apps count, MFA/verification status, recent activity), `activity` (full feed), `sessions` (multi-device list + revoke), `third-party-apps` (connected OAuth apps, revoke consent), `wallet` (stub). Settings are a modal with tabs: account, general, appearance, security (MFA setup/disable, password change, active sessions), data & privacy, language & region.
+
+### AuthCore Console (`apps/authcore-console`, port 3001)
+
+Developer console for registering and managing OAuth clients. Marketing landing page, `onboarding` (post-signup wizard mirroring client creation: sign-in options, appearance, workspace), `overview` (client count, recent activity), `organisations` (stub — local-flag-gated, no backend), `upgrade` (static pricing page, no billing wired), `docs` (in-app SDK integration examples). Per-client detail page nests **API keys**, **webhooks**, **audit logs**, and **usage & analytics** — all scoped to that one client (`clients/[id]/{api-keys,webhooks,audit-logs,usage}`). A **workspace switcher** persists the active workspace to `localStorage` and attaches `X-Workspace-Id` to every workspace-scoped request.
+
+### OAuth (`apps/oauth`, port 3002)
+
+The hosted, dedicated OAuth/OIDC UI shown to end users of *third-party* applications during `/oauth/authorize` — deliberately separate from `accounts` so its minimal login/signup/MFA/consent/choose-account pages can be white-labeled per client via `Client.appearance` (light/dark/blue/green/grey) and `Client.signInMethods`.
+
+---
+
+## Internal Tooling — `apps/project-architecture`
+
+A Next.js app (port 3003) that is **not** a product surface — it's an internal documentation tool. At request time it reads the root [`architecture-map.json`](./architecture-map.json) (`fs.readFileSync` — no local copy, so re-generating that JSON and reloading picks up changes automatically) and renders it as interactive dependency graphs using `reactflow` + `dagre` for layout.
+
+**Routes:** `/` (overview cards for Accounts/Console/OAuth/Server/SDK), `/accounts`, `/console`, `/oauth`, `/server`, `/sdk` (per-component graphs), `/pages` and `/pages/view` (endpoints indexed by consuming page rather than by backend folder).
+
+`architecture-map.json` itself is a hand-maintained audit recording, for every backend endpoint: its controller/handler, its corresponding SDK method (if any), every known frontend consumer file, and explicitly called-out **gaps** — e.g. `POST /oauth/revoke` has no SDK wrapper, `PUT /webhooks/:id` has no console UI, admin endpoints have no admin app yet, and `Workspace.stage` is currently a UI-only label. See the [Known Limitations](#known-limitations--gaps) section for the full list.
+
+---
+
+## Feature Docs (`docs/`)
+
+Design docs for features layered on top of the core OAuth server:
+
+| Doc | Covers |
+|---|---|
+| [`docs/API_KEYS.md`](./docs/API_KEYS.md) | Per-client API keys (v1): issuance, masked prefix display, expiry, revocation. **Not yet used to authenticate any request** — no bearer-key middleware exists yet. |
+| [`docs/AUDIT_LOGGING.md`](./docs/AUDIT_LOGGING.md) | The single unified `AuditLog` model, which of the 30 `AuditAction` enum values are actually wired (~8), and the fire-and-forget logging pattern. |
+| [`docs/SDK.md`](./docs/SDK.md) | Full narrative + API reference for `@authcore/sdk`, including a 7-step Express integration walkthrough and the long-term roadmap (`@authcore/express`, `@authcore/react`, `@authcore/nextjs`, `@authcore/nestjs`). |
+| [`docs/USAGE_ANALYTICS.md`](./docs/USAGE_ANALYTICS.md) | The console's Usage & Analytics dashboard — entirely derived from the audit log, no new tracking; token-issuance trend, active clients, per-client event table. |
+| [`docs/WEBHOOKS.md`](./docs/WEBHOOKS.md) | Webhook subscriptions, HMAC signing, retry/backoff, the 8 wired event types, and a fixed cross-tenant delivery bug (`findByEvent` → `findByEventForOwner`). |
+
+`instructions.md` (repo root) is the original SDK development plan — local `npm link` workflow and the "do not implement yet" list (React/Next.js/NestJS/Vue/Angular/Mobile SDKs, CLI). `DESIGN.md` is an unrelated Cal.com design-system reference document and is not part of AuthCore's own UI spec.
+
+---
+
+## Testing
+
+**Not specified in source — please verify.** The root `package.json` test script is a placeholder (`"test": "echo \"Error: no test specified\" && exit 1"`), and no test files (`*.test.ts`, `*.spec.ts`, or a `__tests__/` directory) were found in any app or package. There is no CI configuration in the repository (no `.github/workflows/`). See [Known Limitations](#known-limitations--gaps) — unit tests for `token.service`/PKCE and integration tests for the full OAuth flow are called out as planned but not yet written.
+
+---
+
+## Build & Deployment
+
+### Docker
+
+Every service under `apps/*` and `packages/server` has its own `Dockerfile` (multi-stage: build → slim runtime), and the root `docker-compose.yml` wires up `postgres:16-alpine`, `redis:7-alpine`, `server`, `accounts`, `authcore-console`, and `oauth` on a shared `oauth-network` bridge with named volumes for Postgres/Redis data.
+
+```bash
+docker-compose up -d
+```
+
+### Production deployment (as described in prior project documentation)
 
 | Service | Provider | Purpose |
 |---|---|---|
-| Backend server | Render | Express API — auto-deploys from Docker Hub |
-| Accounts app | Render | Next.js frontend — port 3000 |
-| Console app | Render | Next.js frontend — port 3001 |
+| Backend + all Next.js apps | Render | Auto-deploy from Docker Hub images |
 | PostgreSQL | Supabase (Aiven backup) | Primary database |
 | Redis | Upstash | Session cache, rate limiting, key cache |
 | Container registry | Docker Hub | Built images pushed via CI |
-| Email (dev) | MailHog | Local SMTP catch-all at localhost:8025 |
+| Email (dev) | MailHog | Local SMTP catch-all at `localhost:8025` |
 
-### Docker setup
-
-Each service has a multi-stage Dockerfile:
-
-```dockerfile
-# Stage 1: build
-FROM node:20-alpine AS builder
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY . .
-RUN npm run build
-
-# Stage 2: production image
-FROM node:20-alpine AS runner
-WORKDIR /app
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/node_modules ./node_modules
-EXPOSE 4000
-CMD ["node", "dist/index.js"]
-```
-
-### Cross-domain cookie configuration
-
-With accounts, console, and the API on different Render subdomains, cookies are configured with:
-
-```typescript
-res.cookie('access_token', token, {
-  httpOnly: true,
-  secure: true,                    // always HTTPS on Render
-  sameSite: 'none',                // required for cross-subdomain
-  domain: '.onrender.com',         // shared parent domain
-  maxAge: 15 * 60 * 1000,
-});
-```
-
-`sameSite: 'none'` requires `secure: true` — browsers reject non-secure cross-site cookies entirely.
-
-### Environment-specific settings
-
-```typescript
-const isProduction = process.env.NODE_ENV === 'production';
-
-cookieOptions = {
-  httpOnly: true,
-  secure: isProduction,
-  sameSite: isProduction ? 'none' : 'lax',
-  domain: isProduction ? '.onrender.com' : undefined,
-};
-```
+Cross-subdomain cookies require `secure: true` + `sameSite: 'none'` + a shared parent `domain`, toggled by `NODE_ENV === 'production'`.
 
 ---
 
-## Known Limitations & Planned Improvements
+## Troubleshooting / FAQ
 
-| Area | Current state | Planned |
-|---|---|---|
-| Token cleanup | No scheduled job — expired tokens accumulate | Scheduled cron to prune expired rows |
-| Rate limiting | IP + user ID based | Add device fingerprinting |
-| Logout | Revokes access token only | Revoke all user tokens server-side on logout |
-| Tests | None written | Unit tests (token.service, PKCE), integration tests (OAuth flow end-to-end) |
-| CORS | Basic origin whitelist | Full CORS policy refinement for production |
-| Backup codes | Generated and stored | Email delivery on MFA setup |
-| Input sanitization | Server validated | Add DOMPurify on frontend inputs |
-| People & Sharing | Stub page | Profile visibility controls |
-| Wallet | Stub page | Billing and subscription management |
-| Webhook UI | Structure in place | Full webhook management UI in Console |
-| Metrics | Prometheus endpoint exists | Grafana dashboard integration |
-| SDK | authcore-passport.ts exists locally | Published npm package with full TypeScript types |
-| Key encryption | AES-256-GCM in Postgres | HSM or AWS KMS for enterprise key protection |
-| Email templates | Functional plain HTML | Responsive branded templates |
+- **"Cannot connect to database" on startup** — `DATABASE_URL` in `packages/server/.env` must point at a running Postgres 16 instance; run `docker-compose up -d postgres` first, then `npx prisma migrate deploy`.
+- **Redis connection errors** — check `REDIS_HOST`/`REDIS_PORT`; in production, Redis TLS mode is enabled automatically when `NODE_ENV=production` (per the project's commit history) — a local dev Redis without TLS will fail if `NODE_ENV` is accidentally set to `production`.
+- **PKCE / `invalid_grant` errors on token exchange** — almost always a `code_verifier` that wasn't base64url-encoded identically to how it was generated, or a `redirect_uri` that doesn't exactly match what was registered (trailing slash mismatches are the most common cause).
+- **JWKS verification fails for a client's tokens** — signing keys are **per application** now; make sure you're calling `/clients/:id/keys/.well-known/jwks.json` for the correct client, not the legacy global `/keys/.well-known/jwks.json`.
+- **`X-Workspace-Id` required errors** — client/API-key/webhook/audit-log endpoints are workspace-scoped; the header must be a workspace the authenticated user owns (from `GET /workspaces/mine`).
+- **API keys don't authenticate my requests** — expected in the current version; API Keys v1 only supports issuance/display/revocation, there is no bearer-key auth middleware yet (see [`docs/API_KEYS.md`](./docs/API_KEYS.md)).
+- **Missing env vars** — `packages/server` validates required env vars with Zod at startup (`src/lib/env.ts`) and will fail fast with a clear message naming the missing variable.
 
 ---
 
-## What I Learned
+## Known Limitations & Gaps
 
-### Security is about understanding attacks first
+From the codebase's own `architecture-map.json` audit and prior project documentation:
 
-Every feature in AuthCore was built by first asking "how would someone break this?" PKCE came from thinking about what happens if the authorization code is intercepted. Token hashing came from thinking about what happens if the database is leaked. Refresh token families came from thinking about how to detect theft after the fact. This mindset changed how I approach building anything.
-
-### The difference between authentication and authorization
-
-Authentication is "who are you?" Authorization is "what are you allowed to do?" OAuth 2.0 is fundamentally an authorization protocol — it delegates access, not identity. OIDC (OpenID Connect) adds identity on top of OAuth. Understanding this distinction clarified why the ID token belongs only in the OAuth flow, not in the dashboard login flow.
-
-### Why localStorage is wrong for tokens
-
-V1 stored tokens in localStorage. This is convenient but fundamentally insecure — any JavaScript on the page (including injected via XSS) can read localStorage. HttpOnly cookies cannot be read by JavaScript at all. The refactor from localStorage to cookies required touching the auth middleware, the auth context, the login endpoint, the refresh endpoint, and every API call — but it was the right call and taught me what "defense in depth" actually means in practice.
-
-### Prisma transactions are critical for token rotation
-
-The first version of refresh token rotation had a race condition — the old token was revoked and the new one was created in two separate database calls. Between those calls, a concurrent request could use the old token (it hadn't been revoked yet) or the new token might not exist (the request came in between the two writes). Wrapping the rotation in a Prisma transaction made it atomic.
-
-### Reading specifications matters
-
-Auth0 docs explained what to build. The RFCs explained why. RFC 6749 (OAuth 2.0), RFC 7636 (PKCE), RFC 7517 (JWK), RFC 6238 (TOTP) — reading the actual standards alongside implementation docs gives a complete picture that tutorials and blog posts never provide.
-
-### Debugging distributed systems requires systematic thinking
-
-The hardest bugs involved things that worked fine in isolation but failed when multiple moving parts interacted: OAuth sessions expiring in Redis before the user finished the flow, PKCE verification failing due to base64url encoding inconsistencies between the test client and the server, cookie SameSite policy blocking redirects during the OAuth flow. Each required tracing the full request lifecycle and understanding how every component interacted, not just looking at the error message.
+| Area | Current state |
+|---|---|
+| API Keys | Issuance/display/revocation only — not wired to authenticate any request |
+| Audit coverage | Only ~8 of 30 `AuditAction` enum values are actually logged (MFA events, password change/reset, client CRUD, key rotation, rate-limit-exceeded are defined but unused) |
+| Webhook update | `PUT /webhooks/:id` exists on the backend with no console UI |
+| MFA status/backup endpoints | `GET /users/me/mfa/status` and `POST /users/me/mfa/verify-backup` have no known frontend consumer |
+| Workspace settings | `GET/PUT /workspaces/:id` exist with no settings UI; `stage` (dev/staging/prod) is a display-only label, doesn't isolate data like a real dev/prod split |
+| Admin UI | No admin dashboard app exists — all `/admin/*` and most `/audit/*` endpoints are backend-only today |
+| Webhook workspace scoping | Delivery is scoped by owner, not by the workspace the triggering action occurred in — cross-workspace notification is possible for the same user |
+| Organisations page | Frontend stub gated by a `localStorage` flag; no backend model or API |
+| Wallet / Upgrade | Stub pages; `STRIPE_*` env vars exist but no billing integration code was found |
+| Token cleanup | No scheduled job prunes expired tokens/codes |
+| Tests | None written; no CI configured |
+| SDK revocation | No `@authcore/sdk` method wraps `POST /oauth/revoke` |
+| Email templates | Functional plain HTML, not responsive/branded |
+| Key protection | AES-256-GCM in Postgres; no HSM/KMS integration |
 
 ---
 
-## References
+## Contributing
+
+No `CONTRIBUTING.md` or PR template was found in this repository. Observed conventions from the codebase to follow if contributing:
+
+- TypeScript strict mode everywhere (`tsconfig.base.json`: `strict: true`, ES2022, ESM, bundler module resolution).
+- Backend modules are organized by domain (`controller` / `service` / `repository` / `routes` per feature folder under `packages/server/src/`), not by technical layer.
+- Zod is used for request/env validation; Prisma is the only DB access layer (no raw SQL except where Prisma can't express a query, e.g. the `date_trunc` bucketing in usage analytics).
+- Audit every security-relevant action via the existing fire-and-forget `audit.service.ts` pattern rather than ad hoc logging.
+- Frontend apps share a component style (`components/ui/` primitives: avatar, badge, button, card, input, skeleton) — replicate rather than introduce a new UI kit.
+- Commit messages in this repo's history are descriptive, multi-clause sentences describing what changed and why (see `git log`) — follow that style rather than Conventional Commits.
+
+---
+
+## License
+
+**Not specified in source — please verify.** No `LICENSE` file exists at the repository root. `packages/server/package.json` and `packages/authcore-sdk/package.json` both declare `"license": "ISC"` internally, and the root `package.json` declares `"license": "ISC"`, but there is no LICENSE file backing that declaration up. Treat this project as "all rights reserved" until a LICENSE file is added, or confirm intent with the repository owner.
+
+---
+
+## Changelog / Version History
+
+No `CHANGELOG.md` or git tags were found. The most reliable version history is the Prisma migration timeline (`packages/server/prisma/migrations/`), which doubles as a feature changelog:
+
+| Migration | Feature added |
+|---|---|
+| `20260404123033_init` | Initial schema |
+| `20260405063909_add_username_field` | Usernames |
+| `20260405122324` / `20260405124956` | Client UUID relation fixes |
+| `20260407134928_add_token_reuse_detected_audit` | Refresh-token reuse detection audit event |
+| `20260407144959_add_revoke_at_to_access_token` | Access token revocation timestamp |
+| `20260412122802_add_encryption_fields` | AES-256-GCM key encryption |
+| `20260414104658_add_verification_tokens` | Email verification |
+| `20260415141110_added_webhook_table` | Webhooks (initial) |
+| `20260416120907` / `20260416122640` / `20260416143827` | Device info, user sessions, key active-until |
+| `20260702000000_redesign_audit_log` | Unified categorized/severity `AuditLog` |
+| `20260702010000_add_session_revoked_audit` | Session revocation auditing |
+| `20260702020000_add_api_keys` | API Keys v1 |
+| `20260702030000_add_webhook_fields` | Webhook delivery status fields |
+| `20260703022619_add_client_deactivated_at` | Client soft-delete/retention |
+| `20260703130903_add_sso_sessions` | Silent-SSO browser recognition |
+| `20260704120000_add_google_id` / `20260705120000_add_github_id` | Social login |
+| `20260706120000_add_client_signin_methods` | Per-client sign-in method configuration |
+| `20260707120000_add_client_oauth_providers` | Bring-your-own OAuth provider credentials |
+| `20260708120000_add_client_appearance` / `add_client_theme` | Per-client hosted-UI theming |
+| `20260709120000_add_workspaces` | Multi-tenant workspaces |
+| `20260710120000_backfill_audit_log_workspace_id` | Workspace-scoped audit backfill |
+| `20260711000000_per_application_scoping` | Per-application signing keys, API keys, webhooks scoping |
+| `20260712000000_add_onboarding_completed_at` | Console onboarding flow tracking |
+
+The prior root README (superseded by this one) additionally recorded a v1 → v2 rewrite (CommonJS/MySQL/Knex monolith → TypeScript/PostgreSQL/Prisma monorepo) — summarized in [V1 vs V2 — What Changed](#v1-vs-v2--what-changed) above.
+
+---
+
+## Acknowledgments / Credits
 
 - [RFC 6749 — The OAuth 2.0 Authorization Framework](https://datatracker.ietf.org/doc/html/rfc6749)
 - [RFC 7636 — Proof Key for Code Exchange (PKCE)](https://datatracker.ietf.org/doc/html/rfc7636)
 - [RFC 7517 — JSON Web Key (JWK)](https://datatracker.ietf.org/doc/html/rfc7517)
 - [RFC 7519 — JSON Web Token (JWT)](https://datatracker.ietf.org/doc/html/rfc7519)
+- [RFC 7009 — OAuth 2.0 Token Revocation](https://datatracker.ietf.org/doc/html/rfc7009)
 - [RFC 6238 — TOTP: Time-Based One-Time Password Algorithm](https://datatracker.ietf.org/doc/html/rfc6238)
 - [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html)
-- [Auth0 Documentation](https://auth0.com/docs)
 - [OWASP Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
 - [OWASP Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+- Built with Express 5, Prisma 7, Next.js 16, React 19, Tailwind CSS 4, `jose`, `bcrypt`, `speakeasy`, `ioredis`, and `rate-limiter-flexible`.

@@ -1,118 +1,231 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
-import { LayoutDashboard, AppWindow, Key, ScrollText, BookOpen, Settings, Shield, BarChart3, Webhook, Users, LogOut, ChevronRight } from "lucide-react"
+import { usePathname, useParams } from "next/navigation"
+import {
+    LayoutDashboard, AppWindow, BookOpen, ChevronRight, PanelLeftClose, PanelLeftOpen,
+    Settings, Users, ScrollText, KeyRound, Webhook, BarChart3, ArrowLeft, Building2,
+    Fingerprint, Laptop, Link2, KeySquare,
+} from "lucide-react"
 import { ConsoleLogo } from "./console-logo"
+import { ConsoleUserMenu } from "./console-user-menu"
 import { useAuth } from "@/hooks/use-auth"
+import { useApi } from "@/hooks/use-api"
 
-const NAV_SECTIONS = [
-    {
-        items: [
-            { href: "/", label: "Overview", icon: LayoutDashboard },
-            { href: "/clients", label: "OAuth Clients", icon: AppWindow },
-            { href: "/keys", label: "Signing Keys", icon: Key },
-            { href: "/audit-logs", label: "Audit Logs", icon: ScrollText },
-        ],
-    },
-    {
-        label: "Integrations",
-        items: [
-            { href: "/api-keys", label: "API Keys (Not Ready)", icon: Key },
-            { href: "/webhooks", label: "Webhooks (Not Ready)", icon: Webhook },
-            { href: "/usage", label: "Usage & Analytics (Not Ready)", icon: BarChart3 },
-        ],
-    },
-    {
-        label: "Security",
-        items: [
-            { href: "/security-settings", label: "Security Settings (Not Ready)", icon: Shield },
-            { href: "/team", label: "Team Members (Not Ready)", icon: Users },
-        ],
-    },
-    {
-        label: "Resources",
-        items: [
-            { href: "/learn", label: "Documentation", icon: BookOpen },
-            { href: "/settings", label: "Settings (Not Ready)", icon: Settings },
-        ],
-    },
+const NAV_ITEMS = [
+    { href: "/overview", label: "Overview", icon: LayoutDashboard },
+    { href: "/clients", label: "Applications", icon: AppWindow },
+    { href: "/organisations", label: "Organisations", icon: Building2 },
+    { href: "/docs", label: "Documentation", icon: BookOpen },
 ];
 
-export function ConsoleSidebar() {
+interface ConsoleSidebarProps {
+    collapsed: boolean;
+    onToggle: () => void;
+}
+
+interface AppHeader {
+    name: string;
+    logoUri: string | null;
+}
+
+export function ConsoleSidebar({ collapsed, onToggle }: ConsoleSidebarProps) {
     const pathname = usePathname();
+    const params = useParams();
     const { user, logout } = useAuth();
-    
+    const api = useApi();
+
+    // Present whenever we're anywhere under /clients/[id]/... — swaps the whole
+    // sidebar to that application's own nav instead of the workspace-level one.
+    const clientId = pathname.startsWith("/clients/") ? (params.id as string | undefined) : undefined;
+
+    const [app, setApp] = useState<AppHeader | null>(null);
+
+    useEffect(() => {
+        if (!clientId) {
+            setApp(null);
+            return;
+        }
+
+        api.get<AppHeader>(`/clients/${clientId}`)
+            .then((res) => setApp(res.data))
+            .catch(() => {});
+    }, [clientId]);
+
     const initials = [user?.givenName?.[0], user?.familyName?.[0]]
         .filter(Boolean).join("").toUpperCase() ||
         user?.username?.[0]?.toUpperCase() || "?";
 
-    const displayName = user?.givenName 
-        ? `${user.givenName}${user.familyName ? " " + user.familyName : ""}` 
+    const displayName = user?.givenName
+        ? `${user.givenName}${user.familyName ? " " + user.familyName : ""}`
         : user?.username ?? "Account";
+
+    const appBasePath = clientId ? `/clients/${clientId}` : null;
+
+    const navSections = appBasePath
+        ? [
+            {
+                items: [
+                    { href: appBasePath, label: "Configuration", icon: Settings, exact: true },
+                    { href: `${appBasePath}/users`, label: "Users", icon: Users, exact: false },
+                ],
+            },
+            {
+                label: "Security",
+                items: [
+                    { href: `${appBasePath}/security`, label: "MFA & Passkeys", icon: Fingerprint, exact: false },
+                    { href: `${appBasePath}/sessions`, label: "Sessions", icon: Laptop, exact: false },
+                    { href: `${appBasePath}/oauth-clients`, label: "OAuth Clients", icon: Link2, exact: false },
+                    { href: `${appBasePath}/signing-keys`, label: "Signing Keys", icon: KeySquare, exact: false },
+                ],
+            },
+            {
+                label: "Monitoring",
+                items: [
+                    { href: `${appBasePath}/audit-logs`, label: "Audit Logs", icon: ScrollText, exact: false },
+                    { href: `${appBasePath}/usage`, label: "Usage & Analytics", icon: BarChart3, exact: false },
+                ],
+            },
+            {
+                label: "Integrations",
+                items: [
+                    { href: `${appBasePath}/api-keys`, label: "API Keys", icon: KeyRound, exact: false },
+                    { href: `${appBasePath}/webhooks`, label: "Webhooks", icon: Webhook, exact: false },
+                ],
+            },
+        ]
+        : [
+            {
+                items: NAV_ITEMS.map((item) => ({ ...item, exact: item.href === "/overview" })),
+            },
+        ];
 
     return (
         <aside
-            className="w-58 shrink-0 flex flex-col min-h-screen sticky top-0"
+            className="shrink-0 flex flex-col overflow-hidden"
             style={{
-                background: "rgba(255,255,255,0.015)",
-                borderRight: "1px solid var(--border)",
+                width: collapsed ? 72 : 232,
+                height: "100vh",
+                position: "fixed",
+                top: 0,
+                left: 0,
+                background: "var(--color-canvas)",
+                borderRight: "1px solid var(--color-hairline)",
+                transition: "width 0.2s ease",
+                zIndex: 10,
             }}
         >
-            {/* Logo */}
-            <div className="px-5 py-5" style={{ borderBottom: "1px solid var(--border)" }}>
-                <ConsoleLogo size="sm" />
+            {/* Logo / toggle */}
+            <div
+                className={collapsed ? "px-0 py-5 flex flex-col items-center gap-2" : "px-5 py-5 flex items-center justify-between"}
+                style={{ borderBottom: "1px solid var(--color-hairline)" }}
+            >
+                <Link href="/" title="Go to AuthCore Console home">
+                    {collapsed ? (
+                        <ConsoleLogo size="sm" iconOnly />
+                    ) : (
+                        <ConsoleLogo size="sm" />
+                    )}
+                </Link>
+                <button
+                    onClick={onToggle}
+                    aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                    title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                    className="btn-icon-circular"
+                    style={{ width: 28, height: 28, flexShrink: 0 }}
+                >
+                    {collapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
+                </button>
             </div>
 
+            {/* Active application identity — only shown inside /clients/[id]/... */}
+            {appBasePath && (
+                <div
+                    className={collapsed ? "px-2 py-3 flex flex-col items-center gap-2" : "px-3 py-3 flex items-center gap-2"}
+                    style={{ borderBottom: "1px solid var(--color-hairline)" }}
+                >
+                    <Link
+                        href="/clients"
+                        title="Back to Applications"
+                        className="btn-icon-circular shrink-0"
+                        style={{ width: 26, height: 26 }}
+                    >
+                        <ArrowLeft size={12} />
+                    </Link>
+                    {!collapsed && (
+                        <div className="flex items-center gap-2 min-w-0">
+                            <div
+                                className="w-6 h-6 rounded-md flex items-center justify-center text-xs font-semibold overflow-hidden shrink-0"
+                                style={{ background: "var(--color-surface-card)", color: "var(--accent)" }}
+                            >
+                                {app?.logoUri ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={app.logoUri} alt="" className="w-full h-full object-cover" />
+                                ) : (
+                                    app?.name[0]?.toUpperCase() ?? "…"
+                                )}
+                            </div>
+                            <span
+                                className="text-xs font-medium truncate"
+                                style={{ color: "var(--text-primary)" }}
+                            >
+                                {app?.name ?? "Loading…"}
+                            </span>
+                        </div>
+                    )}
+                </div>
+            )}
+
             {/* Nav */}
-            <nav className="flex-1 px-2 py-4 space-y-4 overflow-y-auto">
-                {NAV_SECTIONS.map((section, si) => (
+            <nav className="flex-1 px-2 py-4 space-y-4 overflow-y-auto overflow-x-hidden">
+                {navSections.map((section, si) => (
                     <div key={si}>
-                        {section.label && (
+                        {!collapsed && section.label && (
                             <p
                                 className="text-[11px] font-medium px-2 mb-2 tracking-wider uppercase"
-                                style={{ color: "rgba(255,255,255,0.25)" }}
+                                style={{ color: "var(--color-muted-soft)" }}
                             >
                                 {section.label}
                             </p>
                         )}
                         <div className="space-y-0.5">
-                            {section.items.map(({ href, label, icon: Icon }) => {
-                                const active = href === "/" 
-                                    ? pathname === "/" 
-                                    : pathname.startsWith(href);
+                            {section.items.map(({ href, label, icon: Icon, exact }) => {
+                                const active = exact ? pathname === href : pathname.startsWith(href);
                                 return (
                                     <Link
                                         key={href}
                                         href={href}
+                                        title={collapsed ? label : undefined}
                                         className="flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-all group"
                                         style={{
-                                            background: active ? "rgba(99,102,241,0.1)" : "transparent",
-                                            color: active ? "var(--text-primary)" : "var(--text-secondary)",
-                                            fontWeight: active ? 500 : 400,
+                                            background: active ? "var(--color-surface-soft)" : "transparent",
+                                            color: active ? "var(--color-ink)" : "var(--color-body)",
+                                            fontWeight: active ? 600 : 400,
+                                            justifyContent: collapsed ? "center" : "space-between",
                                         }}
                                     >
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex items-center gap-2" style={{ justifyContent: collapsed ? "center" : "flex-start" }}>
                                             <Icon
                                                 size={14}
                                                 style={{
-                                                    color: active ? "var(--accent)" : "var(--text-tertiary)",
+                                                    color: active ? "var(--color-ink)" : "var(--color-muted-soft)",
                                                     flexShrink: 0,
                                                 }}
                                             />
-                                            {label}
+                                            {!collapsed && label}
                                         </div>
-                                        {active && (
-                                            <ChevronRight size={11} style={{ color: "var(--accent)" }} />
+                                        {!collapsed && active && (
+                                            <ChevronRight size={11} style={{ color: "var(--color-ink)" }} />
                                         )}
                                     </Link>
                                 );
                             })}
                         </div>
-                        {si < NAV_SECTIONS.length - 1 && (
+                        {si < navSections.length - 1 && (
                             <div
                                 className="mt-3"
-                                style={{ height: 1, background: "rgba(255,255,255,0.05)" }}
+                                style={{ height: 1, background: "var(--color-hairline-soft)" }}
                             />
                         )}
                     </div>
@@ -120,39 +233,14 @@ export function ConsoleSidebar() {
             </nav>
 
             {/* Footer */}
-            <div className="px-3 py-4" style={{ borderTop: "1px solid var(--border)" }}>
-                <div className="flex items-center gap-2 px-2 py-2 rounded-lg mb-2" style={{ background: "rgba(255,255,255,0.02)" }}>
-                    <div
-                        className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold shrink-0"
-                        style={{ background: "var(--accent)", color: "white" }}
-                    >
-                        {initials}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                        <p className="text-xs font-medium truncate" style={{ color: "var(--text-primary)" }}>
-                            {displayName}
-                        </p>
-                        <p className="text-[10px] truncate" style={{ color: "var(--text-tertiary)" }}>
-                            {user?.email}
-                        </p>
-                    </div>
-                </div>
-                <button
-                    onClick={logout}
-                    className="flex items-center gap-2 w-full px-2.5 py-1.5 rounded-lg text-xs transition-all"
-                    style={{ color: "var(--text-tertiary)" }}
-                    onMouseEnter={(e) => {
-                        e.currentTarget.style.color = "var(--danger)";
-                        e.currentTarget.style.background = "var(--danger-bg)";
-                    }}
-                    onMouseLeave={(e) => {
-                        e.currentTarget.style.color = "var(--text-tertiary)";
-                        e.currentTarget.style.background = "transparent";
-                    }}
-                >
-                    <LogOut size={13} />
-                    Sign out
-                </button>
+            <div className="px-3 py-4" style={{ borderTop: "1px solid var(--color-hairline)" }}>
+                <ConsoleUserMenu
+                    displayName={displayName}
+                    email={user?.email ?? ""}
+                    initials={initials}
+                    collapsed={collapsed}
+                    onLogout={logout}
+                />
             </div>
         </aside>
     );

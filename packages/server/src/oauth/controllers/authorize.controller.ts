@@ -2,10 +2,14 @@ import crypto from "crypto"
 import type { Request, Response, NextFunction } from "express"
 import { authorizeValidator } from "../validators/authorize.validator"
 import { authorizationCodeService } from "../services/authorization-code.service"
+import { consentFlowService } from "../services/consent-flow.service"
 import { prisma } from "../../lib/prisma"
 import { AppError } from "../../middleware/error.middleware"
 import { env } from "../../lib/env"
 import { auditService } from "../../audit/audit.service"
+import { webhookService } from "../../webhooks/webhooks.service"
+import { renderOAuthErrorPage } from "../oauth-error-page"
+import { ssoService } from "../../sso/sso.service"
 
 export const authorizeController = {
 
@@ -20,8 +24,7 @@ export const authorizeController = {
             // Generate a session ID to track this OAuth flow
             const sessionId = crypto.randomUUID();
 
-            // Store Oauth params in Redis, retrieved after user logs in
-            await authorizationCodeService.storeOAuthSession(sessionId, {
+            const oauthSession = {
                 clientId: params.client_id,
                 redirectUri: params.redirect_uri,
                 state: params.state,
@@ -29,21 +32,60 @@ export const authorizeController = {
                 codeChallengeMethod: params.code_challenge_method,
                 scope: params.scope,
                 nonce: params.nonce,
-            });
+            };
 
-            // Redirect to accounts app OAuth login page 
-            const loginUrl = new URL(`${env.ACCOUNTS_URL}/oauth/login`);
+            // Store Oauth params in Redis, retrieved after user logs in (or, for the SSO
+            // paths below, after the consent screen if new scopes are being requested)
+            await authorizationCodeService.storeOAuthSession(sessionId, oauthSession);
+
+            // SSO: does this browser already have one or more recognized AuthCore accounts
+            // (signed in via this OAuth flow within the last 30 days)? If so, skip credentials
+            // entirely and show the account picker instead of the login form — always shown,
+            // even for a single account, so the user can always see/confirm which account
+            // they're continuing as rather than being silently signed in.
+            const recognizedAccounts = await ssoService.listAccounts(req);
+
+            if (recognizedAccounts.length >= 1) {
+
+                const chooseAccountUrl = new URL(`${env.OAUTH_URL}/choose-account`);
+                chooseAccountUrl.searchParams.set("session_id", sessionId);
+                chooseAccountUrl.searchParams.set("client_name", params.client.name);
+                chooseAccountUrl.searchParams.set("scope", params.scope);
+                chooseAccountUrl.searchParams.set("appearance", params.client.appearance);
+                if (params.client.logoUri) {
+                    chooseAccountUrl.searchParams.set("logo_uri", params.client.logoUri);
+                }
+
+                res.redirect(chooseAccountUrl.toString());
+                return;
+            }
+
+            // No recognized accounts on this browser — redirect to the dedicated oauth
+            // app's login page as before
+            const loginUrl = new URL(`${env.OAUTH_URL}/login`);
             loginUrl.searchParams.set("session_id", sessionId);
             loginUrl.searchParams.set("client_name", params.client.name);
             loginUrl.searchParams.set("scope", params.scope);
+            loginUrl.searchParams.set("sign_in_methods", params.client.signInMethods);
+            loginUrl.searchParams.set("appearance", params.client.appearance);
+            if (params.client.logoUri) {
+                loginUrl.searchParams.set("logo_uri", params.client.logoUri);
+            }
 
             res.redirect(loginUrl.toString());
         } catch (err) {
+            // This endpoint is a direct browser navigation (redirected here by the
+            // third-party client), not an API call — show a readable page instead
+            // of the JSON the error middleware sends to programmatic callers.
+            if (err instanceof AppError) {
+                renderOAuthErrorPage(res, err.statusCode, err.code, err.message);
+                return;
+            }
             next(err);
         }
     },
 
-    // Called by accounts app after user logs in 
+    // Called by accounts app after user logs in
     // User is now authenticated, check consent, then issue auth code
     async callback(req: Request, res: Response, next: NextFunction) {
 
@@ -61,43 +103,19 @@ export const authorizeController = {
             // Retrieve OAuth session from Redis
             const oauthSession = await authorizationCodeService.getOAuthSession(session_id);
 
-            // Check if user has already granted consent for this client + scope
-            const existingConsent = await prisma.userConsent.findUnique({
-                where: { userId_clientId: { userId: user_id, clientId: oauthSession.clientId } },
-            });
+            // This is a real, just-verified credential login — recognize this browser +
+            // account for future silent SSO on /oauth/authorize (rolling 30-day window).
+            await ssoService.recordLogin(req, res, user_id);
 
-            const hasFullConsent = existingConsent?.isActive && oauthSession.scope.split(" ").every((s) => existingConsent.scopes.split(" ").includes(s));
-
-            if (!hasFullConsent) {
-
-                // Redirect to consent screen, session_id carries the Oauth params
-                const consentUrl = new URL(`${env.ACCOUNTS_URL}/oauth/consent`);
-                consentUrl.searchParams.set("session_id", session_id);
-                consentUrl.searchParams.set("user_id", user_id);
-                consentUrl.searchParams.set("client_name", (await prisma.client.findUnique({ where: { id: oauthSession.clientId}, select: { name: true } }))?.name ?? "Unknown App");
-                consentUrl.searchParams.set("scope", oauthSession.scope)
-
-                return res.json({ redirect: consentUrl.toString() });
-            }
-
-            // Consent already granted - issue auth code directly
-            const rawCode = await authorizationCodeService.generateCode({
-                clientId: oauthSession.clientId,
+            const { redirect } = await consentFlowService.continueAuthorization({
+                sessionId: session_id,
+                oauthSession,
                 userId: user_id,
-                redirectUri: oauthSession.redirectUri,
-                scope: oauthSession.scope,
-                codeChallenge: oauthSession.codeChallenge,
-                codeChallengeMethod: oauthSession.codeChallengeMethod,
-                nonce: oauthSession.nonce,
+                ip: req.ip,
+                userAgent: req.get("User-Agent"),
             });
 
-            await authorizationCodeService.deleteOAuthSession(session_id);
-
-            const redirectUrl = new URL(oauthSession.redirectUri);
-            redirectUrl.searchParams.set("code", rawCode);
-            redirectUrl.searchParams.set("state", oauthSession.state);
-
-            res.json({ redirect: redirectUrl.toString() });
+            res.json({ redirect });
         } catch (err) {
             next(err);
         }
@@ -141,7 +159,8 @@ export const authorizeController = {
                 },
             });
 
-            await auditService.logConsentGranted(user_id, oauthSession.clientId, approved_scopes);
+            await auditService.logConsentGranted(user_id, oauthSession.clientId, approved_scopes, req.ip, req.get("User-Agent"), session_id);
+            webhookService.deliverEventForClient("consent.granted", oauthSession.clientId, { clientId: oauthSession.clientId, userId: user_id, scopes: approved_scopes });
 
             // Issue auth code
             const rawCode = await authorizationCodeService.generateCode({
@@ -152,9 +171,10 @@ export const authorizeController = {
                 codeChallenge: oauthSession.codeChallenge,
                 codeChallengeMethod: oauthSession.codeChallengeMethod,
                 nonce: oauthSession.nonce,
+                correlationId: session_id,
             });
 
-            await auditService.logAuthCodeGenerated(user_id, oauthSession.clientId, req.ip, req.get("User-Agent"));
+            await auditService.logAuthCodeGenerated(user_id, oauthSession.clientId, req.ip, req.get("User-Agent"), session_id);
 
             await authorizationCodeService.deleteOAuthSession(session_id);
 

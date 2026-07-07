@@ -1,32 +1,44 @@
 "use client"
 
 import { useEffect } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, usePathname } from "next/navigation"
 import { useAuth } from "@/hooks/use-auth"
-import { Loader2 } from "lucide-react"
+import { Skeleton } from "@/components/ui/skeleton"
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
 
     const { user, loading } = useAuth();
     const router = useRouter();
+    const pathname = usePathname();
 
     useEffect(() => {
 
-        if (!loading && !user) router.push("/auth/login");
-    }, [user, loading, router]);
-    
+        if (loading) return;
+
+        if (!user) {
+            router.push("/auth/login");
+            return;
+        }
+
+        // First-time (or not-yet-finished) users get routed through onboarding before they
+        // can reach any other authenticated page.
+        if (!user.onboardingCompletedAt && pathname !== "/onboarding") {
+            router.push("/onboarding");
+        }
+    }, [user, loading, pathname, router]);
+
     if (loading) {
 
         return (
-        <div
-            className="flex-1 flex items-center justify-center min-h-screen"
-            style={{ color: "rgba(255,255,255,0.2)" }}
-        >
-            <Loader2 size={18} className="animate-spin" />
+        <div className="flex-1 min-h-screen p-8">
+            <Skeleton className="h-6 w-48 mb-6" />
+            <Skeleton className="h-20 w-full rounded-xl mb-4" />
+            <Skeleton className="h-24 w-full rounded-xl mb-4" />
+            <Skeleton className="h-24 w-full rounded-xl" />
         </div>
         );
     }
 
     if (!user) return null;
-    return <>{children}</>;       
+    return <>{children}</>;
 }

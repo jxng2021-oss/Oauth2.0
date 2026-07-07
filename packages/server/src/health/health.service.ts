@@ -1,6 +1,5 @@
 import { prisma } from "../lib/prisma";
 import { redis } from "../lib/redis";
-import { keyService } from "../keys/key.service";
 
 export const healthService = {
 
@@ -37,12 +36,15 @@ export const healthService = {
         }
     },
 
+    // Signing keys are now per-application and provisioned lazily on first use, so
+    // there's no single global key to check — this instead confirms the signing_keys
+    // table itself is reachable, which is what actually matters for key issuance to work.
     async checkKeys(): Promise<boolean> {
 
         try {
 
-            const key = await keyService.getActiveKey();
-            return !!key;
+            await prisma.signingKey.count();
+            return true;
         } catch {
             return false;
         }

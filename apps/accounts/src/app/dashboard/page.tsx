@@ -1,32 +1,12 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { ShieldCheck, AppWindow, Monitor, AlertCircle } from "lucide-react"
+import Link from "next/link"
+import { ShieldCheck, AppWindow, Monitor, AlertCircle, ArrowRight } from "lucide-react"
 import { AuthGuard } from "@/components/dashboard/auth-guard"
 import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
-
-interface ActivityLog {
-    id: string;
-    action: string;
-    status: string;
-    ip: string | null;
-    createdAt: string;
-    details: Record<string, unknown> | null;
-}
-
-const ACTION_LABELS: Record<string, string> = {
-    LOGIN: "Signed in",
-    FAILED_LOGIN: "Failed sign-in attempt",
-    TOKEN_ISSUED: "App granted access",
-    TOKEN_REVOKED: "Access revoked",
-    CONSENT_GRANTED: "App permissions approved",
-    CONSENT_REVOKED: "App permissions revoked",
-    PASSWORD_CHANGED: "Password changed",
-    MFA_ENABLED: "Two-factor authentication enabled",
-    MFA_DISABLED: "Two-factor authentication disabled",
-    CLIENT_REGISTERED: "New app registered",
-};
+import { describeActivity, filterUserFacingActivity, type ActivityLogEntry } from "@/lib/activity-log"
 
 function timeAgo(date: string): string {
 
@@ -49,22 +29,22 @@ export default function HomePage() {
 
     const { user } = useAuth();
     const api = useApi();
-    const [activity, setActivity] = useState<ActivityLog[]>([]);
+    const [activity, setActivity] = useState<ActivityLogEntry[]>([]);
     const [consentCount, setConsentCount] = useState(0);
     const [loadingActivity, setLoadingActivity] = useState(true);
 
     useEffect(() => {
-        
+
         const load = async () => {
 
             try {
 
                 const [actRes, consentRes] = await Promise.all([
-                    api.get<ActivityLog[]>(`/audit/mine`),
+                    api.get<ActivityLogEntry[]>(`/audit/mine`, { params: { limit: 50 } }),
                     api.get<{ id: string }[]>("/users/me/consents"),
                 ]);
 
-                setActivity(actRes.data.slice(0, 6));
+                setActivity(filterUserFacingActivity(actRes.data).slice(0, 6));
                 setConsentCount(consentRes.data.length);
             } catch {   
                 // non-blocking
@@ -105,29 +85,29 @@ export default function HomePage() {
             {/* Stat cards */}
             <div className="grid grid-cols-3 gap-4 mb-6">
             <StatCard
-                icon={<AppWindow size={16} style={{ color: "#6366f1" }} />}
+                icon={<AppWindow size={16} style={{ color: "var(--color-ink)" }} />}
                 label="Connected apps"
                 value={String(consentCount)}
-                accent="#6366f1"
+                accent="var(--color-ink)"
             />
             <StatCard
                 icon={
                 <ShieldCheck
                     size={16}
                     style={{
-                    color: user?.mfaEnabled ? "#34d399" : "#f87171",
+                    color: user?.mfaEnabled ? "var(--color-success)" : "var(--color-error)",
                     }}
                 />
                 }
                 label="Two-factor auth"
                 value={user?.mfaEnabled ? "Enabled" : "Disabled"}
-                valueColor={user?.mfaEnabled ? "#34d399" : "#f87171"}
+                valueColor={user?.mfaEnabled ? "var(--color-success)" : "var(--color-error)"}
             />
             <StatCard
-                icon={<Monitor size={16} style={{ color: "#6366f1" }} />}
+                icon={<Monitor size={16} style={{ color: "var(--color-ink)" }} />}
                 label="Email verified"
                 value={user?.emailVerified ? "Verified" : "Unverified"}
-                valueColor={user?.emailVerified ? "#34d399" : "#f87171"}
+                valueColor={user?.emailVerified ? "var(--color-success)" : "var(--color-error)"}
             />
             </div>
 
@@ -136,23 +116,23 @@ export default function HomePage() {
             <div
                 className="rounded-xl p-4 mb-6 flex items-start gap-3 animate-fade-up-delay"
                 style={{
-                background: "rgba(248,113,113,0.06)",
-                border: "1px solid rgba(248,113,113,0.15)",
+                background: "var(--color-error-bg)",
+                border: "1px solid #fecaca",
                 }}
             >
                 <AlertCircle
                 size={16}
                 className="mt-0.5 shrink-0"
-                style={{ color: "#f87171" }}
+                style={{ color: "var(--color-error)" }}
                 />
                 <div>
                 <p
                     className="text-sm font-medium mb-0.5"
-                    style={{ color: "#f87171" }}
+                    style={{ color: "var(--color-error)" }}
                 >
                     Your account is less secure
                 </p>
-                <p className="text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>
+                <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
                     Enable two-factor authentication to protect your account from
                     unauthorised access.
                 </p>
@@ -162,17 +142,21 @@ export default function HomePage() {
 
             {/* Recent activity */}
             <div
-            className="rounded-xl p-5 animate-fade-up-delay-2"
-            style={{
-                background: "rgba(255,255,255,0.02)",
-                border: "1px solid rgba(255,255,255,0.06)",
-            }}
+            className="card-mockup p-5 animate-fade-up-delay-2"
             >
             <h2
-                className="text-sm font-medium mb-4"
+                className="text-sm font-medium mb-4 flex items-center justify-between"
                 style={{ color: "var(--text-secondary)" }}
             >
                 Recent activity
+                <Link
+                    href="/dashboard/activity"
+                    className="text-xs font-normal flex items-center gap-1 transition-colors"
+                    style={{ color: "var(--color-ink)" }}
+                >
+                    View all
+                    <ArrowRight size={12} />
+                </Link>
             </h2>
 
             {loadingActivity ? (
@@ -181,7 +165,7 @@ export default function HomePage() {
                     <div
                     key={i}
                     className="h-9 rounded-lg animate-pulse"
-                    style={{ background: "rgba(255,255,255,0.03)" }}
+                    style={{ background: "var(--color-hairline-soft)" }}
                     />
                 ))}
                 </div>
@@ -195,9 +179,9 @@ export default function HomePage() {
                     <div
                     key={log.id}
                     className="flex items-center justify-between py-2.5 px-3 rounded-lg transition-colors"
-                    style={{ borderBottom: "1px solid rgba(255,255,255,0.04)" }}
+                    style={{ borderBottom: "1px solid var(--color-hairline-soft)" }}
                     onMouseEnter={(e) => {
-                        e.currentTarget.style.background = "rgba(255,255,255,0.02)";
+                        e.currentTarget.style.background = "var(--color-surface-soft)";
                     }}
                     onMouseLeave={(e) => {
                         e.currentTarget.style.background = "transparent";
@@ -208,7 +192,7 @@ export default function HomePage() {
                         className="w-1.5 h-1.5 rounded-full shrink-0"
                         style={{
                             background:
-                            log.status === "success" ? "#34d399" : "#f87171",
+                            log.status === "SUCCESS" ? "var(--color-success)" : "var(--color-error)",
                         }}
                         />
                         <div>
@@ -216,7 +200,7 @@ export default function HomePage() {
                             className="text-sm"
                             style={{ color: "var(--text-primary)" }}
                         >
-                            {ACTION_LABELS[log.action] ?? log.action}
+                            {describeActivity(log)}
                         </p>
                         {log.ip && (
                             <p
@@ -259,11 +243,7 @@ export default function HomePage() {
     }) {
     return (
         <div
-        className="rounded-xl p-4"
-        style={{
-            background: "rgba(255,255,255,0.02)",
-            border: "1px solid rgba(255,255,255,0.06)",
-        }}
+        className="card-mockup p-4"
         >
         <div className="flex items-center gap-2 mb-3">
             {icon}

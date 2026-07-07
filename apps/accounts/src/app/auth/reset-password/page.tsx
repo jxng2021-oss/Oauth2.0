@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import { Eye, EyeOff, Loader2, CheckCircle, XCircle } from "lucide-react"
 import { AuthCoreLogo } from "@/components/authcore-logo"
+import { Skeleton } from "@/components/ui/skeleton"
 import axios from "axios"
 
 function ResetPasswordForm() {
@@ -68,12 +69,12 @@ function ResetPasswordForm() {
         return (
             <div className="min-h-screen flex items-center justify-center p-4">
                 <div className="glass-card p-8 max-w-md w-full text-center">
-                    <XCircle size={40} className="mx-auto mb-4 text-red-500" />
-                    <h1 className="text-xl font-semibold mb-2">Invalid Reset Link</h1>
-                    <p className="text-sm text-gray-400 mb-6">
+                    <XCircle size={40} className="mx-auto mb-4" style={{ color: "var(--color-error)" }} />
+                    <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>Invalid Reset Link</h1>
+                    <p className="text-sm mb-6" style={{ color: "var(--text-secondary)" }}>
                         This password reset link is invalid or has expired.
                     </p>
-                    <Link href="/auth/forgot-password" className="text-indigo-400 hover:underline">
+                    <Link href="/auth/forgot-password" className="hover:underline" style={{ color: "var(--accent)" }}>
                         Request a new reset link →
                     </Link>
                 </div>
@@ -86,13 +87,13 @@ function ResetPasswordForm() {
             <div className="min-h-screen flex items-center justify-center p-4">
                 <div className="glass-card p-8 max-w-md w-full text-center animate-fade-up">
                     <CheckCircle size={48} className="mx-auto mb-4 text-green-500" />
-                    <h1 className="text-xl font-semibold mb-2">Password Reset!</h1>
-                    <p className="text-sm text-gray-400 mb-6">
+                    <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>Password Reset!</h1>
+                    <p className="text-sm mb-6" style={{ color: "var(--text-secondary)" }}>
                         Your password has been successfully reset.
                     </p>
                     <Link
                         href="/auth/login?reset=true"
-                        className="inline-flex items-center gap-2 px-6 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition"
+                        className="btn-primary"
                     >
                         Sign in with new password
                     </Link>
@@ -109,8 +110,8 @@ function ResetPasswordForm() {
                 </div>
 
                 <div className="text-center mb-6">
-                    <h1 className="text-xl font-semibold mb-2">Create new password</h1>
-                    <p className="text-sm text-gray-400">
+                    <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>Create new password</h1>
+                    <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
                         Enter your new password below.
                     </p>
                 </div>
@@ -121,7 +122,7 @@ function ResetPasswordForm() {
 
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div>
-                        <label className="block text-xs font-medium mb-1.5 text-gray-300">
+                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
                             New password
                         </label>
                         <div className="relative">
@@ -138,7 +139,8 @@ function ResetPasswordForm() {
                             <button
                                 type="button"
                                 onClick={() => setShowPassword(!showPassword)}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
+                                className="absolute right-3 top-1/2 -translate-y-1/2"
+                                style={{ color: "var(--text-tertiary)" }}
                             >
                                 {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                             </button>
@@ -146,7 +148,7 @@ function ResetPasswordForm() {
                     </div>
 
                     <div>
-                        <label className="block text-xs font-medium mb-1.5 text-gray-300">
+                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
                             Confirm new password
                         </label>
                         <div className="relative">
@@ -174,7 +176,8 @@ function ResetPasswordForm() {
                 <div className="mt-6 text-center">
                     <Link
                         href="/auth/login"
-                        className="text-sm text-gray-400 hover:text-gray-300"
+                        className="text-sm"
+                        style={{ color: "var(--text-secondary)" }}
                     >
                         ← Back to sign in
                     </Link>
@@ -188,7 +191,20 @@ export default function ResetPasswordPage() {
     return (
         <Suspense fallback={
             <div className="min-h-screen flex items-center justify-center p-4">
-                <Loader2 size={32} className="animate-spin text-indigo-500" />
+                <div className="glass-card p-8 max-w-md w-full">
+                    <div className="flex justify-center mb-6">
+                        <Skeleton className="h-10 w-10 rounded-full" />
+                    </div>
+                    <div className="flex flex-col items-center mb-6">
+                        <Skeleton className="h-5 w-48 mb-2" />
+                        <Skeleton className="h-4 w-56" />
+                    </div>
+                    <div className="space-y-4">
+                        <Skeleton className="h-10 w-full rounded-md" />
+                        <Skeleton className="h-10 w-full rounded-md" />
+                        <Skeleton className="h-10 w-full rounded-md" />
+                    </div>
+                </div>
             </div>
         }>
             <ResetPasswordForm />

@@ -6,6 +6,8 @@ import { AppError } from "../middleware/error.middleware";
 import { z } from "zod"
 import { prisma } from "../lib/prisma";
 import { tokenService } from "../token";
+import { auditService } from "../audit/audit.service";
+import { webhookService } from "../webhooks/webhooks.service";
 
 const updateProfileSchema = z.object({
     givenName: z.string().optional(),
@@ -73,6 +75,8 @@ export const profileController = {
                 body.data.newPassword
             );
 
+            await auditService.logPasswordChanged(req.user!.id, req.ip, req.get("User-Agent"));
+
             res.json({ message: "Password changed successfully" });
         } catch (err) {
             next(err);
@@ -89,7 +93,7 @@ export const profileController = {
                 throw new AppError(400, "validation_error", body.error.issues[0].message);
             }
 
-            const token = await userServices.requestPasswordReset(body.data.email);
+            const token = await userServices.requestPasswordReset(body.data.email, req.ip, req.get("User-Agent"));
 
             // In production this would be email, returning for dev convenience
             res.json({
@@ -114,7 +118,7 @@ export const profileController = {
                 throw new AppError(400, "validation_error", "token and newPassword required");
             }
 
-            await userServices.resetPassword(token, newPassword);
+            await userServices.resetPassword(token, newPassword, req.ip, req.get("User-Agent"));
             res.json({ message: "Password reset successfully" });
         } catch (err) {
             next(err);
@@ -128,7 +132,9 @@ export const profileController = {
         try {
 
             const { qrCode, secret } = await mfaService.setupMfa(req.user!.id);
-        
+
+            await auditService.logMfaEvent(req.user!.id, "MFA_SETUP", req.ip, req.get("User-Agent"));
+
             res.json({
                 qrCode,
                 secret,
@@ -146,7 +152,17 @@ export const profileController = {
                 throw new AppError(400, "validation_error", "totpCode required");
             }
 
-            const backupCodes = await mfaService.enableMfa(req.user!.id, totpCode);
+            let backupCodes: string[];
+
+            try {
+                backupCodes = await mfaService.enableMfa(req.user!.id, totpCode);
+            } catch (err) {
+                await auditService.logMfaEvent(req.user!.id, "MFA_FAILED", req.ip, req.get("User-Agent"));
+                throw err;
+            }
+
+            await auditService.logMfaEvent(req.user!.id, "MFA_ENABLED", req.ip, req.get("User-Agent"));
+
             res.json({
                 message: "MFA enabled successfully",
                 backupCodes,
@@ -166,7 +182,15 @@ export const profileController = {
                 throw new AppError(400, "validation_error", "totpCode required");
             }
 
-            await mfaService.disableMfa(req.user!.id, totpCode);
+            try {
+                await mfaService.disableMfa(req.user!.id, totpCode);
+            } catch (err) {
+                await auditService.logMfaEvent(req.user!.id, "MFA_FAILED", req.ip, req.get("User-Agent"));
+                throw err;
+            }
+
+            await auditService.logMfaEvent(req.user!.id, "MFA_DISABLED", req.ip, req.get("User-Agent"));
+
             res.json({ message: "MFA disabled successfully" });
         } catch (err) {
             next(err);
@@ -199,10 +223,24 @@ export const profileController = {
 
             const valid = await mfaService.verifyBackupCode(req.user!.id, code);
             if (!valid) {
+                await auditService.logMfaEvent(req.user!.id, "MFA_FAILED", req.ip, req.get("User-Agent"));
                 throw new AppError(401, "invalid_backup_code", "Invalid backup code");
             }
 
+            await auditService.logMfaEvent(req.user!.id, "MFA_VERIFIED", req.ip, req.get("User-Agent"));
+
             res.json({ message: "Backup code verified" });
+        } catch (err) {
+            next(err);
+        }
+    },
+
+    async completeOnboarding(req: Request, res: Response, next: NextFunction) {
+
+        try {
+
+            const updated = await userRepository.update(req.user!.id, { onboardingCompletedAt: new Date() });
+            res.json(userServices.sanitize(updated));
         } catch (err) {
             next(err);
         }
@@ -212,11 +250,18 @@ export const profileController = {
     
         try {
     
+            // Lean projection — this page only ever renders id/scopes/createdAt plus the
+            // client's id/name/websiteUri, not the full UserConsent row or client.logoUri.
             const consents = await prisma.userConsent.findMany({
                 where: { userId: req.user!.id, isActive: true },
-                include: { client: { select: { id: true, name: true, logoUri: true } } }, 
+                select: {
+                    id: true,
+                    scopes: true,
+                    createdAt: true,
+                    client: { select: { id: true, name: true, websiteUri: true } },
+                },
             });
-            
+
             res.json(consents);
         } catch (err) {
             next(err);
@@ -239,7 +284,10 @@ export const profileController = {
     
             // Also revoke all tokens for this client + user combination
             await tokenService.revokeAllUserTokensForClient(req.user!.id, clientId);
-    
+
+            await auditService.logConsentRevoked(req.user!.id, clientId, req.ip, req.get("User-Agent"));
+            webhookService.deliverEventForClient("consent.revoked", clientId, { clientId, userId: req.user!.id });
+
             res.json({ message: "Access revoked successfully" });
         } catch (err) {
             next(err);

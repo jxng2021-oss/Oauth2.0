@@ -33,24 +33,61 @@ enum AuditAction {
   TOKEN_REFRESHED
   TOKEN_REVOKED
   TOKEN_REUSE_DETECTED
+  SESSION_REVOKED
   AUTH_CODE_GENERATED
   CONSENT_GRANTED
   CONSENT_REVOKED
+  CONSENT_SUSPENDED
+  CONSENT_UNSUSPENDED
+  CONSENT_DELETED
   MFA_SETUP
   MFA_ENABLED
   MFA_DISABLED
   MFA_VERIFIED
   MFA_FAILED
-  CLIENT_REGISTERED
+  CLIENT_CREATED
   CLIENT_UPDATED
+  CLIENT_DELETED
   CLIENT_SECRET_ROTATED
+  WEBHOOK_CREATED
+  WEBHOOK_UPDATED
+  WEBHOOK_DELETED
+  API_KEY_CREATED
+  API_KEY_REVOKED
   PASSWORD_CHANGED
   PASSWORD_RESET_REQUESTED
   PASSWORD_RESET_COMPLETED
-  KEY_ROTATED
+  SIGNING_KEY_ROTATED
   RATE_LIMIT_EXCEEDED
   ACCOUNT_LOCKED
   ACCOUNT_UNLOCKED
+}
+
+enum AuditCategory {
+  ACCOUNT
+  CONSOLE
+  ORGANISATION
+}
+
+enum AuditSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum AuditStatus {
+  SUCCESS
+  FAILURE
+  PENDING
+}
+
+enum AuditResourceType {
+  CLIENT
+  WEBHOOK
+  API_KEY
+  SIGNING_KEY
+  ORGANISATION
+  SESSION
 }
 
 // ==============================
@@ -62,13 +99,19 @@ model User {
   username        String?   @unique
   email           String    @unique
   passwordHash    String    // Not unique - multiple users can have same hash
+  googleId        String?   @unique // Set for accounts provisioned via "Sign in with Google"
+  githubId        String?   @unique // Set for accounts provisioned via "Sign in with GitHub"
   givenName       String?
   familyName      String?
   picture         String?
   role            Role      @default(USER)
   isActive        Boolean   @default(true)
   emailVerified   Boolean   @default(false)
-  
+
+  // Set the first time this user finishes the post-signup onboarding wizard (console app) —
+  // null means they haven't been through it yet.
+  onboardingCompletedAt DateTime? @map("onboarding_completed_at")
+
   // MFA Fields
   mfaEnabled      Boolean   @default(false)
   mfaSecret       String?   // Encrypted TOTP secret
@@ -88,10 +131,14 @@ model User {
   consents        UserConsent[]
   mfaBackupCodes  MfaBackupCode[]
   passwordResets  PasswordReset[]
-  auditLogs       AuditLog[]
+  auditLogsAsActor  AuditLog[] @relation("AuditActor")
+  auditLogsAsTarget AuditLog[] @relation("AuditTarget")
   sessions        UserSession[]
   verificationTokens VerificationToken[]
   webhookSubscriptions WebhookSubscription[]
+  workspaces      Workspace[]
+  apiKeys         ApiKey[]
+  ssoSessions     SsoSession[]
 
   @@map("users")
 }
@@ -105,20 +152,71 @@ model Client {
   websiteUri          String?
   clientType          ClientType
   allowedScopes       String
+  signInMethods       String    @default("email") // space-separated: email, phone, username, google, github
+  appearance          String    @default("light") // light, dark, blue, green, grey — theme for the hosted /authorize, /consent, and choose-account pages
   isActive            Boolean   @default(true)
+  deactivatedAt       DateTime? @map("deactivated_at")
   ownerId             String    @map("owner_id") @db.Uuid
   owner               User      @relation(fields: [ownerId], references: [id])
+  workspaceId         String    @map("workspace_id") @db.Uuid
+  workspace           Workspace @relation(fields: [workspaceId], references: [id])
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
-  
+
   redirectUris        ClientRedirectUri[]
   authCodes           AuthorizationCode[]
   accessTokens        AccessToken[]
   refreshTokens       RefreshToken[]
   consents            UserConsent[]
   auditLogs           AuditLog[]
+  oauthProviders      ClientOAuthProvider[]
+  signingKeys         SigningKey[]
+  webhooks            WebhookSubscription[]
+  apiKeys             ApiKey[]
 
+  @@index([workspaceId])
   @@map("clients")
+}
+
+// A dev client's own OAuth app credentials for a social sign-in provider ("bring your own
+// OAuth app"), so that when their end users click "Continue with Google" on AuthCore's hosted
+// login, it's authenticated against the dev's own Google app rather than AuthCore's shared one.
+// providerClientSecretEnc is reversibly encrypted (not hashed) — AuthCore needs the plaintext
+// back to perform the token exchange with the provider on the user's behalf.
+model ClientOAuthProvider {
+  id                      String   @id @default(uuid()) @db.Uuid
+  clientId                String   @map("client_id") @db.Uuid
+  client                  Client   @relation(fields: [clientId], references: [id])
+  provider                String   // "google" | "github"
+  providerClientId        String   @map("provider_client_id")
+  providerClientSecretEnc String   @map("provider_client_secret_enc") @db.Text
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  @@unique([clientId, provider])
+  @@map("client_oauth_providers")
+}
+
+// Tracks which accounts have signed in via the /oauth/authorize flow on a given
+// browser, so a returning browser can silently resume as that account (or pick
+// between several) instead of re-entering credentials. One row per (browser,
+// account) pair — a single browser cookie can have several rows, one per account
+// signed into within the last 30 days. Deliberately separate from UserSession
+// (the accounts/console dashboard's own login session) — this is OAuth-flow SSO only.
+model SsoSession {
+  id           String   @id @default(uuid()) @db.Uuid
+  browserToken String   @map("browser_token") // SHA256 hash of the browser's cookie value, never the raw value
+  userId       String   @map("user_id") @db.Uuid
+  user         User     @relation(fields: [userId], references: [id])
+  lastUsedAt   DateTime @default(now()) @map("last_used_at")
+  expiresAt    DateTime @map("expires_at") // rolling 30 days from lastUsedAt
+  createdAt    DateTime @default(now())
+
+  @@unique([browserToken, userId])
+  @@index([browserToken])
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sso_sessions")
 }
 
 model ClientRedirectUri {
@@ -148,6 +246,7 @@ model AuthorizationCode {
   codeChallenge         String  @map("code_challenge") // PKCE
   codeChallengeMethod   String  @map("code_challenge_method") @default("S256")
   nonce                 String?
+  correlationId         String?  @map("correlation_id")
   used                  Boolean  @default(false)
   expiresAt             DateTime @map("expires_at")
   
@@ -283,17 +382,20 @@ model UserSession {
 model SigningKey {
   id          String   @id @default(uuid()) @db.Uuid
   kid         String   @unique  // Key ID for JWKS
+  clientId    String   @map("client_id") @db.Uuid
+  client      Client   @relation(fields: [clientId], references: [id])
   publicKey   String   @db.Text
   privateKey  String   @db.Text  // Encrypted at rest
   algorithm   String   @default("RS256")
   isActive    Boolean  @default(true)
-  activeUntil DateTime? 
+  activeUntil DateTime?
   createdAt   DateTime @default(now())
   rotatedAt   DateTime? @map("rotated_at")
   expiresAt   DateTime? @map("expires_at")
 
-  encryptionIv String? @db.Text 
-  
+  encryptionIv String? @db.Text
+
+  @@index([clientId, isActive])
   @@index([isActive])
   @@index([activeUntil])
   @@index([rotatedAt])
@@ -320,24 +422,63 @@ model VerificationToken {
 // ==============================
 
 model AuditLog {
-  id        String      @id @default(uuid()) @db.Uuid
-  userId    String?     @map("user_id") @db.Uuid
-  user      User?       @relation(fields: [userId], references: [id])
-  clientId  String?     @map("client_id") @db.Uuid
-  client    Client?     @relation(fields: [clientId], references: [id])
-  action    AuditAction
-  status    String      // "success", "failure", "pending"
-  ip        String?
-  userAgent String?     @map("user_agent")
-  details   Json?       // Additional context as JSON
-  createdAt DateTime    @default(now())
-  
-  @@index([userId])
+  id            String             @id @default(uuid()) @db.Uuid
+  category      AuditCategory
+  severity      AuditSeverity      @default(INFO)
+  action        AuditAction
+  status        AuditStatus
+  actorId       String?            @map("actor_id") @db.Uuid
+  actor         User?              @relation("AuditActor", fields: [actorId], references: [id])
+  targetUserId  String?            @map("target_user_id") @db.Uuid
+  targetUser    User?              @relation("AuditTarget", fields: [targetUserId], references: [id])
+  clientId      String?            @map("client_id") @db.Uuid
+  client        Client?            @relation(fields: [clientId], references: [id])
+  workspaceId   String?            @map("workspace_id") @db.Uuid
+  workspace     Workspace?         @relation(fields: [workspaceId], references: [id])
+  resourceType  AuditResourceType? @map("resource_type")
+  resourceId    String?            @map("resource_id")
+  correlationId String?            @map("correlation_id")
+  ip            String?
+  userAgent     String?            @map("user_agent")
+  metadata      Json?
+  createdAt     DateTime           @default(now())
+
+  @@index([actorId])
+  @@index([targetUserId])
   @@index([clientId])
+  @@index([workspaceId])
+  @@index([category])
+  @@index([severity])
   @@index([action])
   @@index([status])
+  @@index([correlationId])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+// ==============================
+// WORKSPACES
+// ==============================
+
+// A developer's isolated container for clients/keys/webhooks/audit logs — every account
+// gets a "Personal" workspace on registration. `stage` is purely a UI label for now (no
+// functional separation of data per stage yet).
+model Workspace {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String   @unique
+  logoUri   String?
+  stage     String   @default("dev") // dev | staging | prod — display only for now
+  ownerId   String   @map("owner_id") @db.Uuid
+  owner     User     @relation(fields: [ownerId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  clients     Client[]
+  auditLogs   AuditLog[]
+
+  @@index([ownerId])
+  @@map("workspaces")
 }
 
 // ==============================
@@ -345,18 +486,50 @@ model AuditLog {
 // ==============================
 
 model WebhookSubscription {
-  id        String   @id @default(uuid()) @db.Uuid
-  url       String   @db.Text
-  events    String[] // Array of event types
-  secret    String   @db.Text
-  ownerId   String   @map("owner_id") @db.Uuid
-  owner     User     @relation(fields: [ownerId], references: [id])
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-  
+  id                 String    @id @default(uuid()) @db.Uuid
+  name               String    @default("Untitled webhook")
+  description        String?
+  url                String    @db.Text
+  events             String[] // Array of event types
+  secret             String    @db.Text
+  ownerId            String    @map("owner_id") @db.Uuid
+  owner              User      @relation(fields: [ownerId], references: [id])
+  clientId           String    @map("client_id") @db.Uuid
+  client             Client    @relation(fields: [clientId], references: [id])
+  isActive           Boolean   @default(true)
+  lastDeliveryAt     DateTime? @map("last_delivery_at")
+  lastResponseStatus Int?      @map("last_response_status")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
   @@index([ownerId])
+  @@index([clientId])
   @@index([isActive])
   @@map("webhook_subscriptions")
+}
+
+// ==============================
+// API KEY MANAGEMENT
+// ==============================
+
+model ApiKey {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  keyPrefix   String    @map("key_prefix") // e.g. "ak_live_3f9a" — shown masked in the UI
+  keyHash     String    @unique @map("key_hash") // SHA-256 of the full raw key
+  ownerId     String    @map("owner_id") @db.Uuid
+  owner       User      @relation(fields: [ownerId], references: [id])
+  clientId    String    @map("client_id") @db.Uuid
+  client      Client    @relation(fields: [clientId], references: [id])
+  lastUsedAt  DateTime? @map("last_used_at")
+  expiresAt   DateTime? @map("expires_at") // null = never expires
+  revokedAt   DateTime? @map("revoked_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([ownerId])
+  @@index([clientId])
+  @@index([keyHash])
+  @@map("api_keys")
 }
 

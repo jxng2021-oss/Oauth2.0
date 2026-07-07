@@ -4,14 +4,32 @@ import { redis } from "../lib/redis.js";
 import { keyRepository, type KeyWithPrivateKey } from "./key.repository.js";
 import { AppError } from "../middleware/error.middleware.js";
 
-const REDIS_ACTIVE_KEY = "keys:active";
-const REDIS_KEY_PREFIX = "keys:kid:";
-const CACHE_TTL = 60 * 60; // 1 hour 
+const REDIS_KEY_PREFIX = "keys:kid:v2:";
+const CACHE_TTL = 60 * 60; // 1 hour
+
+// Pure status label for a key, given its current isActive flag and window dates.
+// Same rules as keyService.getKeyStatus, factored out so callers that just need
+// the label (e.g. the startup key-store log) don't need a kid/DB round trip.
+export function deriveKeyStatus(
+    key: { isActive: boolean; activeUntil: Date | null; expiresAt: Date | null },
+    now: Date = new Date()
+): "active" | "deprecated" | "expired" | "inactive" {
+
+    if (!key.isActive) {
+        if (key.activeUntil && key.activeUntil > now) return "deprecated";
+        if (key.expiresAt && key.expiresAt < now) return "expired";
+        return "inactive";
+    }
+
+    if (key.activeUntil && key.activeUntil > now) return "active";
+    if (key.expiresAt && key.expiresAt > now) return "deprecated";
+    return "expired";
+}
 
 export const keyService = {
 
-    // Generate a new RSA key pair and store encrypted in DB
-    async generateAndStore(): Promise<KeyWithPrivateKey> {
+    // Generate a new RSA key pair and store encrypted in DB, scoped to one application
+    async generateAndStore(clientId: string): Promise<KeyWithPrivateKey> {
 
         const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", {
         modulusLength: 2048,
@@ -23,6 +41,7 @@ export const keyService = {
 
         const key = await keyRepository.create({
             kid,
+            clientId,
             publicKey,
             privateKey,  // Will be encrypted by repository
             algorithm: "RS256",
@@ -34,26 +53,26 @@ export const keyService = {
         if (!keyWithPrivate) throw new Error("Failed to retrieve created key");
 
         await this.cacheKey(keyWithPrivate);
-        
+
         return keyWithPrivate;
     },
 
-    // Get active key, only if still in active phase (Redis first, fallback to DB)
-    async getActiveKey(): Promise<KeyWithPrivateKey> {
+    // Get active key for a client, only if still in active phase (Redis first, fallback to DB).
+    // Lazily provisions a fresh key pair the first time a client needs one.
+    async getActiveKey(clientId: string): Promise<KeyWithPrivateKey> {
 
-        // Fallback to database
-        let activeKey = await keyRepository.findActiveWithDecryptedKey();
+        let activeKey = await keyRepository.findActiveWithDecryptedKey(clientId);
 
         if (!activeKey) {
-            // No keys exist yet, generate one on first boot
-            activeKey = await this.generateAndStore();
+            // No keys exist yet for this client, generate one on first use
+            activeKey = await this.generateAndStore(clientId);
         }
 
         return activeKey;
     },
 
     // Get key by kid, allow deprecated keys too (For JWT verification) - only needs public key
-    async getKeyByKid(kid: string): Promise<{ publicKey: string; kid: string; algorithm: string }> {
+    async getKeyByKid(kid: string): Promise<{ publicKey: string; kid: string; algorithm: string; clientId: string }> {
 
         const cached = await redis.get(`${REDIS_KEY_PREFIX}${kid}`);
 
@@ -71,15 +90,16 @@ export const keyService = {
             kid: key.kid,
             publicKey: key.publicKey,
             algorithm: key.algorithm,
+            clientId: key.clientId,
         };
 
         await redis.setex(`${REDIS_KEY_PREFIX}${kid}`, CACHE_TTL, JSON.stringify(publicKeyData));
-        
+
         return publicKeyData;
     },
 
     // Get key with private key for signing (admin/rotation only)
-    async getKeyForSigning(kid?: string): Promise<KeyWithPrivateKey> {
+    async getKeyForSigning(clientId: string, kid?: string): Promise<KeyWithPrivateKey> {
         if (kid) {
         const key = await keyRepository.findByKidWithDecryptedKey(kid);
         if (!key) {
@@ -87,28 +107,25 @@ export const keyService = {
         }
         return key;
         }
-        return this.getActiveKey();
+        return this.getActiveKey(clientId);
     },
 
-    // Rotate Keys
-    async rotateKeys(): Promise<KeyWithPrivateKey> {
+    // Rotate keys for one application
+    async rotateKeys(clientId: string): Promise<KeyWithPrivateKey> {
 
-        // Deactivate all current keys in database
-        await keyRepository.deactivateAll();
+        // Deactivate all current keys for this client in database
+        await keyRepository.deactivateAll(clientId);
 
-        // Invalidate Redis cache
-        await redis.del(REDIS_ACTIVE_KEY);
-        
-        // Clear all kid caches
-        const activeKeys = await keyRepository.findAllActive();
+        // Clear all kid caches for this client's active keys
+        const activeKeys = await keyRepository.findAllActive(clientId);
         for (const key of activeKeys) {
             await redis.del(`${REDIS_KEY_PREFIX}${key.kid}`);
         }
 
         // Generate new key
-        const newKey = await this.generateAndStore();
+        const newKey = await this.generateAndStore(clientId);
 
-        // Clean up expired keys
+        // Clean up expired keys (system-wide housekeeping)
         const deletedCount = await keyRepository.deleteExpiredKeys();
 
         if (deletedCount > 0) {
@@ -118,10 +135,34 @@ export const keyService = {
         return newKey;
     },
 
-    // Build JWKS payload, JWKS shows all valid keys, including deprecated (public keys only)
-    async getJwks(): Promise<{ keys: object[] }> {
-        
-        const validKeys = await keyRepository.findAllValid();
+    // List keys for one application (console-facing) — kid, status, and timing only, never
+    // the public/private key material itself.
+    async listKeys(clientId: string): Promise<Array<{
+        kid: string;
+        status: "active" | "deprecated" | "expired" | "inactive";
+        createdAt: Date;
+        activeUntil: Date | null;
+        expiresAt: Date | null;
+    }>> {
+
+        const keys = await keyRepository.findAllValid(clientId);
+
+        return keys.map((key) => ({
+            kid: key.kid,
+            status: deriveKeyStatus({ isActive: key.isActive, activeUntil: key.activeUntil, expiresAt: key.expiresAt }),
+            createdAt: key.createdAt,
+            activeUntil: key.activeUntil,
+            expiresAt: key.expiresAt,
+        }));
+    },
+
+    // Build JWKS payload for one application, including deprecated (public keys only)
+    async getJwks(clientId: string): Promise<{ keys: object[] }> {
+
+        // Ensure the client has a key at all (lazy provisioning) before listing.
+        await this.getActiveKey(clientId);
+
+        const validKeys = await keyRepository.findAllValid(clientId);
 
         const keys = validKeys.map((key) => {
 
@@ -163,51 +204,51 @@ export const keyService = {
             // If it still has activeUntil in future, it's in deprecated phase
             if (activeUntil && activeUntil > now) {
                 const daysRemaining = Math.ceil((activeUntil.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-                return { 
-                    status: "deprecated", 
-                    daysRemainingActive: 0, 
-                    daysRemainingTotal: daysRemaining 
+                return {
+                    status: "deprecated",
+                    daysRemainingActive: 0,
+                    daysRemainingTotal: daysRemaining
                 };
             }
-            
+
             // Check if expired
             if (expiresAt && expiresAt < now) {
-                return { 
-                    status: "expired", 
-                    daysRemainingActive: 0, 
-                    daysRemainingTotal: 0 
+                return {
+                    status: "expired",
+                    daysRemainingActive: 0,
+                    daysRemainingTotal: 0
                 };
             }
-            
-            return { 
-                status: "inactive", 
-                daysRemainingActive: 0, 
-                daysRemainingTotal: 0 
+
+            return {
+                status: "inactive",
+                daysRemainingActive: 0,
+                daysRemainingTotal: 0
             };
         }
-        
+
         // Check if active
         if (activeUntil && activeUntil > now) {
 
             const daysRemaining = Math.ceil((activeUntil.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-            return { 
-                status: "active", 
-                daysRemainingActive: daysRemaining, 
-                daysRemainingTotal: 0 
+            return {
+                status: "active",
+                daysRemainingActive: daysRemaining,
+                daysRemainingTotal: 0
             };
         }
-        
+
         // Deprecated but still active flag (shouldn't happen)
         if (expiresAt && expiresAt > now) {
 
             const daysRemaining = Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-            return { 
-                status: "deprecated", 
-                daysRemainingActive: 0, 
-                daysRemainingTotal: daysRemaining 
+            return {
+                status: "deprecated",
+                daysRemainingActive: 0,
+                daysRemainingTotal: daysRemaining
             };
         }
-        
+
         return { status: "expired", daysRemainingActive: 0, daysRemainingTotal: 0 };
     },
 
@@ -218,6 +259,7 @@ export const keyService = {
         kid: key.kid,
         publicKey: key.publicKey,
         algorithm: key.algorithm,
+        clientId: key.clientId,
         };
         await redis.setex(`${REDIS_KEY_PREFIX}${key.kid}`, CACHE_TTL, JSON.stringify(publicInfo));
     },

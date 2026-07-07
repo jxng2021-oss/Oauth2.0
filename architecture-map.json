@@ -1,0 +1,1742 @@
+{
+  "generatedBy": "manual analysis pass (backend routes + authcore-sdk + accounts/console/oauth frontends)",
+  "monorepoRoot": "C:/Users/jxng2_j2ba32q/Desktop/OAuth-v2/Oauth2.0",
+  "components": {
+    "backend": "packages/server (Express API, mounted route prefixes shown per endpoint) Includes a workspaces module (packages/server/src/workspaces) — every Client/ApiKey/WebhookSubscription/AuditLog now belongs to a workspace, enforced via a requireWorkspace middleware reading an X-Workspace-Id header.",
+    "sdk": "packages/authcore-sdk (third-party relying-party SDK: OIDC discovery, PKCE authorize-URL building, code/refresh token exchange, JWKS-based verification, encrypted session-cookie helpers, Express middleware)",
+    "frontends": {
+      "accounts": "apps/accounts — first-party end-user account dashboard (login/signup/profile/security/sessions/connected apps)",
+      "authcore-console": "apps/authcore-console — first-party developer console (register OAuth clients, API keys, webhooks, audit logs, usage analytics)",
+      "oauth": "apps/oauth — hosted OAuth/OIDC UI surface (login, signup, MFA, consent, choose-account) shown to end users of THIRD-PARTY clients during /oauth/authorize"
+    }
+  },
+  "keyInsight": "The authcore-sdk package only wraps the protocol-level OAuth/OIDC surface (discovery, authorize-URL construction, token exchange, userinfo, JWKS verification, session-cookie helpers). It does NOT wrap any first-party product APIs (users/*, clients/*, api-keys/*, webhooks/*, audit/*, sessions/*, admin/*) — those are called directly via axios/useApi() from the three frontend apps, bypassing the SDK entirely. This matches the SDK's purpose: it's for third-party developers integrating 'Sign in with AuthCore' into their own apps, not for AuthCore's own first-party surfaces which have direct backend access.",
+  "gapsFound": [
+    "POST /oauth/revoke has no corresponding authcore-sdk method — third-party SDK consumers can exchange/refresh tokens but cannot revoke them programmatically.",
+    "GET /users/me/mfa/status and POST /users/me/mfa/verify-backup have no detected frontend consumer in accounts, authcore-console, or oauth — either dead endpoints or called from a surface not scanned (e.g. a mobile client or future UI).",
+    "PUT /webhooks/:id has no detected frontend consumer in authcore-console (create/list/delete are wired up, update is not).",
+    "GET /users/auth/google, /users/auth/google/callback, /users/auth/github, /users/auth/github/callback are consumed via plain <a href> browser navigation from accounts and authcore-console login/signup pages, not via api.get()/axios — so they're invisible to a pure API-call grep and are called out separately below.",
+    "GET /users/verify-email is a public link clicked from an emailed verification URL; no direct api.*() call found in apps/accounts/src/app/verify-email/page.tsx, consistent with it being a plain navigation target rather than an XHR call.",
+    "Admin endpoints (/admin/*, most of /audit/*, /clients (list all), /keys/rotate, /keys/:kid/status, /metrics) have no consumer in any of the three scanned frontends — there is no admin dashboard app in this monorepo yet.",
+    "GET /workspaces/:id and PUT /workspaces/:id exist on the backend but have no frontend consumer yet — there's no settings UI for renaming a workspace, changing its logo, or changing its stage after creation.",
+    "Workspace `stage` (dev/staging/prod) is stored and shown in the switcher but is purely a UI label for now — it doesn't change which data/credentials are shown, unlike Clerk's dev/prod instance separation.",
+    "Webhook event delivery (webhookService.deliverEvent) is scoped by owner only, not by the workspace the triggering action happened in — an event in one workspace can still notify a webhook registered in a different workspace owned by the same user."
+  ],
+  "endpoints": [
+    {
+      "endpoint": "GET /.well-known/openid-configuration",
+      "backend": {
+        "file": "packages/server/src/discovery/discovery.controller.ts",
+        "handler": "discoveryController.getConfiguration",
+        "auth": "public"
+      },
+      "sdk": {
+        "method": "getDiscoveryDocument",
+        "file": "packages/authcore-sdk/src/client.ts",
+        "note": "cached; called internally by nearly every other SDK method before it can resolve token_endpoint/jwks_uri/userinfo_endpoint"
+      },
+      "consumers": [],
+      "feature": "OIDC discovery document",
+      "request": "none",
+      "response": "{ issuer, authorization_endpoint, token_endpoint, userinfo_endpoint, jwks_uri, revocation_endpoint, response_types_supported: string[], subject_types_supported: string[], id_token_signing_alg_values_supported: string[], scopes_supported: string[], token_endpoint_auth_methods_supported: string[], code_challenge_methods_supported: string[], grant_types_supported: string[] }"
+    },
+    {
+      "endpoint": "GET /keys/.well-known/jwks.json",
+      "backend": {
+        "file": "packages/server/src/keys/jwks.controller.ts",
+        "handler": "jwksController.getJwks",
+        "auth": "public"
+      },
+      "sdk": {
+        "method": "verifyAccessToken / verifyIdToken (via internal JwksClient)",
+        "file": "packages/authcore-sdk/src/verify.ts, jwks.ts",
+        "note": "cached per kid; only re-fetched on cache miss"
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/keys/page.tsx",
+          "feature": "Signing keys / JWKS management page"
+        }
+      ],
+      "feature": "JWKS public key retrieval",
+      "request": "none",
+      "response": "{ keys: JWK[] }"
+    },
+    {
+      "endpoint": "GET /keys/health",
+      "backend": {
+        "file": "packages/server/src/keys/jwks.controller.ts",
+        "handler": "jwksController.getHealth",
+        "auth": "public"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/keys/page.tsx",
+          "feature": "Signing keys / JWKS management page — key health status"
+        }
+      ],
+      "feature": "Signing key health check",
+      "request": "none",
+      "response": "{ status: \"ok\", activeKid, createdAt, algorithm }"
+    },
+    {
+      "endpoint": "POST /keys/rotate",
+      "backend": {
+        "file": "packages/server/src/keys/jwks.controller.ts",
+        "handler": "jwksController.rotateKeys",
+        "auth": "rateLimitByIp(sensitive), authenticate, requireAdmin"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Admin: manual signing key rotation",
+      "request": "none (admin only)",
+      "response": "{ message: string, kid: string, createdAt }"
+    },
+    {
+      "endpoint": "GET /keys/:kid/status",
+      "backend": {
+        "file": "packages/server/src/keys/jwks.controller.ts",
+        "handler": "jwksController.getKeyStatus",
+        "auth": "authenticate, requireAdmin"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Admin: signing key status lookup",
+      "request": "params: { kid: string }",
+      "response": "KeyStatus object"
+    },
+    {
+      "endpoint": "GET /oauth/authorize",
+      "backend": {
+        "file": "packages/server/src/oauth/controllers/authorize.controller.ts",
+        "handler": "authorizeController.authorize",
+        "auth": "rateLimitByIp(api)"
+      },
+      "sdk": {
+        "method": "getAuthorizationUrl",
+        "file": "packages/authcore-sdk/src/client.ts",
+        "note": "SDK only builds this URL (with PKCE/state/nonce) for the relying-party's server to redirect the browser to — it never fetches it directly"
+      },
+      "consumers": [],
+      "feature": "OAuth authorization endpoint — entry point of the /authorize flow; browser is redirected here by third-party clients, then this redirects on to /login, /choose-account, or straight to a code if SSO applies",
+      "request": "query: { client_id, redirect_uri, response_type: \"code\", state, code_challenge, code_challenge_method: \"S256\", scope, nonce }",
+      "response": "302 redirect (no body) to /choose-account or /login; renders HTML error page on failure"
+    },
+    {
+      "endpoint": "POST /oauth/callback",
+      "backend": {
+        "file": "packages/server/src/oauth/controllers/authorize.controller.ts",
+        "handler": "authorizeController.callback",
+        "auth": "rateLimitByIp(api)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "oauth",
+          "file": "apps/oauth/src/app/login/page.tsx",
+          "feature": "Hosted login page — complete OAuth flow after password login (may redirect to consent or MFA)"
+        },
+        {
+          "app": "oauth",
+          "file": "apps/oauth/src/app/mfa/page.tsx",
+          "feature": "MFA verification page — complete OAuth flow after MFA success"
+        }
+      ],
+      "feature": "First-party login callback into the pending /oauth/authorize session",
+      "request": "{ session_id: string, user_id: string }",
+      "response": "{ redirect: string }"
+    },
+    {
+      "endpoint": "POST /oauth/consent",
+      "backend": {
+        "file": "packages/server/src/oauth/controllers/authorize.controller.ts",
+        "handler": "authorizeController.consent",
+        "auth": "rateLimitByIp(api)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "oauth",
+          "file": "apps/oauth/src/app/consent/page.tsx",
+          "feature": "Consent screen — approve requested scopes"
+        }
+      ],
+      "feature": "Scope consent approval",
+      "request": "{ session_id: string, user_id: string, approved_scopes: string }",
+      "response": "{ redirect: string }"
+    },
+    {
+      "endpoint": "POST /oauth/deny",
+      "backend": {
+        "file": "packages/server/src/oauth/controllers/authorize.controller.ts",
+        "handler": "authorizeController.deny",
+        "auth": "rateLimitByIp(api)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "oauth",
+          "file": "apps/oauth/src/app/consent/page.tsx",
+          "feature": "Consent screen — deny access / cancel authorization"
+        }
+      ],
+      "feature": "Scope consent denial",
+      "request": "{ session_id: string }",
+      "response": "{ redirect: string }"
+    },
+    {
+      "endpoint": "POST /oauth/token",
+      "backend": {
+        "file": "packages/server/src/oauth/controllers/token.controller.ts",
+        "handler": "tokenController.issueToken",
+        "auth": "rateLimitByIp(auth)"
+      },
+      "sdk": {
+        "method": "exchangeCodeForTokens, refreshTokens",
+        "file": "packages/authcore-sdk/src/client.ts, oauth.ts",
+        "note": "single endpoint handling both authorization_code and refresh_token grant types"
+      },
+      "consumers": [],
+      "feature": "OAuth token issuance / refresh",
+      "request": "authorization_code: { grant_type, code, client_id, client_secret?, code_verifier, redirect_uri } OR refresh_token: { grant_type, refresh_token, client_id, client_secret? }",
+      "response": "{ access_token, id_token, refresh_token, token_type, expires_in, scope }"
+    },
+    {
+      "endpoint": "GET /oauth/userinfo",
+      "backend": {
+        "file": "packages/server/src/oauth/controllers/userinfo.controller.ts",
+        "handler": "userinfoController.getUserInfo",
+        "auth": "authenticate (oauth-auth.middleware, bearer token)"
+      },
+      "sdk": {
+        "method": "getUserInfo",
+        "file": "packages/authcore-sdk/src/client.ts, userinfo.ts"
+      },
+      "consumers": [],
+      "feature": "OIDC userinfo lookup",
+      "request": "none (bearer token)",
+      "response": "OIDC claims, dynamic per scope: { sub, email?, given_name?, family_name?, picture?, ... }"
+    },
+    {
+      "endpoint": "POST /oauth/revoke",
+      "backend": {
+        "file": "packages/server/src/oauth/controllers/revoke.controller.ts",
+        "handler": "revokeController.revoke",
+        "auth": "authenticate (oauth-auth.middleware)"
+      },
+      "sdk": {
+        "method": null,
+        "note": "GAP — no SDK method wraps token revocation"
+      },
+      "consumers": [],
+      "feature": "OAuth token revocation",
+      "request": "{ token: string, token_type_hint?: string }",
+      "response": "{ message: string } (or { error: \"invalid_request\", message } on 400)"
+    },
+    {
+      "endpoint": "GET /oauth/sso/accounts",
+      "backend": {
+        "file": "packages/server/src/sso/sso.controller.ts",
+        "handler": "ssoController.listAccounts",
+        "auth": "rateLimitByIp(api)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "oauth",
+          "file": "apps/oauth/src/app/choose-account/page.tsx",
+          "feature": "Choose-account SSO picker — load list of linked SSO accounts for this browser"
+        }
+      ],
+      "feature": "Silent-SSO recognized-account listing",
+      "request": "none",
+      "response": "{ accounts: { userId, email, givenName?, familyName?, picture? }[] }"
+    },
+    {
+      "endpoint": "POST /oauth/sso/select",
+      "backend": {
+        "file": "packages/server/src/sso/sso.controller.ts",
+        "handler": "ssoController.selectAccount",
+        "auth": "rateLimitByIp(api)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "oauth",
+          "file": "apps/oauth/src/app/choose-account/page.tsx",
+          "feature": "Choose-account SSO picker — continue as a recognized account"
+        }
+      ],
+      "feature": "Silent-SSO account selection",
+      "request": "{ session_id: string, user_id: string }",
+      "response": "{ redirect: string }"
+    },
+    {
+      "endpoint": "POST /users/register",
+      "backend": {
+        "file": "packages/server/src/users/auth.controller.ts",
+        "handler": "authController.register",
+        "auth": "rateLimitByIp(auth)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/app/auth/signup/page.tsx",
+          "feature": "Accounts signup page"
+        },
+        {
+          "app": "oauth",
+          "file": "apps/oauth/src/app/signup/page.tsx",
+          "feature": "Hosted signup page (create account mid-OAuth-flow)"
+        }
+      ],
+      "feature": "First-party account registration",
+      "request": "{ email, username, password, givenName?, familyName? }",
+      "response": "{ message: string, user: SanitizedUser }"
+    },
+    {
+      "endpoint": "POST /users/login",
+      "backend": {
+        "file": "packages/server/src/users/auth.controller.ts",
+        "handler": "authController.login",
+        "auth": "rateLimitByIp(auth)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/context/auth-context.tsx",
+          "feature": "Global auth context — login"
+        },
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/context/auth-context.tsx",
+          "feature": "Global auth context — login"
+        },
+        {
+          "app": "oauth",
+          "file": "apps/oauth/src/app/login/page.tsx",
+          "feature": "Hosted login page — username/password login"
+        }
+      ],
+      "feature": "First-party email/password login (issues cookies scoped by x-app-type header)",
+      "request": "{ email: string, password: string }",
+      "response": "{ mfaRequired: true, userId } (MFA branch) OR { user: SanitizedUser } (sets cookies)"
+    },
+    {
+      "endpoint": "POST /users/verify-mfa",
+      "backend": {
+        "file": "packages/server/src/users/auth.controller.ts",
+        "handler": "authController.verifyMfa",
+        "auth": "rateLimitByIp(auth)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/app/auth/login/page.tsx",
+          "feature": "Login page — MFA verification step"
+        },
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/auth/login/page.tsx",
+          "feature": "Login page — MFA verification step"
+        },
+        {
+          "app": "oauth",
+          "file": "apps/oauth/src/app/mfa/page.tsx",
+          "feature": "MFA verification page (mid-OAuth-flow)"
+        }
+      ],
+      "feature": "TOTP MFA verification during login",
+      "request": "{ userId: string, totpCode: string }",
+      "response": "{ user: SanitizedUser, accessToken, idToken?, refreshToken, tokenType, expiresIn, scope? } (sets cookies)"
+    },
+    {
+      "endpoint": "GET /users/auth/google",
+      "backend": {
+        "file": "packages/server/src/users/auth.controller.ts",
+        "handler": "authController.googleLogin",
+        "auth": "rateLimitByIp(auth)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/app/auth/login/page.tsx (and signup/page.tsx)",
+          "feature": "\"Continue with Google\" — plain <a href> navigation, not an XHR call, so invisible to an api.*() grep"
+        },
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/auth/login/page.tsx (and signup/page.tsx)",
+          "feature": "\"Continue with Google\" — same pattern"
+        }
+      ],
+      "feature": "Bring-your-own-Google first-party sign-in (redirect leg)",
+      "request": "query: { app?: \"console\" | \"accounts\" }",
+      "response": "302 redirect to Google consent screen"
+    },
+    {
+      "endpoint": "GET /users/auth/google/callback",
+      "backend": {
+        "file": "packages/server/src/users/auth.controller.ts",
+        "handler": "authController.googleCallback",
+        "auth": "rateLimitByIp(auth)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Google OAuth callback — server-to-server/browser-redirect target, never called directly by frontend JS",
+      "request": "query: { code?: string, state?: string, error?: string }",
+      "response": "302 redirect to dashboard (sets cookies) or /auth/login?error=..."
+    },
+    {
+      "endpoint": "GET /users/auth/github",
+      "backend": {
+        "file": "packages/server/src/users/auth.controller.ts",
+        "handler": "authController.githubLogin",
+        "auth": "rateLimitByIp(auth)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/app/auth/login/page.tsx (and signup/page.tsx)",
+          "feature": "\"Continue with GitHub\" — plain <a href> navigation"
+        },
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/auth/login/page.tsx (and signup/page.tsx)",
+          "feature": "\"Continue with GitHub\" — same pattern"
+        }
+      ],
+      "feature": "Bring-your-own-GitHub first-party sign-in (redirect leg)",
+      "request": "query: { app?: \"console\" | \"accounts\" }",
+      "response": "302 redirect to GitHub consent screen"
+    },
+    {
+      "endpoint": "GET /users/auth/github/callback",
+      "backend": {
+        "file": "packages/server/src/users/auth.controller.ts",
+        "handler": "authController.githubCallback",
+        "auth": "rateLimitByIp(auth)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "GitHub OAuth callback — browser-redirect target only",
+      "request": "query: { code?: string, state?: string, error?: string }",
+      "response": "302 redirect to dashboard (sets cookies) or /auth/login?error=..."
+    },
+    {
+      "endpoint": "POST /users/logout",
+      "backend": {
+        "file": "packages/server/src/users/auth.controller.ts",
+        "handler": "authController.logout",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/context/auth-context.tsx",
+          "feature": "logout() and logoutOnLanding()"
+        },
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/context/auth-context.tsx",
+          "feature": "logout()"
+        }
+      ],
+      "feature": "First-party logout / cookie clearing",
+      "request": "none",
+      "response": "{ message: string } (clears cookies)"
+    },
+    {
+      "endpoint": "POST /users/forgot-password",
+      "backend": {
+        "file": "packages/server/src/users/profile.controller.ts",
+        "handler": "profileController.forgotPassword",
+        "auth": "rateLimitByIp(sensitive)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/app/auth/forgot-password/page.tsx",
+          "feature": "Forgot password page"
+        }
+      ],
+      "feature": "Password reset request",
+      "request": "{ email: string }",
+      "response": "{ message: string, devToken? } (devToken only in development)"
+    },
+    {
+      "endpoint": "POST /users/reset-password",
+      "backend": {
+        "file": "packages/server/src/users/profile.controller.ts",
+        "handler": "profileController.resetPassword",
+        "auth": "rateLimitByIp(sensitive)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/app/auth/reset-password/page.tsx",
+          "feature": "Reset password page"
+        }
+      ],
+      "feature": "Password reset completion",
+      "request": "{ token: string, newPassword: string }",
+      "response": "{ message: string }"
+    },
+    {
+      "endpoint": "GET /users/me",
+      "backend": {
+        "file": "packages/server/src/users/profile.controller.ts",
+        "handler": "profileController.getMe",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/context/auth-context.tsx",
+          "feature": "Session restore / current user fetch"
+        },
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/context/auth-context.tsx",
+          "feature": "Session restore / current user fetch"
+        }
+      ],
+      "feature": "Current user profile fetch",
+      "request": "none",
+      "response": "SanitizedUser"
+    },
+    {
+      "endpoint": "PUT /users/me",
+      "backend": {
+        "file": "packages/server/src/users/profile.controller.ts",
+        "handler": "profileController.updateMe",
+        "auth": "authenticate, rateLimitByUser(api)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/components/dashboard/settings/account-tab.tsx",
+          "feature": "Account settings tab — update profile fields"
+        },
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/components/dashboard/settings/general-tab.tsx",
+          "feature": "General settings tab — update profile picture"
+        },
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/components/console-settings-modal.tsx",
+          "feature": "Console settings modal — Profile tab (name + picture URL)"
+        }
+      ],
+      "feature": "Profile update (name, picture)",
+      "request": "{ givenName?, familyName?, picture? }",
+      "response": "SanitizedUser"
+    },
+    {
+      "endpoint": "POST /users/me/change-password",
+      "backend": {
+        "file": "packages/server/src/users/profile.controller.ts",
+        "handler": "profileController.changePassword",
+        "auth": "authenticate, rateLimitByUser(sensitive)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/components/dashboard/settings/security-tab.tsx",
+          "feature": "Security settings tab — change password form"
+        },
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/components/console-settings-modal.tsx",
+          "feature": "Console settings modal — Security tab, \"Set password\""
+        }
+      ],
+      "feature": "Password change",
+      "request": "{ currentPassword: string, newPassword: string }",
+      "response": "{ message: string }"
+    },
+    {
+      "endpoint": "POST /users/me/send-verification",
+      "backend": {
+        "file": "packages/server/src/email/verification.controller.ts",
+        "handler": "verficationController.sendVerification",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/components/dashboard/settings/security-tab.tsx",
+          "feature": "Security settings tab — resend email verification"
+        }
+      ],
+      "feature": "Email verification resend",
+      "request": "none",
+      "response": "{ message: string }"
+    },
+    {
+      "endpoint": "GET /users/verify-email",
+      "backend": {
+        "file": "packages/server/src/email/verification.controller.ts",
+        "handler": "verficationController.verifyEmail",
+        "auth": "public"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/app/verify-email/page.tsx",
+          "feature": "Verify-email landing page — clicked from the emailed link; no api.*() XHR call detected, consistent with a plain navigation target that reads its own query string"
+        }
+      ],
+      "feature": "Email verification confirmation",
+      "request": "query: { token: string }",
+      "response": "{ success: true, message: string }"
+    },
+    {
+      "endpoint": "GET /users/me/mfa/status",
+      "backend": {
+        "file": "packages/server/src/users/profile.controller.ts",
+        "handler": "profileController.getMfaStatus",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "MFA status lookup — GAP: no consumer found in any of the 3 scanned frontends",
+      "request": "none",
+      "response": "{ mfaEnabled: boolean }"
+    },
+    {
+      "endpoint": "POST /users/me/mfa/setup",
+      "backend": {
+        "file": "packages/server/src/users/profile.controller.ts",
+        "handler": "profileController.setupMfa",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/components/dashboard/settings/security-tab.tsx",
+          "feature": "Security tab — start MFA/TOTP setup (QR code + secret)"
+        },
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/components/console-settings-modal.tsx",
+          "feature": "Console settings modal — Security tab, two-step verification setup"
+        }
+      ],
+      "feature": "MFA enrollment start",
+      "request": "none",
+      "response": "{ qrCode: string, secret: string, message: string }"
+    },
+    {
+      "endpoint": "POST /users/me/mfa/enable",
+      "backend": {
+        "file": "packages/server/src/users/profile.controller.ts",
+        "handler": "profileController.enableMfa",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/components/dashboard/settings/security-tab.tsx",
+          "feature": "Security tab — confirm TOTP code, enable MFA, receive backup codes"
+        },
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/components/console-settings-modal.tsx",
+          "feature": "Console settings modal — enable two-step verification"
+        }
+      ],
+      "feature": "MFA enrollment confirmation",
+      "request": "{ totpCode: string }",
+      "response": "{ message: string, backupCodes: string[] }"
+    },
+    {
+      "endpoint": "POST /users/me/mfa/disable",
+      "backend": {
+        "file": "packages/server/src/users/profile.controller.ts",
+        "handler": "profileController.disableMfa",
+        "auth": "authenticate, rateLimitByUser(sensitive)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/components/dashboard/settings/security-tab.tsx",
+          "feature": "Security tab — disable MFA"
+        },
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/components/console-settings-modal.tsx",
+          "feature": "Console settings modal — disable two-step verification"
+        }
+      ],
+      "feature": "MFA removal",
+      "request": "{ totpCode: string }",
+      "response": "{ message: string }"
+    },
+    {
+      "endpoint": "POST /users/me/mfa/verify-backup",
+      "backend": {
+        "file": "packages/server/src/users/profile.controller.ts",
+        "handler": "profileController.verifyBackupCode",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "MFA backup-code verification — GAP: no consumer found in any of the 3 scanned frontends",
+      "request": "{ code: string }",
+      "response": "{ message: string }"
+    },
+    {
+      "endpoint": "GET /users/me/consents",
+      "backend": {
+        "file": "packages/server/src/users/profile.controller.ts",
+        "handler": "profileController.getConsents",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/app/dashboard/third-party-apps/page.tsx",
+          "feature": "Third-party apps management — list connected apps"
+        }
+      ],
+      "feature": "OAuth consent listing (end-user view)",
+      "request": "none",
+      "response": "UserConsent[] (each includes client: { id, name, logoUri })"
+    },
+    {
+      "endpoint": "DELETE /users/me/consents/:clientId",
+      "backend": {
+        "file": "packages/server/src/users/profile.controller.ts",
+        "handler": "profileController.revokeConsent",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/app/dashboard/third-party-apps/page.tsx",
+          "feature": "Third-party apps management — revoke a connected app's access"
+        }
+      ],
+      "feature": "OAuth consent revocation (end-user view)",
+      "request": "params: { clientId: string }",
+      "response": "{ message: string }"
+    },
+    {
+      "endpoint": "GET /sessions",
+      "backend": {
+        "file": "packages/server/src/session/session.controller.ts",
+        "handler": "sessionController.getSessions",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/app/dashboard/sessions/page.tsx",
+          "feature": "Sessions list page"
+        },
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/components/console-settings-modal.tsx",
+          "feature": "Console settings modal — Security tab, active devices list"
+        }
+      ],
+      "feature": "First-party (UserSession) device listing",
+      "request": "none",
+      "response": "Session[]"
+    },
+    {
+      "endpoint": "DELETE /sessions/:sessionToken",
+      "backend": {
+        "file": "packages/server/src/session/session.controller.ts",
+        "handler": "sessionController.revokeSession",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/app/dashboard/sessions/page.tsx",
+          "feature": "Sessions list — revoke a single session"
+        }
+      ],
+      "feature": "Single session revocation — note: authcore-console's settings modal deliberately does NOT expose this, since GET /sessions never returns the raw sessionToken this route needs",
+      "request": "params: { sessionToken: string }",
+      "response": "{ message: string }"
+    },
+    {
+      "endpoint": "DELETE /sessions/others",
+      "backend": {
+        "file": "packages/server/src/session/session.controller.ts",
+        "handler": "sessionController.revokeAllOtherSessions",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/app/dashboard/sessions/page.tsx",
+          "feature": "Sessions list — sign out of all other devices"
+        },
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/components/console-settings-modal.tsx",
+          "feature": "Console settings modal — sign out of all other devices"
+        }
+      ],
+      "feature": "Bulk session revocation (all but current)",
+      "request": "none",
+      "response": "{ message: string }"
+    },
+    {
+      "endpoint": "DELETE /sessions/revoke-all-sessions",
+      "backend": {
+        "file": "packages/server/src/session/session.controller.ts",
+        "handler": "sessionController.revokeAllSessions",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "accounts",
+          "file": "apps/accounts/src/app/dashboard/sessions/page.tsx",
+          "feature": "Sessions list — sign out everywhere, including current device"
+        }
+      ],
+      "feature": "Bulk session revocation (all, including current)",
+      "request": "none",
+      "response": "{ message: string }"
+    },
+    {
+      "endpoint": "POST /clients",
+      "backend": {
+        "file": "packages/server/src/clients/client.controller.ts",
+        "handler": "clientController.register",
+        "auth": "authenticate, requireWorkspace, rateLimitByUser(api)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/clients/new/page.tsx",
+          "feature": "OAuth client creation wizard (3-step: sign-in preview, connect providers, app configuration)"
+        }
+      ],
+      "feature": "OAuth client (\"Application\") registration",
+      "request": "header: X-Workspace-Id (required), { name, description?, logoUri?, websiteUri?, clientType: \"PUBLIC\"|\"CONFIDENTIAL\", allowedScopes, signInMethods?, appearance?: \"light\"|\"dark\"|\"blue\"|\"green\"|\"grey\", redirectUris: string[], oauthProviders?: { provider, providerClientId, providerClientSecret }[] }",
+      "response": "{ client: SanitizedClient, clientSecret?: string, oauthProviders: OAuthProviderCallback[] }"
+    },
+    {
+      "endpoint": "GET /clients/mine",
+      "backend": {
+        "file": "packages/server/src/clients/client.controller.ts",
+        "handler": "clientController.listMine",
+        "auth": "authenticate, requireWorkspace"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/clients/page.tsx",
+          "feature": "OAuth clients list page"
+        },
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/overview/page.tsx",
+          "feature": "Dashboard overview — client count summary"
+        }
+      ],
+      "feature": "Own-client listing",
+      "request": "header: X-Workspace-Id (required)",
+      "response": "SanitizedClient[] (excludes \"system\" client)"
+    },
+    {
+      "endpoint": "GET /clients/:id",
+      "backend": {
+        "file": "packages/server/src/clients/client.controller.ts",
+        "handler": "clientController.getOne",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/clients/[id]/page.tsx",
+          "feature": "Client detail page — initial load and post-activate refetch"
+        }
+      ],
+      "feature": "Client detail fetch",
+      "request": "params: { id: string }",
+      "response": "SanitizedClient"
+    },
+    {
+      "endpoint": "PUT /clients/:id",
+      "backend": {
+        "file": "packages/server/src/clients/client.controller.ts",
+        "handler": "clientController.update",
+        "auth": "authenticate, rateLimitByUser(api)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/clients/[id]/page.tsx",
+          "feature": "Client detail page — edit name/description/scopes/signInMethods/appearance/redirectUris"
+        }
+      ],
+      "feature": "Client configuration update",
+      "request": "params: { id }, body: { name?, description?, logoUri?, websiteUri?, allowedScopes?, signInMethods?, appearance?, redirectUris?: string[] }",
+      "response": "SanitizedClient"
+    },
+    {
+      "endpoint": "POST /clients/:id/rotate-secret",
+      "backend": {
+        "file": "packages/server/src/clients/client.controller.ts",
+        "handler": "clientController.rotateSecret",
+        "auth": "authenticate, rateLimitByUser(sensitive)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/clients/[id]/page.tsx",
+          "feature": "Client detail page — rotate client secret"
+        }
+      ],
+      "feature": "Client secret rotation",
+      "request": "params: { id: string }",
+      "response": "{ message: string, clientSecret: string, client: SanitizedClient }"
+    },
+    {
+      "endpoint": "DELETE /clients/:id",
+      "backend": {
+        "file": "packages/server/src/clients/client.controller.ts",
+        "handler": "clientController.deactivate",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/clients/[id]/page.tsx",
+          "feature": "Client detail page — deactivate (soft delete, 30-day retention)"
+        }
+      ],
+      "feature": "Client deactivation",
+      "request": "params: { id: string }",
+      "response": "{ message: string }"
+    },
+    {
+      "endpoint": "POST /clients/:id/activate",
+      "backend": {
+        "file": "packages/server/src/clients/client.controller.ts",
+        "handler": "clientController.activate",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/clients/[id]/page.tsx",
+          "feature": "Client detail page — reactivate within retention window"
+        }
+      ],
+      "feature": "Client reactivation",
+      "request": "params: { id: string }",
+      "response": "{ message: string }"
+    },
+    {
+      "endpoint": "DELETE /clients/:id/purge",
+      "backend": {
+        "file": "packages/server/src/clients/client.controller.ts",
+        "handler": "clientController.permanentlyDelete",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/clients/[id]/page.tsx",
+          "feature": "Client detail page — \"Delete now\", skip the 30-day retention window"
+        }
+      ],
+      "feature": "Immediate permanent client deletion",
+      "request": "params: { id: string }",
+      "response": "{ message: string }"
+    },
+    {
+      "endpoint": "GET /clients/:id/oauth-providers",
+      "backend": {
+        "file": "packages/server/src/clients/client.controller.ts",
+        "handler": "clientController.listOAuthProviders",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/clients/[id]/page.tsx",
+          "feature": "Client detail page — bring-your-own Google/GitHub credentials list"
+        }
+      ],
+      "feature": "Client OAuth-provider credential listing (client_id + callback URL, never the secret)",
+      "request": "params: { id: string }",
+      "response": "OAuthProviderCallback[]"
+    },
+    {
+      "endpoint": "PUT /clients/:id/oauth-providers/:provider",
+      "backend": {
+        "file": "packages/server/src/clients/client.controller.ts",
+        "handler": "clientController.upsertOAuthProvider",
+        "auth": "authenticate, rateLimitByUser(api)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/clients/[id]/page.tsx",
+          "feature": "Client detail page — add/update a provider's client_id + client_secret"
+        }
+      ],
+      "feature": "Client OAuth-provider credential upsert",
+      "request": "params: { id, provider }, body: { providerClientId: string, providerClientSecret: string }",
+      "response": "OAuthProviderCallback[]"
+    },
+    {
+      "endpoint": "DELETE /clients/:id/oauth-providers/:provider",
+      "backend": {
+        "file": "packages/server/src/clients/client.controller.ts",
+        "handler": "clientController.removeOAuthProvider",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/clients/[id]/page.tsx",
+          "feature": "Client detail page — remove a provider's stored credentials"
+        }
+      ],
+      "feature": "Client OAuth-provider credential removal",
+      "request": "params: { id, provider }",
+      "response": "{ message: string }"
+    },
+    {
+      "endpoint": "GET /clients",
+      "backend": {
+        "file": "packages/server/src/clients/client.controller.ts",
+        "handler": "clientController.listAll",
+        "auth": "authenticate, requireAdmin"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Admin: all-clients listing",
+      "request": "none (admin only)",
+      "response": "SanitizedClient[]"
+    },
+    {
+      "endpoint": "POST /api-keys",
+      "backend": {
+        "file": "packages/server/src/api-keys/api-keys.controller.ts",
+        "handler": "apiKeyController.create",
+        "auth": "authenticate, requireWorkspace"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/api-keys/new/page.tsx",
+          "feature": "API key creation page"
+        }
+      ],
+      "feature": "API key creation",
+      "request": "header: X-Workspace-Id (required), { name, description?, expiresIn?: \"30d\"|\"90d\"|\"180d\"|\"365d\"|\"never\" }",
+      "response": "{ id, name, description, keyPrefix, status, lastUsedAt, expiresAt, createdAt, key: string } (raw key shown once)"
+    },
+    {
+      "endpoint": "GET /api-keys",
+      "backend": {
+        "file": "packages/server/src/api-keys/api-keys.controller.ts",
+        "handler": "apiKeyController.list",
+        "auth": "authenticate, requireWorkspace"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/api-keys/page.tsx",
+          "feature": "API key management page — list keys"
+        }
+      ],
+      "feature": "API key listing",
+      "request": "header: X-Workspace-Id (required)",
+      "response": "{ id, name, description, keyPrefix, status, lastUsedAt, expiresAt, createdAt }[]"
+    },
+    {
+      "endpoint": "DELETE /api-keys/:id",
+      "backend": {
+        "file": "packages/server/src/api-keys/api-keys.controller.ts",
+        "handler": "apiKeyController.revoke",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/api-keys/page.tsx",
+          "feature": "API key management page — revoke a key"
+        }
+      ],
+      "feature": "API key revocation",
+      "request": "params: { id: string }",
+      "response": "{ id, name, description, keyPrefix, status: \"REVOKED\", lastUsedAt, expiresAt, createdAt }"
+    },
+    {
+      "endpoint": "POST /webhooks",
+      "backend": {
+        "file": "packages/server/src/webhooks/webhooks.controller.ts",
+        "handler": "webhookController.createSubscription",
+        "auth": "authenticate, requireWorkspace"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/webhooks/new/page.tsx",
+          "feature": "Webhook creation page"
+        }
+      ],
+      "feature": "Webhook subscription creation",
+      "request": "header: X-Workspace-Id (required), { name, description?, url: string, events: WebhookEvent[] }",
+      "response": "WebhookSubscription & { secret: string } (secret shown once)"
+    },
+    {
+      "endpoint": "GET /webhooks",
+      "backend": {
+        "file": "packages/server/src/webhooks/webhooks.controller.ts",
+        "handler": "webhookController.getSubscriptions",
+        "auth": "authenticate, requireWorkspace"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/webhooks/page.tsx",
+          "feature": "Webhook management page — list subscriptions"
+        }
+      ],
+      "feature": "Webhook subscription listing",
+      "request": "header: X-Workspace-Id (required)",
+      "response": "WebhookSubscription[] (secret omitted)"
+    },
+    {
+      "endpoint": "PUT /webhooks/:id",
+      "backend": {
+        "file": "packages/server/src/webhooks/webhooks.controller.ts",
+        "handler": "webhookController.updateSubscriptions",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Webhook subscription update — GAP: no consumer found in authcore-console (create/list/delete are wired up, update is not)",
+      "request": "params: { id }, body: { name?, description?, url?, events?: WebhookEvent[] }",
+      "response": "WebhookSubscription (secret omitted)"
+    },
+    {
+      "endpoint": "DELETE /webhooks/:id",
+      "backend": {
+        "file": "packages/server/src/webhooks/webhooks.controller.ts",
+        "handler": "webhookController.deleteSubscription",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/webhooks/page.tsx",
+          "feature": "Webhook management page — delete subscription"
+        }
+      ],
+      "feature": "Webhook subscription deletion",
+      "request": "params: { id: string }",
+      "response": "{ message: string }"
+    },
+    {
+      "endpoint": "GET /audit/mine",
+      "backend": {
+        "file": "packages/server/src/audit/audit.controller.ts",
+        "handler": "auditController.getMyLog",
+        "auth": "authenticate, requireWorkspace"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/audit-logs/page.tsx",
+          "feature": "Audit logs page (CONSOLE-category events, filterable)"
+        },
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/overview/page.tsx",
+          "feature": "Dashboard overview — recent activity summary"
+        }
+      ],
+      "feature": "Own-account audit log retrieval",
+      "request": "header: X-Workspace-Id (required), query: { limit?, offset?, action?, status?, category?, severity?, resourceType?, correlationId?, from?, to?, search? }",
+      "response": "AuditLog[]"
+    },
+    {
+      "endpoint": "GET /audit/usage-summary",
+      "backend": {
+        "file": "packages/server/src/audit/audit.controller.ts",
+        "handler": "auditController.getUsageSummary",
+        "auth": "authenticate, requireWorkspace"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/usage/page.tsx",
+          "feature": "Usage & Analytics page — token issuance chart, stat tiles, activity-by-client table"
+        }
+      ],
+      "feature": "Usage analytics summary",
+      "request": "header: X-Workspace-Id (required)",
+      "response": "UsageSummary object"
+    },
+    {
+      "endpoint": "GET /audit/mine/client/:clientId",
+      "backend": {
+        "file": "packages/server/src/audit/audit.controller.ts",
+        "handler": "auditController.getMyClientEvents",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/app/(dashboard)/usage/page.tsx",
+          "feature": "Usage & Analytics page — expand a client row to see its OAuth event flow"
+        }
+      ],
+      "feature": "Per-client audit flow drill-down",
+      "request": "params: { clientId: string }",
+      "response": "ClientEvents object, or { error: \"client_not_found\" } (404)"
+    },
+    {
+      "endpoint": "GET /audit/",
+      "backend": {
+        "file": "packages/server/src/audit/audit.controller.ts",
+        "handler": "auditController.getLogs",
+        "auth": "authenticate, requireAdmin"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Admin: platform-wide audit log listing",
+      "request": "query: { userId?, clientId?, action?, status?, category?, severity?, resourceType?, correlationId?, from?, to?, limit?, offset? } (admin only)",
+      "response": "AuditLog[]"
+    },
+    {
+      "endpoint": "GET /audit/today",
+      "backend": {
+        "file": "packages/server/src/audit/audit.controller.ts",
+        "handler": "auditController.getToday",
+        "auth": "authenticate, requireAdmin"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Admin: today's audit activity",
+      "request": "none (admin only)",
+      "response": "AuditLog[]"
+    },
+    {
+      "endpoint": "GET /audit/stats",
+      "backend": {
+        "file": "packages/server/src/audit/audit.controller.ts",
+        "handler": "auditController.getStats",
+        "auth": "authenticate, requireAdmin"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Admin: audit statistics",
+      "request": "none (admin only)",
+      "response": "{ [action: string]: number }"
+    },
+    {
+      "endpoint": "GET /audit/user/:userId",
+      "backend": {
+        "file": "packages/server/src/audit/audit.controller.ts",
+        "handler": "auditController.getByUser",
+        "auth": "authenticate, requireAdmin"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Admin: per-user audit lookup",
+      "request": "params: { userId: string }",
+      "response": "AuditLog[]"
+    },
+    {
+      "endpoint": "GET /audit/client/:clientId",
+      "backend": {
+        "file": "packages/server/src/audit/audit.controller.ts",
+        "handler": "auditController.getByClient",
+        "auth": "authenticate, requireAdmin"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Admin: per-client audit lookup",
+      "request": "params: { clientId: string }",
+      "response": "AuditLog[]"
+    },
+    {
+      "endpoint": "GET /audit/correlation/:correlationId",
+      "backend": {
+        "file": "packages/server/src/audit/audit.controller.ts",
+        "handler": "auditController.getByCorrelationId",
+        "auth": "authenticate, requireAdmin"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Admin: correlated event-flow lookup",
+      "request": "params: { correlationId: string }",
+      "response": "AuditLog[]"
+    },
+    {
+      "endpoint": "GET /admin/stats",
+      "backend": {
+        "file": "packages/server/src/admin/admin.controller.ts",
+        "handler": "adminController.getSystemStats",
+        "auth": "authenticate, requireAdmin"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Admin: system stats — no admin UI app exists in this monorepo yet",
+      "request": "none",
+      "response": "SystemStats object"
+    },
+    {
+      "endpoint": "GET /admin/users",
+      "backend": {
+        "file": "packages/server/src/admin/admin.controller.ts",
+        "handler": "adminController.getAllUsers",
+        "auth": "authenticate, requireAdmin"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Admin: user listing",
+      "request": "query: { page?, limit?, search? }",
+      "response": "{ users: SanitizedUser[], ...pagination }"
+    },
+    {
+      "endpoint": "GET /admin/users/:id",
+      "backend": {
+        "file": "packages/server/src/admin/admin.controller.ts",
+        "handler": "adminController.getUserId",
+        "auth": "authenticate, requireAdmin"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Admin: user detail lookup",
+      "request": "params: { id: string }",
+      "response": "User object"
+    },
+    {
+      "endpoint": "POST /admin/users/:id/disable",
+      "backend": {
+        "file": "packages/server/src/admin/admin.controller.ts",
+        "handler": "adminController.disableUser",
+        "auth": "authenticate, requireAdmin"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Admin: disable a user account",
+      "request": "params: { id: string }",
+      "response": "{ message: string, user: User }"
+    },
+    {
+      "endpoint": "DELETE /admin/users/:id",
+      "backend": {
+        "file": "packages/server/src/admin/admin.controller.ts",
+        "handler": "adminController.deleteUser",
+        "auth": "authenticate, requireAdmin"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Admin: delete a user account",
+      "request": "params: { id: string }",
+      "response": "{ message: string }"
+    },
+    {
+      "endpoint": "GET /admin/clients",
+      "backend": {
+        "file": "packages/server/src/admin/admin.controller.ts",
+        "handler": "adminController.getAllClients",
+        "auth": "authenticate, requireAdmin"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Admin: platform-wide client listing",
+      "request": "none",
+      "response": "Client[]"
+    },
+    {
+      "endpoint": "POST /admin/keys/rotate",
+      "backend": {
+        "file": "packages/server/src/admin/admin.controller.ts",
+        "handler": "adminController.rotateAllKeys",
+        "auth": "authenticate, requireAdmin"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Admin: force-rotate all signing keys",
+      "request": "none",
+      "response": "{ message: string, kid: string }"
+    },
+    {
+      "endpoint": "GET /health/",
+      "backend": {
+        "file": "packages/server/src/health/health.controller.ts",
+        "handler": "healthController.check",
+        "auth": "public"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Liveness/health probe (infra, not app UI)",
+      "request": "none",
+      "response": "{ status: \"healthy\"|\"unhealthy\", database: boolean, redis: boolean, keys: boolean, uptime, timestamp, version }"
+    },
+    {
+      "endpoint": "GET /health/readiness",
+      "backend": {
+        "file": "packages/server/src/health/health.controller.ts",
+        "handler": "healthController.readiness",
+        "auth": "public"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Readiness probe (infra)",
+      "request": "none",
+      "response": "{ ready: boolean }"
+    },
+    {
+      "endpoint": "GET /health/liveness",
+      "backend": {
+        "file": "packages/server/src/health/health.controller.ts",
+        "handler": "healthController.liveness",
+        "auth": "public"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Liveness probe (infra)",
+      "request": "none",
+      "response": "{ status: \"alive\", timestamp: string }"
+    },
+    {
+      "endpoint": "GET /metrics/",
+      "backend": {
+        "file": "packages/server/src/metrics/metrics.controller.ts",
+        "handler": "metricsController.getMetrics",
+        "auth": "authenticate, requireAdmin"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Admin: internal metrics view",
+      "request": "none (admin only)",
+      "response": "{ totalRequests, totalErrors, averageResponseTime, activeUsers, tokensIssued, tokensRefreshed, ..., requestCounts, errorCounts }"
+    },
+    {
+      "endpoint": "GET /metrics/prometheus",
+      "backend": {
+        "file": "packages/server/src/metrics/metrics.controller.ts",
+        "handler": "metricsController.getPrometheusMetrics",
+        "auth": "public"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Prometheus scrape endpoint (infra, not app UI)",
+      "request": "none",
+      "response": "text/plain Prometheus exposition format (not JSON)"
+    },
+    {
+      "endpoint": "POST /workspaces",
+      "backend": {
+        "file": "packages/server/src/workspaces/workspace.controller.ts",
+        "handler": "workspaceController.create",
+        "auth": "authenticate, rateLimitByUser(api)"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/context/workspace-context.tsx",
+          "feature": "Create workspace modal — submits name/slug/logoUri/stage, then switches to the new workspace"
+        }
+      ],
+      "feature": "Workspace creation",
+      "request": "{ name, slug?, logoUri?, stage?: \"dev\"|\"staging\"|\"prod\" }",
+      "response": "Workspace { id, name, slug, logoUri, stage, ownerId, createdAt, updatedAt }"
+    },
+    {
+      "endpoint": "GET /workspaces/mine",
+      "backend": {
+        "file": "packages/server/src/workspaces/workspace.controller.ts",
+        "handler": "workspaceController.listMine",
+        "auth": "authenticate"
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [
+        {
+          "app": "authcore-console",
+          "file": "apps/authcore-console/src/context/workspace-context.tsx",
+          "feature": "Populates the workspace switcher dropdown on every dashboard page; restores the last-active workspace from localStorage"
+        }
+      ],
+      "feature": "List own workspaces",
+      "request": "none",
+      "response": "Workspace[]"
+    },
+    {
+      "endpoint": "GET /workspaces/:id",
+      "backend": {
+        "file": "packages/server/src/workspaces/workspace.controller.ts",
+        "handler": "workspaceController.getOne",
+        "auth": "authenticate",
+        "note": "Built for completeness — no frontend consumer calls this yet (the switcher only ever uses the list from GET /workspaces/mine)."
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Get a single workspace",
+      "request": "none",
+      "response": "Workspace"
+    },
+    {
+      "endpoint": "PUT /workspaces/:id",
+      "backend": {
+        "file": "packages/server/src/workspaces/workspace.controller.ts",
+        "handler": "workspaceController.update",
+        "auth": "authenticate, rateLimitByUser(api)",
+        "note": "Built for completeness — no settings UI exists yet to rename a workspace, change its logo, or change its stage after creation."
+      },
+      "sdk": {
+        "method": null
+      },
+      "consumers": [],
+      "feature": "Update a workspace (name/logo/stage)",
+      "request": "{ name?, logoUri?, stage?: \"dev\"|\"staging\"|\"prod\" }",
+      "response": "Workspace"
+    }
+  ],
+  "sdkOnlyMethods": [
+    {
+      "method": "createSession",
+      "file": "packages/authcore-sdk/src/client.ts",
+      "note": "Encrypts a fresh token set + JWKS-verified claims into an opaque session-cookie string. Calls no new backend endpoint beyond verifyAccessToken's JWKS chain."
+    },
+    {
+      "method": "readSession",
+      "file": "packages/authcore-sdk/src/client.ts",
+      "note": "Local-only: decrypts a session cookie without checking expiry or refreshing."
+    },
+    {
+      "method": "getValidSession",
+      "file": "packages/authcore-sdk/src/client.ts",
+      "note": "Local decrypt + JWKS-verify in the common case; escalates to POST /oauth/token only if the access token is expired and a refresh token is present."
+    },
+    {
+      "method": "getSessionCookieName",
+      "file": "packages/authcore-sdk/src/client.ts",
+      "note": "Local-only: returns the configured cookie name."
+    },
+    {
+      "method": "optionalAuth / requireAuth / auth",
+      "file": "packages/authcore-sdk/src/middleware.ts",
+      "note": "Express middleware wrapping verifyAccessToken's bearer-token verification chain."
+    },
+    {
+      "method": "establishSession / destroySession",
+      "file": "packages/authcore-sdk/src/middleware.ts",
+      "note": "Express middleware wrapping createSession (establish) and a local no-op cookie clear (destroy)."
+    },
+    {
+      "method": "optionalSession / requireSession",
+      "file": "packages/authcore-sdk/src/middleware.ts",
+      "note": "Express middleware wrapping getValidSession's decrypt/verify/refresh chain."
+    }
+  ]
+}

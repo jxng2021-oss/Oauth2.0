@@ -9,6 +9,9 @@ export type WebhookEvent =
     | "token.refreshed"
     | "consent.granted"
     | "consent.revoked"
+    | "consent.suspended"
+    | "consent.unsuspended"
+    | "consent.deleted"
     | "client.created"
     | "client.updated"
     | "client.deleted";

@@ -134,8 +134,8 @@ export default function LoginPage() {
                     disabled={loading}
                     className="w-11 h-12 text-center text-lg font-semibold rounded-xl transition-all"
                     style={{
-                        background: "rgba(255,255,255,0.04)",
-                        border: `1px solid ${digit ? "var(--border-focus)" : "var(--border)"}`,
+                        background: "var(--color-canvas)",
+                        border: `1px solid ${digit ? "var(--color-ink)" : "var(--color-hairline)"}`,
                         color: "var(--text-primary)",
                         outline: "none",
                     }}

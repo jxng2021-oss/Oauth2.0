@@ -47,14 +47,15 @@ export default function ForgotPasswordPage() {
                     <div className="w-12 h-12 rounded-full bg-green-500/10 flex items-center justify-center mx-auto mb-4">
                         <CheckCircle size={24} className="text-green-500" />
                     </div>
-                    <h1 className="text-xl font-semibold mb-2">Check your email</h1>
-                    <p className="text-sm text-gray-400 mb-6">
+                    <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>Check your email</h1>
+                    <p className="text-sm mb-6" style={{ color: "var(--text-secondary)" }}>
                         If an account exists for <strong>{email}</strong>, you'll receive
                         password reset instructions shortly.
                     </p>
                     <Link
                         href="/auth/login"
-                        className="text-indigo-400 hover:text-indigo-300 text-sm"
+                        className="text-sm"
+                        style={{ color: "var(--accent)" }}
                     >
                         ← Back to sign in
                     </Link>
@@ -71,8 +72,8 @@ export default function ForgotPasswordPage() {
                 </div>
 
                 <div className="text-center mb-6">
-                    <h1 className="text-xl font-semibold mb-2">Reset your password</h1>
-                    <p className="text-sm text-gray-400">
+                    <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>Reset your password</h1>
+                    <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
                         Enter your email address and we'll send you a link to reset your password.
                     </p>
                 </div>
@@ -83,7 +84,7 @@ export default function ForgotPasswordPage() {
 
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div>
-                        <label className="block text-xs font-medium mb-1.5 text-gray-300">
+                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
                             Email address
                         </label>
                         <div className="relative">
@@ -112,7 +113,8 @@ export default function ForgotPasswordPage() {
                 <div className="mt-6 text-center">
                     <Link
                         href="/auth/login"
-                        className="text-sm text-gray-400 hover:text-gray-300 flex items-center justify-center gap-1"
+                        className="text-sm flex items-center justify-center gap-1"
+                        style={{ color: "var(--text-secondary)" }}
                     >
                         <ArrowLeft size={14} />
                         Back to sign in

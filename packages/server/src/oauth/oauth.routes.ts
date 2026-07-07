@@ -3,8 +3,10 @@ import { authorizeController } from "./controllers/authorize.controller";
 import { tokenController } from "./controllers/token.controller";
 import { userinfoController } from "./controllers/userinfo.controller";
 import { revokeController } from "./controllers/revoke.controller";
+import { federatedAuthController } from "./controllers/federated-auth.controller";
 import { authenticate } from "../middleware/oauth-auth.middleware";
 import { rateLimitByIp } from "../middleware/rate-limit.middleware";
+import { ssoController } from "../sso/sso.controller";
 
 export const oauthRoutes = Router();
 
@@ -30,3 +32,13 @@ oauthRoutes.post("/revoke", authenticate, revokeController.revoke);
 
 // Consent denied
 oauthRoutes.post("/deny", rateLimitByIp("api"), authorizeController.deny);
+
+// SSO account picker (browser recognized on multiple accounts within the last 30 days)
+oauthRoutes.get("/sso/accounts", rateLimitByIp("api"), ssoController.listAccounts);
+oauthRoutes.post("/sso/select", rateLimitByIp("api"), ssoController.selectAccount);
+
+// Federated identity (per-application "Continue with Google/GitHub", using the developer's
+// own OAuth app credentials) — one shared callback handles every application; see
+// federated-identity.service.ts for why.
+oauthRoutes.get("/providers/:provider/start", rateLimitByIp("api"), federatedAuthController.start);
+oauthRoutes.get("/providers/:provider/callback", rateLimitByIp("api"), federatedAuthController.callback);

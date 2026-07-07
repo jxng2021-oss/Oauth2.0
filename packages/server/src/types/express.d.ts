@@ -7,5 +7,7 @@ declare namespace Express {
             scope: string;
             role: string
         };
+        workspaceId?: string;
+        client?: { id: string; ownerId: string; workspaceId: string };
     }
 }

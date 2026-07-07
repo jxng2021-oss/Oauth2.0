@@ -1,0 +1,203 @@
+import { resolveConfig, discoverEndpoints } from "./config.js";
+import { ConfigurationError } from "./errors.js";
+import { JwksClient } from "./jwks.js";
+import { generatePkce, generateState, generateNonce, buildAuthorizationUrl, exchangeAuthorizationCode, refreshAccessToken, } from "./oauth.js";
+import { verifyAccessToken, verifyIdToken } from "./verify.js";
+import { getUserInfo } from "./userinfo.js";
+import { decryptSession, encryptSession, isExpired, requireSessionSecret } from "./session.js";
+/**
+ * Entry point for the AuthCore SDK. Handles OpenID Connect discovery, the
+ * authorization code + PKCE flow, token verification, and user info lookups.
+ */
+export class AuthCore {
+    config;
+    discoveryPromise = null;
+    jwksClient = null;
+    // Deduplicates refresh calls for the same refresh token, both while one is in flight
+    // and for a short grace period after it completes. AuthCore's third-party
+    // refresh-token grant has no server-side grace period (unlike the first-party cookie
+    // path) — it revokes the whole token family the instant an already-consumed refresh
+    // token is redeemed again. Two requests that both read the same (soon to be stale)
+    // session cookie — e.g. parallel page-load requests, or one request arriving just
+    // after another already rotated the cookie but before the browser applied the new
+    // Set-Cookie — must share one refresh, not each hit the server, or the second one
+    // triggers reuse detection and kills the session.
+    refreshInFlight = new Map();
+    recentRefreshResults = new Map();
+    static REFRESH_GRACE_MS = 10_000;
+    constructor(config = {}) {
+        this.config = resolveConfig(config);
+    }
+    /** Resolves the OpenID Connect discovery document, fetching and caching it on first use. */
+    async getDiscoveryDocument() {
+        if (!this.discoveryPromise) {
+            this.discoveryPromise = discoverEndpoints(this.config.issuer, this.config.fetch, this.config.clientId).catch((err) => {
+                // Allow a later call to retry instead of caching a permanent failure.
+                this.discoveryPromise = null;
+                throw err;
+            });
+        }
+        return this.discoveryPromise;
+    }
+    async getJwksClient() {
+        if (!this.jwksClient) {
+            const endpoints = await this.getDiscoveryDocument();
+            this.jwksClient = new JwksClient(endpoints.jwks_uri, this.config.fetch, this.config.jwksCacheMaxAgeMs);
+        }
+        return this.jwksClient;
+    }
+    async getAuthorizationUrl(options = {}) {
+        const redirectUri = options.redirectUri ?? this.config.redirectUri;
+        if (!redirectUri) {
+            throw new ConfigurationError("`redirectUri` must be provided (or configured on the AuthCore client)");
+        }
+        const endpoints = await this.getDiscoveryDocument();
+        const pkce = generatePkce();
+        const state = options.state ?? generateState();
+        const nonce = options.nonce ?? generateNonce();
+        const codeVerifier = options.codeVerifier ?? pkce.codeVerifier;
+        const url = buildAuthorizationUrl({
+            endpoints,
+            clientId: this.config.clientId,
+            redirectUri,
+            scope: options.scope ?? this.config.scope,
+            state,
+            nonce,
+            codeChallenge: pkce.codeChallenge,
+        });
+        return { url, state, nonce, codeVerifier };
+    }
+    async exchangeCodeForTokens(params) {
+        const endpoints = await this.getDiscoveryDocument();
+        return exchangeAuthorizationCode({
+            config: this.config,
+            endpoints,
+            code: params.code,
+            redirectUri: params.redirectUri ?? this.config.redirectUri ?? "",
+            codeVerifier: params.codeVerifier,
+        });
+    }
+    async refreshTokens(refreshToken) {
+        this.pruneRecentRefreshResults();
+        const inFlight = this.refreshInFlight.get(refreshToken);
+        if (inFlight)
+            return inFlight;
+        const recent = this.recentRefreshResults.get(refreshToken);
+        if (recent)
+            return recent.tokens;
+        const promise = (async () => {
+            const endpoints = await this.getDiscoveryDocument();
+            const tokens = await refreshAccessToken({ config: this.config, endpoints, refreshToken });
+            this.recentRefreshResults.set(refreshToken, { tokens, cachedAt: Date.now() });
+            return tokens;
+        })().finally(() => {
+            this.refreshInFlight.delete(refreshToken);
+        });
+        this.refreshInFlight.set(refreshToken, promise);
+        return promise;
+    }
+    pruneRecentRefreshResults() {
+        const cutoff = Date.now() - AuthCore.REFRESH_GRACE_MS;
+        for (const [key, value] of this.recentRefreshResults) {
+            if (value.cachedAt < cutoff) {
+                this.recentRefreshResults.delete(key);
+            }
+        }
+    }
+    async verifyAccessToken(token) {
+        const jwks = await this.getJwksClient();
+        return verifyAccessToken(token, jwks);
+    }
+    async verifyIdToken(token, options = {}) {
+        const jwks = await this.getJwksClient();
+        const endpoints = await this.getDiscoveryDocument();
+        return verifyIdToken(token, jwks, {
+            issuer: endpoints.issuer,
+            audience: this.config.clientId,
+            nonce: options.nonce,
+        });
+    }
+    async getUserInfo(accessToken) {
+        const endpoints = await this.getDiscoveryDocument();
+        return getUserInfo(this.config, endpoints, accessToken);
+    }
+    /**
+     * Builds an encrypted session cookie value from a freshly issued token set. Call this
+     * once, right after `exchangeCodeForTokens()`, and set the result as a cookie.
+     */
+    async createSession(tokens) {
+        const secret = requireSessionSecret(this.config.sessionSecret);
+        const claims = await this.verifyAccessToken(tokens.accessToken);
+        const payload = {
+            accessToken: tokens.accessToken,
+            refreshToken: tokens.refreshToken,
+            idToken: tokens.idToken,
+            expiresAt: Date.now() + tokens.expiresIn * 1000,
+            claims,
+        };
+        return encryptSession(secret, payload);
+    }
+    /** Decrypts a session cookie value without validating expiry or attempting a refresh. */
+    readSession(cookieValue) {
+        const secret = requireSessionSecret(this.config.sessionSecret);
+        return decryptSession(secret, cookieValue);
+    }
+    /**
+     * Decrypts a session cookie and returns it if the access token is still valid. If it has
+     * expired (or is within `sessionRefreshSkewSeconds` of expiring) and a refresh token is
+     * present, silently exchanges it for a new token set and returns the updated session with
+     * `refreshed: true` — the caller must re-set the cookie in that case. Returns `null` if
+     * there's no usable session (missing, tampered, or refresh failed/unavailable).
+     *
+     * `payload.claims` is never trusted as-is: the embedded access token is re-verified against
+     * the IdP's JWKS on every call, so a cookie encrypted by anyone other than this app's own
+     * `establishSession()`/refresh flow (e.g. a forged payload crafted after a `sessionSecret`
+     * leak) can't smuggle in arbitrary claims — it can only carry a token real enough to pass
+     * signature verification.
+     */
+    async getValidSession(cookieValue) {
+        const secret = requireSessionSecret(this.config.sessionSecret);
+        const payload = decryptSession(secret, cookieValue);
+        if (!payload)
+            return null;
+        try {
+            const claims = await this.verifyAccessToken(payload.accessToken);
+            if (!isExpired(claims, this.config.sessionRefreshSkewSeconds)) {
+                return { payload: { ...payload, claims }, refreshed: false, cookieValue };
+            }
+        }
+        catch {
+            // Access token invalid, tampered, or expired past the JWT's own `exp` — fall
+            // through to the refresh path below rather than trusting anything cached.
+        }
+        if (!payload.refreshToken)
+            return null;
+        // `refreshTokens()` is a one-way door: AuthCore revokes the old refresh token
+        // server-side as soon as this call succeeds, so everything from here on must not
+        // silently drop the newly issued tokens — if it does, the session is unrecoverable
+        // even though the server-side rotation succeeded.
+        let tokens;
+        try {
+            tokens = await this.refreshTokens(payload.refreshToken);
+            console.log('nice');
+        }
+        catch (err) {
+            console.error("[@authcore/sdk] session refresh failed (refresh token rejected):", err);
+            return null;
+        }
+        try {
+            const newCookieValue = await this.createSession(tokens);
+            const newPayload = this.readSession(newCookieValue);
+            return { payload: newPayload, refreshed: true, cookieValue: newCookieValue };
+        }
+        catch (err) {
+            console.error("[@authcore/sdk] refresh succeeded and the old refresh token was rotated, " +
+                "but re-encrypting the session failed — the new tokens were lost:", err);
+            return null;
+        }
+    }
+    getSessionCookieName() {
+        return this.config.sessionCookieName;
+    }
+}
+//# sourceMappingURL=client.js.map

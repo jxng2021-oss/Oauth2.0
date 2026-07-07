@@ -95,6 +95,10 @@ export const sessionService = {
     async revokeSession(sessionToken: string) {
         await sessionRepository.revoke(sessionToken);
     },
+
+    async revokeSessionByToken(sessionToken: string) {
+        await sessionRepository.revokeByToken(sessionToken);
+    },
     
     async revokeAllUserSessions(userId: string) {
         await sessionRepository.revokeAllUserSessions(userId);

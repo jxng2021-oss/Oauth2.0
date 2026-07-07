@@ -11,12 +11,10 @@ interface Consent {
     id: string;
     scopes: string;
     createdAt: string;
-    updatedAt: string;
     client: {
         id: string;
         name: string;
-        logoUri: string | null;
-        websiteUri?: string | null;
+        websiteUri: string | null;
     };
 }
 
@@ -102,22 +100,16 @@ export default function ThirdPartyAppsPage() {
               <div
                 key={i}
                 className="h-24 rounded-xl animate-pulse"
-                style={{ background: "rgba(255,255,255,0.03)" }}
+                style={{ background: "var(--color-hairline-soft)" }}
               />
             ))}
           </div>
         ) : consents.length === 0 ? (
-          <div
-            className="rounded-xl p-10 text-center"
-            style={{
-              background: "rgba(255,255,255,0.02)",
-              border: "1px solid rgba(255,255,255,0.06)",
-            }}
-          >
+          <div className="card-mockup p-10 text-center">
             <AppWindow
               size={28}
               className="mx-auto mb-3"
-              style={{ color: "rgba(255,255,255,0.15)" }}
+              style={{ color: "var(--color-muted-soft)" }}
             />
             <p
               className="text-sm font-medium mb-1"
@@ -134,18 +126,14 @@ export default function ThirdPartyAppsPage() {
             {consents.map((consent) => (
               <div
                 key={consent.id}
-                className="rounded-xl p-5"
-                style={{
-                  background: "rgba(255,255,255,0.02)",
-                  border: "1px solid rgba(255,255,255,0.06)",
-                }}
+                className="card-mockup p-5"
               >
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex items-center gap-3">
                     <div
                       className="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-semibold"
                       style={{
-                        background: "rgba(99,102,241,0.1)",
+                        background: "var(--color-surface-card)",
                         color: "var(--accent)",
                       }}
                     >
@@ -187,12 +175,12 @@ export default function ThirdPartyAppsPage() {
                     disabled={revoking === consent.id}
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors"
                     style={{
-                      border: "1px solid rgba(248,113,113,0.15)",
-                      color: "#f87171",
+                      border: "1px solid #fecaca",
+                      color: "var(--color-error)",
                     }}
                     onMouseEnter={(e) => {
                       e.currentTarget.style.background =
-                        "rgba(248,113,113,0.08)";
+                        "var(--color-error-bg)";
                     }}
                     onMouseLeave={(e) => {
                       e.currentTarget.style.background = "transparent";
@@ -212,11 +200,7 @@ export default function ThirdPartyAppsPage() {
                   {consent.scopes.split(" ").map((scope) => (
                     <span
                       key={scope}
-                      className="text-xs px-2 py-0.5 rounded-full"
-                      style={{
-                        background: "rgba(255,255,255,0.05)",
-                        color: "var(--text-secondary)",
-                      }}
+                      className="badge-pill badge-gray"
                     >
                       {SCOPE_LABELS[scope] ?? scope}
                     </span>

@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { adminService } from "./admin.service";
 import { AppError } from "../middleware/error.middleware";
+import { auditService } from "../audit/audit.service";
 
 export const adminController = {
 
@@ -52,7 +53,7 @@ export const adminController = {
 
         try {
 
-            const user = adminService.disableUser(req.params.id as string);
+            const user = await adminService.disableUser(req.params.id as string);
             res.json({ message: "User disabled", user });
         } catch (err) {
             next(err);
@@ -84,8 +85,11 @@ export const adminController = {
     async rotateAllKeys(req: Request, res: Response, next: NextFunction) {
 
         try {
-            const newKey = await adminService.rotateAllKeys();
-            res.json({ message: "Keys rotated", kid: newKey.kid });
+            const rotated = await adminService.rotateAllKeys();
+            for (const { clientId, kid } of rotated) {
+                await auditService.logSigningKeyRotated(clientId, kid, req.ip, req.get("User-Agent"));
+            }
+            res.json({ message: "Keys rotated", rotated });
         } catch (err) {
             next(err);
         }

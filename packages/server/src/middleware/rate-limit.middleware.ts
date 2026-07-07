@@ -2,6 +2,7 @@ import { RateLimiterRedis } from "rate-limiter-flexible"
 import { redis } from "../lib/redis"
 import type { Request, Response, NextFunction } from "express"
 import { AppError } from "./error.middleware"
+import { auditService } from "../audit/audit.service"
 
 // Limiters
 
@@ -46,6 +47,11 @@ const createLimiterMiddleware = (
             await limiter.consume(keyFn(req));
             next();
         } catch {
+            auditService.logRateLimitExceeded(req.ip, req.get("User-Agent"), {
+                path: req.originalUrl,
+                method: req.method,
+                userId: req.user?.id,
+            });
             next(new AppError(429, "rate_limit_exceeded", "Too many requests, please try again"));
         }
     };

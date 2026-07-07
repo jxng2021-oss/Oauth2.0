@@ -1,0 +1,127 @@
+import crypto from "crypto";
+import { prisma } from "../lib/prisma";
+import { redis } from "../lib/redis";
+import { env } from "../lib/env";
+import { AppError } from "../middleware/error.middleware";
+import { userRepository } from "./user.repository";
+import { workspaceService } from "../workspaces/workspace.service";
+const STATE_PREFIX = "google_oauth_state:";
+const STATE_TTL_SECONDS = 5 * 60;
+function requireGoogleConfig() {
+    if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.GOOGLE_REDIRECT_URI) {
+        throw new AppError(500, "google_oauth_not_configured", "Sign in with Google is not configured on this server");
+    }
+    return {
+        clientId: env.GOOGLE_CLIENT_ID,
+        clientSecret: env.GOOGLE_CLIENT_SECRET,
+        redirectUri: env.GOOGLE_REDIRECT_URI,
+    };
+}
+export const googleAuthService = {
+    /**
+     * Builds the redirect URL to Google's consent screen, for an arbitrary client_id/redirect_uri
+     * pair. Used both for AuthCore's own shared dashboard app (via getAuthUrl below) and for a
+     * developer's own Google OAuth app (via the federated identity service).
+     */
+    buildAuthUrl(params) {
+        const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+        url.searchParams.set("client_id", params.clientId);
+        url.searchParams.set("redirect_uri", params.redirectUri);
+        url.searchParams.set("response_type", "code");
+        url.searchParams.set("scope", "openid email profile");
+        url.searchParams.set("state", params.state);
+        url.searchParams.set("prompt", "select_account");
+        return url.toString();
+    },
+    /**
+     * Builds the redirect URL to Google's consent screen for AuthCore's own dashboard login.
+     * `app` is threaded through via a one-time state token (stored in Redis, not the
+     * querystring) so the callback knows which frontend (console vs accounts) to send the user
+     * back to and can't be tampered with.
+     */
+    async getAuthUrl(app) {
+        const { clientId, redirectUri } = requireGoogleConfig();
+        const state = crypto.randomBytes(24).toString("hex");
+        await redis.setex(`${STATE_PREFIX}${state}`, STATE_TTL_SECONDS, app);
+        return this.buildAuthUrl({ clientId, redirectUri, state });
+    },
+    /** Recovers which frontend app initiated the flow, consuming the one-time state token. */
+    async consumeState(state) {
+        const key = `${STATE_PREFIX}${state}`;
+        const app = await redis.get(key);
+        if (!app) {
+            throw new AppError(400, "invalid_state", "Google sign-in session expired or invalid — please try again");
+        }
+        await redis.del(key);
+        return app;
+    },
+    /**
+     * Exchanges a Google authorization code for the signed-in user's profile, using an explicit
+     * client_id/client_secret/redirect_uri triple — either AuthCore's own shared dashboard app
+     * (see exchangeCode) or a developer's own Google OAuth app (federated identity service).
+     */
+    async exchangeCodeWithCredentials(params) {
+        const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({
+                code: params.code,
+                client_id: params.clientId,
+                client_secret: params.clientSecret,
+                redirect_uri: params.redirectUri,
+                grant_type: "authorization_code",
+            }),
+        });
+        if (!tokenRes.ok) {
+            throw new AppError(401, "google_auth_failed", "Failed to exchange Google authorization code");
+        }
+        const tokens = (await tokenRes.json());
+        const userInfoRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+            headers: { Authorization: `Bearer ${tokens.access_token}` },
+        });
+        if (!userInfoRes.ok) {
+            throw new AppError(401, "google_auth_failed", "Failed to fetch Google account info");
+        }
+        return (await userInfoRes.json());
+    },
+    /** Exchanges a code for AuthCore's own shared dashboard Google app. */
+    async exchangeCode(code) {
+        const { clientId, clientSecret, redirectUri } = requireGoogleConfig();
+        return this.exchangeCodeWithCredentials({ clientId, clientSecret, redirectUri, code });
+    },
+    /** Finds the existing user for this Google account (by googleId, then by email), or provisions a new one. */
+    async findOrCreateUser(profile) {
+        if (!profile.email_verified) {
+            throw new AppError(403, "email_not_verified", "Your Google account's email is not verified");
+        }
+        const byGoogleId = await prisma.user.findUnique({ where: { googleId: profile.sub } });
+        if (byGoogleId)
+            return byGoogleId;
+        const byEmail = await userRepository.findByEmail(profile.email);
+        if (byEmail) {
+            // Existing password-based account signing in with Google for the first time — link it.
+            return prisma.user.update({
+                where: { id: byEmail.id },
+                data: { googleId: profile.sub, emailVerified: true },
+            });
+        }
+        // New account. passwordHash is NOT NULL in the schema, so we fill it with a random,
+        // unusable value — this user can never log in via password until they set one.
+        const unusablePasswordHash = crypto.randomBytes(32).toString("hex");
+        const user = await prisma.user.create({
+            data: {
+                email: profile.email,
+                googleId: profile.sub,
+                passwordHash: unusablePasswordHash,
+                givenName: profile.given_name,
+                familyName: profile.family_name,
+                picture: profile.picture,
+                emailVerified: true,
+            },
+        });
+        // Dashboard logins are signed by the single global AuthCore system client
+        // (see systemClientService), not a per-user one.
+        await workspaceService.createPersonalWorkspace(user.id);
+        return user;
+    },
+};

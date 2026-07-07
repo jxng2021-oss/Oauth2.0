@@ -1,0 +1,60 @@
+import crypto from "crypto";
+import { webhookRepository } from "./webhooks.repository";
+const MAX_RETRIES = 3;
+const RETRY_DELAYS = [1000, 5000, 15000]; // 1s, 5s, 15s
+export const webhookService = {
+    // Fire-and-forget by design: callers (login, client CRUD, token issuance, etc.)
+    // must never block their own response on a third-party endpoint being slow or
+    // down, so this is intentionally not meant to be awaited at the call site.
+    // Scoped to the one application the event happened on — an application only ever
+    // receives its own events, never another application's in the same workspace.
+    async deliverEventForClient(event, clientId, data) {
+        try {
+            const subscriptions = await webhookRepository.findByEventForClient(event, clientId);
+            const payload = {
+                id: crypto.randomUUID(),
+                event,
+                timestamp: new Date().toISOString(),
+                data,
+            };
+            const payloadString = JSON.stringify(payload);
+            await Promise.all(subscriptions.map((sub) => this.sendToWebhook(sub.id, sub.url, payloadString, sub.secret)));
+        }
+        catch (err) {
+            console.error(`Webhook delivery failed for event ${event}:`, err);
+        }
+    },
+    async sendToWebhook(subscriptionId, url, payload, secret) {
+        const signature = crypto.createHmac("sha256", secret).update(payload).digest('hex');
+        for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+            try {
+                const response = await fetch(url, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-Webhook-Signature": signature,
+                    },
+                    body: payload,
+                });
+                await webhookRepository.recordDelivery(subscriptionId, response.status);
+                if (response.ok) {
+                    return;
+                }
+                throw new Error(`HTTP ${response.status}`);
+            }
+            catch (err) {
+                console.error(`Webhook attempt ${attempt} failed for ${url}:`, err);
+                if (attempt < MAX_RETRIES) {
+                    await new Promise(resolve => setTimeout(resolve, RETRY_DELAYS[attempt - 1]));
+                }
+                else {
+                    await webhookRepository.recordDelivery(subscriptionId, null);
+                }
+            }
+        }
+    },
+    async verifySignature(payload, signature, secret) {
+        const expected = crypto.createHmac("sha256", secret).update(payload).digest('hex');
+        return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+    }
+};

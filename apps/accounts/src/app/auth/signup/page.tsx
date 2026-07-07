@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { Eye, EyeOff, Loader2, Check, X, Shield, AlertCircle } from "lucide-react"
@@ -34,6 +34,13 @@ export default function SignupPage() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
     const [passwordFocused, setPasswordFocused] = useState(false);
+
+    // Signup is two steps: submitting the form only emails a 6-digit code — the account
+    // isn't created until that code is confirmed below.
+    const [step, setStep] = useState<"form" | "code">("form");
+    const [digits, setDigits] = useState(["", "", "", "", "", ""]);
+    const [resending, setResending] = useState(false);
+    const codeRefs = useRef<(HTMLInputElement | null)[]>([]);
     const [passwordValidation, setPasswordValidation] = useState<PasswordValidation>({
         length: false,
         noSequences: false,
@@ -130,12 +137,12 @@ export default function SignupPage() {
 
         try {
             await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/users/register`,
+                `${process.env.NEXT_PUBLIC_API_URL}/users/signup/start`,
                 form
             );
 
-            await login(form.email, form.password);
-            router.push("/dashboard");
+            setStep("code");
+            setTimeout(() => codeRefs.current[0]?.focus(), 0);
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
                 setError(err.response?.data?.message ?? "Registration failed.");
@@ -147,6 +154,83 @@ export default function SignupPage() {
         }
     };
 
+    const handleVerify = async (code: string) => {
+
+        setLoading(true);
+        setError("");
+
+        try {
+            await axios.post(
+                `${process.env.NEXT_PUBLIC_API_URL}/users/signup/verify`,
+                { email: form.email, code }
+            );
+
+            await login(form.email, form.password);
+            router.push("/dashboard");
+        } catch (err: unknown) {
+            if (axios.isAxiosError(err)) {
+                setError(err.response?.data?.message ?? "Invalid code. Try again");
+            } else {
+                setError("Something went wrong.");
+            }
+            setDigits(["", "", "", "", "", ""]);
+            codeRefs.current[0]?.focus();
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleDigitChange = (index: number, value: string) => {
+
+        if (!/^\d*$/.test(value)) return;
+
+        const newDigits = [...digits];
+        newDigits[index] = value.slice(-1);
+        setDigits(newDigits);
+
+        if (value && index < 5) {
+            codeRefs.current[index + 1]?.focus();
+        }
+
+        if (value && index === 5) {
+            const code = [...newDigits.slice(0, 5), value.slice(-1)].join("");
+            if (code.length === 6) handleVerify(code);
+        }
+    };
+
+    const handleDigitKeyDown = (index: number, e: React.KeyboardEvent) => {
+        if (e.key === "Backspace" && !digits[index] && index > 0) {
+            codeRefs.current[index - 1]?.focus();
+        }
+    };
+
+    const handleDigitPaste = (e: React.ClipboardEvent) => {
+        const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+        if (pasted.length === 6) {
+            setDigits(pasted.split(""));
+            handleVerify(pasted);
+        }
+    };
+
+    const handleResend = async () => {
+
+        setResending(true);
+        setError("");
+
+        try {
+            await axios.post(
+                `${process.env.NEXT_PUBLIC_API_URL}/users/signup/resend`,
+                { email: form.email }
+            );
+        } catch (err: unknown) {
+            if (axios.isAxiosError(err)) {
+                setError(err.response?.data?.message ?? "Failed to resend code.");
+            }
+        } finally {
+            setResending(false);
+        }
+    };
+
     const ValidationItem = ({ valid, text }: { valid: boolean; text: string }) => (
         <div className="flex items-center gap-2">
             {valid ? (
@@ -154,11 +238,97 @@ export default function SignupPage() {
             ) : (
                 <X size={12} className="text-red-500" />
             )}
-            <span className="text-xs" style={{ color: valid ? "#34d399" : "rgba(255,255,255,0.5)" }}>
+            <span className="text-xs" style={{ color: valid ? "var(--color-success)" : "var(--text-tertiary)" }}>
                 {text}
             </span>
         </div>
     );
+
+    if (step === "code") {
+        return (
+            <div
+                className="min-h-screen flex items-center justify-center p-4"
+                style={{ zIndex: 1, position: "relative" }}
+            >
+                <div className="w-full max-w-sm animate-fade-up">
+                    <div className="glass-card p-8">
+                        <div className="flex justify-center mb-6">
+                            <AuthCoreLogo size="md" />
+                        </div>
+                        <div className="text-center mb-6">
+                            <h1
+                                className="text-lg font-semibold mb-1"
+                                style={{ color: "var(--text-primary)" }}
+                            >
+                                Verify your email
+                            </h1>
+                            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                                Enter the 6-digit code we sent to <strong>{form.email}</strong>
+                            </p>
+                        </div>
+
+                        {error && <div className="error-msg mb-4">{error}</div>}
+
+                        <div className="flex gap-2 justify-center mb-6" onPaste={handleDigitPaste}>
+                            {digits.map((digit, i) => (
+                                <input
+                                    key={i}
+                                    ref={(el) => { codeRefs.current[i] = el; }}
+                                    type="text"
+                                    inputMode="numeric"
+                                    maxLength={1}
+                                    value={digit}
+                                    onChange={(e) => handleDigitChange(i, e.target.value)}
+                                    onKeyDown={(e) => handleDigitKeyDown(i, e)}
+                                    disabled={loading}
+                                    className="w-11 h-12 text-center text-lg font-semibold rounded-xl transition-all"
+                                    style={{
+                                        background: "var(--color-canvas)",
+                                        border: `1px solid ${digit ? "var(--color-ink)" : "var(--color-hairline)"}`,
+                                        color: "var(--text-primary)",
+                                        outline: "none",
+                                    }}
+                                />
+                            ))}
+                        </div>
+
+                        <button
+                            onClick={() => handleVerify(digits.join(""))}
+                            className="btn-primary flex items-center justify-center gap-2 w-full mb-3"
+                            disabled={loading || digits.join("").length !== 6}
+                        >
+                            {loading && <Loader2 size={14} className="animate-spin" />}
+                            {loading ? "Verifying..." : "Verify & create account"}
+                        </button>
+
+                        <div className="flex items-center justify-between text-xs">
+                            <button
+                                type="button"
+                                onClick={() => { setStep("form"); setDigits(["", "", "", "", "", ""]); setError(""); }}
+                                style={{ color: "var(--text-secondary)" }}
+                            >
+                                Use a different email
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleResend}
+                                disabled={resending}
+                                style={{ color: "var(--accent)" }}
+                            >
+                                {resending ? "Resending..." : "Resend code"}
+                            </button>
+                        </div>
+                    </div>
+                    <p
+                        className="text-center text-xs mt-4"
+                        style={{ color: "var(--text-tertiary)" }}
+                    >
+                        AuthCore · Secure identity platform
+                    </p>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div
@@ -267,7 +437,7 @@ export default function SignupPage() {
                                 <input
                                     type={showPassword ? "text" : "password"}
                                     name="password"
-                                    className={`input-base pr-10 ${passwordFocused ? "ring-2 ring-indigo-500/50" : ""}`}
+                                    className={`input-base pr-10 ${passwordFocused ? "ring-2 ring-[var(--color-ink)]/15" : ""}`}
                                     placeholder="Create a strong password"
                                     value={form.password}
                                     onChange={handleChange}
@@ -290,8 +460,8 @@ export default function SignupPage() {
                                 <div 
                                     className="mt-3 p-3 rounded-lg space-y-1.5 animate-fade-up"
                                     style={{
-                                        background: "rgba(0,0,0,0.3)",
-                                        border: "1px solid rgba(255,255,255,0.06)",
+                                        background: "var(--color-surface-soft)",
+                                        border: "1px solid var(--color-hairline)",
                                     }}
                                 >
                                     <p className="text-xs font-medium mb-2" style={{ color: "var(--text-secondary)" }}>
@@ -303,14 +473,14 @@ export default function SignupPage() {
                                     <ValidationItem valid={passwordValidation.entropy} text="Mix of uppercase, lowercase, numbers, and symbols" />
                                     
                                     {passwordValidation.length && passwordValidation.noSequences && passwordValidation.noPatterns && passwordValidation.entropy ? (
-                                        <div className="flex items-center gap-2 mt-2 pt-2 border-t border-white/10">
+                                        <div className="flex items-center gap-2 mt-2 pt-2 border-t border-[var(--color-hairline)]">
                                             <Shield size={12} className="text-green-500" />
                                             <span className="text-xs text-green-500">Strong password!</span>
                                         </div>
                                     ) : form.password && (
-                                        <div className="flex items-center gap-2 mt-2 pt-2 border-t border-white/10">
-                                            <AlertCircle size={12} style={{ color: "#f87171" }} />
-                                            <span className="text-xs" style={{ color: "#f87171" }}>
+                                        <div className="flex items-center gap-2 mt-2 pt-2 border-t border-[var(--color-hairline)]">
+                                            <AlertCircle size={12} style={{ color: "var(--color-error)" }} />
+                                            <span className="text-xs" style={{ color: "var(--color-error)" }}>
                                                 Please meet all requirements above
                                             </span>
                                         </div>

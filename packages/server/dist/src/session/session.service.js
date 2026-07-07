@@ -1,0 +1,97 @@
+import crypto from "crypto";
+import { sessionRepository } from "./session.repository";
+import { metricsService } from "../metrics/metrics.service";
+import { prisma } from "../lib/prisma";
+import { UAParser } from "ua-parser-js";
+const SESSION_TTL = 7 * 24 * 60 * 60; // 7 days in seconds
+export const sessionService = {
+    async createSession(userId, userAgent, ipAddress) {
+        const parser = new UAParser(userAgent);
+        const deviceInfo = {
+            browser: parser.getBrowser().name || "Unknown",
+            os: parser.getOS().name || "Unknown",
+            device: parser.getDevice().type || "Desktop",
+            deviceName: parser.getDevice().model || (parser.getDevice().type === "mobile" ? "Mobile Device" : "Desktop"),
+        };
+        const sessionToken = crypto.randomBytes(32).toString('hex');
+        const expiresAt = new Date(Date.now() + SESSION_TTL * 1000);
+        await sessionRepository.create({
+            userId,
+            sessionToken,
+            ipAddress,
+            userAgent,
+            deviceInfo: JSON.stringify(deviceInfo),
+            expiresAt,
+        });
+        return sessionToken;
+    },
+    async validateSession(sessionToken) {
+        if (!sessionToken)
+            return { userId: "", isValid: false };
+        const session = await prisma.userSession.findUnique({
+            where: { sessionToken },
+        });
+        if (!session)
+            return { userId: "", isValid: false };
+        if (session.revokedAt)
+            return { userId: "", isValid: false };
+        if (session.expiresAt < new Date())
+            return { userId: "", isValid: false };
+        // Update last active in background (don't await)
+        prisma.userSession.update({
+            where: { id: session.id },
+            data: { lastActiveAt: new Date() },
+        }).catch(() => { });
+        return { userId: session.userId, isValid: true };
+    },
+    async getSession(sessionToken) {
+        return sessionRepository.findByToken(sessionToken);
+    },
+    async getUserSessions(userId, currentToken) {
+        const sessions = await sessionRepository.findAllByUser(userId);
+        // Enrich device info
+        return sessions.map(session => ({
+            id: session.id,
+            device: this.parseDeviceInfo(session.userAgent),
+            ipAddress: session.ipAddress,
+            lastActive: session.lastActiveAt || session.createdAt,
+            isCurrent: session.sessionToken === currentToken, // Compare with cookie
+            createdAt: session.createdAt,
+        }));
+    },
+    parseDeviceInfo(userAgent) {
+        const parser = new UAParser(userAgent);
+        const browser = parser.getBrowser();
+        const os = parser.getOS();
+        const device = parser.getDevice();
+        return {
+            browser: browser.name || "Unknown",
+            browserVersion: browser.version,
+            os: os.name || "Unknown",
+            osVersion: os.version,
+            deviceType: device.type || "desktop",
+            deviceName: device.model || (device.type === "mobile" ? "Mobile Device" : "Desktop Computer"),
+        };
+    },
+    async revokeAllOtherSessions(userId, currentSessionToken) {
+        await sessionRepository.revokeAllExcept(userId, currentSessionToken);
+    },
+    async revokeSession(sessionToken) {
+        await sessionRepository.revoke(sessionToken);
+    },
+    async revokeSessionByToken(sessionToken) {
+        await sessionRepository.revokeByToken(sessionToken);
+    },
+    async revokeAllUserSessions(userId) {
+        await sessionRepository.revokeAllUserSessions(userId);
+    },
+    async getActiveSessionCount() {
+        const sessions = await prisma.userSession.findMany({
+            where: { revokedAt: null, expiresAt: { gt: new Date() } },
+            select: { userId: true },
+        });
+        const uniqueUsers = new Set(sessions.map(s => s.userId));
+        metricsService.setActiveUsers(uniqueUsers.size);
+        return uniqueUsers.size;
+    },
+};

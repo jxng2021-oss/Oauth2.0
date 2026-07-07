@@ -61,9 +61,19 @@ export const sessionRepository = {
     },
 
     async revoke(sessionToken: string): Promise<void> {
-        
+
         await prisma.userSession.update({
             where: { id: sessionToken },
+            data: { revokedAt: new Date() },
+        });
+    },
+
+    // Unlike revoke() above, this looks up by the actual session_token cookie
+    // value (not the row id) - used for revoking the caller's own session on logout.
+    async revokeByToken(sessionToken: string): Promise<void> {
+
+        await prisma.userSession.updateMany({
+            where: { sessionToken, revokedAt: null },
             data: { revokedAt: new Date() },
         });
     },

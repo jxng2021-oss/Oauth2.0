@@ -7,25 +7,35 @@ const RETRY_DELAYS = [1000, 5000, 15000]; // 1s, 5s, 15s
 
 export const webhookService = {
 
-    async deliverEvent(event: WebhookEvent, data: Record<string, unknown>) {
+    // Fire-and-forget by design: callers (login, client CRUD, token issuance, etc.)
+    // must never block their own response on a third-party endpoint being slow or
+    // down, so this is intentionally not meant to be awaited at the call site.
+    // Scoped to the one application the event happened on — an application only ever
+    // receives its own events, never another application's in the same workspace.
+    async deliverEventForClient(event: WebhookEvent, clientId: string, data: Record<string, unknown>) {
 
-        const subscriptons = await webhookRepository.findByEvent(event);
+        try {
 
-        const payload: WebhookPayload = {
-            id: crypto.randomUUID(),
-            event,
-            timestamp: new Date().toISOString(),
-            data,
-        };
+            const subscriptions = await webhookRepository.findByEventForClient(event, clientId);
 
-        const payloadString = JSON.stringify(payload);
+            const payload: WebhookPayload = {
+                id: crypto.randomUUID(),
+                event,
+                timestamp: new Date().toISOString(),
+                data,
+            };
 
-        for (const sub of subscriptons) {
-            await this.sendToWebhook(sub.url, payloadString, sub.secret);
+            const payloadString = JSON.stringify(payload);
+
+            await Promise.all(
+                subscriptions.map((sub) => this.sendToWebhook(sub.id, sub.url, payloadString, sub.secret))
+            );
+        } catch (err) {
+            console.error(`Webhook delivery failed for event ${event}:`, err);
         }
     },
 
-    async sendToWebhook(url: string, payload: string, secret: string): Promise<void> {
+    async sendToWebhook(subscriptionId: string, url: string, payload: string, secret: string): Promise<void> {
 
         const signature = crypto.createHmac("sha256", secret).update(payload).digest('hex');
 
@@ -42,8 +52,9 @@ export const webhookService = {
                     body: payload,
                 });
 
+                await webhookRepository.recordDelivery(subscriptionId, response.status);
+
                 if (response.ok) {
-                    console.log(`Webhook delivered to ${url}`);
                     return;
                 }
 
@@ -52,12 +63,12 @@ export const webhookService = {
                 console.error(`Webhook attempt ${attempt} failed for ${url}:`, err);
 
                 if (attempt < MAX_RETRIES) {
-                    await new Promise(resolve => setTimeout(resolve, RETRY_DELAYS[attempt -1]));
+                    await new Promise(resolve => setTimeout(resolve, RETRY_DELAYS[attempt - 1]));
+                } else {
+                    await webhookRepository.recordDelivery(subscriptionId, null);
                 }
             }
         }
-
-        console.error(`Webhook permanently failed for $${url} after ${MAX_RETRIES} attempts`);
     },
 
     async verifySignature(payload: string, signature: string, secret: string): Promise<boolean> {

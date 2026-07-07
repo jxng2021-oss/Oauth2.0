@@ -1,26 +1,61 @@
 import bcrypt from "bcrypt"
+import crypto from "crypto"
 import { userRepository } from "./user.repository"
 import { AppError } from "../middleware/error.middleware"
 import { prisma } from "../lib/prisma"
+import { redis } from "../lib/redis"
 import type { User } from "../generated/prisma/client"
 import { auditService } from "../audit/audit.service"
 import { emailService } from "../email/email.service"
 import { passwordValidator } from "../password/password.service"
+import { workspaceService } from "../workspaces/workspace.service"
 
 const SALT_ROUNDS = 12;
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_DURATION_MINUTES = 30;
 
+// Signup is two-step: startSignup validates everything and stashes the pending account
+// (already-hashed password included) in Redis under this key, keyed by email, then emails a
+// 6-digit code. No User row exists until verifySignupCode confirms the code — so it's
+// impossible for an account to end up in the database with an unverified email.
+const SIGNUP_PENDING_PREFIX = "signup:pending:";
+const SIGNUP_CODE_TTL_SECONDS = 15 * 60;
+const MAX_SIGNUP_CODE_ATTEMPTS = 5;
+
+interface PendingSignup {
+    username: string;
+    passwordHash: string;
+    givenName?: string;
+    familyName?: string;
+    codeHash: string;
+    attempts: number;
+}
+
+function pendingSignupKey(email: string): string {
+    return `${SIGNUP_PENDING_PREFIX}${email.toLowerCase()}`;
+}
+
+function generateSignupCode(): string {
+    return crypto.randomInt(0, 1_000_000).toString().padStart(6, "0");
+}
+
+function hashSignupCode(code: string): string {
+    return crypto.createHash("sha256").update(code).digest("hex");
+}
+
 export const userServices = {
 
-    // Registration
-    async register(data: {
+    // Step 1 of signup: validate everything up front (uniqueness, password strength), hash
+    // the password, and stash it all in Redis under the pending signup key — nothing is
+    // written to the database yet. Emails a 6-digit code the user must confirm via
+    // verifySignupCode before the account actually gets created.
+    async startSignup(data: {
         email: string;
         username: string;
         password: string;
         givenName?: string;
         familyName?: string;
-    }): Promise<User> {
+    }): Promise<void> {
 
         const [existingEmail, existingUsername] = await Promise.all([
             userRepository.findByEmail(data.email),
@@ -42,26 +77,100 @@ export const userServices = {
         }
 
         const passwordHash = await bcrypt.hash(data.password, SALT_ROUNDS);
+        const code = generateSignupCode();
 
-        const user = await userRepository.create({
-            email: data.email,
+        const pending: PendingSignup = {
             username: data.username,
             passwordHash,
             givenName: data.givenName,
             familyName: data.familyName,
+            codeHash: hashSignupCode(code),
+            attempts: 0,
+        };
+
+        await redis.setex(pendingSignupKey(data.email), SIGNUP_CODE_TTL_SECONDS, JSON.stringify(pending));
+        await emailService.sendSignupVerificationCode(data.email, code);
+    },
+
+    // Re-sends a fresh code for an in-progress signup (e.g. the first email got lost or
+    // expired), resetting the attempt counter. The pending account data itself is untouched.
+    async resendSignupCode(email: string): Promise<void> {
+
+        const key = pendingSignupKey(email);
+        const raw = await redis.get(key);
+
+        if (!raw) {
+            throw new AppError(400, "signup_not_found", "No pending signup found for this email — please sign up again");
+        }
+
+        const pending = JSON.parse(raw) as PendingSignup;
+        const code = generateSignupCode();
+
+        pending.codeHash = hashSignupCode(code);
+        pending.attempts = 0;
+
+        await redis.setex(key, SIGNUP_CODE_TTL_SECONDS, JSON.stringify(pending));
+        await emailService.sendSignupVerificationCode(email, code);
+    },
+
+    // Step 2 of signup: confirm the code and only now create the User row (already
+    // email-verified, since the code just proved they control this inbox).
+    async verifySignupCode(email: string, code: string): Promise<User> {
+
+        const key = pendingSignupKey(email);
+        const raw = await redis.get(key);
+
+        if (!raw) {
+            throw new AppError(400, "signup_expired", "Your verification code has expired — please sign up again");
+        }
+
+        const pending = JSON.parse(raw) as PendingSignup;
+
+        if (hashSignupCode(code) !== pending.codeHash) {
+
+            pending.attempts += 1;
+
+            if (pending.attempts >= MAX_SIGNUP_CODE_ATTEMPTS) {
+                await redis.del(key);
+                throw new AppError(400, "too_many_attempts", "Too many incorrect attempts — please sign up again");
+            }
+
+            await redis.setex(key, SIGNUP_CODE_TTL_SECONDS, JSON.stringify(pending));
+            throw new AppError(400, "invalid_code", "Incorrect verification code");
+        }
+
+        // Re-check uniqueness — someone else could have taken this email/username while
+        // this signup was pending.
+        const [existingEmail, existingUsername] = await Promise.all([
+            userRepository.findByEmail(email),
+            userRepository.findByUserName(pending.username),
+        ]);
+
+        if (existingEmail) {
+            await redis.del(key);
+            throw new AppError(409, "email_taken", "Email is already registered");
+        }
+
+        if (existingUsername) {
+            await redis.del(key);
+            throw new AppError(409, "username_taken", "Username is already taken");
+        }
+
+        const user = await userRepository.create({
+            email,
+            username: pending.username,
+            passwordHash: pending.passwordHash,
+            givenName: pending.givenName,
+            familyName: pending.familyName,
+            emailVerified: true,
         });
 
-        // Auto-create system client for dashboard login
-        await prisma.client.create({
-            data: {
-                name: "system",
-                description: "Internal system client for dashboard login",
-                clientType: "CONFIDENTIAL",
-                allowedScopes: "openid profile email",
-                ownerId: user.id,
-                isActive: true,
-            },
-        });
+        // Every new account starts with a "Personal" workspace, defaulted to the dev stage.
+        // Dashboard logins are signed by the single global AuthCore system client
+        // (see systemClientService), not a per-user one.
+        await workspaceService.createPersonalWorkspace(user.id);
+
+        await redis.del(key);
 
         return user;
     },
@@ -108,7 +217,7 @@ export const userServices = {
                 
                 await userRepository.lockAccount(user.id, lockedUntil);
 
-                auditService.logAccountLocked(user.id, ip);
+                auditService.logAccountLocked(user.id, ip, userAgent);
                 throw new AppError(423, "account_locked", `Too many failed attempts. Account locked for ${LOCK_DURATION_MINUTES} minutes`);
             }
 
@@ -117,7 +226,14 @@ export const userServices = {
         }
 
         // Reset failed attempts on successful login
+        const wasLocked = !!user.lockedUntil;
+
         await userRepository.resetFailedLogin(user.id);
+
+        if (wasLocked) {
+            auditService.logAccountUnlocked(user.id, ip, userAgent);
+        }
+
         return user;
     },
 
@@ -162,9 +278,11 @@ export const userServices = {
     },
 
     // Password reset
-    async requestPasswordReset(email: string): Promise<string> {
+    async requestPasswordReset(email: string, ip?: string, userAgent?: string): Promise<string> {
 
         const user = await userRepository.findByEmail(email);
+
+        auditService.logPasswordResetRequested(user?.id, ip, userAgent);
 
         // Always return success to prevent email enumeration
         if (!user) return "ok";
@@ -222,7 +340,7 @@ export const userServices = {
         return rawToken;
     },
 
-    async resetPassword(token: string, newPassword: string): Promise<void> {
+    async resetPassword(token: string, newPassword: string, ip?: string, userAgent?: string): Promise<void> {
 
         const crypto = await import("crypto");;
         const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
@@ -244,6 +362,8 @@ export const userServices = {
                 data: { used: true },
             }),
         ]);
+
+        auditService.logPasswordResetCompleted(reset.userId, ip, userAgent);
     },
 
     // Public profile

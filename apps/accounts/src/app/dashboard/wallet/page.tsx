@@ -19,17 +19,11 @@ export default function WalletPage() {
                 Manage payment methods and subscriptions
             </p>
             </div>
-            <div
-            className="rounded-xl p-10 text-center"
-            style={{
-                background: "rgba(255,255,255,0.02)",
-                border: "1px solid rgba(255,255,255,0.06)",
-            }}
-            >
+            <div className="card-mockup p-10 text-center">
             <Wallet
                 size={28}
                 className="mx-auto mb-3"
-                style={{ color: "rgba(255,255,255,0.15)" }}
+                style={{ color: "var(--color-muted-soft)" }}
             />
             <p
                 className="text-sm font-medium mb-1"

@@ -14,14 +14,17 @@ export interface AuthUser {
     role: string;
     mfaEnabled: boolean;
     emailVerified: boolean;
+    googleId?: string | null;
+    githubId?: string | null;
+    onboardingCompletedAt: string | null;
 }
 
 interface AuthContextValue {
     user: AuthUser | null;
     loading: boolean;
-    login: (email: string, password: string) => Promise<{ mfaRequired: boolean; userId?: string }>;
+    login: (email: string, password: string) => Promise<{ mfaRequired: boolean; userId?: string; user?: AuthUser | null }>;
     logout: () => void;
-    refreshUser: (skipPathCheck?: boolean) => Promise<void>;
+    refreshUser: (skipPathCheck?: boolean) => Promise<AuthUser | null>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -84,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Fetch user after successful login (cookies are already set)
         const userData = await fetchUser(true);
 
-        return { mfaRequired: false };
+        return { mfaRequired: false, user: userData };
     };
 
     const logout = useCallback(async () => {
@@ -102,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, [router]);
 
     const refreshUser = useCallback(async (skipPathCheck = false) => {
-        await fetchUser(skipPathCheck);
+        return fetchUser(skipPathCheck);
     }, [fetchUser]);
 
 

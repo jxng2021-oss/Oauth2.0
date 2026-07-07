@@ -3,24 +3,6 @@ import axios from "axios";
 
 axios.defaults.withCredentials = true;
 
-// Queue for requests while refreshing
-let isRefreshing = false;
-let failedQueue: Array<{
-    resolve: (value: unknown) => void;
-    reject: (reason?: unknown) => void;
-}> = [];
-
-const processQueue = (error: any = null) => {
-    failedQueue.forEach(promise => {
-        if (error) {
-            promise.reject(error);
-        } else {
-            promise.resolve(null);
-        }
-    });
-    failedQueue = [];
-};
-
 // ✅ Create a SINGLE instance outside the hook
 const apiInstance = axios.create({
     baseURL: process.env.NEXT_PUBLIC_API_URL,
@@ -30,60 +12,34 @@ const apiInstance = axios.create({
     },
 });
 
-// ✅ Attach interceptor to the SINGLE instance
-// hooks/use-api.ts
+// Every workspace-scoped endpoint (clients, api-keys, webhooks, audit logs) reads the
+// active workspace from this header — kept in sync with localStorage by WorkspaceContext
+// so this plain axios module (outside React) can still attach it to every request.
+apiInstance.interceptors.request.use((config) => {
+    if (typeof window !== "undefined") {
+        const workspaceId = localStorage.getItem("activeWorkspaceId");
+        if (workspaceId) {
+            config.headers["x-workspace-id"] = workspaceId;
+        }
+    }
+    return config;
+});
 
+// ✅ Attach interceptor to the SINGLE instance
+// The backend transparently refreshes the access token using the refresh-token
+// cookie when needed, so a 401 here means the user is truly unauthenticated.
 apiInstance.interceptors.response.use(
     (response) => response,
     async (error) => {
-        const originalRequest = error.config;
 
-        if (typeof window !== 'undefined' && window.location.pathname === '/auth/login') {
+        if (typeof window !== 'undefined' && (window.location.pathname === '/auth/login' || window.location.pathname === '/')) {
             return Promise.reject(error);
         }
-        
-        
-        // ✅ Remove hasValidRefreshToken check
-        // Always try to refresh on 401 (let the backend decide)
-        if (error.response?.status === 401 && !originalRequest._retry) {
-            
-            if (isRefreshing) {
-                return new Promise((resolve, reject) => {
-                    failedQueue.push({ resolve, reject });
-                }).then(() => {
-                    return apiInstance(originalRequest);
-                });
-            }
 
-            originalRequest._retry = true;
-            isRefreshing = true;
-
-            try {
-
-                const refreshRes = await axios.post(
-                    `${process.env.NEXT_PUBLIC_API_URL}/users/refresh-token`,
-                    {},
-                    { withCredentials: true }
-                );
-                
-                processQueue();
-
-                const retryResult = await apiInstance(originalRequest);
-                return retryResult;
-            } catch (refreshError: any) {
-
-                processQueue(refreshError);
-                
-                // ✅ Only redirect if refresh fails with 403 (invalid/expired refresh token)
-                if (refreshError.response?.status === 403 || refreshError.response?.status === 400) {
-                    window.location.href = "/auth/login";
-                }
-                return Promise.reject(refreshError);
-            } finally {
-                isRefreshing = false;
-            }
+        if (error.response?.status === 401) {
+            window.location.href = "/auth/login";
         }
-        
+
         return Promise.reject(error);
     }
 );

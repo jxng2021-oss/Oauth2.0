@@ -32,6 +32,13 @@ async function main() {
 
     console.log("Admin user:", admin.email);
 
+    // Every user gets a "Personal" workspace — clients now require one
+    const adminWorkspace = await prisma.workspace.upsert({
+        where: { slug: "personal-admin" },
+        update: {},
+        create: { name: "Personal", slug: "personal-admin", stage: "dev", ownerId: admin.id },
+    });
+
     // Generate valid UUIDs for clients
     const systemAdminClientId = crypto.randomUUID(); // Valid UUID
     const systemTestClientId = crypto.randomUUID();  // Valid UUID
@@ -48,6 +55,7 @@ async function main() {
             clientType: "CONFIDENTIAL",
             allowedScopes: "openid profile email",
             ownerId: admin.id,
+            workspaceId: adminWorkspace.id,
             isActive: true,
         },
     });
@@ -73,6 +81,12 @@ async function main() {
 
     console.log("Test user:", testUser.email);
 
+    const testWorkspace = await prisma.workspace.upsert({
+        where: { slug: "personal-testuser" },
+        update: {},
+        create: { name: "Personal", slug: "personal-testuser", stage: "dev", ownerId: testUser.id },
+    });
+
     // System client for test user
     await prisma.client.upsert({
         where: { id: systemTestClientId },
@@ -84,6 +98,7 @@ async function main() {
             clientType: "CONFIDENTIAL",
             allowedScopes: "openid profile email",
             ownerId: testUser.id,
+            workspaceId: testWorkspace.id,
             isActive: true,
         },
     });
@@ -105,6 +120,7 @@ async function main() {
             clientType: "CONFIDENTIAL",
             allowedScopes: "openid profile email offline_access",
             ownerId: testUser.id,
+            workspaceId: testWorkspace.id,
             isActive: true,
         },
     });

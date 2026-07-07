@@ -6,6 +6,7 @@ import { tokenService } from "../../token";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../middleware/error.middleware";
 import { auditService } from "../../audit/audit.service";
+import { webhookService } from "../../webhooks/webhooks.service";
 
 export const tokenController = {
 
@@ -37,7 +38,7 @@ export const tokenController = {
                 })();
 
                 // Consume and verify 
-                const { userId, scope, nonce } = await authorizationCodeService.consumeCode({
+                const { userId, scope, nonce, correlationId } = await authorizationCodeService.consumeCode({
                     rawCode: params.code,
                     clientId: client.id,
                     redirectUri: params.redirect_uri,
@@ -67,7 +68,8 @@ export const tokenController = {
                     nonce: nonce ?? undefined,
                 });
 
-                auditService.logTokenIssued(user.id, client.id, req.ip, req.get("User-Agent"));
+                auditService.logTokenIssued(user.id, client.id, req.ip, req.get("User-Agent"), correlationId ?? undefined);
+                webhookService.deliverEventForClient("token.issued", client.id, { clientId: client.id, userId: user.id, scope });
 
                 res.json({
                     access_token: tokens.accessToken,
@@ -100,6 +102,8 @@ export const tokenController = {
                 }
 
                 const tokens = await tokenService.rotateRefreshToken(params.refresh_token);
+
+                webhookService.deliverEventForClient("token.refreshed", params.client_id, { clientId: params.client_id });
 
                 res.json({
                     access_token: tokens.accessToken,

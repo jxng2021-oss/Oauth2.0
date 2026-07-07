@@ -6,6 +6,7 @@ import { keyService } from "../keys/key.service"
 import { AppError } from "../middleware/error.middleware"
 import { env } from "../lib/env"
 import { blacklistService } from "./blacklist.service"
+import { auditService } from "../audit/audit.service"
 
 export interface TokenPayload {
     sub: string;    // user id
@@ -44,6 +45,18 @@ export interface TokenSet {
 const BLACKLIST_PREFIX = "blacklist:";
 const BLACKLIST_TTL = 60 * 60 * 24 // 24 hrs
 
+// Grace-period handling for the cookie refresh-token rotation race: two authenticated
+// requests firing near-simultaneously with an expired access token both read the same
+// refresh-token cookie before either response updates it. Without this, the second
+// request sees the first request's already-rotated (revokedAt set) token and falsely
+// triggers reuse detection, blowing away the user's legitimate session.
+const REFRESH_GRACE_PREFIX = "refresh_grace:";
+const REFRESH_GRACE_TTL_SECONDS = 10;
+const REFRESH_LOCK_PREFIX = "refresh_lock:";
+const REFRESH_LOCK_TTL_MS = 5000;
+const REFRESH_LOCK_POLL_INTERVAL_MS = 100;
+const REFRESH_LOCK_POLL_ATTEMPTS = 20;
+
 export const tokenService = {
 
     // Issue a full token set
@@ -62,7 +75,7 @@ export const tokenService = {
         nonce?: string;
     }): Promise<TokenSet> {
 
-        const activeKey = await keyService.getActiveKey();
+        const activeKey = await keyService.getActiveKey(params.clientUuid);
 
         let privateKey: crypto.KeyObject | string = activeKey.decryptedPrivateKey;
 
@@ -159,7 +172,7 @@ export const tokenService = {
         email: string;
     }): Promise<Omit<TokenSet, 'idToken' | 'scope'>> {
 
-        const activeKey = await keyService.getActiveKey();
+        const activeKey = await keyService.getActiveKey(params.clientUuid);
 
         let privateKey: crypto.KeyObject | string = activeKey.decryptedPrivateKey;
 
@@ -258,6 +271,14 @@ export const tokenService = {
             const payload = jwt.verify(token, key.publicKey, {
                 algorithms: ["RS256"],
             }) as TokenPayload;
+
+            // Defense-in-depth: a kid alone doesn't prove the key belongs to the client
+            // the payload claims, now that every application has its own signing key —
+            // reject any token whose kid/clientId pairing doesn't match what was issued.
+            if (key.clientId !== payload.clientId) {
+                throw new AppError(401, "invalid_token", "Signing key does not belong to this client");
+            }
+
             return payload;
         } catch (err) {
             if (err instanceof jwt.TokenExpiredError) {
@@ -325,12 +346,206 @@ export const tokenService = {
         });
     },
 
-    // Revoke a single token 
-    async revokeToken(token: string, tokenType: "ACCESS" | "REFRESH"): Promise<void> {
+    // Rotate a first-party (cookie-based) refresh token, used transparently by the auth middleware
+    async rotateCookieRefreshToken(rawRefreshToken: string, ip?: string, userAgent?: string): Promise<{
+        accessToken: string;
+        refreshToken: string;
+        expiresIn: number;
+        sub: string;
+        clientId: string;
+        scope: string;
+        role: string;
+    }> {
+
+        const tokenHash = this.hash(rawRefreshToken);
+        const graceKey = `${REFRESH_GRACE_PREFIX}${tokenHash}`;
+
+        // Fast path: this exact token was already rotated moments ago by a concurrent
+        // request (e.g. two requests firing at once with an expired access token) —
+        // hand back that request's result instead of re-deriving one.
+        const cached = await redis.get(graceKey);
+        if (cached) {
+            return JSON.parse(cached);
+        }
+
+        const lockKey = `${REFRESH_LOCK_PREFIX}${tokenHash}`;
+        const gotLock = (await redis.set(lockKey, "1", "PX", REFRESH_LOCK_TTL_MS, "NX")) === "OK";
+
+        if (!gotLock) {
+
+            // Another request is mid-rotation for this same token. Wait for it to
+            // finish and reuse its result rather than racing it into a false reuse flag.
+            for (let attempt = 0; attempt < REFRESH_LOCK_POLL_ATTEMPTS; attempt++) {
+                await new Promise((resolve) => setTimeout(resolve, REFRESH_LOCK_POLL_INTERVAL_MS));
+                const polled = await redis.get(graceKey);
+                if (polled) return JSON.parse(polled);
+            }
+            // Lock holder never finished / crashed before caching a result — fall through
+            // to the normal path below, which will correctly detect genuine reuse.
+        }
+
+        try {
+
+            const result = await prisma.$transaction(async (tx) => {
+
+                const storedToken = await tx.refreshToken.findUnique({
+                    where: { tokenHash },
+                    include: { user: true, client: true },
+                });
+
+                const isRevoked = await tx.tokenBlacklist.findUnique({
+                    where: { tokenHash },
+                });
+
+                if (isRevoked) {
+                    throw new AppError(403, "invalid_grant", "Refresh token has been revoked");
+                }
+
+                if (!storedToken) {
+                    throw new AppError(403, "invalid_grant", "Invalid refresh token");
+                }
+
+                // Only the internal "system" client uses cookie-based refresh
+                if (storedToken.client.name !== "system") {
+                    throw new AppError(403, "invalid_grant", "This endpoint is only for internal apps");
+                }
+
+                if (storedToken.revokedAt) {
+
+                    // One last check: the rotation that revoked this token may have
+                    // completed (and cached its result) between our initial cache read
+                    // and acquiring the lock.
+                    const raceWinner = await redis.get(graceKey);
+                    if (raceWinner) {
+                        return JSON.parse(raceWinner);
+                    }
+
+                    // Token reuse detected — revoke entire family + all access tokens
+                    await tx.refreshToken.updateMany({
+                        where: { family: storedToken.family, revokedAt: null },
+                        data: { revokedAt: new Date() },
+                    });
+
+                    await tx.accessToken.updateMany({
+                        where: { userId: storedToken.userId },
+                        data: { revokedAt: new Date() },
+                    });
+
+                    const pipeline = redis.pipeline();
+                    const familyTokens = await tx.refreshToken.findMany({
+                        where: { family: storedToken.family },
+                    });
+
+                    for (const t of familyTokens) {
+                        pipeline.setex(`${BLACKLIST_PREFIX}${t.tokenHash}`, BLACKLIST_TTL, "1");
+                    }
+                    await pipeline.exec();
+
+                    await auditService.logTokenReuseDetected(storedToken.userId, ip, userAgent);
+
+                    throw new AppError(401, "invalid_grant", "Token reuse detected - all sessions revoked");
+                }
+
+                if (storedToken.expiresAt < new Date()) {
+                    throw new AppError(401, "invalid_grant", "Refresh token expired");
+                }
+
+                // Revoke the old token
+                await tx.refreshToken.update({
+                    where: { tokenHash },
+                    data: { revokedAt: new Date() },
+                });
+
+                await redis.setex(`${BLACKLIST_PREFIX}${tokenHash}`, BLACKLIST_TTL, "1");
+
+                const activeKey = await keyService.getActiveKey(storedToken.clientId);
+
+                let privateKey: crypto.KeyObject | string = activeKey.decryptedPrivateKey;
+
+                try {
+                    privateKey = crypto.createPrivateKey(activeKey.decryptedPrivateKey);
+                } catch (err) {
+                    // fall back to PEM string
+                }
+
+                const expiresIn = this.parseExpiry(env.JWT_ACCESS_TOKEN_EXPIRY);
+                const scope = "openid profile email";
+
+                const accessPayload: TokenPayload = {
+                    sub: storedToken.userId,
+                    clientId: storedToken.clientId,
+                    scope,
+                    role: storedToken.user.role,
+                };
+
+                const newAccessToken = jwt.sign(accessPayload, privateKey, {
+                    algorithm: "RS256",
+                    expiresIn: env.JWT_ACCESS_TOKEN_EXPIRY as jwt.SignOptions["expiresIn"],
+                    keyid: activeKey.kid,
+                });
+
+                const newRawRefreshToken = crypto.randomBytes(64).toString("hex");
+                const newRefreshTokenHash = this.hash(newRawRefreshToken);
+                const newRefreshExpiresAt = new Date(Date.now() + this.parseExpiry(env.JWT_REFRESH_TOKEN_EXPIRY) * 1000);
+
+                await tx.refreshToken.create({
+                    data: {
+                        tokenHash: newRefreshTokenHash,
+                        clientId: storedToken.clientId,
+                        userId: storedToken.userId,
+                        family: storedToken.family, // Keep the same family!
+                        expiresAt: newRefreshExpiresAt,
+                    },
+                });
+
+                const newAccessTokenHash = this.hash(newAccessToken);
+                await tx.accessToken.create({
+                    data: {
+                        tokenHash: newAccessTokenHash,
+                        clientId: storedToken.clientId,
+                        userId: storedToken.userId,
+                        scope,
+                        expiresAt: new Date(Date.now() + expiresIn * 1000),
+                    },
+                });
+
+                return {
+                    accessToken: newAccessToken,
+                    refreshToken: newRawRefreshToken,
+                    expiresIn,
+                    sub: storedToken.userId,
+                    clientId: storedToken.clientId,
+                    scope,
+                    role: storedToken.user.role,
+                };
+            });
+
+            // Cache the result under the *old* token's hash so a request that arrives
+            // just after this one (with the same now-rotated cookie) reuses it instead
+            // of racing into false reuse detection.
+            await redis.setex(graceKey, REFRESH_GRACE_TTL_SECONDS, JSON.stringify(result));
+
+            await auditService.logTokenRefreshed(result.sub, result.clientId, ip, userAgent);
+
+            return result;
+        } finally {
+            if (gotLock) await redis.del(lockKey);
+        }
+    },
+
+    // Revoke a single token
+    async revokeToken(token: string, tokenType: "ACCESS" | "REFRESH"): Promise<{ userId: string; clientId: string } | null> {
 
         const tokenHash = this.hash(token);
 
-        // Add to Redis blacklist for fast lookup 
+        const existing = tokenType === "REFRESH"
+            ? await prisma.refreshToken.findUnique({ where: { tokenHash } })
+            : await prisma.accessToken.findUnique({ where: { tokenHash } });
+
+        // RFC 7009 — revoking an unknown/already-revoked token is not an error, just a no-op
+        if (!existing) return null;
+
+        // Add to Redis blacklist for fast lookup
         await redis.setex(
             `${BLACKLIST_PREFIX}${tokenHash}`,
             BLACKLIST_TTL,
@@ -355,6 +570,8 @@ export const tokenService = {
                 data: { revokedAt: new Date() },
             });
         }
+
+        return { userId: existing.userId, clientId: existing.clientId };
     },
 
     // Revoke all tokens for a user
@@ -453,5 +670,47 @@ export const tokenService = {
             where: { userId, clientId },
             data: { revokedAt: new Date() },
         });
-    }
+    },
+
+    // Revoke every access/refresh token ever issued to a client (all users) -
+    // used when a client is deactivated, so in-flight tokens stop working
+    // immediately instead of trailing off as they naturally expire.
+    async revokeAllTokensForClient(clientId: string): Promise<void> {
+
+        const [accessTokens, refreshTokens] = await Promise.all([
+            prisma.accessToken.findMany({ where: { clientId, revokedAt: null } }),
+            prisma.refreshToken.findMany({ where: { clientId, revokedAt: null } }),
+        ]);
+
+        const pipeline = redis.pipeline();
+
+        for (const t of accessTokens) {
+            pipeline.setex(`${BLACKLIST_PREFIX}${t.tokenHash}`, BLACKLIST_TTL, "1");
+        }
+
+        for (const t of refreshTokens) {
+            pipeline.setex(`${BLACKLIST_PREFIX}${t.tokenHash}`, BLACKLIST_TTL, "1");
+        }
+
+        await pipeline.exec();
+
+        await prisma.tokenBlacklist.createMany({
+            data: [
+                ...accessTokens.map((t) => ({ tokenHash: t.tokenHash, tokenType: "ACCESS" as const })),
+                ...refreshTokens.map((t) => ({ tokenHash: t.tokenHash, tokenType: "REFRESH" as const })),
+            ],
+            skipDuplicates: true,
+        });
+
+        await Promise.all([
+            prisma.accessToken.updateMany({
+                where: { clientId, revokedAt: null },
+                data: { revokedAt: new Date() },
+            }),
+            prisma.refreshToken.updateMany({
+                where: { clientId, revokedAt: null },
+                data: { revokedAt: new Date() },
+            }),
+        ]);
+    },
 }

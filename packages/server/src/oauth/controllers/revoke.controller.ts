@@ -1,5 +1,8 @@
+
 import type { Request, Response, NextFunction } from "express";
 import { tokenService } from "../../token";
+import { auditService } from "../../audit/audit.service";
+import { webhookService } from "../../webhooks/webhooks.service";
 
 export const revokeController = {
 
@@ -19,7 +22,12 @@ export const revokeController = {
 
             const tokenType = token_type_hint === "refresh_token" ? "REFRESH" : "ACCESS";
 
-            await tokenService.revokeToken(token, tokenType);
+            const revoked = await tokenService.revokeToken(token, tokenType);
+
+            if (revoked) {
+                await auditService.logTokenRevoked(revoked.userId, revoked.clientId, req.ip, req.get("User-Agent"));
+                webhookService.deliverEventForClient("token.revoked", revoked.clientId, { clientId: revoked.clientId, userId: revoked.userId });
+            }
 
             // RFC 7009 - always return 200 even if token didnt exist
             res.status(200).json({ message: "Token revoked" });

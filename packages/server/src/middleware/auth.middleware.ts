@@ -51,14 +51,60 @@ export const authenticate = async (
             (origin.includes(':3001') ? 'console' : 'accounts');
 
         const accessTokenName = appType === 'console' ? 'console_access_token' : 'accounts_access_token';
+        const refreshTokenName = appType === 'console' ? 'console_refresh_token' : 'accounts_refresh_token';
 
         const token = req.cookies[accessTokenName];
 
-        if (!token) {
-            throw new AppError(401, "missing_token", "Bearer token required");
-        }
+        const refreshAccessToken = async () => {
+            const rawRefreshToken = req.cookies[refreshTokenName];
 
-        const payload = await tokenService.verifyAccessToken(token);
+            if (!rawRefreshToken) {
+                throw new AppError(401, "missing_token", "Bearer token required");
+            }
+
+            const rotated = await tokenService.rotateCookieRefreshToken(
+                rawRefreshToken,
+                req.ip,
+                req.get("User-Agent")
+            );
+
+            res.cookie(accessTokenName, rotated.accessToken, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+                maxAge: 15 * 60 * 1000,
+            });
+
+            res.cookie(refreshTokenName, rotated.refreshToken, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+                maxAge: 7 * 24 * 60 * 60 * 1000,
+            });
+
+            return {
+                sub: rotated.sub,
+                clientId: rotated.clientId,
+                scope: rotated.scope,
+                role: rotated.role,
+            };
+        };
+
+        let payload;
+
+        if (!token) {
+            payload = await refreshAccessToken();
+        } else {
+            try {
+                payload = await tokenService.verifyAccessToken(token);
+            } catch (err) {
+                if (err instanceof AppError && err.code === "token_expired") {
+                    payload = await refreshAccessToken();
+                } else {
+                    throw err;
+                }
+            }
+        }
 
         req.user = {
             id: payload.sub,

@@ -9,6 +9,7 @@ export const userRepository = {
         passwordHash: string;
         givenName?: string;
         familyName?: string;
+        emailVerified?: boolean;
     }): Promise<User> {
         return prisma.user.create({ data });
     },

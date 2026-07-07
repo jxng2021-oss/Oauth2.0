@@ -3,7 +3,7 @@
 import { useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/hooks/use-auth"
-import { Loader2 } from "lucide-react"
+import { Skeleton } from "@/components/ui/skeleton"
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
 
@@ -11,7 +11,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     const router = useRouter();
 
     useEffect(() => {
-        
+
         if (!loading && !user) {
             router.push("/auth/login");
         }
@@ -19,11 +19,11 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
     if (loading) {
         return (
-        <div
-            className="flex-1 flex items-center justify-center min-h-screen"
-            style={{ color: "rgba(255,255,255,0.3)" }}
-        >
-            <Loader2 size={20} className="animate-spin" />
+        <div className="flex-1 min-h-screen" style={{ padding: 32 }}>
+            <Skeleton className="h-6 w-48 mb-8" />
+            <Skeleton className="h-32 w-full rounded-xl mb-4" />
+            <Skeleton className="h-32 w-full rounded-xl mb-4" />
+            <Skeleton className="h-24 w-2/3 rounded-xl" />
         </div>
         );
     }

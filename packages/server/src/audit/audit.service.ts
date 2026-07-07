@@ -1,125 +1,398 @@
 import { auditRepository } from "./audit.repository";
-import type { AuditAction } from "../generated/prisma/enums";
+import type { AuditAction, AuditCategory, AuditSeverity, AuditStatus, AuditResourceType } from "../generated/prisma/enums";
 
 export const auditService = {
 
     async log(data: {
-        userId?: string;
-        clientId?: string;
+        category: AuditCategory;
+        severity?: AuditSeverity;
         action: AuditAction;
-        status: "success" | "failure" | "pending";
+        status: AuditStatus;
+        actorId?: string;
+        targetUserId?: string;
+        clientId?: string;
+        workspaceId?: string;
+        resourceType?: AuditResourceType;
+        resourceId?: string;
+        correlationId?: string;
         ip?: string;
         userAgent?: string;
-        details?: Record<string, unknown>;
+        metadata?: Record<string, unknown>;
     }) {
 
-        auditRepository.create(data).catch((err) => {
+        auditRepository.create({ severity: "INFO", ...data }).catch((err) => {
             console.error("Audit log failed:", err);
         });
     },
 
     // Convinience methods
     async logLogin(userId: string, ip?: string, userAgent?: string) {
-        return await this.log({ userId, action: "LOGIN", status: "success", ip, userAgent });
+        return await this.log({ category: "ACCOUNT", action: "LOGIN", status: "SUCCESS", actorId: userId, ip, userAgent });
     },
 
     async logLoginFailed(userId: string | undefined, ip?: string, userAgent?: string, reason?: string) {
         return await this.log({
-            userId,
+            category: "ACCOUNT",
+            severity: "WARNING",
             action: "FAILED_LOGIN",
-            status: "failure",
+            status: "FAILURE",
+            actorId: userId,
             ip,
             userAgent,
-            details: { reason },
+            metadata: { reason },
         });
     },
 
-    async logTokenIssued(userId: string, clientId: string, ip?: string, userAgent?: string) {
-        return await this.log({ userId, clientId, action: "TOKEN_ISSUED", status: "success", ip, userAgent });
+    async logTokenIssued(userId: string, clientId: string, ip?: string, userAgent?: string, correlationId?: string) {
+        return await this.log({
+            category: "ACCOUNT",
+            action: "TOKEN_ISSUED",
+            status: "SUCCESS",
+            actorId: userId,
+            clientId,
+            resourceType: "CLIENT",
+            resourceId: clientId,
+            correlationId,
+            ip,
+            userAgent,
+        });
     },
 
     async logTokenRefreshed(userId: string, clientId: string, ip?: string, userAgent?: string) {
-        return await this.log({ userId, clientId, action: "TOKEN_REFRESHED", status: "success", ip, userAgent });
-    },
-
-    async logTokenRevoked(userId: string, ip?: string, userAgent?: string) {
-        return await this.log({ userId, action: "TOKEN_REVOKED", status: "success", ip, userAgent });
-    },
-
-    async logTokenReuseDetected(userId: string, ip?: string) {
-    return this.log({
-        userId,
-        action: "TOKEN_REUSE_DETECTED" as AuditAction,
-        status: "failure",
-        ip,
-        details: { reason: "Refresh token reused - all sessions revoked" }
-    });
-},
-
-    async logAuthCodeGenerated(userId: string, clientId: string, ip?: string, userAgent?: string) {
-        return await this.log({ userId, clientId, action: "AUTH_CODE_GENERATED", status: "success", ip, userAgent });
-    },
-
-    async logConsentGranted(userId: string, clientId: string, scopes: string) {
         return await this.log({
-            userId,
+            category: "ACCOUNT",
+            action: "TOKEN_REFRESHED",
+            status: "SUCCESS",
+            actorId: userId,
             clientId,
-            action: "CONSENT_GRANTED",
-            status: "success",
-            details: { scopes },
+            resourceType: "CLIENT",
+            resourceId: clientId,
+            ip,
+            userAgent,
         });
     },
 
-    async logConsentRevoked(userId: string, clientId: string) {
-        return await this.log({ userId, clientId, action: "CONSENT_REVOKED", status: "success" });
+    async logTokenRevoked(userId: string, clientId?: string, ip?: string, userAgent?: string) {
+        return await this.log({
+            category: "ACCOUNT",
+            action: "TOKEN_REVOKED",
+            status: "SUCCESS",
+            actorId: userId,
+            clientId,
+            resourceType: clientId ? "CLIENT" : undefined,
+            resourceId: clientId,
+            ip,
+            userAgent,
+        });
+    },
+
+    async logSessionRevoked(
+        userId: string,
+        scope: "single" | "others" | "all" | "logout",
+        ip?: string,
+        userAgent?: string,
+        sessionId?: string
+    ) {
+        return await this.log({
+            category: "ACCOUNT",
+            action: "SESSION_REVOKED",
+            status: "SUCCESS",
+            actorId: userId,
+            resourceType: "SESSION",
+            resourceId: sessionId,
+            ip,
+            userAgent,
+            metadata: { scope },
+        });
+    },
+
+    async logTokenReuseDetected(userId: string, ip?: string, userAgent?: string) {
+        return this.log({
+            category: "ACCOUNT",
+            severity: "CRITICAL",
+            action: "TOKEN_REUSE_DETECTED",
+            status: "FAILURE",
+            actorId: userId,
+            ip,
+            userAgent,
+            metadata: { reason: "Refresh token reused - all sessions revoked" }
+        });
+    },
+
+    async logAuthCodeGenerated(userId: string, clientId: string, ip?: string, userAgent?: string, correlationId?: string) {
+        return await this.log({
+            category: "ACCOUNT",
+            action: "AUTH_CODE_GENERATED",
+            status: "SUCCESS",
+            actorId: userId,
+            clientId,
+            resourceType: "CLIENT",
+            resourceId: clientId,
+            correlationId,
+            ip,
+            userAgent,
+        });
+    },
+
+    async logConsentGranted(userId: string, clientId: string, scopes: string, ip?: string, userAgent?: string, correlationId?: string) {
+        return await this.log({
+            category: "ACCOUNT",
+            action: "CONSENT_GRANTED",
+            status: "SUCCESS",
+            actorId: userId,
+            clientId,
+            resourceType: "CLIENT",
+            resourceId: clientId,
+            correlationId,
+            ip,
+            userAgent,
+            metadata: { scopes },
+        });
+    },
+
+    async logConsentRevoked(userId: string, clientId: string, ip?: string, userAgent?: string) {
+        return await this.log({
+            category: "ACCOUNT",
+            action: "CONSENT_REVOKED",
+            status: "SUCCESS",
+            actorId: userId,
+            clientId,
+            resourceType: "CLIENT",
+            resourceId: clientId,
+            ip,
+            userAgent,
+        });
+    },
+
+    // Developer-initiated: actorId is the developer performing the action, targetUserId is the
+    // end user whose access to the developer's application was affected.
+    async logConsentSuspended(actorId: string, targetUserId: string, clientId: string, ip?: string, userAgent?: string) {
+        return await this.log({
+            category: "ACCOUNT",
+            action: "CONSENT_SUSPENDED",
+            status: "SUCCESS",
+            actorId,
+            targetUserId,
+            clientId,
+            resourceType: "CLIENT",
+            resourceId: clientId,
+            ip,
+            userAgent,
+        });
+    },
+
+    async logConsentUnsuspended(actorId: string, targetUserId: string, clientId: string, ip?: string, userAgent?: string) {
+        return await this.log({
+            category: "ACCOUNT",
+            action: "CONSENT_UNSUSPENDED",
+            status: "SUCCESS",
+            actorId,
+            targetUserId,
+            clientId,
+            resourceType: "CLIENT",
+            resourceId: clientId,
+            ip,
+            userAgent,
+        });
+    },
+
+    async logConsentDeleted(actorId: string, targetUserId: string, clientId: string, ip?: string, userAgent?: string) {
+        return await this.log({
+            category: "ACCOUNT",
+            action: "CONSENT_DELETED",
+            status: "SUCCESS",
+            actorId,
+            targetUserId,
+            clientId,
+            resourceType: "CLIENT",
+            resourceId: clientId,
+            ip,
+            userAgent,
+        });
     },
 
     async logMfaEvent(
         userId: string,
         action: "MFA_SETUP" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_VERIFIED" | "MFA_FAILED",
-        ip?: string
+        ip?: string,
+        userAgent?: string
     ) {
         return await this.log({
-            userId,
+            category: "ACCOUNT",
+            severity: action === "MFA_FAILED" ? "WARNING" : "INFO",
             action,
-            status: action === "MFA_FAILED" ? "failure" : "success",
+            status: action === "MFA_FAILED" ? "FAILURE" : "SUCCESS",
+            actorId: userId,
             ip,
+            userAgent,
         });
     },
 
-    async logClientRegistered(userId: string, clientId: string) {
-        return await this.log({ userId, clientId, action: "CLIENT_REGISTERED", status: "success" });
+    async logClientCreated(userId: string, clientId: string, ip?: string, userAgent?: string) {
+        return await this.log({
+            category: "CONSOLE",
+            action: "CLIENT_CREATED",
+            status: "SUCCESS",
+            actorId: userId,
+            clientId,
+            resourceType: "CLIENT",
+            resourceId: clientId,
+            ip,
+            userAgent,
+        });
     },
 
-    async logClientSecretRotated(userId: string, clientId: string) {
-        return await this.log({ userId, clientId, action: "CLIENT_SECRET_ROTATED", status: "success" });
+    async logClientUpdated(userId: string, clientId: string, ip?: string, userAgent?: string) {
+        return await this.log({
+            category: "CONSOLE",
+            action: "CLIENT_UPDATED",
+            status: "SUCCESS",
+            actorId: userId,
+            clientId,
+            resourceType: "CLIENT",
+            resourceId: clientId,
+            ip,
+            userAgent,
+        });
     },
 
-    async logPasswordChanged(userId: string, ip?: string) {
-        return await this.log({ userId, action: "PASSWORD_CHANGED", status: "success", ip });
+    async logClientDeleted(userId: string, clientId: string, ip?: string, userAgent?: string) {
+        return await this.log({
+            category: "CONSOLE",
+            severity: "WARNING",
+            action: "CLIENT_DELETED",
+            status: "SUCCESS",
+            actorId: userId,
+            clientId,
+            resourceType: "CLIENT",
+            resourceId: clientId,
+            ip,
+            userAgent,
+        });
     },
 
-    async logPasswordResetRequested(userId: string | undefined, ip?: string) {
-        return await  this.log({ userId, action: "PASSWORD_RESET_REQUESTED", status: "success", ip });
+    async logClientSecretRotated(userId: string, clientId: string, ip?: string, userAgent?: string) {
+        return await this.log({
+            category: "CONSOLE",
+            severity: "WARNING",
+            action: "CLIENT_SECRET_ROTATED",
+            status: "SUCCESS",
+            actorId: userId,
+            clientId,
+            resourceType: "CLIENT",
+            resourceId: clientId,
+            ip,
+            userAgent,
+        });
     },
 
-    async logPasswordResetCompleted(userId: string, ip?: string) {
-        return await this.log({ userId, action: "PASSWORD_RESET_COMPLETED", status: "success", ip });
+    async logWebhookCreated(userId: string, webhookId: string, clientId: string, ip?: string, userAgent?: string) {
+        return await this.log({
+            category: "CONSOLE",
+            action: "WEBHOOK_CREATED",
+            status: "SUCCESS",
+            actorId: userId,
+            clientId,
+            resourceType: "WEBHOOK",
+            resourceId: webhookId,
+            ip,
+            userAgent,
+        });
     },
 
-    async logKeyRotated(ip?: string) {
-        return await this.log({ action: "KEY_ROTATED", status: "success", ip });
+    async logWebhookUpdated(userId: string, webhookId: string, clientId: string, ip?: string, userAgent?: string) {
+        return await this.log({
+            category: "CONSOLE",
+            action: "WEBHOOK_UPDATED",
+            status: "SUCCESS",
+            actorId: userId,
+            clientId,
+            resourceType: "WEBHOOK",
+            resourceId: webhookId,
+            ip,
+            userAgent,
+        });
     },
 
-    async logAccountLocked(userId: string, ip?: string) {
-        return await this.log({ userId, action: "ACCOUNT_LOCKED", status: "failure", ip });
+    async logWebhookDeleted(userId: string, webhookId: string, clientId: string, ip?: string, userAgent?: string) {
+        return await this.log({
+            category: "CONSOLE",
+            severity: "WARNING",
+            action: "WEBHOOK_DELETED",
+            status: "SUCCESS",
+            actorId: userId,
+            clientId,
+            resourceType: "WEBHOOK",
+            resourceId: webhookId,
+            ip,
+            userAgent,
+        });
     },
 
-    async logAccountUnlocked(userId: string) {
-        return await this.log({ userId, action: "ACCOUNT_UNLOCKED", status: "success" });
+    async logApiKeyCreated(userId: string, apiKeyId: string, clientId: string, ip?: string, userAgent?: string) {
+        return await this.log({
+            category: "CONSOLE",
+            action: "API_KEY_CREATED",
+            status: "SUCCESS",
+            actorId: userId,
+            clientId,
+            resourceType: "API_KEY",
+            resourceId: apiKeyId,
+            ip,
+            userAgent,
+        });
     },
 
-    async logRateLimitExceeded(ip?: string, details?: Record<string, unknown>) {
-        return await this.log({ action: "RATE_LIMIT_EXCEEDED", status: "failure", ip, details });
+    async logApiKeyRevoked(userId: string, apiKeyId: string, clientId: string, ip?: string, userAgent?: string) {
+        return await this.log({
+            category: "CONSOLE",
+            severity: "WARNING",
+            action: "API_KEY_REVOKED",
+            status: "SUCCESS",
+            actorId: userId,
+            clientId,
+            resourceType: "API_KEY",
+            resourceId: apiKeyId,
+            ip,
+            userAgent,
+        });
+    },
+
+    async logPasswordChanged(userId: string, ip?: string, userAgent?: string) {
+        return await this.log({ category: "ACCOUNT", severity: "WARNING", action: "PASSWORD_CHANGED", status: "SUCCESS", actorId: userId, ip, userAgent });
+    },
+
+    async logPasswordResetRequested(userId: string | undefined, ip?: string, userAgent?: string) {
+        return await this.log({ category: "ACCOUNT", action: "PASSWORD_RESET_REQUESTED", status: "SUCCESS", actorId: userId, ip, userAgent });
+    },
+
+    async logPasswordResetCompleted(userId: string, ip?: string, userAgent?: string) {
+        return await this.log({ category: "ACCOUNT", severity: "WARNING", action: "PASSWORD_RESET_COMPLETED", status: "SUCCESS", actorId: userId, ip, userAgent });
+    },
+
+    async logSigningKeyRotated(clientId: string, kid: string, ip?: string, userAgent?: string) {
+        return await this.log({
+            category: "CONSOLE",
+            severity: "WARNING",
+            action: "SIGNING_KEY_ROTATED",
+            status: "SUCCESS",
+            clientId,
+            resourceType: "SIGNING_KEY",
+            resourceId: kid,
+            ip,
+            userAgent,
+        });
+    },
+
+    async logAccountLocked(userId: string, ip?: string, userAgent?: string) {
+        return await this.log({ category: "ACCOUNT", severity: "WARNING", action: "ACCOUNT_LOCKED", status: "FAILURE", actorId: userId, ip, userAgent });
+    },
+
+    async logAccountUnlocked(userId: string, ip?: string, userAgent?: string) {
+        return await this.log({ category: "ACCOUNT", action: "ACCOUNT_UNLOCKED", status: "SUCCESS", actorId: userId, ip, userAgent });
+    },
+
+    async logRateLimitExceeded(ip?: string, userAgent?: string, metadata?: Record<string, unknown>) {
+        return await this.log({ category: "CONSOLE", severity: "WARNING", action: "RATE_LIMIT_EXCEEDED", status: "FAILURE", ip, userAgent, metadata });
     },
 };

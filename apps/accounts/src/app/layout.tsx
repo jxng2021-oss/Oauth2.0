@@ -7,8 +7,8 @@ export const metadata: Metadata = {
     description: "Manage your AuthCore account",
     icons: [
         {
-            url: 'https://www.elizabethclohosey.com/assets/images/projects/authCore.webp',
-            href: 'https://www.elizabethclohosey.com/assets/images/projects/authCore.webp',
+            url: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQWwSM5nh0DHghs0h8dF1rsxLP77MTvKsjCtjMMcP4oCx2ZfK3NVDanGKY&s=10',
+            href: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQWwSM5nh0DHghs0h8dF1rsxLP77MTvKsjCtjMMcP4oCx2ZfK3NVDanGKY&s=10',
         },
     ],
 };
