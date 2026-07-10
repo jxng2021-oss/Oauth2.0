@@ -10,7 +10,7 @@ export const keyRepository = {
         return prisma.signingKey.create({
             data: {
                 kid: data.kid,
-                clientId: data.clientId,
+                oauthClientId: data.oauthClientId,
                 publicKey: data.publicKey,
                 privateKey: encrypted, // store encrypted
                 encryptionIv: `${iv}:${authTag}`,
@@ -22,37 +22,47 @@ export const keyRepository = {
             },
         });
     },
-    async findActive(clientId) {
+    async findActive(oauthClientId) {
         const now = new Date();
         return prisma.signingKey.findFirst({
-            where: { clientId, isActive: true, activeUntil: { gt: now } },
+            where: { oauthClientId, isActive: true, activeUntil: { gt: now } },
             orderBy: { createdAt: "desc" },
         });
     },
     // Find key that is still valid for verification (includes deprecated)
     async findValidForVerification(kid) {
         const now = new Date();
-        return prisma.signingKey.findFirst({
+        const key = await prisma.signingKey.findFirst({
             where: {
                 kid,
                 expiresAt: { gt: now }, // Not expired yet
             },
+            include: { oauthClient: { select: { clientId: true } } },
         });
+        if (!key)
+            return null;
+        return {
+            kid: key.kid,
+            publicKey: key.publicKey,
+            algorithm: key.algorithm,
+            oauthClientId: key.oauthClientId,
+            publicClientId: key.oauthClient.clientId,
+        };
     },
-    async findAllValid(clientId) {
+    async findAllValid(oauthClientId) {
         const now = new Date();
         return prisma.signingKey.findMany({
             where: {
-                clientId,
+                oauthClientId,
                 expiresAt: { gt: now },
             },
             orderBy: { createdAt: "desc" },
         });
     },
-    async findActiveWithDecryptedKey(clientId) {
+    async findActiveWithDecryptedKey(oauthClientId) {
         const now = new Date();
         const key = await prisma.signingKey.findFirst({
-            where: { clientId, isActive: true, activeUntil: { gt: now } },
+            where: { oauthClientId, isActive: true, activeUntil: { gt: now } },
             orderBy: { createdAt: 'desc' },
         });
         if (!key || !key.encryptionIv)
@@ -87,15 +97,15 @@ export const keyRepository = {
             decryptedPrivateKey
         };
     },
-    async findAllActive(clientId) {
+    async findAllActive(oauthClientId) {
         return prisma.signingKey.findMany({
-            where: { clientId, isActive: true },
+            where: { oauthClientId, isActive: true },
             orderBy: { createdAt: "desc" },
         });
     },
-    async deactivateAll(clientId) {
+    async deactivateAll(oauthClientId) {
         await prisma.signingKey.updateMany({
-            where: { clientId, isActive: true },
+            where: { oauthClientId, isActive: true },
             data: { isActive: false, rotatedAt: new Date() },
         });
     },

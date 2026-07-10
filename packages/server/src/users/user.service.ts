@@ -175,7 +175,7 @@ export const userServices = {
         return user;
     },
 
-    // Login 
+    // Login
     async validateCredentials(
         email: string,
         password: string,

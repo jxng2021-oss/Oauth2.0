@@ -4,9 +4,9 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname, useParams } from "next/navigation"
 import {
-    LayoutDashboard, AppWindow, BookOpen, ChevronRight, PanelLeftClose, PanelLeftOpen,
+    LayoutDashboard, AppWindow, BookOpen, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen,
     Settings, Users, ScrollText, KeyRound, Webhook, BarChart3, ArrowLeft, Building2,
-    Fingerprint, Laptop, Link2, KeySquare,
+    Fingerprint, Laptop, Link2, KeySquare, UserCog, ShieldCheck, Users2, type LucideIcon,
 } from "lucide-react"
 import { ConsoleLogo } from "./console-logo"
 import { ConsoleUserMenu } from "./console-user-menu"
@@ -19,6 +19,25 @@ const NAV_ITEMS = [
     { href: "/organisations", label: "Organisations", icon: Building2 },
     { href: "/docs", label: "Documentation", icon: BookOpen },
 ];
+
+interface NavLinkItem {
+    href: string;
+    label: string;
+    icon: LucideIcon;
+    exact: boolean;
+}
+
+interface NavGroupItem {
+    label: string;
+    icon: LucideIcon;
+    children: NavLinkItem[];
+}
+
+type NavItem = NavLinkItem | NavGroupItem;
+
+function isGroupItem(item: NavItem): item is NavGroupItem {
+    return "children" in item;
+}
 
 interface ConsoleSidebarProps {
     collapsed: boolean;
@@ -63,12 +82,32 @@ export function ConsoleSidebar({ collapsed, onToggle }: ConsoleSidebarProps) {
 
     const appBasePath = clientId ? `/clients/${clientId}` : null;
 
-    const navSections = appBasePath
+    const identityChildren = appBasePath ? [
+        { href: `${appBasePath}/users`, label: "Users", icon: Users, exact: false },
+        { href: `${appBasePath}/roles-permissions`, label: "Roles & Permissions", icon: ShieldCheck, exact: false },
+        { href: `${appBasePath}/groups`, label: "Groups", icon: Users2, exact: false },
+    ] : [];
+
+    // Expanded whenever the current route is one of its own children, so navigating straight
+    // to e.g. /groups doesn't leave the section looking collapsed/empty.
+    const identityActive = identityChildren.some((c) => pathname.startsWith(c.href));
+    const [identityOpen, setIdentityOpen] = useState(false);
+
+    useEffect(() => {
+        if (identityActive) setIdentityOpen(true);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pathname]);
+
+    const navSections: { label?: string; items: NavItem[] }[] = appBasePath
         ? [
             {
                 items: [
                     { href: appBasePath, label: "Configuration", icon: Settings, exact: true },
-                    { href: `${appBasePath}/users`, label: "Users", icon: Users, exact: false },
+                    {
+                        label: "Identity",
+                        icon: UserCog,
+                        children: identityChildren,
+                    },
                 ],
             },
             {
@@ -190,7 +229,76 @@ export function ConsoleSidebar({ collapsed, onToggle }: ConsoleSidebarProps) {
                             </p>
                         )}
                         <div className="space-y-0.5">
-                            {section.items.map(({ href, label, icon: Icon, exact }) => {
+                            {section.items.map((item) => {
+
+                                // Expandable group (currently only "Identity") — a toggle button
+                                // instead of a Link, with its own links indented below it.
+                                if (isGroupItem(item)) {
+                                    const Icon = item.icon;
+                                    const open = identityOpen;
+                                    return (
+                                        <div key={item.label}>
+                                            <button
+                                                type="button"
+                                                onClick={() => setIdentityOpen((o) => !o)}
+                                                title={collapsed ? item.label : undefined}
+                                                className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-all"
+                                                style={{
+                                                    color: identityActive ? "var(--color-ink)" : "var(--color-body)",
+                                                    fontWeight: identityActive ? 600 : 400,
+                                                    justifyContent: collapsed ? "center" : "space-between",
+                                                }}
+                                            >
+                                                <div className="flex items-center gap-2" style={{ justifyContent: collapsed ? "center" : "flex-start" }}>
+                                                    <Icon
+                                                        size={14}
+                                                        style={{
+                                                            color: identityActive ? "var(--color-ink)" : "var(--color-muted-soft)",
+                                                            flexShrink: 0,
+                                                        }}
+                                                    />
+                                                    {!collapsed && item.label}
+                                                </div>
+                                                {!collapsed && (
+                                                    open
+                                                        ? <ChevronDown size={11} style={{ color: "var(--color-muted-soft)" }} />
+                                                        : <ChevronRight size={11} style={{ color: "var(--color-muted-soft)" }} />
+                                                )}
+                                            </button>
+                                            {!collapsed && open && (
+                                                <div className="mt-0.5 space-y-0.5" style={{ paddingLeft: 20 }}>
+                                                    {item.children.map((child) => {
+                                                        const childActive = pathname.startsWith(child.href);
+                                                        const ChildIcon = child.icon;
+                                                        return (
+                                                            <Link
+                                                                key={child.href}
+                                                                href={child.href}
+                                                                className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-all"
+                                                                style={{
+                                                                    background: childActive ? "var(--color-surface-soft)" : "transparent",
+                                                                    color: childActive ? "var(--color-ink)" : "var(--color-body)",
+                                                                    fontWeight: childActive ? 600 : 400,
+                                                                }}
+                                                            >
+                                                                <ChildIcon
+                                                                    size={13}
+                                                                    style={{
+                                                                        color: childActive ? "var(--color-ink)" : "var(--color-muted-soft)",
+                                                                        flexShrink: 0,
+                                                                    }}
+                                                                />
+                                                                {child.label}
+                                                            </Link>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                }
+
+                                const { href, label, icon: Icon, exact } = item;
                                 const active = exact ? pathname === href : pathname.startsWith(href);
                                 return (
                                     <Link

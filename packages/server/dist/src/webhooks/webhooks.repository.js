@@ -9,14 +9,14 @@ export const webhookRepository = {
                 events: data.events,
                 secret: data.secret,
                 ownerId: data.ownerId,
-                clientId: data.clientId,
+                oauthClientId: data.oauthClientId,
                 isActive: true,
             },
         });
     },
-    async findByClient(clientId) {
+    async findByClient(oauthClientId) {
         return prisma.webhookSubscription.findMany({
-            where: { clientId, isActive: true },
+            where: { oauthClientId, isActive: true },
             orderBy: { createdAt: "desc" },
         });
     },
@@ -25,14 +25,14 @@ export const webhookRepository = {
             where: { id },
         });
     },
-    // Scoped to the specific application the event happened on — without this scope,
-    // every application's webhooks would receive every other application's events.
-    async findByEventForClient(event, clientId) {
+    // Scoped to the specific OAuth client the event happened on — without this scope,
+    // every client's webhooks would receive every other client's events.
+    async findByEventForClient(event, oauthClientId) {
         return prisma.webhookSubscription.findMany({
             where: {
                 events: { has: event },
                 isActive: true,
-                clientId,
+                oauthClientId,
             },
         });
     },

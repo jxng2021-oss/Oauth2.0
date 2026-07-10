@@ -52,6 +52,8 @@ export const authorizationCodeService = {
         codeChallengeMethod: string;
         nonce: string;
         correlationId?: string;
+        ip?: string;
+        userAgent?: string;
     }): Promise<string> {
 
         const rawCode = crypto.randomBytes(32).toString("hex");
@@ -60,7 +62,7 @@ export const authorizationCodeService = {
         await prisma.authorizationCode.create({
             data: {
                 codeHash,
-                clientId: params.clientId,
+                oauthClientId: params.clientId,
                 userId: params.userId,
                 redirectUri: params.redirectUri,
                 scope: params.scope,
@@ -68,6 +70,8 @@ export const authorizationCodeService = {
                 codeChallengeMethod: params.codeChallengeMethod,
                 nonce: params.nonce,
                 correlationId: params.correlationId,
+                ipAddress: params.ip,
+                userAgent: params.userAgent,
                 expiresAt: new Date(Date.now() + CODE_TTL * 1000),
             },
         });
@@ -81,7 +85,7 @@ export const authorizationCodeService = {
         clientId: string;
         redirectUri: string;
         codeVerifier: string;
-    }): Promise<{ userId: string; scope: string; nonce: string | null; correlationId: string | null; }> {
+    }): Promise<{ userId: string; scope: string; nonce: string | null; correlationId: string | null; ip: string | null; userAgent: string | null; }> {
 
         const codeHash = crypto.createHash("sha256").update(params.rawCode).digest("hex");
 
@@ -101,7 +105,7 @@ export const authorizationCodeService = {
             throw new AppError(400, "invalid_grant", "Authorization code has expired");
         }
 
-        if (stored.clientId !== params.clientId) {
+        if (stored.oauthClientId !== params.clientId) {
             throw new AppError(400, "invalid_grant", "Code was not issued to this client");
         }
 
@@ -123,6 +127,8 @@ export const authorizationCodeService = {
             scope: stored.scope,
             nonce: stored.nonce,
             correlationId: stored.correlationId,
+            ip: stored.ipAddress,
+            userAgent: stored.userAgent,
         };
     },
 

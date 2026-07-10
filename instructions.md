@@ -1,560 +1,462 @@
-I read through this carefully, and overall I'd say **this is actually a very good architecture**. You're following the right security model (developers bring their own Google OAuth credentials), but you're currently only halfway through implementing the full federated login flow.
+# AuthCore Internal Administration System (Phase 1)
 
-The biggest thing to understand is this:
+## Overview
 
-> **Your developer's application is NOT talking to Google. AuthCore is. AuthCore is acting as a broker between Google and the developer's application.**
+Implement a completely separate internal administration system for AuthCore. This system is **not** developer-facing and must never be exposed inside the AuthCore Console. It will eventually power a dedicated **Admin Application** used only by AuthCore staff to manage the entire platform.
 
-That distinction is extremely important.
-
----
-
-# The flow you SHOULD end up with
-
-Let's use an example.
-
-Developer creates an application:
-
-```
-Application
-Name: TikTok
-
-Sign-in methods
-
-✓ Email
-
-✓ Google
-
-✓ GitHub
-```
-
-Developer enters
-
-```
-Google Client ID
-
-Google Client Secret
-```
-
-Those are stored encrypted.
-
-Perfect.
+This administration system is a completely separate authorization domain from future Workspace or Organization permissions. Never mix the two.
 
 ---
 
-## User visits TikTok
+# General Architecture
 
-```
-TikTok
+There will eventually be four applications:
 
-↓
+* Accounts (Developer Accounts)
+* AuthCore Console (Developer Dashboard)
+* OAuth Server (Authorization Server)
+* Admin (Internal AuthCore Staff Portal)
 
-Sign In
-```
-
-SDK redirects
-
-```
-GET /oauth/authorize
-
-client_id=tiktok
-```
-
-Exactly like today.
+The Admin application is only accessible to authorized AuthCore staff and manages the entire AuthCore platform.
 
 ---
 
-## AuthCore creates OAuth session
+# Remove Current Role System
 
-Store
+The current User.role enum (USER / ADMIN) should eventually be removed.
 
-```
-oauthSession
+Instead, every internal administrator receives one or more Admin Roles through a proper Role-Based Access Control (RBAC) system.
 
-clientId
+Never perform permission checks like:
 
-redirect_uri
+if (user.role === "ADMIN")
 
-scope
+Instead, every privileged action must check whether the authenticated user possesses the required permission.
 
-nonce
+Example:
 
-code_challenge
+hasPermission(user, "authcore.users.suspend")
 
-state
-
-etc
-```
-
-Redis.
-
-Exactly what you already do.
+This allows future expansion without rewriting authorization logic.
 
 ---
 
-## Redirect to hosted login
+# Database Models
 
-```
-accounts.authcore.com/login
+## AdminRole
 
-session=abc123
-```
+Represents an internal AuthCore staff role.
 
-The login page loads.
+Fields:
 
----
+* id
+* name (unique)
+* description
+* isSystem
+* createdAt
+* updatedAt
 
-## Login page
+Relationships:
 
-Instead of only
-
-```
-Email
-
-Password
-```
-
-it checks
-
-```
-Application
-
-↓
-
-Sign-in methods
-
-↓
-
-Email
-
-Google
-
-GitHub
-```
-
-Now it renders
-
-```
-Continue with Google
-```
+* Many Permissions
+* Many Users
 
 ---
 
-# Here's the missing part
+## AdminPermission
 
-Currently
+Represents a single permission that controls access to an AuthCore resource.
 
-```
-Continue with Google
-```
+Fields:
 
-calls
+* id
+* name (unique)
+* description
+* category
+* createdAt
 
-```
-/auth/google
-```
+Permission names should always begin with:
 
-using
+authcore.
 
-```
-AUTHCORE_GOOGLE_CLIENT_ID
-```
+Examples:
 
-Wrong.
+authcore.users.read
 
-Instead it should call something like
+authcore.users.update
 
-```
-POST /oauth/providers/google/start
-```
+authcore.users.suspend
 
-or
+authcore.users.delete
 
-```
-GET /oauth/session/:sessionId/google
-```
+authcore.workspaces.read
 
-The session ID is the important part.
+authcore.workspaces.update
 
----
+authcore.workspaces.delete
 
-# AuthCore receives request
+authcore.applications.read
 
-Example
+authcore.applications.update
 
-```
-sessionId
+authcore.applications.delete
 
-↓
+authcore.oauth_clients.read
 
-Look up Redis
-```
+authcore.oauth_clients.update
 
-Redis says
+authcore.oauth_clients.delete
 
-```
-clientId
+authcore.audit_logs.read
 
-↓
+authcore.analytics.read
 
-TikTok
-```
+authcore.signing_keys.rotate
+
+authcore.api_keys.manage
+
+authcore.system.update
+
+authcore.email.send
+
+authcore.admins.manage
 
 ---
 
-Now
+## AdminPermissionCategory
 
-```
-TikTok
+Use an enum instead of free-form strings.
 
-↓
+Categories:
 
-ClientOAuthProvider
+USERS
 
-↓
+WORKSPACES
 
-Google
+APPLICATIONS
 
-↓
+OAUTH_CLIENTS
 
-Decrypt Secret
-```
+AUDIT_LOGS
 
-Now AuthCore has
+SECURITY
 
-```
-Google Client ID
+SIGNING_KEYS
 
-Google Secret
-```
+API_KEYS
 
-for TikTok.
+EMAIL
 
----
+ANALYTICS
 
-Now AuthCore builds
+BILLING
 
-```
-https://accounts.google.com/o/oauth2/auth
+SYSTEM
 
-client_id = TIKTOK'S CLIENT ID
-
-redirect_uri =
-
-https://auth.authcore.com/oauth/providers/google/callback
-
-state = encryptedSessionId
-
-nonce = ...
-
-code_challenge = ...
-```
-
-Notice
-
-Google only ever sees
-
-```
-TikTok's Google OAuth App
-```
-
-Not AuthCore's dashboard app.
+ADMINS
 
 ---
 
-# User logs into Google
+## AdminRolePermission
 
-Google returns
+Many-to-many relationship between Roles and Permissions.
 
-```
-code
+Fields:
 
-↓
+* roleId
+* permissionId
 
-AuthCore callback
-```
+Composite primary key:
 
----
-
-# Callback
-
-Now AuthCore
-
-```
-Decrypt session
-
-↓
-
-Find client
-
-↓
-
-Decrypt client secret
-
-↓
-
-Exchange code
-```
-
-using
-
-```
-TikTok's Google Secret
-```
-
-Google returns
-
-```
-id_token
-
-access_token
-```
+(roleId, permissionId)
 
 ---
 
-# Now AuthCore resolves identity
+## AdminUserRole
 
-Example
+Many-to-many relationship between Users and Admin Roles.
 
-Google email
+Fields:
 
-```
-alice@gmail.com
-```
+* userId
+* roleId
+* assignedBy
+* assignedAt
 
-Search
+Composite primary key:
 
-```
+(userId, roleId)
+
+A user may have multiple internal roles.
+
+---
+
+# Default System Roles
+
+Automatically create the following system roles.
+
+## SUPER_ADMIN
+
+Has every permission.
+
+Used only for platform owners.
+
+---
+
+## SECURITY_ADMIN
+
+Permissions include:
+
+* authcore.users.*
+* authcore.audit_logs.*
+* authcore.security.*
+* authcore.sessions.*
+* authcore.signing_keys.*
+
+Responsible for platform security.
+
+---
+
+## SUPPORT_ADMIN
+
+Permissions include:
+
+* Read users
+* Update users
+* Suspend users
+* Revoke sessions
+* Send emails
+* View audit logs
+
+Cannot:
+
+* Delete users
+* Manage administrators
+* Change billing
+* Modify system configuration
+
+---
+
+## PLATFORM_ADMIN
+
+Permissions include:
+
+* Applications
+* OAuth Clients
+* Workspaces
+* System Configuration
+* Platform Analytics
+
+---
+
+## READ_ONLY_ADMIN
+
+Read-only access across the platform.
+
+Useful for auditors.
+
+---
+
+# Permission Checks
+
+Every administrative action must require permission verification.
+
+Examples:
+
+Suspend User
+
+Delete Workspace
+
+Rotate Signing Keys
+
+Delete OAuth Client
+
+Modify Platform Settings
+
+View Audit Logs
+
+Assign Admin Roles
+
+Everything must use permission-based authorization instead of role comparisons.
+
+---
+
+# Internal Audit Logging
+
+Every action performed inside the Admin application must generate an audit log.
+
+Examples:
+
+Admin Login
+
+Admin Logout
+
+Role Assigned
+
+Role Removed
+
+Permission Updated
+
+User Suspended
+
+User Unsuspended
+
+User Deleted
+
+Sessions Revoked
+
+Workspace Deleted
+
+OAuth Client Deleted
+
+Application Disabled
+
+Signing Key Rotated
+
+System Setting Updated
+
+Email Sent
+
+Admin Created
+
+Admin Removed
+
+Every log should include:
+
+* Event
+* Timestamp
+* Administrator
+* Target Resource
+* IP Address
+* User Agent
+* Outcome (Success / Failure)
+
+---
+
+# Future Admin Application
+
+The Admin application should be a completely separate application from AuthCore Console.
+
+Technology stack should match AuthCore Console exactly.
+
+Use:
+
+* Next.js
+* TypeScript
+* React
+* Tailwind CSS
+* Same authentication/session system
+* Same component architecture
+* Same routing conventions
+* Same theming system
+* Same design language
+* Same UI patterns
+
+The goal is for both applications to feel like they belong to the same product family while serving different audiences.
+
+Developers should never have access to this application.
+
+Only authenticated AuthCore administrators with valid internal permissions may access it.
+
+---
+
+# Planned Admin Sidebar
+
+Dashboard
+
+────────────────
+
 Users
 
-↓
+Applications
 
-alice@gmail.com
-```
+OAuth Clients
 
-No user?
+Workspaces
 
-```
-Create User
-```
+────────────────
 
-User exists?
+Audit Logs
 
-```
-Use existing User
-```
+Security Events
 
----
+Sessions
 
-# Then
+────────────────
 
-Create
+Signing Keys
 
-```
-ApplicationIdentity
+API Keys
 
-or
+Emails
 
-UserConsent
-```
+Background Jobs
 
-depending on your schema.
+────────────────
 
-```
-Alice
+Analytics
 
-↓
+System Health
 
-TikTok
-```
+Settings
+
+Administrators
 
 ---
 
-# Now continue normal OAuth
+# User Details Page
 
-Create
+Each AuthCore user should expose:
 
-```
-Authorization Code
+Overview
 
-↓
+* Name
+* Email
+* Username
+* Email Verification
+* Created Date
+* Last Login
 
-OAuth Code
+Security
 
-↓
+* MFA Status
+* Passkeys
+* Password Last Changed
+* Failed Login Attempts
+* Locked Until
 
-Redirect
+Sessions
 
-TikTok
-```
+* Active Sessions
+* Session Revocation
 
-Exactly like password login.
+Applications
 
-The rest of OAuth doesn't even know Google happened.
+* Applications Authorized
+* OAuth Consents
 
----
+Workspace Ownership
 
-# Developer receives
+* Owned Workspaces
+* Memberships
 
-```
-Authorization Code
+Moderation Actions
 
-↓
-
-Token Exchange
-
-↓
-
-ID Token
-
-↓
-
-Access Token
-
-↓
-
-Refresh Token
-```
-
-Done.
+* Suspend User
+* Unsuspend User
+* Force Password Reset
+* Require Email Verification
+* Revoke Sessions
+* Delete User
 
 ---
 
-# Why this architecture is so nice
+# Important Separation
 
-Notice the developer never touches Google.
+This administration system is **only** for internal AuthCore platform management.
 
-They only configure
+Future Workspace Roles & Permissions for developers must be implemented as an entirely separate authorization system using a different permission namespace (e.g. workspace.*).
 
-```
-Client ID
+Never reuse AuthCore internal permissions inside the developer-facing Console.
 
-Secret
-```
-
-Everything else is AuthCore.
-
----
-
-# This is EXACTLY how Clerk works
-
-Developer
-
-```
-Enable Google
-```
-
-↓
-
-Paste
-
-```
-Client ID
-
-Secret
-```
-
-↓
-
-Done.
-
-Developer never writes
-
-```
-passport-google
-```
-
-Never calls
-
-```
-google-auth-library
-```
-
-Never exchanges OAuth codes.
-
-Clerk does.
-
-You're building exactly that.
-
----
-
-# One thing I WOULD change
-
-I don't like this callback:
-
-```
-/clients/:id/oauth-providers/google/callback
-```
-
-Why?
-
-The callback is **not** a console operation.
-
-It's an OAuth operation.
-
-I'd move it under your OAuth routes.
-
-Something like
-
-```
-/oauth/providers/google/callback
-```
-
-or
-
-```
-/oauth/federation/google/callback
-```
-
-Why?
-
-Because the callback doesn't belong to a specific client route. The client is already encoded in the OAuth session/state. A single callback endpoint can safely handle all applications by looking up the session and decrypting the correct provider credentials.
-
----
-
-# I also think you're missing one service
-
-Right now you have
-
-```
-ClientOAuthProviderService
-```
-
-I think eventually you'll want something like
-
-```
-FederatedIdentityService
-```
-
-Responsibilities:
-
-* Start Google login
-* Start GitHub login
-* Start Microsoft login
-* Exchange provider authorization codes
-* Normalize provider profiles
-* Link identities
-* Create/link AuthCore users
-* Continue the OAuth flow
-
-Then adding another provider becomes straightforward because only the provider-specific pieces change.
-
----
-
-## Overall assessment
-
-I think you're **90% of the way there**. The management side is solid:
-
-* ✅ Developers can enable providers.
-* ✅ Credentials are stored encrypted.
-* ✅ Each application uses its own Google OAuth app.
-* ✅ Sign-in methods are configurable.
-
-The missing **10%** is the runtime federation flow:
-
-1. A route to start provider login using the application's stored credentials.
-2. A provider callback endpoint.
-3. Code exchange with the provider.
-4. Identity linking/creation.
-5. Resuming the original OAuth authorization flow.
-
-Once those pieces are in place, you'll have a complete **identity broker** architecture very similar to how Clerk and Auth0 implement social login. From the developer's perspective, they'll simply enable Google, paste their credentials, and every user of their application will be able to click **"Continue with Google"** on AuthCore's hosted login page without the developer writing any Google-specific authentication code.
+Similarly, application-level authorization for developers' own users is outside the scope of this system and should remain separate.

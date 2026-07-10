@@ -7,6 +7,7 @@ import { keyRoutes } from "../keys/keys.routes";
 import { webhookRoutes } from "../webhooks/webhooks.routes";
 import { apiKeyRoutes } from "../api-keys/api-keys.routes";
 import { clientUsersRoutes } from "./client-users.routes";
+import { clientSessionsRoutes } from "./client-sessions.routes";
 export const clientRoutes = Router();
 // Per-application sub-resources — each of these routers reads req.params.id (the
 // client id) via mergeParams and enforces its own ownership check internally.
@@ -14,6 +15,7 @@ clientRoutes.use("/:id/keys", keyRoutes);
 clientRoutes.use("/:id/webhooks", webhookRoutes);
 clientRoutes.use("/:id/api-keys", apiKeyRoutes);
 clientRoutes.use("/:id/users", clientUsersRoutes);
+clientRoutes.use("/:id/sessions", clientSessionsRoutes);
 // Authenticated (owner)
 clientRoutes.post("/", authenticate, requireWorkspace, rateLimitByUser("api"), clientController.register);
 clientRoutes.get("/mine", authenticate, requireWorkspace, clientController.listMine);

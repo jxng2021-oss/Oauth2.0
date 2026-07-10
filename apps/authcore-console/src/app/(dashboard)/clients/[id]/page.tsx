@@ -21,12 +21,14 @@ import axios from "axios"
 
 interface Client {
     id: string;
+    publicClientId: string;
     name: string;
     description: string | null;
     clientType: string;
     allowedScopes: string;
     signInMethods: string;
     appearance: string;
+    mfaEnabled: boolean;
     isActive: boolean;
     deactivatedAt: string | null;
     websiteUri: string | null;
@@ -95,6 +97,22 @@ export default function ClientDetailPage() {
     const [appearanceEditing, setAppearanceEditing] = useState(false);
     const [appearanceForm, setAppearanceForm] = useState<AppearanceKey>("light");
     const [appearanceSaving, setAppearanceSaving] = useState(false);
+
+    // Security: MFA toggle — drives whether the Users page shows the MFA column/filter
+    const [mfaSaving, setMfaSaving] = useState(false);
+
+    const toggleMfaEnabled = async () => {
+        if (!client) return;
+        setMfaSaving(true);
+        try {
+            const res = await api.put<Client>(`/clients/${clientId}`, { mfaEnabled: !client.mfaEnabled });
+            setClient(res.data);
+        } catch {
+            // no-op — button just stays at its current state on failure
+        } finally {
+            setMfaSaving(false);
+        }
+    };
 
     // OAuth provider (bring-your-own Google/GitHub app) credentials
     const [oauthProviders, setOauthProviders] = useState<OAuthProviderInfo[]>([]);
@@ -607,9 +625,9 @@ export default function ClientDetailPage() {
                     style={{ background: "var(--color-surface-soft)", border: "1px solid var(--border)" }}
                 >
                     <code className="mono flex-1 min-w-0 truncate" style={{ color: "var(--text-primary)" }}>
-                    {client.id}
+                    {client.publicClientId}
                     </code>
-                    <button onClick={() => copy(client.id, "id")} className="shrink-0" style={{ color: "var(--text-tertiary)" }}>
+                    <button onClick={() => copy(client.publicClientId, "id")} className="shrink-0" style={{ color: "var(--text-tertiary)" }}>
                     {copied === "id"
                         ? <Check size={13} style={{ color: "var(--success)" }} />
                         : <Copy size={13} />}
@@ -1087,6 +1105,42 @@ export default function ClientDetailPage() {
                 })}
                 </div>
             )}
+            </div>
+
+            {/* Security */}
+            <div className="card p-5 mb-4">
+                <div className="flex items-center justify-between">
+                    <div>
+                        <h2 className="text-xs font-medium mb-1" style={{ color: "var(--text-secondary)" }}>
+                            Multi-factor authentication
+                        </h2>
+                        <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
+                            Shows MFA status for this application&apos;s users on the Users page.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={toggleMfaEnabled}
+                        disabled={mfaSaving}
+                        role="switch"
+                        aria-checked={client.mfaEnabled}
+                        className="shrink-0 relative rounded-full transition-colors"
+                        style={{
+                            width: 36, height: 20,
+                            background: client.mfaEnabled ? "var(--accent)" : "var(--border-strong)",
+                            opacity: mfaSaving ? 0.6 : 1,
+                        }}
+                    >
+                        <span
+                            className="absolute rounded-full transition-transform"
+                            style={{
+                                width: 16, height: 16, top: 2, left: 2,
+                                background: "white",
+                                transform: client.mfaEnabled ? "translateX(16px)" : "translateX(0)",
+                            }}
+                        />
+                    </button>
+                </div>
             </div>
 
             {/* OAuth provider credentials */}

@@ -22,7 +22,7 @@ export const consentFlowService = {
         const { sessionId, oauthSession, userId, ip, userAgent } = params;
 
         const existingConsent = await prisma.userConsent.findUnique({
-            where: { userId_clientId: { userId, clientId: oauthSession.clientId } },
+            where: { userId_oauthClientId: { userId, oauthClientId: oauthSession.clientId } },
         });
 
         const hasFullConsent = existingConsent?.isActive &&
@@ -30,19 +30,19 @@ export const consentFlowService = {
 
         if (!hasFullConsent) {
 
-            const client = await prisma.client.findUnique({
+            const oauthClient = await prisma.oAuthClient.findUnique({
                 where: { id: oauthSession.clientId },
-                select: { name: true, appearance: true, logoUri: true },
+                select: { application: { select: { name: true, appearance: true, logoUri: true } } },
             });
 
             const consentUrl = new URL(`${env.OAUTH_URL}/consent`);
             consentUrl.searchParams.set("session_id", sessionId);
             consentUrl.searchParams.set("user_id", userId);
-            consentUrl.searchParams.set("client_name", client?.name ?? "Unknown App");
+            consentUrl.searchParams.set("client_name", oauthClient?.application.name ?? "Unknown App");
             consentUrl.searchParams.set("scope", oauthSession.scope);
-            consentUrl.searchParams.set("appearance", client?.appearance ?? "light");
-            if (client?.logoUri) {
-                consentUrl.searchParams.set("logo_uri", client.logoUri);
+            consentUrl.searchParams.set("appearance", oauthClient?.application.appearance ?? "light");
+            if (oauthClient?.application.logoUri) {
+                consentUrl.searchParams.set("logo_uri", oauthClient.application.logoUri);
             }
 
             return { redirect: consentUrl.toString() };
@@ -57,6 +57,8 @@ export const consentFlowService = {
             codeChallengeMethod: oauthSession.codeChallengeMethod,
             nonce: oauthSession.nonce,
             correlationId: sessionId,
+            ip,
+            userAgent,
         });
 
         await auditService.logAuthCodeGenerated(userId, oauthSession.clientId, ip, userAgent, sessionId);

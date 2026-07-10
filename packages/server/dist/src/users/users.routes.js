@@ -4,6 +4,7 @@ import { profileController } from "./profile.controller";
 import { authenticate } from "../middleware/auth.middleware";
 import { rateLimitByIp, rateLimitByUser } from "../middleware/rate-limit.middleware";
 import { verficationController } from "../email/verification.controller";
+import { securityVerificationController } from "../security/security-verification.controller";
 export const userRoutes = Router();
 // Public
 // Signup is two steps: /signup/start emails a 6-digit code; /signup/verify confirms it and
@@ -29,6 +30,11 @@ userRoutes.post("/me/change-password", authenticate, rateLimitByUser("sensitive"
 userRoutes.post("/me/send-verification", authenticate, verficationController.sendVerification);
 userRoutes.post("/me/onboarding-complete", authenticate, profileController.completeOnboarding);
 userRoutes.get("/verify-email", verficationController.verifyEmail);
+// Gates enabling MFA / registering a passkey behind a 6-digit code emailed to the account
+// owner — request sends the code, confirm verifies it and unlocks the actual setup endpoint
+// (mfa/setup or passkeys/register/options) for a short window.
+userRoutes.post("/me/security-verification/request", authenticate, rateLimitByUser("sensitive"), securityVerificationController.request);
+userRoutes.post("/me/security-verification/confirm", authenticate, rateLimitByUser("sensitive"), securityVerificationController.confirm);
 // MFA
 userRoutes.get("/me/mfa/status", authenticate, profileController.getMfaStatus);
 userRoutes.post("/me/mfa/setup", authenticate, profileController.setupMfa);

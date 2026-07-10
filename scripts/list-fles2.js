@@ -4,7 +4,7 @@ const path = require('path');
 function printTree(dir, prefix = '') {
     const allFiles = fs.readdirSync(dir);
     const filteredFiles = allFiles.filter(file => {
-        const excludeList = ['node_modules', '.git', 'generated', 'dist', 'build'];
+        const excludeList = ['node_modules', '.git', 'generated', 'dist', 'build', 'project-architecture'];
         return !excludeList.includes(file) && !file.startsWith('.');
     });
 

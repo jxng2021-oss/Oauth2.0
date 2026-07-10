@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react"
 import { useRouter } from "next/navigation";
 import { useApi } from "@/hooks/use-api";
+import { loginWithPasskey as loginWithPasskeyRequest } from "@/lib/passkey";
 
 
 export interface AuthUser {
@@ -20,7 +21,8 @@ export interface AuthUser {
 interface AuthContextValue {
     user: AuthUser | null;
     loading: boolean;
-    login: (email: string, password: string) => Promise<{ mfaRequired: boolean; userId?: string }>;
+    login: (email: string, password: string) => Promise<{ mfaRequired: boolean; userId?: string; hasPasskey?: boolean }>;
+    loginWithPasskey: () => Promise<void>;
     logout: () => void;
     refreshUser: (skipPathCheck?: boolean) => Promise<void>;
     logoutOnLanding: (skipPathCheck?: boolean) => Promise<void>;
@@ -79,13 +81,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         );
 
         if (res.data.mfaRequired) {
-            return { mfaRequired: true, userId: res.data.userId as string };
+            return { mfaRequired: true, userId: res.data.userId as string, hasPasskey: !!res.data.hasPasskey };
         }
 
         // Fetch user after successful login (cookies are already set)
         const userData = await fetchUser(true);
 
         return { mfaRequired: false };
+    };
+
+    // Passkey login bypasses the separate password+TOTP MFA step entirely — the passkey itself
+    // (device possession + biometric/PIN) is already a strong two-factor-equivalent.
+    const loginWithPasskey = async () => {
+        await loginWithPasskeyRequest(api);
+        await fetchUser(true);
     };
 
     const logout = useCallback(async () => {
@@ -123,7 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return (
         <AuthContext.Provider
-        value={{ user, loading, login, logout, refreshUser, logoutOnLanding }}
+        value={{ user, loading, login, loginWithPasskey, logout, refreshUser, logoutOnLanding }}
         >
         {children}
         </AuthContext.Provider>

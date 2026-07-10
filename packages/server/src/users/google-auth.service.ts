@@ -5,6 +5,7 @@ import { env } from "../lib/env"
 import { AppError } from "../middleware/error.middleware"
 import { userRepository } from "./user.repository"
 import { workspaceService } from "../workspaces/workspace.service"
+import { normalizeEmail } from "../lib/email"
 import type { User } from "../generated/prisma/client"
 
 const STATE_PREFIX = "google_oauth_state:";
@@ -142,17 +143,24 @@ export const googleAuthService = {
         return this.exchangeCodeWithCredentials({ clientId, clientSecret, redirectUri, code });
     },
 
-    /** Finds the existing user for this Google account (by googleId, then by email), or provisions a new one. */
-    async findOrCreateUser(profile: GoogleUserInfo): Promise<User> {
+    /**
+     * Finds the existing user for this Google account (by googleId, then by email), or
+     * provisions a new one. `provisionWorkspace` should only be true for AuthCore's own
+     * dashboard login — third-party applications' end users (headless social sign-in) must
+     * never get a developer workspace created for them.
+     */
+    async findOrCreateUser(profile: GoogleUserInfo, provisionWorkspace = true): Promise<User> {
 
         if (!profile.email_verified) {
             throw new AppError(403, "email_not_verified", "Your Google account's email is not verified");
         }
 
+        const email = normalizeEmail(profile.email);
+
         const byGoogleId = await prisma.user.findUnique({ where: { googleId: profile.sub } });
         if (byGoogleId) return byGoogleId;
 
-        const byEmail = await userRepository.findByEmail(profile.email);
+        const byEmail = await userRepository.findByEmail(email);
 
         if (byEmail) {
             // Existing password-based account signing in with Google for the first time — link it.
@@ -168,7 +176,7 @@ export const googleAuthService = {
 
         const user = await prisma.user.create({
             data: {
-                email: profile.email,
+                email,
                 googleId: profile.sub,
                 passwordHash: unusablePasswordHash,
                 givenName: profile.given_name,
@@ -180,7 +188,9 @@ export const googleAuthService = {
 
         // Dashboard logins are signed by the single global AuthCore system client
         // (see systemClientService), not a per-user one.
-        await workspaceService.createPersonalWorkspace(user.id);
+        if (provisionWorkspace) {
+            await workspaceService.createPersonalWorkspace(user.id);
+        }
 
         return user;
     },

@@ -1,0 +1,32 @@
+import axios from "axios";
+
+axios.defaults.withCredentials = true;
+
+const apiInstance = axios.create({
+    baseURL: process.env.NEXT_PUBLIC_API_URL,
+    withCredentials: true,
+    headers: {
+        "x-app-type": "admin", // Identify as the internal Admin app — its own cookie pair server-side
+    },
+});
+
+// The backend transparently refreshes the access token using the refresh-token cookie when
+// needed, so a 401 here means the user is truly unauthenticated (or lacks admin access).
+apiInstance.interceptors.response.use(
+    (response) => response,
+    async (error) => {
+        if (typeof window !== "undefined" && window.location.pathname === "/auth/login") {
+            return Promise.reject(error);
+        }
+
+        if (error.response?.status === 401) {
+            window.location.href = "/auth/login";
+        }
+
+        return Promise.reject(error);
+    }
+);
+
+export function useApi() {
+    return apiInstance;
+}

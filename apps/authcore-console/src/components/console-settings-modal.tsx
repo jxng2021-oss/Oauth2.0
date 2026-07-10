@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useCallback } from "react"
 import { createPortal } from "react-dom"
 import {
     X, User as UserIcon, CreditCard, Shield, Palette, Camera, Plus, Loader2, Check,
@@ -11,6 +11,7 @@ import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
 import { GoogleIcon } from "@/components/google-icon"
 import { GitHubIcon } from "@/components/github-icon"
+import { listPasskeys, registerPasskey, removePasskey, type PasskeyInfo } from "@/lib/passkey"
 import axios from "axios"
 
 const TABS = [
@@ -263,11 +264,114 @@ function SecurityTab() {
     const [signOutLoading, setSignOutLoading] = useState(false);
     const [signOutMessage, setSignOutMessage] = useState("");
 
-    // Passkeys (not functional yet)
-    const [passkeyNoteOpen, setPasskeyNoteOpen] = useState(false);
+    // Passkeys
+    const [passkeys, setPasskeys] = useState<PasskeyInfo[]>([]);
+    const [passkeysLoading, setPasskeysLoading] = useState(true);
+    const [confirmingOverride, setConfirmingOverride] = useState(false);
+    const [addingPasskey, setAddingPasskey] = useState(false);
+    const [newPasskeyName, setNewPasskeyName] = useState("");
+    const [passkeyBusy, setPasskeyBusy] = useState(false);
+    const [passkeyError, setPasskeyError] = useState("");
+    const [removingPasskeyId, setRemovingPasskeyId] = useState<string | null>(null);
+    const [passkeyVerifying, setPasskeyVerifying] = useState(false);
+    const [passkeyOtpCode, setPasskeyOtpCode] = useState("");
+
+    const loadPasskeys = useCallback(async () => {
+        try {
+            const data = await listPasskeys(api);
+            setPasskeys(data);
+        } catch {
+            // no-op — section just shows empty
+        } finally {
+            setPasskeysLoading(false);
+        }
+    }, [api]);
+
+    useEffect(() => {
+        loadPasskeys();
+    }, [loadPasskeys]);
+
+    const submitNewPasskey = async () => {
+        setPasskeyBusy(true);
+        setPasskeyError("");
+        try {
+            await registerPasskey(api, newPasskeyName.trim() || undefined);
+            setAddingPasskey(false);
+            setNewPasskeyName("");
+            await loadPasskeys();
+        } catch (err: unknown) {
+            if (axios.isAxiosError(err)) {
+                setPasskeyError(err.response?.data?.message ?? "Failed to add passkey");
+            }
+        } finally {
+            setPasskeyBusy(false);
+        }
+    };
+
+    // Emails a 6-digit code and shows the entry step — shared shape for both the MFA and
+    // passkey "+" buttons, just targeting a different action/error-state pair.
+    const requestSecurityCode = async (
+        action: "mfa_enable" | "passkey_register",
+        onSent: () => void,
+        setBusy: (v: boolean) => void,
+        setError: (v: string) => void
+    ) => {
+        setBusy(true);
+        setError("");
+        try {
+            await api.post("/users/me/security-verification/request", { action });
+            onSent();
+        } catch (err: unknown) {
+            if (axios.isAxiosError(err)) {
+                setError(err.response?.data?.message ?? "Failed to send verification code");
+            }
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    // Only registered passkeys already override the TOTP step at login — warn before adding
+    // the first one if the account currently has MFA (authenticator app) enabled.
+    const startAddPasskey = () => {
+        if (user?.mfaEnabled && passkeys.length === 0) {
+            setConfirmingOverride(true);
+        } else {
+            requestSecurityCode("passkey_register", () => setPasskeyVerifying(true), setPasskeyBusy, setPasskeyError);
+        }
+    };
+
+    const confirmPasskeyOtp = async () => {
+        setPasskeyBusy(true);
+        setPasskeyError("");
+        try {
+            await api.post("/users/me/security-verification/confirm", { action: "passkey_register", code: passkeyOtpCode });
+            setPasskeyVerifying(false);
+            setPasskeyOtpCode("");
+            setAddingPasskey(true);
+        } catch (err: unknown) {
+            if (axios.isAxiosError(err)) {
+                setPasskeyError(err.response?.data?.message ?? "Invalid code");
+            }
+        } finally {
+            setPasskeyBusy(false);
+        }
+    };
+
+    const handleRemovePasskey = async (id: string) => {
+        setRemovingPasskeyId(id);
+        try {
+            await removePasskey(api, id);
+            setPasskeys((prev) => prev.filter((p) => p.id !== id));
+        } catch {
+            // no-op
+        } finally {
+            setRemovingPasskeyId(null);
+        }
+    };
 
     // Two-step verification
-    const [mfaStep, setMfaStep] = useState<"idle" | "setup" | "verify">("idle");
+    const [mfaStep, setMfaStep] = useState<"idle" | "email-otp" | "setup" | "verify">("idle");
+    const [mfaOtpCode, setMfaOtpCode] = useState("");
     const [qrCode, setQrCode] = useState("");
     const [secret, setSecret] = useState("");
     const [totpCode, setTotpCode] = useState("");
@@ -332,16 +436,22 @@ function SecurityTab() {
         }
     };
 
-    const startMfaSetup = async () => {
+    const startMfaSetup = () => {
+        requestSecurityCode("mfa_enable", () => setMfaStep("email-otp"), setMfaLoading, setMfaError);
+    };
+
+    const confirmMfaOtp = async () => {
         setMfaLoading(true);
         setMfaError("");
         try {
+            await api.post("/users/me/security-verification/confirm", { action: "mfa_enable", code: mfaOtpCode });
             const res = await api.post<{ qrCode: string; secret: string }>("/users/me/mfa/setup");
             setQrCode(res.data.qrCode);
             setSecret(res.data.secret);
+            setMfaOtpCode("");
             setMfaStep("setup");
         } catch (err: unknown) {
-            if (axios.isAxiosError(err)) setMfaError(err.response?.data?.message ?? "Failed to start setup.");
+            if (axios.isAxiosError(err)) setMfaError(err.response?.data?.message ?? "Invalid code");
         } finally {
             setMfaLoading(false);
         }
@@ -450,16 +560,156 @@ function SecurityTab() {
             </SettingSection>
 
             <SettingSection title="Passkeys" description="Sign in without a password using your device's built-in security.">
-                <button
-                    onClick={() => setPasskeyNoteOpen((v) => !v)}
-                    className="flex items-center gap-1.5 text-xs"
-                    style={{ color: "var(--accent)" }}
-                >
-                    <Fingerprint size={12} /> Add a passkey
-                </button>
-                <Collapse open={passkeyNoteOpen}>
-                    <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>Passkey support is planned for a future release.</p>
-                </Collapse>
+                {passkeyError && <p className="text-xs mb-2" style={{ color: "var(--danger)" }}>{passkeyError}</p>}
+
+                {passkeysLoading ? (
+                    <div className="flex items-center gap-1.5 text-xs" style={{ color: "var(--text-tertiary)" }}>
+                        <Loader2 size={12} className="animate-spin" />
+                        Loading passkeys…
+                    </div>
+                ) : (
+                    <>
+                        {passkeys.length > 0 && (
+                            <div className="space-y-2 mb-3">
+                                {passkeys.map((pk) => (
+                                    <div
+                                        key={pk.id}
+                                        className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg"
+                                        style={{ border: "1px solid var(--border)" }}
+                                    >
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <Fingerprint size={13} style={{ color: "var(--accent)" }} className="shrink-0" />
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-medium truncate" style={{ color: "var(--text-primary)" }}>{pk.name}</p>
+                                                <p className="text-[11px]" style={{ color: "var(--text-tertiary)" }}>
+                                                    Added {new Date(pk.createdAt).toLocaleDateString()}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <button
+                                            onClick={() => handleRemovePasskey(pk.id)}
+                                            disabled={removingPasskeyId === pk.id}
+                                            className="shrink-0 p-1 rounded-md"
+                                            style={{ color: "var(--text-tertiary)" }}
+                                            title="Remove passkey"
+                                        >
+                                            {removingPasskeyId === pk.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        {confirmingOverride ? (
+                            <div className="rounded-lg p-3" style={{ background: "var(--danger-bg)", border: "1px solid var(--danger)" }}>
+                                <p className="text-xs font-medium mb-1" style={{ color: "var(--danger)" }}>
+                                    This will override your authenticator app
+                                </p>
+                                <p className="text-[11px] mb-2" style={{ color: "var(--text-secondary)" }}>
+                                    By adding this passkey, you&apos;ll sign in with it instead of a 6-digit code. Are you sure?
+                                </p>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => {
+                                            setConfirmingOverride(false);
+                                            requestSecurityCode("passkey_register", () => setPasskeyVerifying(true), setPasskeyBusy, setPasskeyError);
+                                        }}
+                                        className="text-xs font-medium"
+                                        style={{ color: "var(--danger)" }}
+                                    >
+                                        Yes, override MFA
+                                    </button>
+                                    <button
+                                        onClick={() => setConfirmingOverride(false)}
+                                        className="text-xs"
+                                        style={{ color: "var(--text-tertiary)" }}
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
+                            </div>
+                        ) : passkeyVerifying ? (
+                            <div className="space-y-2">
+                                <p className="text-[11px]" style={{ color: "var(--text-secondary)" }}>
+                                    We&apos;ve emailed a 6-digit code to {user.email}. Enter it below to continue — it expires in 10 minutes.
+                                </p>
+                                <input
+                                    type="text"
+                                    className="input-base text-xs"
+                                    placeholder="000000"
+                                    value={passkeyOtpCode}
+                                    onChange={(e) => setPasskeyOtpCode(e.target.value)}
+                                    maxLength={6}
+                                    autoFocus
+                                />
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        onClick={confirmPasskeyOtp}
+                                        disabled={passkeyBusy || passkeyOtpCode.length !== 6}
+                                        className="flex items-center gap-1.5 text-xs"
+                                        style={{ color: "var(--accent)" }}
+                                    >
+                                        {passkeyBusy && <Loader2 size={12} className="animate-spin" />}
+                                        Continue
+                                    </button>
+                                    <button
+                                        onClick={() => requestSecurityCode("passkey_register", () => setPasskeyVerifying(true), setPasskeyBusy, setPasskeyError)}
+                                        disabled={passkeyBusy}
+                                        className="text-xs"
+                                        style={{ color: "var(--text-tertiary)" }}
+                                    >
+                                        Resend code
+                                    </button>
+                                    <button
+                                        onClick={() => { setPasskeyVerifying(false); setPasskeyOtpCode(""); setPasskeyError(""); }}
+                                        className="text-xs"
+                                        style={{ color: "var(--text-tertiary)" }}
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
+                            </div>
+                        ) : addingPasskey ? (
+                            <div className="space-y-2">
+                                <input
+                                    type="text"
+                                    className="input-base text-xs"
+                                    placeholder="Name this passkey"
+                                    value={newPasskeyName}
+                                    onChange={(e) => setNewPasskeyName(e.target.value)}
+                                    autoFocus
+                                />
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={submitNewPasskey}
+                                        disabled={passkeyBusy}
+                                        className="flex items-center gap-1.5 text-xs"
+                                        style={{ color: "var(--accent)" }}
+                                    >
+                                        {passkeyBusy && <Loader2 size={12} className="animate-spin" />}
+                                        Continue
+                                    </button>
+                                    <button
+                                        onClick={() => { setAddingPasskey(false); setNewPasskeyName(""); setPasskeyError(""); }}
+                                        className="text-xs"
+                                        style={{ color: "var(--text-tertiary)" }}
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
+                            </div>
+                        ) : (
+                            <button
+                                onClick={startAddPasskey}
+                                disabled={passkeyBusy}
+                                className="flex items-center gap-1.5 text-xs"
+                                style={{ color: "var(--accent)" }}
+                            >
+                                {passkeyBusy ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />} Add a passkey
+                            </button>
+                        )}
+                    </>
+                )}
             </SettingSection>
 
             <SettingSection title="Two-step verification">
@@ -520,6 +770,38 @@ function SecurityTab() {
                             {mfaLoading ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}
                             Add two-step verification
                         </button>
+                    </div>
+                ) : mfaStep === "email-otp" ? (
+                    <div className="space-y-2">
+                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                            We&apos;ve emailed a 6-digit code to {user.email}. Enter it below to continue — it expires in 10 minutes.
+                        </p>
+                        {mfaError && <div className="error-msg">{mfaError}</div>}
+                        <input
+                            type="text"
+                            className="input-base"
+                            placeholder="000000"
+                            value={mfaOtpCode}
+                            onChange={(e) => setMfaOtpCode(e.target.value)}
+                            maxLength={6}
+                            autoFocus
+                        />
+                        <div className="flex items-center gap-2">
+                            <button onClick={confirmMfaOtp} disabled={mfaLoading || mfaOtpCode.length !== 6} className="btn-primary" style={{ width: "auto", padding: "8px 18px" }}>
+                                {mfaLoading && <Loader2 size={12} className="animate-spin" />}
+                                Continue
+                            </button>
+                            <button onClick={startMfaSetup} disabled={mfaLoading} className="text-xs" style={{ color: "var(--text-tertiary)" }}>
+                                Resend code
+                            </button>
+                            <button
+                                onClick={() => { setMfaStep("idle"); setMfaOtpCode(""); setMfaError(""); }}
+                                className="text-xs"
+                                style={{ color: "var(--text-tertiary)" }}
+                            >
+                                Cancel
+                            </button>
+                        </div>
                     </div>
                 ) : mfaStep === "setup" ? (
                     <div className="space-y-3">

@@ -1,5 +1,6 @@
 node_modules
 # Keep environment variables out of version control
+/design_images/
 .env
 
 server/generated/
@@ -8,3 +9,4 @@ server/generated/
 keys/*.json
 !keys/.gitkeep
 project-architecture
+

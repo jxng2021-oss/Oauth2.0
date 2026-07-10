@@ -26,7 +26,7 @@ export const authorizationCodeService = {
         await prisma.authorizationCode.create({
             data: {
                 codeHash,
-                clientId: params.clientId,
+                oauthClientId: params.clientId,
                 userId: params.userId,
                 redirectUri: params.redirectUri,
                 scope: params.scope,
@@ -34,6 +34,8 @@ export const authorizationCodeService = {
                 codeChallengeMethod: params.codeChallengeMethod,
                 nonce: params.nonce,
                 correlationId: params.correlationId,
+                ipAddress: params.ip,
+                userAgent: params.userAgent,
                 expiresAt: new Date(Date.now() + CODE_TTL * 1000),
             },
         });
@@ -54,7 +56,7 @@ export const authorizationCodeService = {
         if (stored.expiresAt < new Date()) {
             throw new AppError(400, "invalid_grant", "Authorization code has expired");
         }
-        if (stored.clientId !== params.clientId) {
+        if (stored.oauthClientId !== params.clientId) {
             throw new AppError(400, "invalid_grant", "Code was not issued to this client");
         }
         if (stored.redirectUri !== params.redirectUri) {
@@ -72,6 +74,8 @@ export const authorizationCodeService = {
             scope: stored.scope,
             nonce: stored.nonce,
             correlationId: stored.correlationId,
+            ip: stored.ipAddress,
+            userAgent: stored.userAgent,
         };
     },
     // PKCE verification

@@ -1,36 +1,10 @@
 "use client"
 
-import { Suspense, useState } from "react"
-import Link from "next/link"
+import { Suspense } from "react"
 import { useSearchParams } from "next/navigation"
-import {
-  Search,
-  Sparkles,
-  ChevronRight,
-  ChevronDown,
-  BookOpen,
-  Code2,
-} from "lucide-react"
-import { ConsoleLogo } from "@/components/console-logo"
-
-interface NavSection {
-  id: string;
-  label: string;
-  children?: string[];
-}
-
-const NAV_SECTIONS: NavSection[] = [
-  { id: "getting-started", label: "Getting started", children: ["Coming soon"] },
-  { id: "auth-flows", label: "Authentication flows", children: ["Coming soon"] },
-  { id: "user-management", label: "User management", children: ["Coming soon"] },
-  { id: "session-management", label: "Session management", children: ["Coming soon"] },
-  { id: "oauth-clients", label: "OAuth clients", children: ["Coming soon"] },
-  { id: "webhooks-api-keys", label: "Webhooks & API keys", children: ["Coming soon"] },
-  { id: "customizing", label: "Customizing AuthCore", children: ["Coming soon"] },
-  { id: "securing", label: "Securing your app", children: ["Coming soon"] },
-  { id: "console", label: "AuthCore Console", children: ["Coming soon"] },
-  { id: "how-it-works", label: "How AuthCore works", children: ["Coming soon"] },
-];
+import Link from "next/link"
+import { Rocket, ArrowRight, BookOpen, KeyRound, ShieldCheck } from "lucide-react"
+import { DocsShell } from "@/components/docs-shell"
 
 // Keep in sync with the stack options offered in the onboarding wizard's app-stack step.
 const STACK_LABELS: Record<string, string> = {
@@ -39,6 +13,58 @@ const STACK_LABELS: Record<string, string> = {
   python: "Python",
   other: "your stack",
 };
+
+interface DocCard {
+  href: string;
+  icon: React.ComponentType<{ size?: number }>;
+  title: string;
+  description: React.ReactNode;
+}
+
+const CARDS: DocCard[] = [
+  {
+    href: "/docs/express",
+    icon: Rocket,
+    title: "Express Quickstart",
+    description: (
+      <>Add AuthCore login, sessions, and protected routes to an Express application using <span className="mono">@authcore/sdk</span>.</>
+    ),
+  },
+  {
+    href: "/docs/how-it-works",
+    icon: BookOpen,
+    title: "How AuthCore Works",
+    description: "The Authorization Code + PKCE flow underneath every integration, step by step — actors, redirects, and token types.",
+  },
+];
+
+interface FeatureLink {
+  href: string;
+  icon: React.ComponentType<{ size?: number }>;
+  title: string;
+  description: string;
+}
+
+const FEATURES: FeatureLink[] = [
+  {
+    href: "/docs/how-it-works",
+    icon: ShieldCheck,
+    title: "Authentication",
+    description: "PKCE-protected Authorization Code flow, access/ID/refresh tokens, and how token rotation and revocation work.",
+  },
+  {
+    href: "/docs/express",
+    icon: KeyRound,
+    title: "Sessions in your app",
+    description: "Manage a first-party session in your own backend with the Express SDK's cookie helpers, or verify bearer tokens directly.",
+  },
+  {
+    href: "/clients",
+    icon: BookOpen,
+    title: "OAuth clients",
+    description: "Register applications, configure redirect URIs and scopes, and rotate client secrets from the console.",
+  },
+];
 
 export default function DocsPage() {
   return (
@@ -52,162 +78,83 @@ function DocsPageInner() {
 
   const searchParams = useSearchParams();
   const stack = searchParams.get("stack");
-  const stackLabel = stack ? STACK_LABELS[stack] ?? STACK_LABELS.other : null;
-
-  const [activeTab, setActiveTab] = useState<"guides" | "reference">("guides");
-  // Coming in from onboarding with a chosen stack — jump straight to the most relevant
-  // starting section (the actual per-stack content doesn't exist yet, but the plumbing does).
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>(
-    stack ? { "getting-started": true } : {}
-  );
-
-  const toggleSection = (id: string) => {
-    setOpenSections((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
+  // "node" (Node.js / Express) now has a real quickstart below, so only show the generic
+  // "coming soon" note for stacks that genuinely don't have anything yet.
+  const stackLabel = stack && stack !== "node" ? STACK_LABELS[stack] ?? STACK_LABELS.other : null;
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: "var(--color-canvas)" }}>
-      {/* Top bar */}
-      <header
-        className="flex items-center justify-between gap-4 px-5 shrink-0"
-        style={{ height: 64, borderBottom: "1px solid var(--color-hairline)" }}
-      >
-        <div className="flex items-center gap-3">
-          <Link href="/" title="Go to AuthCore home">
-            <ConsoleLogo size="sm" iconOnly />
-          </Link>
-          <span className="text-sm font-semibold" style={{ color: "var(--color-ink)" }}>
-            AuthCore
-          </span>
-          <span className="badge badge-gray">Docs</span>
-        </div>
+    <DocsShell defaultOpenSectionId={stack ? "getting-started" : undefined}>
+      <div className="w-full px-14 py-14">
+        <h1 className="text-3xl font-semibold mb-4" style={{ color: "var(--color-ink)" }}>
+          Welcome to AuthCore Documentations
+        </h1>
+        <p className="text-sm max-w-2xl mb-2" style={{ color: "var(--color-body)", lineHeight: 1.7 }}>
+          AuthCore is a self-hosted OAuth 2.0 / OpenID Connect identity provider. These docs cover integrating
+          AuthCore into your own application — authentication flows, session management, and securing your routes.
+        </p>
+        <p className="text-sm max-w-2xl mb-10" style={{ color: "var(--color-body)", lineHeight: 1.7 }}>
+          Find the right guide for your stack below.
+        </p>
 
-        <div className="flex-1 max-w-md hidden sm:block">
-          <div className="relative">
-            <Search
-              size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2"
-              style={{ color: "var(--color-muted-soft)" }}
-            />
-            <input
-              type="text"
-              placeholder="Search documentation"
-              className="input-base pl-8! pr-14"
-              readOnly
-            />
-            <span
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] px-1.5 py-0.5 rounded"
-              style={{ background: "var(--color-surface-card)", color: "var(--color-muted-soft)", border: "1px solid var(--color-hairline)" }}
-            >
-              Ctrl K
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="hidden md:flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-lg"
-            style={{ background: "var(--color-surface-card)", color: "var(--color-ink)", border: "1px solid var(--color-hairline)" }}
-          >
-            <Sparkles size={13} />
-            Ask AI
-          </button>
-          <Link href="/overview" className="btn-primary flex items-center gap-1" style={{ textDecoration: "none" }}>
-            Dashboard
-            <ChevronRight size={13} />
-          </Link>
-        </div>
-      </header>
-
-      <div className="flex flex-1 min-h-0">
-        {/* Docs sidebar */}
-        <aside
-          className="w-64 shrink-0 overflow-y-auto px-3 py-4"
-          style={{ borderRight: "1px solid var(--color-hairline)" }}
-        >
-          <div className="flex gap-1 mb-4">
-            <button
-              type="button"
-              onClick={() => setActiveTab("guides")}
-              className="flex-1 flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium transition-all"
-              style={{
-                background: activeTab === "guides" ? "var(--color-surface-soft)" : "transparent",
-                color: activeTab === "guides" ? "var(--color-ink)" : "var(--color-muted)",
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-14">
+          {CARDS.map(({ href, icon: Icon, title, description }) => (
+            <Link
+              key={href}
+              href={href}
+              className="card p-5 transition-all"
+              style={{ textDecoration: "none" }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.borderColor = "var(--border-strong)";
+                e.currentTarget.style.background = "var(--color-surface-soft)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = "var(--color-hairline)";
+                e.currentTarget.style.background = "var(--color-canvas)";
               }}
             >
-              <BookOpen size={14} />
-              Guides
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("reference")}
-              className="flex-1 flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium transition-all"
-              style={{
-                background: activeTab === "reference" ? "var(--color-surface-soft)" : "transparent",
-                color: activeTab === "reference" ? "var(--color-ink)" : "var(--color-muted)",
-              }}
-            >
-              <Code2 size={14} />
-              Reference
-            </button>
-          </div>
+              <div
+                className="w-9 h-9 rounded-lg flex items-center justify-center mb-4"
+                style={{ background: "var(--color-surface-soft)", color: "var(--color-ink)" }}
+              >
+                <Icon size={16} />
+              </div>
+              <p className="text-sm font-semibold mb-1.5 flex items-center gap-1" style={{ color: "var(--color-ink)" }}>
+                {title}
+                <ArrowRight size={13} />
+              </p>
+              <p className="text-xs" style={{ color: "var(--color-muted-soft)", lineHeight: 1.6 }}>
+                {description}
+              </p>
+            </Link>
+          ))}
+        </div>
 
-          <div className="mb-3" style={{ height: 1, background: "var(--color-hairline-soft)" }} />
+        <h2 className="text-lg font-semibold mb-6" style={{ color: "var(--color-ink)" }}>
+          Explore by feature
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-8 mb-6">
+          {FEATURES.map(({ href, icon: Icon, title, description }) => (
+            <Link key={href} href={href} className="flex items-start gap-3" style={{ textDecoration: "none" }}>
+              <div
+                className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+                style={{ background: "var(--color-surface-soft)", color: "var(--color-ink)" }}
+              >
+                <Icon size={15} />
+              </div>
+              <div>
+                <p className="text-sm font-semibold mb-1" style={{ color: "var(--color-ink)" }}>{title}</p>
+                <p className="text-xs" style={{ color: "var(--color-muted-soft)", lineHeight: 1.6 }}>{description}</p>
+              </div>
+            </Link>
+          ))}
+        </div>
 
-          <nav className="space-y-0.5">
-            {NAV_SECTIONS.map((section) => {
-              const open = !!openSections[section.id];
-              return (
-                <div key={section.id}>
-                  <button
-                    type="button"
-                    onClick={() => toggleSection(section.id)}
-                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-all"
-                    style={{ color: "var(--color-body)", fontWeight: 500 }}
-                    onMouseEnter={(e) => { e.currentTarget.style.background = "var(--color-surface-soft)"; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-                  >
-                    {section.label}
-                    {section.children && (
-                      <ChevronDown
-                        size={13}
-                        style={{
-                          color: "var(--color-muted-soft)",
-                          transform: open ? "rotate(180deg)" : undefined,
-                          transition: "transform 0.15s ease",
-                        }}
-                      />
-                    )}
-                  </button>
-                  {open && section.children && (
-                    <div className="pl-4 py-1 space-y-0.5">
-                      {section.children.map((child) => (
-                        <div
-                          key={child}
-                          className="px-2.5 py-1.5 text-xs italic"
-                          style={{ color: "var(--color-muted-soft)" }}
-                        >
-                          {child}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </nav>
-        </aside>
-
-        {/* Main content */}
-        <main className="flex-1 flex items-center justify-center">
-          <p className="text-sm text-center max-w-sm" style={{ color: "var(--color-muted-soft)" }}>
-            {stackLabel
-              ? <>{stackLabel} guides are coming soon — we&apos;ll show setup steps and code samples for your stack right here.</>
-              : "Documentation content coming soon."}
+        {stackLabel && (
+          <p className="text-sm" style={{ color: "var(--color-muted-soft)" }}>
+            {stackLabel} guides are coming soon — we&apos;ll show setup steps and code samples for your stack right here.
           </p>
-        </main>
+        )}
       </div>
-    </div>
+    </DocsShell>
   );
 }

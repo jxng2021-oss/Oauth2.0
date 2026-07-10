@@ -3,6 +3,7 @@ import { redis } from "../../lib/redis";
 import { env } from "../../lib/env";
 import { AppError } from "../../middleware/error.middleware";
 import { clientOAuthProviderService, SUPPORTED_OAUTH_PROVIDERS, type SupportedOAuthProvider } from "../../clients/client-oauth-provider.service";
+import { clientRepository } from "../../clients/client.repository";
 import { authorizationCodeService } from "./authorization-code.service";
 import { googleAuthService } from "../../users/google-auth.service";
 import { githubAuthService } from "../../users/github-auth.service";
@@ -36,6 +37,19 @@ function callbackRedirectUri(provider: string): string {
     return `${env.AUTH_SERVER_URL}/oauth/providers/${provider}/callback`;
 }
 
+// oauthSession.clientId is the internal OAuthClient row id — bring-your-own provider
+// credentials are stored per Application (project-wide), not per OAuthClient, so this
+// resolves up to the owning application before looking credentials up.
+async function resolveApplicationId(oauthClientId: string): Promise<string> {
+    const client = await clientRepository.findByClientId(oauthClientId);
+
+    if (!client) {
+        throw new AppError(400, "invalid_request", "OAuth client not found for this session");
+    }
+
+    return client.applicationId;
+}
+
 export const federatedIdentityService = {
 
     /**
@@ -50,8 +64,9 @@ export const federatedIdentityService = {
         // Confirms the session actually exists/hasn't expired before sending the user off to
         // Google/GitHub, so a stale session_id fails fast with a readable error.
         const oauthSession = await authorizationCodeService.getOAuthSession(sessionId);
+        const applicationId = await resolveApplicationId(oauthSession.clientId);
 
-        const credentials = await clientOAuthProviderService.getDecryptedCredentials(oauthSession.clientId, provider);
+        const credentials = await clientOAuthProviderService.getDecryptedCredentials(applicationId, provider);
 
         if (!credentials) {
             throw new AppError(
@@ -103,8 +118,9 @@ export const federatedIdentityService = {
         }
 
         const oauthSession = await authorizationCodeService.getOAuthSession(stored.sessionId);
+        const applicationId = await resolveApplicationId(oauthSession.clientId);
 
-        const credentials = await clientOAuthProviderService.getDecryptedCredentials(oauthSession.clientId, provider);
+        const credentials = await clientOAuthProviderService.getDecryptedCredentials(applicationId, provider);
 
         if (!credentials) {
             throw new AppError(

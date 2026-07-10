@@ -1,4 +1,5 @@
 import { keyService } from "./key.service.js";
+import { keyRepository } from "./key.repository.js";
 import { auditService } from "../audit/audit.service";
 import { AppError } from "../middleware/error.middleware";
 import { clientRepository } from "../clients/client.repository";
@@ -65,8 +66,10 @@ export const jwksController = {
             const { kid, id: clientId } = req.params;
             const status = await keyService.getKeyStatus(kid);
             // Defense-in-depth: don't let one client probe another client's key by kid.
-            const key = await keyService.getKeyByKid(kid);
-            if (key.clientId !== clientId) {
+            // Compares against the internal OAuthClient row id (route param), not the
+            // public clientId that keyService.getKeyByKid exposes.
+            const key = await keyRepository.findByKid(kid);
+            if (!key || key.oauthClientId !== clientId) {
                 throw new AppError(404, "key_not_found", `No key found for kid ${kid}`);
             }
             res.json(status);

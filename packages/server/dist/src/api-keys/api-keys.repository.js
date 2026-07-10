@@ -8,14 +8,14 @@ export const apiKeyRepository = {
                 keyPrefix: data.keyPrefix,
                 keyHash: data.keyHash,
                 ownerId: data.ownerId,
-                clientId: data.clientId,
+                oauthClientId: data.oauthClientId,
                 expiresAt: data.expiresAt,
             },
         });
     },
-    async findByClient(clientId) {
+    async findByClient(oauthClientId) {
         return prisma.apiKey.findMany({
-            where: { clientId },
+            where: { oauthClientId },
             orderBy: { createdAt: "desc" },
         });
     },

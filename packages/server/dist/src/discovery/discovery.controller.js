@@ -1,8 +1,13 @@
 import { env } from "../lib/env";
+import { clientRepository } from "../clients/client.repository";
 export const discoveryController = {
-    getConfiguration(req, res) {
+    async getConfiguration(req, res) {
         const issuer = env.AUTH_SERVER_URL;
-        const clientId = req.query.client_id;
+        const publicClientId = req.query.client_id;
+        // ?client_id=... on the discovery request is the wire-protocol public OAuth client_id,
+        // but /clients/:id/keys/... routes key off the internal OAuthClient row id — resolve
+        // one to the other before building jwks_uri.
+        const client = publicClientId ? await clientRepository.findByPublicClientId(publicClientId) : null;
         res.json({
             issuer,
             authorization_endpoint: `${issuer}/oauth/authorize`,
@@ -10,8 +15,9 @@ export const discoveryController = {
             userinfo_endpoint: `${issuer}/oauth/userinfo`,
             // Signing keys are per-application now, so jwks_uri is scoped to whichever
             // client_id the caller passes (?client_id=... on the discovery request) —
-            // omitted for callers that don't know their client_id yet.
-            ...(clientId && { jwks_uri: `${issuer}/clients/${clientId}/keys/.well-known/jwks.json` }),
+            // omitted for callers that don't know their client_id yet, or whose client_id
+            // doesn't resolve to a real OAuth client.
+            ...(client && { jwks_uri: `${issuer}/clients/${client.id}/keys/.well-known/jwks.json` }),
             revocation_endpoint: `${issuer}/oauth/revoke`,
             response_types_supported: ["code"],
             subject_types_supported: ["public"],

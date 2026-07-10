@@ -88,9 +88,10 @@ export const clientService = {
         await clientRepository.updateSecret(clientId, secretHash);
         return { rawSecret, client };
     },
-    // Validate client credentials (used during token exchange)
+    // Validate client credentials (used during token exchange). clientId here is the wire
+    // protocol's public OAuth client_id, not our internal row id.
     async validateCredentials(clientId, clientSecret) {
-        const client = await clientRepository.findByClientId(clientId);
+        const client = await clientRepository.findByPublicClientId(clientId);
         if (!client || !client.isActive) {
             throw new AppError(401, "invalid_client", "Client not found or inactive");
         }

@@ -37,7 +37,7 @@ function serialize(key) {
 export const apiKeyController = {
     async create(req, res, next) {
         try {
-            const clientId = req.params.id;
+            const oauthClientId = req.params.id;
             const { name, description, expiresIn } = req.body;
             if (!name || !name.trim()) {
                 throw new AppError(400, "invalid_request", "name is required");
@@ -55,10 +55,10 @@ export const apiKeyController = {
                 keyPrefix,
                 keyHash: hash(rawKey),
                 ownerId: req.user.id,
-                clientId,
+                oauthClientId,
                 expiresAt,
             });
-            await auditService.logApiKeyCreated(req.user.id, apiKey.id, clientId, req.ip, req.get("User-Agent"));
+            await auditService.logApiKeyCreated(req.user.id, apiKey.id, oauthClientId, req.ip, req.get("User-Agent"));
             res.status(201).json({
                 ...serialize(apiKey),
                 key: rawKey, // only shown once
@@ -70,8 +70,8 @@ export const apiKeyController = {
     },
     async list(req, res, next) {
         try {
-            const clientId = req.params.id;
-            const keys = await apiKeyRepository.findByClient(clientId);
+            const oauthClientId = req.params.id;
+            const keys = await apiKeyRepository.findByClient(oauthClientId);
             res.json(keys.map(serialize));
         }
         catch (err) {
@@ -80,10 +80,10 @@ export const apiKeyController = {
     },
     async revoke(req, res, next) {
         try {
-            const clientId = req.params.id;
+            const oauthClientId = req.params.id;
             const { apiKeyId } = req.params;
             const apiKey = await apiKeyRepository.findById(apiKeyId);
-            if (!apiKey || apiKey.ownerId !== req.user.id || apiKey.clientId !== clientId) {
+            if (!apiKey || apiKey.ownerId !== req.user.id || apiKey.oauthClientId !== oauthClientId) {
                 throw new AppError(404, "not_found", "API key not found");
             }
             if (apiKey.revokedAt) {
@@ -91,7 +91,7 @@ export const apiKeyController = {
                 return;
             }
             const revoked = await apiKeyRepository.revoke(apiKeyId);
-            await auditService.logApiKeyRevoked(req.user.id, apiKey.id, clientId, req.ip, req.get("User-Agent"));
+            await auditService.logApiKeyRevoked(req.user.id, apiKey.id, oauthClientId, req.ip, req.get("User-Agent"));
             res.json(serialize(revoked));
         }
         catch (err) {

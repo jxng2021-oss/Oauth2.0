@@ -103,6 +103,7 @@ export default function NewClientPage() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
     const [created, setCreated] = useState<{
+        id: string;
         clientId: string;
         clientSecret?: string;
         oauthProviders: { provider: string; providerClientId: string; callbackUrl: string }[];
@@ -155,7 +156,7 @@ export default function NewClientPage() {
         try {
 
             const res = await api.post<{
-                client: { id: string, name: string };
+                client: { id: string, publicClientId: string, name: string };
                 clientSecret?: string;
                 oauthProviders: { provider: string; providerClientId: string; callbackUrl: string }[];
             }>("/clients", {
@@ -176,7 +177,8 @@ export default function NewClientPage() {
             });
 
             setCreated({
-                clientId: res.data.client.id,
+                id: res.data.client.id,
+                clientId: res.data.client.publicClientId,
                 clientSecret: res.data.clientSecret,
                 oauthProviders: res.data.oauthProviders ?? [],
             });
@@ -290,7 +292,7 @@ export default function NewClientPage() {
                     </div>
 
                     <div className="flex gap-2 mt-5">
-                    <Link href={`/clients/${created.clientId}`} className="btn-primary">
+                    <Link href={`/clients/${created.id}`} className="btn-primary">
                         View client
                     </Link>
                     <Link href="/clients" className="btn-secondary">

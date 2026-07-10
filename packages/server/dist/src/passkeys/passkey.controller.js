@@ -1,0 +1,144 @@
+import { z } from "zod";
+import { prisma } from "../lib/prisma";
+import { AppError } from "../middleware/error.middleware";
+import { auditService } from "../audit/audit.service";
+import { sessionService } from "../session/session.service";
+import { tokenService } from "../token";
+import { systemClientService } from "../clients/system-client.service";
+import { userServices } from "../users/user.service";
+import { passkeyService } from "./passkey.service";
+import { passkeyRepository } from "./passkey.repository";
+import { resolveAppType, appCookieNames } from "../lib/app-type";
+import { securityVerificationService } from "../security/security-verification.service";
+const registerVerifySchema = z.object({
+    response: z.record(z.string(), z.unknown()),
+    name: z.string().min(1).max(60).optional(),
+});
+const loginVerifySchema = z.object({
+    stateId: z.string().min(1),
+    response: z.record(z.string(), z.unknown()),
+});
+export const passkeyController = {
+    // ── Authenticated management ──
+    async list(req, res, next) {
+        try {
+            const passkeys = await passkeyRepository.findByUserId(req.user.id);
+            res.json(passkeys.map((p) => ({
+                id: p.id,
+                name: p.name,
+                deviceType: p.deviceType,
+                backedUp: p.backedUp,
+                createdAt: p.createdAt,
+                lastUsedAt: p.lastUsedAt,
+            })));
+        }
+        catch (err) {
+            next(err);
+        }
+    },
+    async registerOptions(req, res, next) {
+        try {
+            await securityVerificationService.consumeVerification(req.user.id, "passkey_register");
+            const user = await prisma.user.findUnique({ where: { id: req.user.id } });
+            if (!user) {
+                throw new AppError(404, "user_not_found", "User not found");
+            }
+            const options = await passkeyService.generateRegistrationOptionsFor(user.id, user.email);
+            res.json(options);
+        }
+        catch (err) {
+            next(err);
+        }
+    },
+    async registerVerify(req, res, next) {
+        try {
+            const body = registerVerifySchema.safeParse(req.body);
+            if (!body.success) {
+                throw new AppError(400, "validation_error", body.error.issues[0].message);
+            }
+            const passkey = await passkeyService.verifyRegistration(req.user.id, body.data.response, body.data.name?.trim() || "Passkey");
+            await auditService.logPasskeyRegistered(req.user.id, req.ip, req.get("User-Agent"));
+            res.status(201).json({
+                id: passkey.id,
+                name: passkey.name,
+                deviceType: passkey.deviceType,
+                backedUp: passkey.backedUp,
+                createdAt: passkey.createdAt,
+            });
+        }
+        catch (err) {
+            next(err);
+        }
+    },
+    async remove(req, res, next) {
+        try {
+            const { id } = req.params;
+            const passkey = await passkeyRepository.findById(id);
+            if (!passkey || passkey.userId !== req.user.id) {
+                throw new AppError(404, "not_found", "Passkey not found");
+            }
+            await passkeyRepository.delete(passkey.id);
+            await auditService.logPasskeyRemoved(req.user.id, req.ip, req.get("User-Agent"));
+            res.json({ message: "Passkey removed" });
+        }
+        catch (err) {
+            next(err);
+        }
+    },
+    // ── Public login flow ──
+    async loginOptions(req, res, next) {
+        try {
+            const { options, stateId } = await passkeyService.generateLoginOptions();
+            res.json({ options, stateId });
+        }
+        catch (err) {
+            next(err);
+        }
+    },
+    async loginVerify(req, res, next) {
+        try {
+            const body = loginVerifySchema.safeParse(req.body);
+            if (!body.success) {
+                throw new AppError(400, "validation_error", body.error.issues[0].message);
+            }
+            const user = await passkeyService.verifyLogin(body.data.stateId, body.data.response);
+            // Passkey authentication is already a strong two-factor-equivalent (device
+            // possession + biometric/PIN) — skip the separate password+TOTP MFA step entirely,
+            // same as any other "already fully authenticated" login path.
+            const systemClient = await systemClientService.getGlobalSystemClient();
+            const sessionToken = await sessionService.createSession(user.id, req.get("user-agent"), req.ip);
+            const tokens = await tokenService.IssueDirectLoginTokenSet({
+                userId: user.id,
+                oauthClientId: systemClient.id,
+                publicClientId: systemClient.clientId,
+                role: user.role,
+                email: user.email,
+            });
+            const isProd = process.env.NODE_ENV === "production";
+            const { accessTokenName, refreshTokenName } = appCookieNames(resolveAppType(req));
+            res.cookie("session_token", sessionToken, {
+                httpOnly: true,
+                secure: isProd,
+                sameSite: isProd ? "none" : "lax",
+                maxAge: 30 * 24 * 60 * 60 * 1000,
+            });
+            res.cookie(accessTokenName, tokens.accessToken, {
+                httpOnly: true,
+                secure: isProd,
+                sameSite: isProd ? "none" : "lax",
+                maxAge: 15 * 60 * 1000,
+            });
+            res.cookie(refreshTokenName, tokens.refreshToken, {
+                httpOnly: true,
+                secure: isProd,
+                sameSite: isProd ? "none" : "lax",
+                maxAge: 7 * 24 * 60 * 60 * 1000,
+            });
+            await auditService.logLogin(user.id, req.ip, req.get("User-Agent"));
+            res.json({ user: userServices.sanitize(user) });
+        }
+        catch (err) {
+            next(err);
+        }
+    },
+};

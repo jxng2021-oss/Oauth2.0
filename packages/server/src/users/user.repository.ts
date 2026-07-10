@@ -1,4 +1,5 @@
 import { prisma } from "../lib/prisma";
+import { normalizeEmail } from "../lib/email";
 import type { User } from "../generated/prisma/client";
 
 export const userRepository = {
@@ -11,7 +12,7 @@ export const userRepository = {
         familyName?: string;
         emailVerified?: boolean;
     }): Promise<User> {
-        return prisma.user.create({ data });
+        return prisma.user.create({ data: { ...data, email: normalizeEmail(data.email) } });
     },
 
     async findById(id: string): Promise<User | null> {
@@ -19,7 +20,7 @@ export const userRepository = {
     },
 
     async findByEmail(email: string): Promise<User | null> {
-        return prisma.user.findUnique({ where: { email }})
+        return prisma.user.findUnique({ where: { email: normalizeEmail(email) } })
     },
 
     async findByUserName(username: string): Promise<User | null> {

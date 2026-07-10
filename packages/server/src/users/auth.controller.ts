@@ -10,6 +10,10 @@ import { sessionService } from "../session/session.service";
 import { googleAuthService, type ConsoleApp } from "./google-auth.service";
 import { githubAuthService } from "./github-auth.service";
 import { systemClientService } from "../clients/system-client.service";
+import { passkeyRepository } from "../passkeys/passkey.repository";
+import { authorizationCodeService } from "../oauth/services/authorization-code.service";
+import { clientRepository } from "../clients/client.repository";
+import { resolveAppType, appCookieNames } from "../lib/app-type";
 import { env } from "../lib/env";
 import type { User } from "../generated/prisma/client";
 
@@ -29,8 +33,8 @@ async function establishSocialLoginSession(req: Request, res: Response, user: Us
 
     const tokens = await tokenService.IssueDirectLoginTokenSet({
         userId: user.id,
-        clientId: systemClient.id,
-        clientUuid: systemClient.id,
+        oauthClientId: systemClient.id,
+        publicClientId: systemClient.clientId,
         role: user.role,
         email: user.email,
     });
@@ -85,6 +89,10 @@ const resendSignupCodeSchema = z.object({
 const loginSchema = z.object({
     email: z.email(),
     password: z.string().min(1),
+    // Present when this login is the hosted /oauth/authorize login page for a third-party
+    // application, not AuthCore's own dashboard — lets the MFA check consult that
+    // application's own MFA setting. See the comment in login() below.
+    sessionId: z.string().optional(),
 });
 
 const mfaSchema = z.object({
@@ -172,17 +180,44 @@ export const authController = {
                 req.get("User-Agent")
             );
 
+            // This is the one shared credential-check endpoint for both AuthCore's own
+            // dashboard login (no sessionId — always enforces the user's personal MFA) and the
+            // hosted /oauth/authorize login page for a third-party application (sessionId
+            // present). In the latter case, an application that has turned its own MFA setting
+            // off should skip the step entirely, even if the user separately has personal MFA
+            // enabled on their AuthCore account — it's a per-application opt-in, not a way to
+            // force MFA on users who don't have it.
+            let enforceMfa = user.mfaEnabled;
+
+            if (enforceMfa && body.data.sessionId) {
+                try {
+                    const session = await authorizationCodeService.getOAuthSession(body.data.sessionId);
+                    const client = await clientRepository.findByClientId(session.clientId);
+                    if (client && !client.mfaEnabled) {
+                        enforceMfa = false;
+                    }
+                } catch {
+                    // Invalid/expired session — let the subsequent /oauth/callback call surface
+                    // that error instead of failing the login itself here.
+                }
+            }
+
             // If MFA enabled, return partial auth, frontend redirects to MFA page
-            if (user.mfaEnabled) {
+            if (enforceMfa) {
 
                 // Store pending auth in Redis, 5 mins window
                 const { redis } = await import("../lib/redis");
                 const pendingKey = `mfa:pending:${user.id}`;
                 await redis.setex(pendingKey, 300, JSON.stringify({ userId: user.id }));
 
+                // A registered passkey overrides the TOTP step entirely — the frontend prompts
+                // for the passkey instead of a 6-digit code when one exists.
+                const hasPasskey = (await passkeyRepository.countByUserId(user.id)) > 0;
+
                 res.json({
                     mfaRequired: true,
                     userId: user.id,
+                    hasPasskey,
                 });
 
                 return;
@@ -199,8 +234,8 @@ export const authController = {
 
             const tokens = await tokenService.IssueDirectLoginTokenSet({
                 userId: user.id,
-                clientId: systemClient.id,
-                clientUuid: systemClient.id,
+                oauthClientId: systemClient.id,
+                publicClientId: systemClient.clientId,
                 role: user.role,
                 email: user.email,
             });
@@ -212,11 +247,7 @@ export const authController = {
                 maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
             })
 
-            const origin = req.headers.origin || '';
-            const appType = req.headers['x-app-type'] as string || (origin.includes(':3001') ? 'console' : 'accounts');
-
-            const accessTokenName = appType === 'console' ? 'console_access_token' : 'accounts_access_token';
-            const refreshTokenName = appType === 'console' ? 'console_refresh_token' : 'accounts_refresh_token';
+            const { accessTokenName, refreshTokenName } = appCookieNames(resolveAppType(req));
 
             res.cookie(accessTokenName, tokens.accessToken, {
                 httpOnly: true,
@@ -286,8 +317,8 @@ export const authController = {
 
             const tokens = await tokenService.IssueDirectLoginTokenSet({
                 userId: user.id,
-                clientId: systemClient.id,
-                clientUuid: systemClient.id,
+                oauthClientId: systemClient.id,
+                publicClientId: systemClient.clientId,
                 role: user.role,
                 email: user.email,
             });
@@ -299,11 +330,7 @@ export const authController = {
                 maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
             });
 
-            const origin = req.headers.origin || '';
-            const appType = req.headers['x-app-type'] as string || (origin.includes(':3001') ? 'console' : 'accounts');
-
-            const accessTokenName = appType === 'console' ? 'console_access_token' : 'accounts_access_token';
-            const refreshTokenName = appType === 'console' ? 'console_refresh_token' : 'accounts_refresh_token';
+            const { accessTokenName, refreshTokenName } = appCookieNames(resolveAppType(req));
 
             res.cookie(accessTokenName, tokens.accessToken, {
                 httpOnly: true,
@@ -329,19 +356,14 @@ export const authController = {
 
         try {
 
-            const origin = req.headers.origin || '';
-            const appType = req.headers['x-app-type'] as string || 
-                            (origin.includes(':3001') ? 'console' : 'accounts');
-
-            const refreshTokenName = appType === 'console' ? 'console_refresh_token' : 'accounts_refresh_token';
-            const accessTokenName = appType === 'console' ? 'console_access_token' : 'accounts_access_token';
+            const { accessTokenName, refreshTokenName } = appCookieNames(resolveAppType(req));
 
             const refresh_token = req.cookies[refreshTokenName];
 
             if (refresh_token) {
                 const revoked = await tokenService.revokeToken(refresh_token, "REFRESH");
                 if (revoked) {
-                    await auditService.logTokenRevoked(revoked.userId, revoked.clientId, req.ip, req.get("User-Agent"));
+                    await auditService.logTokenRevoked(revoked.userId, revoked.oauthClientId, req.ip, req.get("User-Agent"));
                 }
             }
 

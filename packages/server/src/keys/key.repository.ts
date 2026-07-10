@@ -4,7 +4,7 @@ import { encryptionService } from "../lib/encryption.service";
 
 export interface CreateKeyData {
     kid: string;
-    clientId: string;
+    oauthClientId: string;
     publicKey: string;
     privateKey: string;
     algorithm: string;
@@ -12,6 +12,14 @@ export interface CreateKeyData {
 
 export interface KeyWithPrivateKey extends SigningKey {
     decryptedPrivateKey: string;
+}
+
+export interface KeyForVerification {
+    kid: string;
+    publicKey: string;
+    algorithm: string;
+    oauthClientId: string;
+    publicClientId: string; // OAuthClient.clientId — the public OAuth client_id, for JWT aud/claim checks
 }
 
 export const keyRepository = {
@@ -28,7 +36,7 @@ export const keyRepository = {
         return prisma.signingKey.create({
             data: {
                 kid: data.kid,
-                clientId: data.clientId,
+                oauthClientId: data.oauthClientId,
                 publicKey: data.publicKey,
                 privateKey: encrypted, // store encrypted
                 encryptionIv: `${iv}:${authTag}`,
@@ -41,48 +49,59 @@ export const keyRepository = {
         });
     },
 
-    async findActive(clientId: string): Promise<SigningKey | null> {
+    async findActive(oauthClientId: string): Promise<SigningKey | null> {
 
         const now = new Date();
 
         return prisma.signingKey.findFirst({
-            where: { clientId, isActive: true, activeUntil: { gt: now } },
+            where: { oauthClientId, isActive: true, activeUntil: { gt: now } },
             orderBy: { createdAt: "desc" },
         });
     },
 
     // Find key that is still valid for verification (includes deprecated)
-    async findValidForVerification(kid: string): Promise<SigningKey | null> {
+    async findValidForVerification(kid: string): Promise<KeyForVerification | null> {
 
         const now = new Date();
 
-        return prisma.signingKey.findFirst({
+        const key = await prisma.signingKey.findFirst({
             where: {
                 kid,
                 expiresAt: { gt: now }, // Not expired yet
             },
+            include: { oauthClient: { select: { clientId: true } } },
         });
+
+        if (!key) return null;
+
+        return {
+            kid: key.kid,
+            publicKey: key.publicKey,
+            algorithm: key.algorithm,
+            oauthClientId: key.oauthClientId,
+            publicClientId: key.oauthClient.clientId,
+        };
     },
 
-    async findAllValid(clientId: string): Promise<SigningKey[]> {
+    async findAllValid(oauthClientId: string): Promise<SigningKey[]> {
 
         const now = new Date();
 
         return prisma.signingKey.findMany({
             where: {
-                clientId,
+                oauthClientId,
                 expiresAt: { gt: now },
             },
             orderBy: { createdAt: "desc" },
         });
     },
 
-    async findActiveWithDecryptedKey(clientId: string): Promise<KeyWithPrivateKey | null> {
+    async findActiveWithDecryptedKey(oauthClientId: string): Promise<KeyWithPrivateKey | null> {
 
         const now = new Date();
 
         const key = await prisma.signingKey.findFirst({
-            where: { clientId, isActive: true, activeUntil: { gt: now } },
+            where: { oauthClientId, isActive: true, activeUntil: { gt: now } },
             orderBy: { createdAt: 'desc' },
         });
 
@@ -128,18 +147,18 @@ export const keyRepository = {
         };
     },
 
-    async findAllActive(clientId: string): Promise<SigningKey[]> {
+    async findAllActive(oauthClientId: string): Promise<SigningKey[]> {
 
         return prisma.signingKey.findMany({
-            where: { clientId, isActive: true },
+            where: { oauthClientId, isActive: true },
             orderBy: { createdAt: "desc" },
         });
     },
 
-    async deactivateAll(clientId: string): Promise<void> {
+    async deactivateAll(oauthClientId: string): Promise<void> {
 
         await prisma.signingKey.updateMany({
-            where: { clientId, isActive: true },
+            where: { oauthClientId, isActive: true },
             data: { isActive: false, rotatedAt: new Date() },
         });
     },

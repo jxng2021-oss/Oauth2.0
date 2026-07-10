@@ -179,7 +179,6 @@ export class AuthCore {
         let tokens;
         try {
             tokens = await this.refreshTokens(payload.refreshToken);
-            console.log('nice');
         }
         catch (err) {
             console.error("[@authcore/sdk] session refresh failed (refresh token rejected):", err);

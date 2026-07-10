@@ -11,6 +11,7 @@ interface Consent {
     id: string;
     scopes: string;
     createdAt: string;
+    clientId: string;
     client: {
         id: string;
         name: string;
@@ -170,7 +171,7 @@ export default function ThirdPartyAppsPage() {
                   </div>
                   <button
                     onClick={() =>
-                      revokeConsent(consent.id, consent.client.id)
+                      revokeConsent(consent.id, consent.clientId)
                     }
                     disabled={revoking === consent.id}
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors"

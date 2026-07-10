@@ -12,9 +12,9 @@ export interface OAuthProviderCallback {
     callbackUrl: string;
 }
 
-// A single shared callback for every developer's application — the client is already encoded
-// in the OAuth session/state by the time this is hit, so one endpoint can look up the right
-// session and decrypt the right provider credentials for any client.
+// A single shared callback for every developer's application — the application is already
+// encoded in the OAuth session/state by the time this is hit, so one endpoint can look up the
+// right session and decrypt the right provider credentials for any application.
 function callbackUrlFor(provider: string): string {
     return `${env.AUTH_SERVER_URL}/oauth/providers/${provider}/callback`;
 }
@@ -63,13 +63,13 @@ export const clientOAuthProviderService = {
     },
 
     async createForClient(
-        clientId: string,
+        applicationId: string,
         oauthProviders: { provider: string; providerClientId: string; providerClientSecret: string }[]
     ): Promise<void> {
         for (const p of oauthProviders) {
-            await prisma.clientOAuthProvider.create({
+            await prisma.applicationOAuthProvider.create({
                 data: {
-                    clientId,
+                    applicationId,
                     provider: p.provider,
                     providerClientId: p.providerClientId,
                     providerClientSecretEnc: packSecret(p.providerClientSecret),
@@ -78,8 +78,8 @@ export const clientOAuthProviderService = {
         }
     },
 
-    async listForClient(clientId: string): Promise<OAuthProviderCallback[]> {
-        const providers = await prisma.clientOAuthProvider.findMany({ where: { clientId } });
+    async listForClient(applicationId: string): Promise<OAuthProviderCallback[]> {
+        const providers = await prisma.applicationOAuthProvider.findMany({ where: { applicationId } });
         return providers.map((p) => ({
             provider: p.provider,
             providerClientId: p.providerClientId,
@@ -88,32 +88,32 @@ export const clientOAuthProviderService = {
     },
 
     async upsertForClient(
-        clientId: string,
+        applicationId: string,
         provider: SupportedOAuthProvider,
         providerClientId: string,
         providerClientSecret: string
     ): Promise<void> {
         const providerClientSecretEnc = packSecret(providerClientSecret);
 
-        await prisma.clientOAuthProvider.upsert({
-            where: { clientId_provider: { clientId, provider } },
-            create: { clientId, provider, providerClientId, providerClientSecretEnc },
+        await prisma.applicationOAuthProvider.upsert({
+            where: { applicationId_provider: { applicationId, provider } },
+            create: { applicationId, provider, providerClientId, providerClientSecretEnc },
             update: { providerClientId, providerClientSecretEnc },
         });
     },
 
-    async removeForClient(clientId: string, provider: SupportedOAuthProvider): Promise<void> {
-        await prisma.clientOAuthProvider.deleteMany({ where: { clientId, provider } });
+    async removeForClient(applicationId: string, provider: SupportedOAuthProvider): Promise<void> {
+        await prisma.applicationOAuthProvider.deleteMany({ where: { applicationId, provider } });
     },
 
     // Used by the federated identity service to fetch the developer's own Google/GitHub app
     // credentials, both to build the initial redirect and to exchange the authorization code.
     async getDecryptedCredentials(
-        clientId: string,
+        applicationId: string,
         provider: string
     ): Promise<{ providerClientId: string; providerClientSecret: string } | null> {
-        const record = await prisma.clientOAuthProvider.findUnique({
-            where: { clientId_provider: { clientId, provider } },
+        const record = await prisma.applicationOAuthProvider.findUnique({
+            where: { applicationId_provider: { applicationId, provider } },
         });
 
         if (!record) return null;

@@ -1,14 +1,29 @@
 import { prisma } from "../lib/prisma";
-import type { Client, ClientRedirectUri } from "../generated/prisma/client";
+import crypto from "crypto";
+import type { Application, OAuthClient, RedirectUri } from "../generated/prisma/client";
 
-export type ClientWithRedirectUris = Client & {
-    redirectUris: ClientRedirectUri[];
+// Each Application has exactly one OAuthClient today — the console still presents "one
+// application = one set of OAuth credentials" rather than exposing multiple per-platform
+// OAuth clients per project. This merges the two rows into the flat shape the rest of the
+// codebase (authorize/token flow, admin, audit, console API) operates on. `id` is always the
+// OAuthClient's row id — the value used everywhere as "the client id" for tokens, consents,
+// signing keys, webhooks, and API keys — while `applicationId` is the owning project.
+export type ClientWithRedirectUris = Pick<Application,
+    "name" | "description" | "logoUri" | "websiteUri" | "signInMethods" | "appearance" | "mfaEnabled" |
+    "isActive" | "deactivatedAt" | "ownerId" | "workspaceId" | "createdAt" | "updatedAt"
+> & Pick<OAuthClient,
+    "clientType" | "allowedScopes" | "clientSecretHash"
+> & {
+    id: string;
+    applicationId: string;
+    publicClientId: string;
+    redirectUris: RedirectUri[];
 };
 
 // Only what the applications list page actually renders — id, name, description, logo,
-// type, and status/timing. Everything else on Client (workspaceId, signInMethods,
-// allowedScopes, redirectUris, ownerId, clientSecretHash, ...) is detail-page-only data and
-// would otherwise be sent 20x over for a developer with 20 applications.
+// type, and status/timing. Everything else (workspaceId, signInMethods, allowedScopes,
+// redirectUris, ownerId, clientSecretHash, ...) is detail-page-only data and would otherwise
+// be sent 20x over for a developer with 20 applications.
 export interface ClientSummary {
     id: string;
     name: string;
@@ -19,6 +34,36 @@ export interface ClientSummary {
     deactivatedAt: Date | null;
     createdAt: Date;
 }
+
+type OAuthClientWithJoins = OAuthClient & { redirectUris: RedirectUri[]; application: Application };
+
+function flatten(row: OAuthClientWithJoins): ClientWithRedirectUris {
+    const { application, redirectUris, id, clientType, allowedScopes, clientSecretHash, clientId } = row;
+    return {
+        id,
+        applicationId: application.id,
+        name: application.name,
+        description: application.description,
+        logoUri: application.logoUri,
+        websiteUri: application.websiteUri,
+        signInMethods: application.signInMethods,
+        appearance: application.appearance,
+        mfaEnabled: application.mfaEnabled,
+        isActive: application.isActive,
+        deactivatedAt: application.deactivatedAt,
+        ownerId: application.ownerId,
+        workspaceId: application.workspaceId,
+        createdAt: application.createdAt,
+        updatedAt: application.updatedAt,
+        clientType,
+        allowedScopes,
+        clientSecretHash,
+        publicClientId: clientId,
+        redirectUris,
+    };
+}
+
+const JOIN_INCLUDE = { redirectUris: true, application: true } as const;
 
 export const clientRepository = {
 
@@ -37,84 +82,113 @@ export const clientRepository = {
         redirectUris: string[];
     }): Promise<ClientWithRedirectUris> {
 
-        return prisma.client.create({
+        const application = await prisma.application.create({
             data: {
-                // Let Prisma auto-generate the UUID for 'id'
                 name: data.name,
                 description: data.description,
                 logoUri: data.logoUri,
                 websiteUri: data.websiteUri,
-                clientType: data.clientType,
-                allowedScopes: data.allowedScopes,
                 signInMethods: data.signInMethods,
                 appearance: data.appearance,
                 ownerId: data.ownerId,
                 workspaceId: data.workspaceId,
+            },
+        });
+
+        const oauthClient = await prisma.oAuthClient.create({
+            data: {
+                applicationId: application.id,
+                name: data.name,
+                clientId: crypto.randomUUID(),
+                clientType: data.clientType,
+                allowedScopes: data.allowedScopes,
                 clientSecretHash: data.clientSecretHash,
+                grantTypes: data.clientType === "CONFIDENTIAL"
+                    ? ["AUTHORIZATION_CODE", "REFRESH_TOKEN"]
+                    : ["AUTHORIZATION_CODE", "REFRESH_TOKEN"],
+                responseTypes: ["CODE"],
+                tokenEndpointAuthMethod: data.clientType === "CONFIDENTIAL" ? "CLIENT_SECRET_BASIC" : "NONE",
+                pkceRequired: true,
                 redirectUris: {
-                    create: data.redirectUris.map((uri) => ({ 
-                        redirectUri: uri 
-                        // Don't include clientId here - Prisma will use the parent's id
-                    })),
+                    create: data.redirectUris.map((uri) => ({ redirectUri: uri })),
                 },
             },
-            include: { redirectUris: true },
+            include: JOIN_INCLUDE,
         });
+
+        return flatten({ ...oauthClient, application });
     },
 
-    // Changed: id is now string (UUID), not number
     async findById(id: string): Promise<ClientWithRedirectUris | null> {
-        return prisma.client.findUnique({
+        return this.findByClientId(id);
+    },
+
+    async findByClientId(id: string): Promise<ClientWithRedirectUris | null> {
+        const row = await prisma.oAuthClient.findUnique({
             where: { id },
-            include: { redirectUris: true },
+            include: JOIN_INCLUDE,
         });
+        return row ? flatten(row) : null;
     },
 
-    async findByClientId(clientId: string): Promise<ClientWithRedirectUris | null> {
-        return prisma.client.findUnique({
-            where: { id: clientId },
-            include: { redirectUris: true },
+    // Resolves the wire-protocol OAuth `client_id` (OAuthClient.clientId, the public value a
+    // developer embeds in their app) rather than the internal row id used by console routes.
+    async findByPublicClientId(publicClientId: string): Promise<ClientWithRedirectUris | null> {
+        const row = await prisma.oAuthClient.findUnique({
+            where: { clientId: publicClientId },
+            include: JOIN_INCLUDE,
         });
+        return row ? flatten(row) : null;
     },
 
-    // Includes deactivated clients (they remain visible, with a countdown to
-    // permanent deletion, until the retention job purges them) - only clients
-    // that have actually been purged from the DB stop showing up here.
+    // Includes deactivated applications (they remain visible, with a countdown to
+    // permanent deletion, until the retention job purges them) - only ones that have
+    // actually been purged from the DB stop showing up here.
     async findAllByOwner(ownerId: string, workspaceId: string): Promise<ClientWithRedirectUris[]> {
-        return prisma.client.findMany({
-            where: { ownerId, workspaceId },
-            include: { redirectUris: true },
+        const rows = await prisma.oAuthClient.findMany({
+            where: { application: { ownerId, workspaceId } },
+            include: JOIN_INCLUDE,
             orderBy: { createdAt: "desc" },
         });
+        return rows.map(flatten);
     },
 
     // Lean projection for the applications list page — see ClientSummary for why.
     async findAllByOwnerSummary(ownerId: string, workspaceId: string): Promise<ClientSummary[]> {
-        return prisma.client.findMany({
-            where: { ownerId, workspaceId, name: { not: "system" } },
+        const rows = await prisma.oAuthClient.findMany({
+            where: { application: { ownerId, workspaceId, name: { not: "system" } } },
             select: {
                 id: true,
-                name: true,
-                description: true,
-                logoUri: true,
                 clientType: true,
-                isActive: true,
-                deactivatedAt: true,
-                createdAt: true,
+                application: {
+                    select: { name: true, description: true, logoUri: true, isActive: true, deactivatedAt: true, createdAt: true },
+                },
             },
             orderBy: { createdAt: "desc" },
         });
+
+        return rows.map((r) => ({
+            id: r.id,
+            name: r.application.name,
+            description: r.application.description,
+            logoUri: r.application.logoUri,
+            clientType: r.clientType,
+            isActive: r.application.isActive,
+            deactivatedAt: r.application.deactivatedAt,
+            createdAt: r.application.createdAt,
+        }));
     },
 
     async findAll(): Promise<ClientWithRedirectUris[]> {
-        return prisma.client.findMany({
-            include: { redirectUris: true },
+        const rows = await prisma.oAuthClient.findMany({
+            include: JOIN_INCLUDE,
             orderBy: { createdAt: "desc" },
         });
+        return rows.map(flatten);
     },
 
     async update(
-        clientId: string,
+        id: string,
         data: {
             name?: string;
             description?: string;
@@ -123,100 +197,110 @@ export const clientRepository = {
             allowedScopes?: string;
             signInMethods?: string;
             appearance?: string;
+            mfaEnabled?: boolean;
             redirectUris?: string[];
         }
     ): Promise<ClientWithRedirectUris> {
-        
-        // First find the client by its clientId to get internal id
-        const existingClient = await prisma.client.findUnique({
-            where: { id: clientId },
-            select: { id: true }
-        });
 
-        if (!existingClient) {
+        const existing = await prisma.oAuthClient.findUnique({ where: { id }, select: { id: true, applicationId: true } });
+
+        if (!existing) {
             throw new Error("Client not found");
         }
 
         // If redirect URIs are being updated, replace them entirely
         if (data.redirectUris) {
-            await prisma.clientRedirectUri.deleteMany({ 
-                where: { clientId: existingClient.id } 
-            });
-            await prisma.clientRedirectUri.createMany({
+            await prisma.redirectUri.deleteMany({ where: { oauthClientId: existing.id } });
+            await prisma.redirectUri.createMany({
                 data: data.redirectUris.map((uri) => ({
-                    clientId: existingClient.id,
+                    oauthClientId: existing.id,
                     redirectUri: uri,
                 })),
             });
         }
 
-        const { redirectUris, ...rest } = data;
+        const { name, description, logoUri, websiteUri, signInMethods, appearance, mfaEnabled } = data;
 
-        return prisma.client.update({
-            where: { id: existingClient.id },
-            data: rest,
-            include: { redirectUris: true },
+        await prisma.application.update({
+            where: { id: existing.applicationId },
+            data: { name, description, logoUri, websiteUri, signInMethods, appearance, mfaEnabled },
         });
+
+        if (data.allowedScopes !== undefined || data.name !== undefined) {
+            await prisma.oAuthClient.update({
+                where: { id: existing.id },
+                data: {
+                    allowedScopes: data.allowedScopes,
+                    ...(data.name !== undefined && { name: data.name }),
+                },
+            });
+        }
+
+        return (await this.findByClientId(id))!;
     },
 
-    // Changed: id is now string (UUID)
     async updateSecret(id: string, secretHash: string): Promise<void> {
-        await prisma.client.update({
+        await prisma.oAuthClient.update({
             where: { id },
             data: { clientSecretHash: secretHash },
         });
     },
 
-    // Changed: id is now string (UUID)
     async deactivate(id: string): Promise<void> {
-        await prisma.client.update({
-            where: { id },
+        const { applicationId } = await prisma.oAuthClient.findUniqueOrThrow({ where: { id }, select: { applicationId: true } });
+        await prisma.application.update({
+            where: { id: applicationId },
             data: { isActive: false, deactivatedAt: new Date() },
         });
     },
 
     async activate(id: string): Promise<void> {
-        await prisma.client.update({
-            where: { id },
+        const { applicationId } = await prisma.oAuthClient.findUniqueOrThrow({ where: { id }, select: { applicationId: true } });
+        await prisma.application.update({
+            where: { id: applicationId },
             data: { isActive: true, deactivatedAt: null },
         });
     },
 
-    async isOwner(clientId: string, userId: string): Promise<boolean> {
-        const client = await prisma.client.findUnique({
-            where: { id: clientId },
-            select: { ownerId: true },
+    async isOwner(id: string, userId: string): Promise<boolean> {
+        const row = await prisma.oAuthClient.findUnique({
+            where: { id },
+            select: { application: { select: { ownerId: true } } },
         });
-        return client?.ownerId === userId;
+        return row?.application.ownerId === userId;
     },
 
-    // Permanently deletes one client right now — used both by the retention job (once a
-    // client has been deactivated past the retention window) and by the owner explicitly
-    // choosing to skip the retention window from the client detail page. Audit logs are kept
-    // for compliance - only their client reference is cleared - while ephemeral OAuth
-    // artifacts (codes, tokens, consents, redirect URIs, stored provider credentials) are
-    // removed outright.
+    // Permanently deletes one application (+ its OAuth client) right now — used both by the
+    // retention job (once deactivated past the retention window) and by the owner explicitly
+    // choosing to skip the retention window from the application detail page. Audit logs are
+    // kept for compliance — only their client/application references are cleared — while
+    // ephemeral OAuth artifacts (codes, tokens, consents, redirect URIs, stored provider
+    // credentials) are removed outright.
     async purgeOne(id: string): Promise<void> {
+        const { applicationId } = await prisma.oAuthClient.findUniqueOrThrow({ where: { id }, select: { applicationId: true } });
+
         await prisma.$transaction([
-            prisma.authorizationCode.deleteMany({ where: { clientId: id } }),
-            prisma.accessToken.deleteMany({ where: { clientId: id } }),
-            prisma.refreshToken.deleteMany({ where: { clientId: id } }),
-            prisma.userConsent.deleteMany({ where: { clientId: id } }),
-            prisma.clientRedirectUri.deleteMany({ where: { clientId: id } }),
-            prisma.clientOAuthProvider.deleteMany({ where: { clientId: id } }),
-            prisma.signingKey.deleteMany({ where: { clientId: id } }),
-            prisma.webhookSubscription.deleteMany({ where: { clientId: id } }),
-            prisma.apiKey.deleteMany({ where: { clientId: id } }),
-            prisma.auditLog.updateMany({ where: { clientId: id }, data: { clientId: null } }),
-            prisma.client.delete({ where: { id } }),
+            prisma.authorizationCode.deleteMany({ where: { oauthClientId: id } }),
+            prisma.accessToken.deleteMany({ where: { oauthClientId: id } }),
+            prisma.refreshToken.deleteMany({ where: { oauthClientId: id } }),
+            prisma.userConsent.deleteMany({ where: { oauthClientId: id } }),
+            prisma.redirectUri.deleteMany({ where: { oauthClientId: id } }),
+            prisma.signingKey.deleteMany({ where: { oauthClientId: id } }),
+            prisma.webhookSubscription.deleteMany({ where: { oauthClientId: id } }),
+            prisma.apiKey.deleteMany({ where: { oauthClientId: id } }),
+            prisma.auditLog.updateMany({ where: { oauthClientId: id }, data: { oauthClientId: null } }),
+            prisma.applicationOAuthProvider.deleteMany({ where: { applicationId } }),
+            prisma.auditLog.updateMany({ where: { applicationId }, data: { applicationId: null } }),
+            prisma.oAuthClient.delete({ where: { id } }),
+            prisma.application.delete({ where: { id: applicationId } }),
         ]);
     },
 
-    // Permanently deletes every client that's been deactivated for longer than the retention
-    // window (see purgeOne for what that entails).
+    // Permanently deletes every application that's been deactivated for longer than the
+    // retention window (see purgeOne for what that entails).
     async purgeDeactivatedBefore(cutoff: Date): Promise<string[]> {
-        const expired = await prisma.client.findMany({
-            where: { isActive: false, deactivatedAt: { lte: cutoff } },
+        const expired = await prisma.oAuthClient.findMany({
+            where: { application: { isActive: false, deactivatedAt: { lte: cutoff } } },
             select: { id: true },
         });
 

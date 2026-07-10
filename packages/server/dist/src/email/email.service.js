@@ -12,6 +12,18 @@ const transporter = nodemailer.createTransport({
     }
 });
 export const emailService = {
+    // A one-off email an internal AuthCore administrator sends to a specific user (Admin app's
+    // "Emails" page) — distinct from every other method here, which are triggered by the
+    // system itself around a specific lifecycle event.
+    async sendManualAdminEmail(to, subject, message) {
+        await transporter.sendMail({
+            from: env.SMTP_FROM,
+            to,
+            subject,
+            html: `<p>${message}</p>`,
+            text: message,
+        });
+    },
     async SendVerificationEmail(to, token) {
         const verificationUrl = `${env.ACCOUNTS_URL}/verify-email?token=${token}`;
         const html = `
@@ -108,6 +120,52 @@ export const emailService = {
             html,
         });
         console.log(`📧 Signup verification code sent to ${to}`);
+    },
+    // Gates a security-sensitive self-service action (enabling MFA, registering a passkey)
+    // behind proof of inbox access — see security/security-verification.service.ts.
+    async sendSecurityActionCode(to, code, actionLabel) {
+        const html = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <style>
+                    body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+                    .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+                    .header { background: #6366f1; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
+                    .header h1 { color: white; margin: 0; }
+                    .content { background: #f9fafb; padding: 30px; border-radius: 0 0 8px 8px; text-align: center; }
+                    .code { display: inline-block; margin: 20px 0; padding: 16px 28px; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 32px; font-weight: 700; letter-spacing: 8px; color: #111827; }
+                    .footer { text-align: center; margin-top: 20px; font-size: 12px; color: #6b7280; }
+                </style>
+            </head>
+            <body>
+                <div class="container">
+                    <div class="header">
+                        <h1>AuthCore</h1>
+                    </div>
+                    <div class="content">
+                        <h2>Confirm it's you</h2>
+                        <p>Enter this code to continue ${actionLabel} on your account:</p>
+                        <div class="code">${code}</div>
+                        <p>This code will expire in 10 minutes.</p>
+                        <p>If you didn't request this, you can safely ignore this email — your account is still secure.</p>
+                    </div>
+                    <div class="footer">
+                        <p>&copy; ${new Date().getFullYear()} AuthCore. All rights reserved.</p>
+                    </div>
+                </div>
+            </body>
+            </html>
+        `;
+        const text = `Your AuthCore verification code is ${code}. It expires in 10 minutes. Use it to confirm ${actionLabel}.`;
+        await transporter.sendMail({
+            from: env.SMTP_FROM,
+            to,
+            subject: "Your AuthCore verification code",
+            text,
+            html,
+        });
+        console.log(`📧 Security action code sent to ${to}`);
     },
     async sendPasswordResetEmail(to, token) {
         const resetUrl = `${env.ACCOUNTS_URL}/auth/reset-password?token=${token}`;

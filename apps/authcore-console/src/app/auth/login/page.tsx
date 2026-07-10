@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeft, Eye, EyeOff, Loader2 } from "lucide-react"
+import { ArrowLeft, Eye, EyeOff, Loader2, Fingerprint } from "lucide-react"
 import { ConsoleLogo } from "@/components/console-logo"
 import { GoogleIcon } from "@/components/google-icon"
 import { GitHubIcon } from "@/components/github-icon"
@@ -13,16 +13,19 @@ import axios from "axios"
 export default function ConsoleLoginPage() {
 
     const router = useRouter();
-    const { login, refreshUser } = useAuth();
+    const { login, loginWithPasskey, refreshUser } = useAuth();
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
+    const [passkeyLoading, setPasskeyLoading] = useState(false);
     const [error, setError] = useState("");
 
     // MFA state
     const [mfaRequired, setMfaRequired] = useState(false);
+    const [mfaHasPasskey, setMfaHasPasskey] = useState(false);
+    const [useTotpFallback, setUseTotpFallback] = useState(false);
     const [userId, setUserId] = useState("");
     const [digits, setDigits] = useState(["", "", "", "", "", ""]);
     const inputRefs = Array.from({ length: 6 }, () => 
@@ -42,6 +45,7 @@ export default function ConsoleLoginPage() {
 
             if (result.mfaRequired) {
                 setMfaRequired(true);
+                setMfaHasPasskey(!!result.hasPasskey);
                 setUserId(result.userId ?? "");
             } else {
                 router.push(result.user?.onboardingCompletedAt ? "/overview" : "/onboarding");
@@ -54,6 +58,24 @@ export default function ConsoleLoginPage() {
             }
         } finally {
             setLoading(false);
+        }
+    };
+
+    // A registered passkey overrides the TOTP step entirely — this runs instead of digit entry
+    // when one exists, after the user has already entered their password.
+    const handlePasskeyMfaStep = async () => {
+        setPasskeyLoading(true);
+        setError("");
+
+        try {
+            const loggedInUser = await loginWithPasskey();
+            router.push(loggedInUser?.onboardingCompletedAt ? "/overview" : "/onboarding");
+        } catch (err: unknown) {
+            if (axios.isAxiosError(err) && err.response?.status !== undefined) {
+                setError(err.response?.data?.message ?? "Passkey sign-in failed");
+            }
+        } finally {
+            setPasskeyLoading(false);
         }
     };
 
@@ -100,6 +122,50 @@ export default function ConsoleLoginPage() {
             setLoading(false);
         }
     };
+
+    if (mfaRequired && mfaHasPasskey && !useTotpFallback) {
+        return (
+        <div
+            className="min-h-screen flex items-center justify-center p-4"
+            style={{ zIndex: 1, position: "relative" }}
+        >
+            <div className="w-full max-w-sm animate-fade-up">
+            <div className="glass-card p-8">
+                <div className="flex justify-center mb-6">
+                <ConsoleLogo size="md" />
+                </div>
+                <div className="text-center mb-6">
+                <h1
+                    className="text-lg font-semibold mb-1"
+                    style={{ color: "var(--text-primary)" }}
+                >
+                    Use your passkey
+                </h1>
+                <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                    Your passkey replaces the 6-digit code for this account
+                </p>
+                </div>
+                {error && <div className="error-msg mb-4">{error}</div>}
+                <button
+                onClick={handlePasskeyMfaStep}
+                disabled={passkeyLoading}
+                className="btn-primary w-full flex items-center justify-center gap-2"
+                >
+                {passkeyLoading ? <Loader2 size={14} className="animate-spin" /> : <Fingerprint size={14} />}
+                Continue with passkey
+                </button>
+                <button
+                onClick={() => { setUseTotpFallback(true); setError(""); }}
+                className="w-full text-center text-xs mt-4"
+                style={{ color: "var(--text-tertiary)" }}
+                >
+                Use a 6-digit code instead
+                </button>
+            </div>
+            </div>
+        </div>
+        );
+    }
 
     if (mfaRequired) {
         return (

@@ -29,6 +29,7 @@ function ChooseAccountForm() {
     const sessionId = searchParams.get("session_id") ?? "";
     const clientName = searchParams.get("client_name") ?? "An application";
     const scope = searchParams.get("scope") ?? "";
+    const signInMethods = searchParams.get("sign_in_methods") ?? "email";
     const logoUri = searchParams.get("logo_uri") ?? "";
 
     const [accounts, setAccounts] = useState<SsoAccount[] | null>(null);
@@ -76,7 +77,7 @@ function ChooseAccountForm() {
         }
     };
 
-    const useAnotherAccountHref = `/login?session_id=${sessionId}&client_name=${encodeURIComponent(clientName)}&scope=${encodeURIComponent(scope)}&appearance=${searchParams.get("appearance") ?? "light"}&logo_uri=${encodeURIComponent(logoUri)}`;
+    const useAnotherAccountHref = `/login?session_id=${sessionId}&client_name=${encodeURIComponent(clientName)}&scope=${encodeURIComponent(scope)}&sign_in_methods=${encodeURIComponent(signInMethods)}&appearance=${searchParams.get("appearance") ?? "light"}&logo_uri=${encodeURIComponent(logoUri)}`;
 
     return (
         <div className="w-full max-w-120 animate-fade-up">

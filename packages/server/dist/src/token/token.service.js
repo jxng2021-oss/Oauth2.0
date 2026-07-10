@@ -23,7 +23,7 @@ const REFRESH_LOCK_POLL_ATTEMPTS = 20;
 export const tokenService = {
     // Issue a full token set
     async IssueTokenSet(params) {
-        const activeKey = await keyService.getActiveKey(params.clientUuid);
+        const activeKey = await keyService.getActiveKey(params.oauthClientId);
         let privateKey = activeKey.decryptedPrivateKey;
         try {
             // Try to create a KeyObject (jsonwebtoken accepts this)
@@ -34,10 +34,10 @@ export const tokenService = {
             console.log('Failed to convert to KeyObject, using PEM string');
         }
         const expiresIn = this.parseExpiry(env.JWT_ACCESS_TOKEN_EXPIRY);
-        // Access token 
+        // Access token
         const accessPayload = {
             sub: params.userId,
-            clientId: params.clientUuid,
+            clientId: params.publicClientId,
             scope: params.scope,
             role: params.role,
         };
@@ -56,7 +56,7 @@ export const tokenService = {
             picture: params.picture,
             email_verified: params.emailVerified,
             nonce: params.nonce,
-            aud: params.clientUuid,
+            aud: params.publicClientId,
             iss: env.AUTH_SERVER_URL,
         };
         const idToken = jwt.sign(IdPayload, privateKey, {
@@ -74,7 +74,7 @@ export const tokenService = {
         await prisma.accessToken.create({
             data: {
                 tokenHash: accessTokenHash,
-                clientId: params.clientId,
+                oauthClientId: params.oauthClientId,
                 userId: params.userId,
                 scope: params.scope,
                 expiresAt: accessExpiresAt,
@@ -83,10 +83,12 @@ export const tokenService = {
         await prisma.refreshToken.create({
             data: {
                 tokenHash: refreshTokenHash,
-                clientId: params.clientId,
+                oauthClientId: params.oauthClientId,
                 userId: params.userId,
                 family: crypto.randomUUID(),
                 expiresAt: refreshExpiresAt,
+                ipAddress: params.ip,
+                userAgent: params.userAgent,
             },
         });
         return {
@@ -99,7 +101,7 @@ export const tokenService = {
         };
     },
     async IssueDirectLoginTokenSet(params) {
-        const activeKey = await keyService.getActiveKey(params.clientUuid);
+        const activeKey = await keyService.getActiveKey(params.oauthClientId);
         let privateKey = activeKey.decryptedPrivateKey;
         try {
             // Try to create a KeyObject (jsonwebtoken accepts this)
@@ -113,7 +115,7 @@ export const tokenService = {
         // Access token only (no id_token)
         const accessPayload = {
             sub: params.userId,
-            clientId: params.clientUuid,
+            clientId: params.publicClientId,
             scope: "openid profile email", // Default scope for dashboard
             role: params.role,
         };
@@ -132,7 +134,7 @@ export const tokenService = {
         await prisma.accessToken.create({
             data: {
                 tokenHash: accessTokenHash,
-                clientId: params.clientId,
+                oauthClientId: params.oauthClientId,
                 userId: params.userId,
                 scope: "openid profile email",
                 expiresAt: accessExpiresAt,
@@ -141,7 +143,7 @@ export const tokenService = {
         await prisma.refreshToken.create({
             data: {
                 tokenHash: refreshTokenHash,
-                clientId: params.clientId,
+                oauthClientId: params.oauthClientId,
                 userId: params.userId,
                 family: crypto.randomUUID(),
                 expiresAt: refreshExpiresAt,
@@ -197,7 +199,7 @@ export const tokenService = {
         const incomingHash = this.hash(rawRefreshToken);
         const stored = await prisma.refreshToken.findUnique({
             where: { tokenHash: incomingHash },
-            include: { user: true, client: true },
+            include: { user: true, oauthClient: true },
         });
         if (!stored) {
             throw new AppError(401, "invalid_grant", "Refresh token not found");
@@ -218,9 +220,9 @@ export const tokenService = {
         // Issue new token set
         return this.IssueTokenSet({
             userId: stored.userId,
-            clientId: stored.clientId,
-            clientUuid: stored.client.id,
-            scope: stored.client.allowedScopes,
+            oauthClientId: stored.oauthClient.id,
+            publicClientId: stored.oauthClient.clientId,
+            scope: stored.oauthClient.allowedScopes,
             role: stored.user.role,
             email: stored.user.email,
             name: stored.user.givenName && stored.user.familyName ? `${stored.user.givenName} ${stored.user.familyName}` : undefined,
@@ -228,6 +230,11 @@ export const tokenService = {
             familyName: stored.user.familyName ?? undefined,
             picture: stored.user.picture ?? undefined,
             emailVerified: stored.user.emailVerified,
+            // The /oauth/token refresh call is normally made server-to-server too, so its own
+            // req.ip/UA wouldn't be the real device — carry forward the info captured back when
+            // this chain's very first token was issued from a genuine browser request instead.
+            ip: stored.ipAddress ?? undefined,
+            userAgent: stored.userAgent ?? undefined,
         });
     },
     // Rotate a first-party (cookie-based) refresh token, used transparently by the auth middleware
@@ -259,7 +266,7 @@ export const tokenService = {
             const result = await prisma.$transaction(async (tx) => {
                 const storedToken = await tx.refreshToken.findUnique({
                     where: { tokenHash },
-                    include: { user: true, client: true },
+                    include: { user: true, oauthClient: { include: { application: true } } },
                 });
                 const isRevoked = await tx.tokenBlacklist.findUnique({
                     where: { tokenHash },
@@ -270,8 +277,8 @@ export const tokenService = {
                 if (!storedToken) {
                     throw new AppError(403, "invalid_grant", "Invalid refresh token");
                 }
-                // Only the internal "system" client uses cookie-based refresh
-                if (storedToken.client.name !== "system") {
+                // Only the internal "system" application uses cookie-based refresh
+                if (storedToken.oauthClient.application.name !== "system") {
                     throw new AppError(403, "invalid_grant", "This endpoint is only for internal apps");
                 }
                 if (storedToken.revokedAt) {
@@ -311,7 +318,7 @@ export const tokenService = {
                     data: { revokedAt: new Date() },
                 });
                 await redis.setex(`${BLACKLIST_PREFIX}${tokenHash}`, BLACKLIST_TTL, "1");
-                const activeKey = await keyService.getActiveKey(storedToken.clientId);
+                const activeKey = await keyService.getActiveKey(storedToken.oauthClientId);
                 let privateKey = activeKey.decryptedPrivateKey;
                 try {
                     privateKey = crypto.createPrivateKey(activeKey.decryptedPrivateKey);
@@ -323,7 +330,7 @@ export const tokenService = {
                 const scope = "openid profile email";
                 const accessPayload = {
                     sub: storedToken.userId,
-                    clientId: storedToken.clientId,
+                    clientId: storedToken.oauthClient.clientId,
                     scope,
                     role: storedToken.user.role,
                 };
@@ -338,7 +345,7 @@ export const tokenService = {
                 await tx.refreshToken.create({
                     data: {
                         tokenHash: newRefreshTokenHash,
-                        clientId: storedToken.clientId,
+                        oauthClientId: storedToken.oauthClientId,
                         userId: storedToken.userId,
                         family: storedToken.family, // Keep the same family!
                         expiresAt: newRefreshExpiresAt,
@@ -348,7 +355,7 @@ export const tokenService = {
                 await tx.accessToken.create({
                     data: {
                         tokenHash: newAccessTokenHash,
-                        clientId: storedToken.clientId,
+                        oauthClientId: storedToken.oauthClientId,
                         userId: storedToken.userId,
                         scope,
                         expiresAt: new Date(Date.now() + expiresIn * 1000),
@@ -359,7 +366,7 @@ export const tokenService = {
                     refreshToken: newRawRefreshToken,
                     expiresIn,
                     sub: storedToken.userId,
-                    clientId: storedToken.clientId,
+                    clientId: storedToken.oauthClientId,
                     scope,
                     role: storedToken.user.role,
                 };
@@ -405,7 +412,7 @@ export const tokenService = {
                 data: { revokedAt: new Date() },
             });
         }
-        return { userId: existing.userId, clientId: existing.clientId };
+        return { userId: existing.userId, oauthClientId: existing.oauthClientId };
     },
     // Revoke all tokens for a user
     async revokeAllUserTokens(userId) {
@@ -458,10 +465,27 @@ export const tokenService = {
         }
         return parseInt(match[1]) * units[match[2]];
     },
-    async revokeAllUserTokensForClient(userId, clientId) {
+    // Revokes a single "session" for an application — a session, as the console's per-application
+    // Sessions page shows it, is one active (non-revoked) RefreshToken row: rotation always
+    // revokes the predecessor and issues a fresh row, so at any point exactly one row per
+    // continuous login exists. Scoped to oauthClientId so a session id can't be used to revoke
+    // a row belonging to a different application.
+    async revokeSessionById(id, oauthClientId) {
+        const session = await prisma.refreshToken.findUnique({ where: { id } });
+        if (!session || session.oauthClientId !== oauthClientId || session.revokedAt) {
+            throw new AppError(404, "session_not_found", "Session not found");
+        }
+        await redis.setex(`${BLACKLIST_PREFIX}${session.tokenHash}`, BLACKLIST_TTL, "1");
+        await prisma.refreshToken.update({
+            where: { id },
+            data: { revokedAt: new Date() },
+        });
+        return { userId: session.userId };
+    },
+    async revokeAllUserTokensForClient(userId, oauthClientId) {
         const [accessTokens, refreshTokens] = await Promise.all([
-            prisma.accessToken.findMany({ where: { userId, clientId } }),
-            prisma.refreshToken.findMany({ where: { userId, clientId, revokedAt: null } }),
+            prisma.accessToken.findMany({ where: { userId, oauthClientId } }),
+            prisma.refreshToken.findMany({ where: { userId, oauthClientId, revokedAt: null } }),
         ]);
         const pipeline = redis.pipeline();
         for (const t of accessTokens) {
@@ -472,17 +496,17 @@ export const tokenService = {
         }
         await pipeline.exec();
         await prisma.refreshToken.updateMany({
-            where: { userId, clientId },
+            where: { userId, oauthClientId },
             data: { revokedAt: new Date() },
         });
     },
-    // Revoke every access/refresh token ever issued to a client (all users) -
+    // Revoke every access/refresh token ever issued to an OAuth client (all users) -
     // used when a client is deactivated, so in-flight tokens stop working
     // immediately instead of trailing off as they naturally expire.
-    async revokeAllTokensForClient(clientId) {
+    async revokeAllTokensForClient(oauthClientId) {
         const [accessTokens, refreshTokens] = await Promise.all([
-            prisma.accessToken.findMany({ where: { clientId, revokedAt: null } }),
-            prisma.refreshToken.findMany({ where: { clientId, revokedAt: null } }),
+            prisma.accessToken.findMany({ where: { oauthClientId, revokedAt: null } }),
+            prisma.refreshToken.findMany({ where: { oauthClientId, revokedAt: null } }),
         ]);
         const pipeline = redis.pipeline();
         for (const t of accessTokens) {
@@ -501,11 +525,11 @@ export const tokenService = {
         });
         await Promise.all([
             prisma.accessToken.updateMany({
-                where: { clientId, revokedAt: null },
+                where: { oauthClientId, revokedAt: null },
                 data: { revokedAt: new Date() },
             }),
             prisma.refreshToken.updateMany({
-                where: { clientId, revokedAt: null },
+                where: { oauthClientId, revokedAt: null },
                 data: { revokedAt: new Date() },
             }),
         ]);

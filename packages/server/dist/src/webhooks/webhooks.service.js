@@ -8,9 +8,9 @@ export const webhookService = {
     // down, so this is intentionally not meant to be awaited at the call site.
     // Scoped to the one application the event happened on — an application only ever
     // receives its own events, never another application's in the same workspace.
-    async deliverEventForClient(event, clientId, data) {
+    async deliverEventForClient(event, oauthClientId, data) {
         try {
-            const subscriptions = await webhookRepository.findByEventForClient(event, clientId);
+            const subscriptions = await webhookRepository.findByEventForClient(event, oauthClientId);
             const payload = {
                 id: crypto.randomUUID(),
                 event,

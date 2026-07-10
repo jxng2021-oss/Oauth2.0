@@ -5,6 +5,7 @@ import { env } from "../lib/env"
 import { AppError } from "../middleware/error.middleware"
 import { userRepository } from "./user.repository"
 import { workspaceService } from "../workspaces/workspace.service"
+import { normalizeEmail } from "../lib/email"
 import type { User } from "../generated/prisma/client"
 import type { ConsoleApp } from "./google-auth.service"
 
@@ -173,9 +174,15 @@ export const githubAuthService = {
         return this.exchangeCodeWithCredentials({ clientId, clientSecret, redirectUri, code });
     },
 
-    /** Finds the existing user for this GitHub account (by githubId, then by email), or provisions a new one. */
-    async findOrCreateUser(profile: GitHubUser, email: string): Promise<User> {
+    /**
+     * Finds the existing user for this GitHub account (by githubId, then by email), or
+     * provisions a new one. `provisionWorkspace` should only be true for AuthCore's own
+     * dashboard login — third-party applications' end users (headless social sign-in) must
+     * never get a developer workspace created for them.
+     */
+    async findOrCreateUser(profile: GitHubUser, rawEmail: string, provisionWorkspace = true): Promise<User> {
 
+        const email = normalizeEmail(rawEmail);
         const githubId = String(profile.id);
 
         const byGithubId = await prisma.user.findUnique({ where: { githubId } });
@@ -213,7 +220,9 @@ export const githubAuthService = {
 
         // Dashboard logins are signed by the single global AuthCore system client
         // (see systemClientService), not a per-user one.
-        await workspaceService.createPersonalWorkspace(user.id);
+        if (provisionWorkspace) {
+            await workspaceService.createPersonalWorkspace(user.id);
+        }
 
         return user;
     },

@@ -25,7 +25,10 @@ export const authorizeController = {
             const sessionId = crypto.randomUUID();
 
             const oauthSession = {
-                clientId: params.client_id,
+                // Internal OAuthClient row id (resolved from the wire client_id during
+                // validation), not the raw public client_id — every downstream FK write
+                // (auth codes, consents, tokens) needs the internal id.
+                clientId: params.client.id,
                 redirectUri: params.redirect_uri,
                 state: params.state,
                 codeChallenge: params.code_challenge,
@@ -51,6 +54,7 @@ export const authorizeController = {
                 chooseAccountUrl.searchParams.set("session_id", sessionId);
                 chooseAccountUrl.searchParams.set("client_name", params.client.name);
                 chooseAccountUrl.searchParams.set("scope", params.scope);
+                chooseAccountUrl.searchParams.set("sign_in_methods", params.client.signInMethods);
                 chooseAccountUrl.searchParams.set("appearance", params.client.appearance);
                 if (params.client.logoUri) {
                     chooseAccountUrl.searchParams.set("logo_uri", params.client.logoUri);
@@ -141,9 +145,9 @@ export const authorizeController = {
             // Save consent
             await prisma.userConsent.upsert({
                 where: {
-                    userId_clientId: {
+                    userId_oauthClientId: {
                         userId: user_id,
-                        clientId: oauthSession.clientId,
+                        oauthClientId: oauthSession.clientId,
                     },
                 },
                 update: {
@@ -153,7 +157,7 @@ export const authorizeController = {
                 },
                 create: {
                     userId: user_id,
-                    clientId: oauthSession.clientId,
+                    oauthClientId: oauthSession.clientId,
                     scopes: approved_scopes,
                     isActive: true,
                 },
@@ -172,6 +176,8 @@ export const authorizeController = {
                 codeChallengeMethod: oauthSession.codeChallengeMethod,
                 nonce: oauthSession.nonce,
                 correlationId: session_id,
+                ip: req.ip,
+                userAgent: req.get("User-Agent"),
             });
 
             await auditService.logAuthCodeGenerated(user_id, oauthSession.clientId, req.ip, req.get("User-Agent"), session_id);

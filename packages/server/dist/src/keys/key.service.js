@@ -1,6 +1,7 @@
 // keys/key.service.ts
 import crypto from "crypto";
 import { redis } from "../lib/redis.js";
+import { prisma } from "../lib/prisma.js";
 import { keyRepository } from "./key.repository.js";
 import { AppError } from "../middleware/error.middleware.js";
 const REDIS_KEY_PREFIX = "keys:kid:v2:";
@@ -23,8 +24,8 @@ export function deriveKeyStatus(key, now = new Date()) {
     return "expired";
 }
 export const keyService = {
-    // Generate a new RSA key pair and store encrypted in DB, scoped to one application
-    async generateAndStore(clientId) {
+    // Generate a new RSA key pair and store encrypted in DB, scoped to one OAuth client
+    async generateAndStore(oauthClientId) {
         const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", {
             modulusLength: 2048,
             publicKeyEncoding: { type: "spki", format: "pem" },
@@ -33,7 +34,7 @@ export const keyService = {
         const kid = crypto.randomUUID();
         const key = await keyRepository.create({
             kid,
-            clientId,
+            oauthClientId,
             publicKey,
             privateKey, // Will be encrypted by repository
             algorithm: "RS256",
@@ -45,13 +46,13 @@ export const keyService = {
         await this.cacheKey(keyWithPrivate);
         return keyWithPrivate;
     },
-    // Get active key for a client, only if still in active phase (Redis first, fallback to DB).
+    // Get active key for an OAuth client, only if still in active phase (Redis first, fallback to DB).
     // Lazily provisions a fresh key pair the first time a client needs one.
-    async getActiveKey(clientId) {
-        let activeKey = await keyRepository.findActiveWithDecryptedKey(clientId);
+    async getActiveKey(oauthClientId) {
+        let activeKey = await keyRepository.findActiveWithDecryptedKey(oauthClientId);
         if (!activeKey) {
             // No keys exist yet for this client, generate one on first use
-            activeKey = await this.generateAndStore(clientId);
+            activeKey = await this.generateAndStore(oauthClientId);
         }
         return activeKey;
     },
@@ -66,17 +67,19 @@ export const keyService = {
         if (!key) {
             throw new AppError(404, "key_not_found", `No key found for kid ${kid}`);
         }
+        // clientId here is the *public* OAuthClient.clientId — that's what's compared against
+        // the JWT payload's `clientId` claim during verification, not the internal row id.
         const publicKeyData = {
             kid: key.kid,
             publicKey: key.publicKey,
             algorithm: key.algorithm,
-            clientId: key.clientId,
+            clientId: key.publicClientId,
         };
         await redis.setex(`${REDIS_KEY_PREFIX}${kid}`, CACHE_TTL, JSON.stringify(publicKeyData));
         return publicKeyData;
     },
     // Get key with private key for signing (admin/rotation only)
-    async getKeyForSigning(clientId, kid) {
+    async getKeyForSigning(oauthClientId, kid) {
         if (kid) {
             const key = await keyRepository.findByKidWithDecryptedKey(kid);
             if (!key) {
@@ -84,19 +87,19 @@ export const keyService = {
             }
             return key;
         }
-        return this.getActiveKey(clientId);
+        return this.getActiveKey(oauthClientId);
     },
-    // Rotate keys for one application
-    async rotateKeys(clientId) {
+    // Rotate keys for one OAuth client
+    async rotateKeys(oauthClientId) {
         // Deactivate all current keys for this client in database
-        await keyRepository.deactivateAll(clientId);
+        await keyRepository.deactivateAll(oauthClientId);
         // Clear all kid caches for this client's active keys
-        const activeKeys = await keyRepository.findAllActive(clientId);
+        const activeKeys = await keyRepository.findAllActive(oauthClientId);
         for (const key of activeKeys) {
             await redis.del(`${REDIS_KEY_PREFIX}${key.kid}`);
         }
         // Generate new key
-        const newKey = await this.generateAndStore(clientId);
+        const newKey = await this.generateAndStore(oauthClientId);
         // Clean up expired keys (system-wide housekeeping)
         const deletedCount = await keyRepository.deleteExpiredKeys();
         if (deletedCount > 0) {
@@ -104,10 +107,10 @@ export const keyService = {
         }
         return newKey;
     },
-    // List keys for one application (console-facing) — kid, status, and timing only, never
+    // List keys for one OAuth client (console-facing) — kid, status, and timing only, never
     // the public/private key material itself.
-    async listKeys(clientId) {
-        const keys = await keyRepository.findAllValid(clientId);
+    async listKeys(oauthClientId) {
+        const keys = await keyRepository.findAllValid(oauthClientId);
         return keys.map((key) => ({
             kid: key.kid,
             status: deriveKeyStatus({ isActive: key.isActive, activeUntil: key.activeUntil, expiresAt: key.expiresAt }),
@@ -116,11 +119,11 @@ export const keyService = {
             expiresAt: key.expiresAt,
         }));
     },
-    // Build JWKS payload for one application, including deprecated (public keys only)
-    async getJwks(clientId) {
+    // Build JWKS payload for one OAuth client, including deprecated (public keys only)
+    async getJwks(oauthClientId) {
         // Ensure the client has a key at all (lazy provisioning) before listing.
-        await this.getActiveKey(clientId);
-        const validKeys = await keyRepository.findAllValid(clientId);
+        await this.getActiveKey(oauthClientId);
+        const validKeys = await keyRepository.findAllValid(oauthClientId);
         const keys = validKeys.map((key) => {
             const publicKeyObj = crypto.createPublicKey(key.publicKey);
             const jwk = publicKeyObj.export({ format: "jwk" });
@@ -191,12 +194,17 @@ export const keyService = {
     },
     // Internal: cache a key in Redis
     async cacheKey(key) {
-        // Only cache public info for kid lookup
+        // The cache entry must carry the *public* OAuthClient.clientId (compared against the
+        // JWT payload's clientId claim during verification), not the internal row id.
+        const owningClient = await prisma.oAuthClient.findUniqueOrThrow({
+            where: { id: key.oauthClientId },
+            select: { clientId: true },
+        });
         const publicInfo = {
             kid: key.kid,
             publicKey: key.publicKey,
             algorithm: key.algorithm,
-            clientId: key.clientId,
+            clientId: owningClient.clientId,
         };
         await redis.setex(`${REDIS_KEY_PREFIX}${key.kid}`, CACHE_TTL, JSON.stringify(publicInfo));
     },

@@ -122,7 +122,7 @@ export const userServices = {
         await redis.del(key);
         return user;
     },
-    // Login 
+    // Login
     async validateCredentials(email, password, ip, userAgent) {
         const user = await userRepository.findByEmail(email);
         if (!user) {

@@ -68,10 +68,12 @@ function OAuthLoginForm() {
 
         try {
 
-            // Login user
+            // Login user — sessionId lets the server check whether the application being
+            // signed into has its own MFA requirement turned off, in which case the personal
+            // AuthCore account MFA step is skipped for this login.
             const loginRes = await axios.post(
                 `${process.env.NEXT_PUBLIC_API_URL}/users/login`,
-                { email, password }
+                { email, password, sessionId }
             );
 
             // If MFA is required, redirect to MFA page

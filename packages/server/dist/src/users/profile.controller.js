@@ -7,6 +7,7 @@ import { prisma } from "../lib/prisma";
 import { tokenService } from "../token";
 import { auditService } from "../audit/audit.service";
 import { webhookService } from "../webhooks/webhooks.service";
+import { securityVerificationService } from "../security/security-verification.service";
 const updateProfileSchema = z.object({
     givenName: z.string().optional(),
     familyName: z.string().optional(),
@@ -92,6 +93,7 @@ export const profileController = {
     // MFA
     async setupMfa(req, res, next) {
         try {
+            await securityVerificationService.consumeVerification(req.user.id, "mfa_enable");
             const { qrCode, secret } = await mfaService.setupMfa(req.user.id);
             await auditService.logMfaEvent(req.user.id, "MFA_SETUP", req.ip, req.get("User-Agent"));
             res.json({
@@ -191,17 +193,24 @@ export const profileController = {
     async getConsents(req, res, next) {
         try {
             // Lean projection — this page only ever renders id/scopes/createdAt plus the
-            // client's id/name/websiteUri, not the full UserConsent row or client.logoUri.
+            // owning application's id/name/websiteUri, not the full UserConsent row or logoUri.
             const consents = await prisma.userConsent.findMany({
                 where: { userId: req.user.id, isActive: true },
                 select: {
                     id: true,
                     scopes: true,
                     createdAt: true,
-                    client: { select: { id: true, name: true, websiteUri: true } },
+                    oauthClientId: true,
+                    oauthClient: { select: { application: { select: { id: true, name: true, websiteUri: true } } } },
                 },
             });
-            res.json(consents);
+            res.json(consents.map((c) => ({
+                id: c.id,
+                scopes: c.scopes,
+                createdAt: c.createdAt,
+                clientId: c.oauthClientId,
+                client: c.oauthClient.application,
+            })));
         }
         catch (err) {
             next(err);
@@ -209,18 +218,18 @@ export const profileController = {
     },
     async revokeConsent(req, res, next) {
         try {
-            const clientId = req.params.clientId;
+            const oauthClientId = req.params.clientId;
             await prisma.userConsent.updateMany({
                 where: {
                     userId: req.user.id,
-                    clientId: clientId,
+                    oauthClientId,
                 },
                 data: { isActive: false },
             });
             // Also revoke all tokens for this client + user combination
-            await tokenService.revokeAllUserTokensForClient(req.user.id, clientId);
-            await auditService.logConsentRevoked(req.user.id, clientId, req.ip, req.get("User-Agent"));
-            webhookService.deliverEventForClient("consent.revoked", clientId, { clientId, userId: req.user.id });
+            await tokenService.revokeAllUserTokensForClient(req.user.id, oauthClientId);
+            await auditService.logConsentRevoked(req.user.id, oauthClientId, req.ip, req.get("User-Agent"));
+            webhookService.deliverEventForClient("consent.revoked", oauthClientId, { clientId: oauthClientId, userId: req.user.id });
             res.json({ message: "Access revoked successfully" });
         }
         catch (err) {

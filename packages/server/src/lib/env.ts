@@ -28,6 +28,7 @@ const envSchema = z.object({
     ACCOUNTS_URL: z.string().url().default("http://localhost:3000"),
     CONSOLE_URL: z.string().url().default("http://localhost:3001"),
     OAUTH_URL: z.string().url().default("http://localhost:3002"),
+    ADMIN_URL: z.string().url().default("http://localhost:3003"),
 
     // Google OAuth ("Sign in with Google")
     GOOGLE_CLIENT_ID: z.string().optional(),
@@ -42,6 +43,12 @@ const envSchema = z.object({
     // Encrypts dev clients' own social-provider credentials (their Google/GitHub OAuth app
     // client secrets) at rest — reversible, since the token exchange needs the plaintext back.
     PROVIDER_CREDENTIALS_ENCRYPTION_KEY: z.string().min(32).optional(),
+
+    // WebAuthn/passkeys for AuthCore's own dashboard login (accounts + console). RP ID must be
+    // a domain shared by every origin that registers/uses a credential — defaults to the auth
+    // server's own hostname if unset, which works for local dev where everything is "localhost".
+    PASSKEY_RP_ID: z.string().optional(),
+    PASSKEY_RP_NAME: z.string().default("AuthCore"),
 
     SMTP_HOST: z.string().default("localhost"),
     SMTP_PORT: z.coerce.number().default(1025),

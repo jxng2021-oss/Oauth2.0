@@ -31,10 +31,13 @@ const updateClientSchema = z.object({
     allowedScopes: z.string().optional(),
     signInMethods: z.string().min(1).optional(),
     appearance: z.enum(["light", "dark", "blue", "green", "grey"]).optional(),
+    mfaEnabled: z.boolean().optional(),
     redirectUris: z.array(z.string()).optional(),
 });
 export const clientController = {
-    // Register
+    // Register — creates an Application (the project) and its one OAuthClient (the actual
+    // OAuth-protocol credentials) together. `client.id` in every response below is the
+    // OAuthClient's id, `client.applicationId` is the owning project's id.
     async register(req, res, next) {
         try {
             const body = registerClientSchema.safeParse(req.body);
@@ -45,14 +48,13 @@ export const clientController = {
             // Validate before writing anything — a dev client claiming "google" as a sign-in
             // method without supplying Google app credentials (or vice versa) is rejected here.
             clientOAuthProviderService.validate(clientData.signInMethods ?? "email", oauthProviders ?? []);
-            // FIXED: was 'regsiter' typo
             const { client, rawSecret } = await clientService.register(req.user.id, req.workspaceId, clientData);
             if (oauthProviders && oauthProviders.length > 0) {
-                await clientOAuthProviderService.createForClient(client.id, oauthProviders);
+                await clientOAuthProviderService.createForClient(client.applicationId, oauthProviders);
             }
-            const oauthProviderCallbacks = await clientOAuthProviderService.listForClient(client.id);
-            await auditService.logClientCreated(req.user.id, client.id, req.ip, req.get("User-Agent"));
-            webhookService.deliverEventForClient("client.created", client.id, { clientId: client.id, name: client.name });
+            const oauthProviderCallbacks = await clientOAuthProviderService.listForClient(client.applicationId);
+            await auditService.logApplicationCreated(req.user.id, client.applicationId, req.ip, req.get("User-Agent"));
+            webhookService.deliverEventForClient("application.created", client.id, { clientId: client.id, name: client.name });
             res.status(201).json({
                 client: clientService.sanitize(client),
                 ...(rawSecret && { clientSecret: rawSecret }),
@@ -63,7 +65,7 @@ export const clientController = {
             next(err);
         }
     },
-    // List own clients — lean projection, see ClientSummary. The client detail page
+    // List own applications — lean projection, see ClientSummary. The detail page
     // (getOne below) fetches the rest once a specific application is opened.
     async listMine(req, res, next) {
         try {
@@ -116,15 +118,15 @@ export const clientController = {
                 }),
             };
             const updated = await clientRepository.update(clientId, data);
-            await auditService.logClientUpdated(req.user.id, clientId, req.ip, req.get("User-Agent"));
-            webhookService.deliverEventForClient("client.updated", clientId, { clientId, name: updated.name });
+            await auditService.logApplicationUpdated(req.user.id, updated.applicationId, req.ip, req.get("User-Agent"));
+            webhookService.deliverEventForClient("application.updated", clientId, { clientId, name: updated.name });
             res.json(clientService.sanitize(updated));
         }
         catch (err) {
             next(err);
         }
     },
-    // Rotate secret - FIXED: Added implementation
+    // Rotate secret
     async rotateSecret(req, res, next) {
         try {
             const clientId = req.params.id;
@@ -133,7 +135,7 @@ export const clientController = {
                 throw new AppError(404, "client_not_found", "Client not found");
             }
             const { rawSecret, client } = await clientService.rotateSecret(clientId, req.user.id);
-            await auditService.logClientSecretRotated(req.user.id, clientId, req.ip, req.get("User-Agent"));
+            await auditService.logOAuthClientSecretRotated(req.user.id, clientId, req.ip, req.get("User-Agent"));
             res.json({
                 message: "Client secret rotated successfully",
                 clientSecret: rawSecret, // Only shown once!
@@ -162,8 +164,8 @@ export const clientController = {
             }
             await clientRepository.deactivate(clientId);
             await tokenService.revokeAllTokensForClient(clientId);
-            await auditService.logClientDeleted(req.user.id, clientId, req.ip, req.get("User-Agent"));
-            webhookService.deliverEventForClient("client.deleted", clientId, { clientId });
+            await auditService.logApplicationDeleted(req.user.id, client.applicationId, req.ip, req.get("User-Agent"));
+            webhookService.deliverEventForClient("application.deleted", clientId, { clientId });
             res.json({ message: "Client deactivated successfully" });
         }
         catch (err) {
@@ -188,9 +190,10 @@ export const clientController = {
             if (client.isActive) {
                 throw new AppError(400, "not_deactivated", "Deactivate this client before deleting it permanently");
             }
-            // Logged before purging — purgeOne nulls out the clientId on every audit log
-            // referencing this client (including the one we're about to write), by design.
-            await auditService.logClientDeleted(req.user.id, clientId, req.ip, req.get("User-Agent"));
+            // Logged before purging — purgeOne nulls out the application/oauthClient reference
+            // on every audit log referencing this client (including the one we're about to
+            // write), by design.
+            await auditService.logApplicationDeleted(req.user.id, client.applicationId, req.ip, req.get("User-Agent"));
             await clientRepository.purgeOne(clientId);
             res.json({ message: "Client permanently deleted" });
         }
@@ -219,8 +222,8 @@ export const clientController = {
                 throw new AppError(410, "retention_expired", "This client can no longer be reactivated");
             }
             await clientRepository.activate(clientId);
-            await auditService.logClientUpdated(req.user.id, clientId, req.ip, req.get("User-Agent"));
-            webhookService.deliverEventForClient("client.updated", clientId, { clientId });
+            await auditService.logApplicationUpdated(req.user.id, client.applicationId, req.ip, req.get("User-Agent"));
+            webhookService.deliverEventForClient("application.updated", clientId, { clientId });
             res.json({ message: "Client reactivated successfully" });
         }
         catch (err) {
@@ -246,7 +249,10 @@ export const clientController = {
             if (!isOwner && !isAdmin) {
                 throw new AppError(403, "forbidden", "Access denied");
             }
-            res.json(await clientOAuthProviderService.listForClient(clientId));
+            const client = await clientRepository.findByClientId(clientId);
+            if (!client)
+                throw new AppError(404, "client_not_found", "Client not found");
+            res.json(await clientOAuthProviderService.listForClient(client.applicationId));
         }
         catch (err) {
             next(err);
@@ -268,17 +274,19 @@ export const clientController = {
             if (!providerClientId || !providerClientSecret) {
                 throw new AppError(400, "validation_error", "providerClientId and providerClientSecret are required");
             }
-            await clientOAuthProviderService.upsertForClient(clientId, provider, providerClientId, providerClientSecret);
+            const client = await clientRepository.findByClientId(clientId);
+            if (!client)
+                throw new AppError(404, "client_not_found", "Client not found");
+            await clientOAuthProviderService.upsertForClient(client.applicationId, provider, providerClientId, providerClientSecret);
             // Configuring a provider's credentials is what "adds" it as a sign-in method —
             // there's no separate enable toggle.
-            const client = await clientRepository.findByClientId(clientId);
-            const methods = new Set((client?.signInMethods ?? "email").split(" ").filter(Boolean));
+            const methods = new Set((client.signInMethods ?? "email").split(" ").filter(Boolean));
             if (!methods.has(provider)) {
                 methods.add(provider);
                 await clientRepository.update(clientId, { signInMethods: Array.from(methods).join(" ") });
             }
-            await auditService.logClientUpdated(req.user.id, clientId, req.ip, req.get("User-Agent"));
-            res.json(await clientOAuthProviderService.listForClient(clientId));
+            await auditService.logApplicationUpdated(req.user.id, client.applicationId, req.ip, req.get("User-Agent"));
+            res.json(await clientOAuthProviderService.listForClient(client.applicationId));
         }
         catch (err) {
             next(err);
@@ -296,16 +304,18 @@ export const clientController = {
             if (!isOwner) {
                 throw new AppError(403, "forbidden", "You do not own this client");
             }
-            await clientOAuthProviderService.removeForClient(clientId, provider);
+            const client = await clientRepository.findByClientId(clientId);
+            if (!client)
+                throw new AppError(404, "client_not_found", "Client not found");
+            await clientOAuthProviderService.removeForClient(client.applicationId, provider);
             // Removing a provider's credentials disables it as a sign-in method too — never
             // leave signInMethods empty, fall back to email.
-            const client = await clientRepository.findByClientId(clientId);
-            const methods = new Set((client?.signInMethods ?? "email").split(" ").filter(Boolean));
+            const methods = new Set((client.signInMethods ?? "email").split(" ").filter(Boolean));
             if (methods.delete(provider)) {
                 const updated = methods.size > 0 ? Array.from(methods).join(" ") : "email";
                 await clientRepository.update(clientId, { signInMethods: updated });
             }
-            await auditService.logClientUpdated(req.user.id, clientId, req.ip, req.get("User-Agent"));
+            await auditService.logApplicationUpdated(req.user.id, client.applicationId, req.ip, req.get("User-Agent"));
             res.json({ message: "Provider credentials removed" });
         }
         catch (err) {

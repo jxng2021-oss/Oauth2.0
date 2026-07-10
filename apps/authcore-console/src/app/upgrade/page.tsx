@@ -1,18 +1,19 @@
 "use client"
 
-import { useState, Fragment } from "react"
+import { useState, useEffect, Fragment } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { ArrowLeft, Check, Minus, Sparkles, ChevronDown } from "lucide-react"
 import { AuthGuard } from "@/components/auth-guard"
 import { ConsoleLogo } from "@/components/console-logo"
+import { useAuth } from "@/hooks/use-auth"
+import { useApi } from "@/hooks/use-api"
 
 type BillingCycle = "monthly" | "annual";
 
 interface Plan {
     id: string;
     name: string;
-    price: { monthly: number | null; annual: number | null };
     priceLabel?: string;
     tagline: string;
     highlighted?: boolean;
@@ -22,11 +23,15 @@ interface Plan {
     highlights: string[];
 }
 
+// Plan copy (name/tagline/CTA/highlight bullets) is display text and stays hardcoded here.
+// Prices and every comparison-table cell value are data — sourced from GET /plans, which
+// reads the plans/plan_feature_values tables. The constants below double as the initial
+// render state, seeded with the exact values the database is seeded with, so the page looks
+// identical on first paint and never visibly changes once the fetch resolves.
 const PLANS: Plan[] = [
     {
         id: "free",
         name: "Free",
-        price: { monthly: 0, annual: 0 },
         tagline: "For solo developers experimenting.",
         cta: "Current plan",
         highlights: [
@@ -40,7 +45,6 @@ const PLANS: Plan[] = [
     {
         id: "pro",
         name: "Pro",
-        price: { monthly: 19, annual: 15 },
         tagline: "For professionals building real applications.",
         cta: "Upgrade to Pro",
         highlights: [
@@ -54,9 +58,8 @@ const PLANS: Plan[] = [
     {
         id: "business",
         name: "Business",
-        price: { monthly: 59, annual: 47 },
-        tagline: "For teams building production applications.",
         highlighted: true,
+        tagline: "For teams building production applications.",
         cta: "Upgrade to Business",
         highlights: [
             "Unlimited OAuth clients & API keys",
@@ -69,7 +72,6 @@ const PLANS: Plan[] = [
     {
         id: "enterprise",
         name: "Enterprise",
-        price: { monthly: null, annual: null },
         priceLabel: "Custom",
         tagline: "For enterprises with advanced identity and security requirements.",
         cta: "Contact us",
@@ -83,6 +85,146 @@ const PLANS: Plan[] = [
     },
 ];
 
+interface PlanPrice {
+    monthly: number | null;
+    annual: number | null;
+}
+
+// Matches exactly what prisma/seed.ts's PLAN_SEED writes to the plans table — the fallback
+// used before the fetch resolves, and if the fetch ever fails.
+const DEFAULT_PRICES: Record<string, PlanPrice> = {
+    free: { monthly: 0, annual: 0 },
+    pro: { monthly: 19, annual: 15 },
+    business: { monthly: 59, annual: 47 },
+    enterprise: { monthly: null, annual: null },
+};
+
+// Matches exactly what prisma/seed.ts's PLAN_SEED writes to plan_feature_values, keyed the
+// same way: plan key -> featureKey -> raw value ("true" | "false" | a display string).
+const DEFAULT_FEATURES: Record<string, Record<string, string>> = {
+    free: {
+        "limits.oauthClients": "5",
+        "limits.monthlyTokenIssuances": "5,000",
+        "limits.auditLogRetention": "7 days",
+        "limits.activeSigningKeys": "1",
+        "limits.apiKeys": "2",
+        "core.oauthOidc": "true",
+        "core.authCodePkce": "true",
+        "core.clientCredentials": "true",
+        "core.refreshTokens": "true",
+        "core.tokenRevocationIntrospection": "true",
+        "core.jwksDiscovery": "true",
+        "core.mfaSupport": "true",
+        "integrations.webhooks": "false",
+        "integrations.authAnalytics": "false",
+        "integrations.auditLogExport": "false",
+        "teams.orgsTeams": "false",
+        "teams.membersPerOrg": "—",
+        "teams.customBranding": "false",
+        "teams.environments": "false",
+        "teams.clientSecretRotation": "false",
+        "enterprise.customDomains": "false",
+        "enterprise.ssoSaml": "false",
+        "enterprise.scimProvisioning": "false",
+        "enterprise.threatDetection": "false",
+        "enterprise.autoKeyRotation": "false",
+        "enterprise.siemIntegrations": "false",
+        "enterprise.dedicatedSupport": "false",
+    },
+    pro: {
+        "limits.oauthClients": "25",
+        "limits.monthlyTokenIssuances": "100,000",
+        "limits.auditLogRetention": "30 days",
+        "limits.activeSigningKeys": "5",
+        "limits.apiKeys": "20",
+        "core.oauthOidc": "true",
+        "core.authCodePkce": "true",
+        "core.clientCredentials": "true",
+        "core.refreshTokens": "true",
+        "core.tokenRevocationIntrospection": "true",
+        "core.jwksDiscovery": "true",
+        "core.mfaSupport": "true",
+        "integrations.webhooks": "true",
+        "integrations.authAnalytics": "true",
+        "integrations.auditLogExport": "false",
+        "teams.orgsTeams": "false",
+        "teams.membersPerOrg": "—",
+        "teams.customBranding": "false",
+        "teams.environments": "false",
+        "teams.clientSecretRotation": "false",
+        "enterprise.customDomains": "false",
+        "enterprise.ssoSaml": "false",
+        "enterprise.scimProvisioning": "false",
+        "enterprise.threatDetection": "false",
+        "enterprise.autoKeyRotation": "false",
+        "enterprise.siemIntegrations": "false",
+        "enterprise.dedicatedSupport": "false",
+    },
+    business: {
+        "limits.oauthClients": "Unlimited",
+        "limits.monthlyTokenIssuances": "500,000",
+        "limits.auditLogRetention": "180 days",
+        "limits.activeSigningKeys": "Unlimited",
+        "limits.apiKeys": "Unlimited",
+        "core.oauthOidc": "true",
+        "core.authCodePkce": "true",
+        "core.clientCredentials": "true",
+        "core.refreshTokens": "true",
+        "core.tokenRevocationIntrospection": "true",
+        "core.jwksDiscovery": "true",
+        "core.mfaSupport": "true",
+        "integrations.webhooks": "true",
+        "integrations.authAnalytics": "true",
+        "integrations.auditLogExport": "CSV",
+        "teams.orgsTeams": "true",
+        "teams.membersPerOrg": "25",
+        "teams.customBranding": "true",
+        "teams.environments": "true",
+        "teams.clientSecretRotation": "true",
+        "enterprise.customDomains": "false",
+        "enterprise.ssoSaml": "false",
+        "enterprise.scimProvisioning": "false",
+        "enterprise.threatDetection": "false",
+        "enterprise.autoKeyRotation": "false",
+        "enterprise.siemIntegrations": "false",
+        "enterprise.dedicatedSupport": "false",
+    },
+    enterprise: {
+        "limits.oauthClients": "Unlimited",
+        "limits.monthlyTokenIssuances": "Custom",
+        "limits.auditLogRetention": "1 year (custom)",
+        "limits.activeSigningKeys": "Unlimited",
+        "limits.apiKeys": "Unlimited",
+        "core.oauthOidc": "true",
+        "core.authCodePkce": "true",
+        "core.clientCredentials": "true",
+        "core.refreshTokens": "true",
+        "core.tokenRevocationIntrospection": "true",
+        "core.jwksDiscovery": "true",
+        "core.mfaSupport": "true",
+        "integrations.webhooks": "true",
+        "integrations.authAnalytics": "true",
+        "integrations.auditLogExport": "Full",
+        "teams.orgsTeams": "Unlimited",
+        "teams.membersPerOrg": "Unlimited",
+        "teams.customBranding": "true",
+        "teams.environments": "true",
+        "teams.clientSecretRotation": "Automatic",
+        "enterprise.customDomains": "true",
+        "enterprise.ssoSaml": "true",
+        "enterprise.scimProvisioning": "true",
+        "enterprise.threatDetection": "true",
+        "enterprise.autoKeyRotation": "true",
+        "enterprise.siemIntegrations": "true",
+        "enterprise.dedicatedSupport": "true",
+    },
+};
+
+interface PlansApiResponse {
+    plans: Array<{ key: string; priceMonthly: number | null; priceAnnual: number | null }>;
+    features: Record<string, Record<string, string>>;
+}
+
 const ALL_PLANS_INCLUDE = [
     "OAuth 2.0 Authorization Server", "OpenID Connect (OIDC)", "PKCE support",
     "JWT access tokens", "Refresh tokens", "OAuth scopes",
@@ -94,7 +236,9 @@ type CellValue = true | false | string;
 
 interface ComparisonRow {
     label: string;
-    values: [CellValue, CellValue, CellValue, CellValue]; // Free, Pro, Business, Enterprise
+    // featureKey into featuresByPlan[plan.id] — the row's four displayed cells (Free, Pro,
+    // Business, Enterprise) are looked up from there at render time, not hardcoded here.
+    key: string;
 }
 
 interface ComparisonGroup {
@@ -106,56 +250,65 @@ const COMPARISON: ComparisonGroup[] = [
     {
         label: "Limits",
         rows: [
-            { label: "OAuth clients", values: ["5", "25", "Unlimited", "Unlimited"] },
-            { label: "Monthly token issuances", values: ["5,000", "100,000", "500,000", "Custom"] },
-            { label: "Audit log retention", values: ["7 days", "30 days", "180 days", "1 year (custom)"] },
-            { label: "Active signing keys", values: ["1", "5", "Unlimited", "Unlimited"] },
-            { label: "API keys", values: ["2", "20", "Unlimited", "Unlimited"] },
+            { label: "OAuth clients", key: "limits.oauthClients" },
+            { label: "Monthly token issuances", key: "limits.monthlyTokenIssuances" },
+            { label: "Audit log retention", key: "limits.auditLogRetention" },
+            { label: "Active signing keys", key: "limits.activeSigningKeys" },
+            { label: "API keys", key: "limits.apiKeys" },
         ],
     },
     {
         label: "Core OAuth & OIDC",
         rows: [
-            { label: "OAuth 2.0 + OpenID Connect", values: [true, true, true, true] },
-            { label: "Authorization Code Flow + PKCE", values: [true, true, true, true] },
-            { label: "Client Credentials Flow", values: [true, true, true, true] },
-            { label: "Refresh tokens", values: [true, true, true, true] },
-            { label: "Token revocation & introspection", values: [true, true, true, true] },
-            { label: "JWKS & OIDC discovery endpoints", values: [true, true, true, true] },
-            { label: "MFA support", values: [true, true, true, true] },
+            { label: "OAuth 2.0 + OpenID Connect", key: "core.oauthOidc" },
+            { label: "Authorization Code Flow + PKCE", key: "core.authCodePkce" },
+            { label: "Client Credentials Flow", key: "core.clientCredentials" },
+            { label: "Refresh tokens", key: "core.refreshTokens" },
+            { label: "Token revocation & introspection", key: "core.tokenRevocationIntrospection" },
+            { label: "JWKS & OIDC discovery endpoints", key: "core.jwksDiscovery" },
+            { label: "MFA support", key: "core.mfaSupport" },
         ],
     },
     {
         label: "Integrations & insights",
         rows: [
-            { label: "Webhooks", values: [false, true, true, true] },
-            { label: "Authentication analytics", values: [false, true, true, true] },
-            { label: "Audit log export", values: [false, false, "CSV", "Full"] },
+            { label: "Webhooks", key: "integrations.webhooks" },
+            { label: "Authentication analytics", key: "integrations.authAnalytics" },
+            { label: "Audit log export", key: "integrations.auditLogExport" },
         ],
     },
     {
         label: "Teams & branding",
         rows: [
-            { label: "Organisations & teams", values: [false, false, true, "Unlimited"] },
-            { label: "Members per organisation", values: ["—", "—", "25", "Unlimited"] },
-            { label: "Custom branding", values: [false, false, true, true] },
-            { label: "Dev / staging / prod environments", values: [false, false, true, true] },
-            { label: "Client secret rotation", values: [false, false, true, "Automatic"] },
+            { label: "Organisations & teams", key: "teams.orgsTeams" },
+            { label: "Members per organisation", key: "teams.membersPerOrg" },
+            { label: "Custom branding", key: "teams.customBranding" },
+            { label: "Dev / staging / prod environments", key: "teams.environments" },
+            { label: "Client secret rotation", key: "teams.clientSecretRotation" },
         ],
     },
     {
         label: "Enterprise & security",
         rows: [
-            { label: "Custom domains", values: [false, false, false, true] },
-            { label: "SSO / SAML 2.0", values: [false, false, false, true] },
-            { label: "SCIM provisioning", values: [false, false, false, true] },
-            { label: "Advanced threat detection", values: [false, false, false, true] },
-            { label: "Automatic signing key rotation", values: [false, false, false, true] },
-            { label: "SIEM integrations", values: [false, false, false, true] },
-            { label: "Dedicated support & SLAs", values: [false, false, false, true] },
+            { label: "Custom domains", key: "enterprise.customDomains" },
+            { label: "SSO / SAML 2.0", key: "enterprise.ssoSaml" },
+            { label: "SCIM provisioning", key: "enterprise.scimProvisioning" },
+            { label: "Advanced threat detection", key: "enterprise.threatDetection" },
+            { label: "Automatic signing key rotation", key: "enterprise.autoKeyRotation" },
+            { label: "SIEM integrations", key: "enterprise.siemIntegrations" },
+            { label: "Dedicated support & SLAs", key: "enterprise.dedicatedSupport" },
         ],
     },
 ];
+
+// The DB stores every cell as a plain string ("true"/"false" for booleans, or a display
+// string like "25"/"Unlimited"/"CSV") — this turns that back into the CellValue the
+// existing <Cell> renderer already knows how to draw, unchanged.
+function parseCellValue(raw: string | undefined): CellValue {
+    if (raw === "true") return true;
+    if (raw === "false") return false;
+    return raw ?? "";
+}
 
 function Cell({ value }: { value: CellValue }) {
 
@@ -167,8 +320,34 @@ function Cell({ value }: { value: CellValue }) {
 export default function UpgradePage() {
 
     const router = useRouter();
+    const { user } = useAuth();
+    const api = useApi();
     const [cycle, setCycle] = useState<BillingCycle>("monthly");
     const [showComparison, setShowComparison] = useState(false);
+
+    // Seeded with the exact static defaults so the very first paint is identical to the old
+    // fully-static page; GET /plans then silently reconciles these with the DB (which is
+    // seeded with the same values), so nothing visibly changes once it resolves.
+    const [priceByPlan, setPriceByPlan] = useState<Record<string, PlanPrice>>(DEFAULT_PRICES);
+    const [featuresByPlan, setFeaturesByPlan] = useState<Record<string, Record<string, string>>>(DEFAULT_FEATURES);
+
+    useEffect(() => {
+
+        if (!user) return;
+
+        api.get<PlansApiResponse>("/plans")
+            .then((res) => {
+                const prices: Record<string, PlanPrice> = {};
+                for (const plan of res.data.plans) {
+                    prices[plan.key] = { monthly: plan.priceMonthly, annual: plan.priceAnnual };
+                }
+                setPriceByPlan(prices);
+                setFeaturesByPlan(res.data.features);
+            })
+            .catch(() => {
+                // Keep the static defaults already in state — the page still renders correctly.
+            });
+    }, [user]);
 
     return (
         <AuthGuard>
@@ -264,7 +443,7 @@ export default function UpgradePage() {
                                 ) : (
                                     <>
                                         <span className="text-3xl font-semibold" style={{ color: plan.highlighted ? "#fff" : "var(--text-primary)" }}>
-                                            ${plan.price[cycle]}
+                                            ${priceByPlan[plan.id]?.[cycle]}
                                         </span>
                                         <span className="text-xs" style={{ color: plan.highlighted ? "rgba(255,255,255,0.6)" : "var(--text-tertiary)" }}>
                                             /month
@@ -343,9 +522,9 @@ export default function UpgradePage() {
                                             {group.rows.map((row) => (
                                                 <tr key={row.label} style={{ borderBottom: "1px solid var(--color-hairline-soft)" }}>
                                                     <td className="px-5 py-2.5 text-xs" style={{ color: "var(--text-secondary)" }}>{row.label}</td>
-                                                    {row.values.map((v, i) => (
-                                                        <td key={i} className="px-4 py-2.5 text-center">
-                                                            <Cell value={v} />
+                                                    {PLANS.map((plan) => (
+                                                        <td key={plan.id} className="px-4 py-2.5 text-center">
+                                                            <Cell value={parseCellValue(featuresByPlan[plan.id]?.[row.key])} />
                                                         </td>
                                                     ))}
                                                 </tr>

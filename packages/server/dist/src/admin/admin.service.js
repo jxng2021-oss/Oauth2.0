@@ -1,12 +1,13 @@
 import { prisma } from "../lib/prisma";
 import { keyService } from "../keys/key.service";
 import { metricsService } from "../metrics/metrics.service";
+import { clientRepository } from "../clients/client.repository";
 export const adminService = {
     async getSystemStats() {
         const [totalUsers, activeUsers, totalClients, totalTokens, totalAuditLogs] = await Promise.all([
             prisma.user.count(),
             prisma.user.count({ where: { isActive: true } }),
-            prisma.client.count(),
+            prisma.oAuthClient.count(),
             prisma.accessToken.count(),
             prisma.auditLog.count(),
         ]);
@@ -68,7 +69,7 @@ export const adminService = {
                 mfaEnabled: true,
                 createdAt: true,
                 updatedAt: true,
-                clients: true,
+                applications: true,
                 consents: true,
             },
         });
@@ -87,23 +88,20 @@ export const adminService = {
         });
     },
     async getAllClients() {
-        return prisma.client.findMany({
-            include: { redirectUris: true, owner: { select: { email: true } } },
-            orderBy: { createdAt: "desc" },
-        });
+        return clientRepository.findAll();
     },
-    // Rotates the signing key for every application that currently has one — apps that
+    // Rotates the signing key for every OAuth client that currently has one — clients that
     // have never issued a token yet have no key to rotate; they'll lazily get one on
     // first use instead.
     async rotateAllKeys() {
         const clients = await prisma.signingKey.findMany({
-            distinct: ["clientId"],
-            select: { clientId: true },
+            distinct: ["oauthClientId"],
+            select: { oauthClientId: true },
         });
         const rotated = [];
-        for (const { clientId } of clients) {
-            const newKey = await keyService.rotateKeys(clientId);
-            rotated.push({ clientId, kid: newKey.kid });
+        for (const { oauthClientId } of clients) {
+            const newKey = await keyService.rotateKeys(oauthClientId);
+            rotated.push({ clientId: oauthClientId, kid: newKey.kid });
         }
         return rotated;
     }

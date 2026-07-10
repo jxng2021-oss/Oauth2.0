@@ -2,6 +2,7 @@ import { tokenService } from "../token";
 import { AppError } from "./error.middleware";
 import { prisma } from "../lib/prisma";
 import { sessionService } from "../session/session.service";
+import { resolveAppType, appCookieNames } from "../lib/app-type";
 export const authenticate = async (req, res, next) => {
     try {
         const sessionToken = req.cookies?.session_token;
@@ -30,11 +31,7 @@ export const authenticate = async (req, res, next) => {
                 data: { lastActiveAt: new Date() },
             }).catch(() => { });
         }
-        const origin = req.headers.origin || '';
-        const appType = req.headers['x-app-type'] ||
-            (origin.includes(':3001') ? 'console' : 'accounts');
-        const accessTokenName = appType === 'console' ? 'console_access_token' : 'accounts_access_token';
-        const refreshTokenName = appType === 'console' ? 'console_refresh_token' : 'accounts_refresh_token';
+        const { accessTokenName, refreshTokenName } = appCookieNames(resolveAppType(req));
         const token = req.cookies[accessTokenName];
         const refreshAccessToken = async () => {
             const rawRefreshToken = req.cookies[refreshTokenName];

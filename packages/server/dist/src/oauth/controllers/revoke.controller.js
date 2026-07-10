@@ -12,8 +12,8 @@ export const revokeController = {
             const tokenType = token_type_hint === "refresh_token" ? "REFRESH" : "ACCESS";
             const revoked = await tokenService.revokeToken(token, tokenType);
             if (revoked) {
-                await auditService.logTokenRevoked(revoked.userId, revoked.clientId, req.ip, req.get("User-Agent"));
-                webhookService.deliverEventForClient("token.revoked", revoked.clientId, { clientId: revoked.clientId, userId: revoked.userId });
+                await auditService.logTokenRevoked(revoked.userId, revoked.oauthClientId, req.ip, req.get("User-Agent"));
+                webhookService.deliverEventForClient("token.revoked", revoked.oauthClientId, { clientId: revoked.oauthClientId, userId: revoked.userId });
             }
             // RFC 7009 - always return 200 even if token didnt exist
             res.status(200).json({ message: "Token revoked" });

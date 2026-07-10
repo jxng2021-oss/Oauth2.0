@@ -65,8 +65,9 @@ export const authorizeValidator = {
             throw new AppError(400, "invalid_scope", `Unsupported scopes: ${invalidScopes.join(", ")}`);
         }
 
-        // Validate client exists and is active
-        const client = await clientRepository.findById(client_id as string);
+        // Validate client exists and is active — client_id here is the public OAuth
+        // client_id a developer embeds in their app, not our internal row id.
+        const client = await clientRepository.findByPublicClientId(client_id as string);
 
         if (!client || !client.isActive) {
             throw new AppError(401, "invalid_client", "Client not found or inactive");

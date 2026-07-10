@@ -12,9 +12,10 @@ export type WebhookEvent =
     | "consent.suspended"
     | "consent.unsuspended"
     | "consent.deleted"
-    | "client.created"
-    | "client.updated"
-    | "client.deleted";
+    | "session.revoked"
+    | "application.created"
+    | "application.updated"
+    | "application.deleted";
 
 export interface WebhookPayload {
     id: string;

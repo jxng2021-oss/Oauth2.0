@@ -1,13 +1,14 @@
 import { prisma } from "../lib/prisma";
+import { normalizeEmail } from "../lib/email";
 export const userRepository = {
     async create(data) {
-        return prisma.user.create({ data });
+        return prisma.user.create({ data: { ...data, email: normalizeEmail(data.email) } });
     },
     async findById(id) {
         return prisma.user.findUnique({ where: { id } });
     },
     async findByEmail(email) {
-        return prisma.user.findUnique({ where: { email } });
+        return prisma.user.findUnique({ where: { email: normalizeEmail(email) } });
     },
     async findByUserName(username) {
         return prisma.user.findUnique({ where: { username } });

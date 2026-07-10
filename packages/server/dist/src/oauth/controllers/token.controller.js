@@ -2,6 +2,7 @@ import { tokenValidator } from "../validators/token.validator";
 import { authorizationCodeService } from "../services/authorization-code.service";
 import { clientService } from "../../clients/client.service";
 import { tokenService } from "../../token";
+import { clientRepository } from "../../clients/client.repository";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../middleware/error.middleware";
 import { auditService } from "../../audit/audit.service";
@@ -12,12 +13,10 @@ export const tokenController = {
             const params = tokenValidator.validate(req.body);
             // Authorization code grant
             if (params.grant_type === "authorization_code") {
-                // Validate client
+                // Validate client — params.client_id is the wire protocol's public
+                // OAuth client_id, resolved here to our internal OAuthClient row.
                 const client = params.client_secret ? await clientService.validateCredentials(params.client_id, params.client_secret) : await (async () => {
-                    const c = await prisma.client.findUnique({
-                        where: { id: params.client_id },
-                        include: { redirectUris: true },
-                    });
+                    const c = await clientRepository.findByPublicClientId(params.client_id);
                     if (!c || !c.isActive) {
                         throw new AppError(401, "invalid_client", "Client not found or inactive");
                     }
@@ -26,8 +25,8 @@ export const tokenController = {
                     }
                     return c;
                 })();
-                // Consume and verify 
-                const { userId, scope, nonce, correlationId } = await authorizationCodeService.consumeCode({
+                // Consume and verify
+                const { userId, scope, nonce, correlationId, ip: browserIp, userAgent: browserUserAgent } = await authorizationCodeService.consumeCode({
                     rawCode: params.code,
                     clientId: client.id,
                     redirectUri: params.redirect_uri,
@@ -38,11 +37,11 @@ export const tokenController = {
                 if (!user) {
                     throw new AppError(404, "user_not_found", "User not found");
                 }
-                // Issue full token set, ID token included 
+                // Issue full token set, ID token included
                 const tokens = await tokenService.IssueTokenSet({
                     userId: user.id,
-                    clientId: client.id,
-                    clientUuid: client.id,
+                    oauthClientId: client.id,
+                    publicClientId: client.publicClientId,
                     scope,
                     role: user.role,
                     email: user.email,
@@ -52,6 +51,13 @@ export const tokenController = {
                     picture: user.picture ?? undefined,
                     emailVerified: user.emailVerified,
                     nonce: nonce ?? undefined,
+                    // The token exchange itself (this request) is normally made server-to-server
+                    // by the third-party app's own backend, not the end user's browser — so its
+                    // req.ip/User-Agent would just describe that backend, not the real device.
+                    // The auth code carried the browser's own IP/UA from the /oauth/callback or
+                    // /oauth/consent step, where the browser really was the one calling us.
+                    ip: browserIp ?? undefined,
+                    userAgent: browserUserAgent ?? undefined,
                 });
                 auditService.logTokenIssued(user.id, client.id, req.ip, req.get("User-Agent"), correlationId ?? undefined);
                 webhookService.deliverEventForClient("token.issued", client.id, { clientId: client.id, userId: user.id, scope });
@@ -67,21 +73,22 @@ export const tokenController = {
             }
             // Refresh token grant
             if (params.grant_type === "refresh_token") {
-                // Validate client identity
-                if (params.client_secret) {
-                    await clientService.validateCredentials(params.client_id, params.client_secret);
-                }
-                else {
-                    const c = await prisma.client.findUnique({ where: { id: params.client_id } });
-                    if (!c || !c.isActive) {
-                        throw new AppError(401, "invalid_client", "Client not found or inactive");
-                    }
-                    if (c.clientType === "CONFIDENTIAL") {
-                        throw new AppError(401, "invalid_client", "Confidential clients must provide client_secret");
-                    }
-                }
+                // Validate client identity — params.client_id is the wire protocol's public
+                // OAuth client_id, resolved here to our internal OAuthClient row.
+                const client = params.client_secret
+                    ? await clientService.validateCredentials(params.client_id, params.client_secret)
+                    : await (async () => {
+                        const c = await clientRepository.findByPublicClientId(params.client_id);
+                        if (!c || !c.isActive) {
+                            throw new AppError(401, "invalid_client", "Client not found or inactive");
+                        }
+                        if (c.clientType === "CONFIDENTIAL") {
+                            throw new AppError(401, "invalid_client", "Confidential clients must provide client_secret");
+                        }
+                        return c;
+                    })();
                 const tokens = await tokenService.rotateRefreshToken(params.refresh_token);
-                webhookService.deliverEventForClient("token.refreshed", params.client_id, { clientId: params.client_id });
+                webhookService.deliverEventForClient("token.refreshed", client.id, { clientId: client.id });
                 res.json({
                     access_token: tokens.accessToken,
                     id_token: tokens.idToken,
