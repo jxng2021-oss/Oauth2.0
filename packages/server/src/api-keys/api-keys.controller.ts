@@ -19,13 +19,13 @@ function hash(value: string): string {
 
 // Status is derived, not stored — keeps the schema simple while DISABLED/etc.
 // can be added later as a real column without a migration for this v1.
-function statusOf(key: { revokedAt: Date | null; expiresAt: Date | null }): "ACTIVE" | "REVOKED" | "EXPIRED" {
+export function statusOf(key: { revokedAt: Date | null; expiresAt: Date | null }): "ACTIVE" | "REVOKED" | "EXPIRED" {
     if (key.revokedAt) return "REVOKED";
     if (key.expiresAt && key.expiresAt < new Date()) return "EXPIRED";
     return "ACTIVE";
 }
 
-function serialize(key: {
+export function serialize(key: {
     id: string;
     name: string;
     description: string | null;

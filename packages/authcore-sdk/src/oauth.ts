@@ -137,3 +137,40 @@ export async function refreshAccessToken(params: {
 
     return toTokenSet(json);
 }
+
+/**
+ * Revokes a single token (RFC 7009). AuthCore's revocation endpoint authenticates the *caller*
+ * via a Bearer access token — pass the session's still-live access token as `bearerToken`
+ * (it doesn't need to be the same token being revoked) and the refresh token (preferred, since
+ * revoking it also kills the token family) or access token as `token`.
+ */
+export async function revokeToken(params: {
+    config: ResolvedConfig;
+    endpoints: DiscoveryDocument;
+    token: string;
+    tokenTypeHint?: "access_token" | "refresh_token";
+    bearerToken: string;
+}): Promise<void> {
+
+    const body = new URLSearchParams();
+    body.set("token", params.token);
+    if (params.tokenTypeHint) body.set("token_type_hint", params.tokenTypeHint);
+
+    const res = await params.config.fetch(params.endpoints.revocation_endpoint, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            Authorization: `Bearer ${params.bearerToken}`,
+        },
+        body: body.toString(),
+    });
+
+    if (!res.ok) {
+        const json = await parseJsonResponse(res).catch(() => undefined);
+        throw new TokenExchangeError(
+            (json?.error_description as string) ?? (json?.error as string) ?? `Token revocation failed with ${res.status}`,
+            res.status,
+            json
+        );
+    }
+}

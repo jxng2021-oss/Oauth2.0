@@ -26,9 +26,11 @@ export const authorizeController = {
 
             const oauthSession = {
                 // Internal OAuthClient row id (resolved from the wire client_id during
-                // validation), not the raw public client_id — every downstream FK write
-                // (auth codes, consents, tokens) needs the internal id.
+                // validation), not the raw public client_id — auth codes/tokens still key off
+                // this. applicationId is stored alongside it since consent (Phase 2) is granted
+                // per-Application, not per-OAuthClient — avoids an extra DB lookup at consent time.
                 clientId: params.client.id,
+                applicationId: params.client.applicationId,
                 redirectUri: params.redirect_uri,
                 state: params.state,
                 codeChallenge: params.code_challenge,
@@ -52,12 +54,12 @@ export const authorizeController = {
 
                 const chooseAccountUrl = new URL(`${env.OAUTH_URL}/choose-account`);
                 chooseAccountUrl.searchParams.set("session_id", sessionId);
-                chooseAccountUrl.searchParams.set("client_name", params.client.name);
+                chooseAccountUrl.searchParams.set("client_name", params.client.application.name);
                 chooseAccountUrl.searchParams.set("scope", params.scope);
-                chooseAccountUrl.searchParams.set("sign_in_methods", params.client.signInMethods);
-                chooseAccountUrl.searchParams.set("appearance", params.client.appearance);
-                if (params.client.logoUri) {
-                    chooseAccountUrl.searchParams.set("logo_uri", params.client.logoUri);
+                chooseAccountUrl.searchParams.set("sign_in_methods", params.client.application.signInMethods);
+                chooseAccountUrl.searchParams.set("appearance", params.client.application.appearance);
+                if (params.client.application.logoUri) {
+                    chooseAccountUrl.searchParams.set("logo_uri", params.client.application.logoUri);
                 }
 
                 res.redirect(chooseAccountUrl.toString());
@@ -68,12 +70,12 @@ export const authorizeController = {
             // app's login page as before
             const loginUrl = new URL(`${env.OAUTH_URL}/login`);
             loginUrl.searchParams.set("session_id", sessionId);
-            loginUrl.searchParams.set("client_name", params.client.name);
+            loginUrl.searchParams.set("client_name", params.client.application.name);
             loginUrl.searchParams.set("scope", params.scope);
-            loginUrl.searchParams.set("sign_in_methods", params.client.signInMethods);
-            loginUrl.searchParams.set("appearance", params.client.appearance);
-            if (params.client.logoUri) {
-                loginUrl.searchParams.set("logo_uri", params.client.logoUri);
+            loginUrl.searchParams.set("sign_in_methods", params.client.application.signInMethods);
+            loginUrl.searchParams.set("appearance", params.client.application.appearance);
+            if (params.client.application.logoUri) {
+                loginUrl.searchParams.set("logo_uri", params.client.application.logoUri);
             }
 
             res.redirect(loginUrl.toString());
@@ -142,12 +144,12 @@ export const authorizeController = {
 
             const oauthSession = await authorizationCodeService.getOAuthSession(session_id);
 
-            // Save consent
+            // Save consent — granted per-Application, covers every OAuth client under it.
             await prisma.userConsent.upsert({
                 where: {
-                    userId_oauthClientId: {
+                    userId_applicationId: {
                         userId: user_id,
-                        oauthClientId: oauthSession.clientId,
+                        applicationId: oauthSession.applicationId,
                     },
                 },
                 update: {
@@ -157,14 +159,14 @@ export const authorizeController = {
                 },
                 create: {
                     userId: user_id,
-                    oauthClientId: oauthSession.clientId,
+                    applicationId: oauthSession.applicationId,
                     scopes: approved_scopes,
                     isActive: true,
                 },
             });
 
-            await auditService.logConsentGranted(user_id, oauthSession.clientId, approved_scopes, req.ip, req.get("User-Agent"), session_id);
-            webhookService.deliverEventForClient("consent.granted", oauthSession.clientId, { clientId: oauthSession.clientId, userId: user_id, scopes: approved_scopes });
+            await auditService.logConsentGranted(user_id, oauthSession.applicationId, approved_scopes, req.ip, req.get("User-Agent"), session_id);
+            webhookService.deliverEventForApplication("consent.granted", oauthSession.applicationId, { clientId: oauthSession.clientId, userId: user_id, scopes: approved_scopes });
 
             // Issue auth code
             const rawCode = await authorizationCodeService.generateCode({

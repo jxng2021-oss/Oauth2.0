@@ -16,11 +16,14 @@ import { AppError } from "../middleware/error.middleware";
 import { passkeyRepository } from "./passkey.repository";
 import type { User } from "../generated/prisma/client";
 
-// AuthCore's own dashboard passkeys (accounts + console) — not to be confused with a future
-// per-application passkey feature for third-party OAuth clients' end users.
+// One shared set of passkey credentials per user (accounts + console dashboards, and — via the
+// hosted oauth app's /security/enroll and /security/verify pages — mid-OAuth-flow for
+// Application-level Passkey enforcement, see oauth/services/security-policy.service.ts). Not a
+// separate per-application credential; an Application's policy only gates whether
+// enrollment/verification is required, the ceremonies themselves are identical everywhere.
 const RP_NAME = env.PASSKEY_RP_NAME;
 const RP_ID = env.PASSKEY_RP_ID ?? new URL(env.AUTH_SERVER_URL).hostname;
-const EXPECTED_ORIGINS = [env.ACCOUNTS_URL, env.CONSOLE_URL];
+const EXPECTED_ORIGINS = [env.ACCOUNTS_URL, env.CONSOLE_URL, env.OAUTH_URL];
 
 const REG_CHALLENGE_PREFIX = "passkey:reg-challenge:";
 const AUTH_CHALLENGE_PREFIX = "passkey:auth-challenge:";

@@ -12,6 +12,7 @@ import { githubAuthService } from "./github-auth.service";
 import { systemClientService } from "../clients/system-client.service";
 import { passkeyRepository } from "../passkeys/passkey.repository";
 import { authorizationCodeService } from "../oauth/services/authorization-code.service";
+import { markSecurityFeatureSatisfied } from "../oauth/services/consent-flow.service";
 import { clientRepository } from "../clients/client.repository";
 import { resolveAppType, appCookieNames } from "../lib/app-type";
 import { env } from "../lib/env";
@@ -183,17 +184,20 @@ export const authController = {
             // This is the one shared credential-check endpoint for both AuthCore's own
             // dashboard login (no sessionId — always enforces the user's personal MFA) and the
             // hosted /oauth/authorize login page for a third-party application (sessionId
-            // present). In the latter case, an application that has turned its own MFA setting
-            // off should skip the step entirely, even if the user separately has personal MFA
-            // enabled on their AuthCore account — it's a per-application opt-in, not a way to
-            // force MFA on users who don't have it.
+            // present). In the latter case, an application that hasn't turned its own MFA
+            // setting on at all shouldn't front-load a personal-MFA prompt the app never asked
+            // for — skip it here, and let consent-flow.service.ts::continueAuthorization (called
+            // next, via /oauth/callback) be the sole decision-maker for that application's login.
+            // If the application HAS turned MFA on, personal MFA is still checked here first (so
+            // existing behavior/UX is unchanged) — verifyMfa() below marks it "satisfied this
+            // session" so continueAuthorization doesn't immediately ask the user to verify again.
             let enforceMfa = user.mfaEnabled;
 
             if (enforceMfa && body.data.sessionId) {
                 try {
                     const session = await authorizationCodeService.getOAuthSession(body.data.sessionId);
                     const client = await clientRepository.findByClientId(session.clientId);
-                    if (client && !client.mfaEnabled) {
+                    if (!client || !client.application.mfaEnabled) {
                         enforceMfa = false;
                     }
                 } catch {
@@ -275,9 +279,12 @@ export const authController = {
 
         try {
 
-            const { userId, totpCode } = req.body as {
+            const { userId, totpCode, sessionId } = req.body as {
                 userId: string;
                 totpCode: string;
+                // Present when this verification is completing a hosted /oauth/authorize login
+                // rather than a plain dashboard sign-in — see the sessionId branch below.
+                sessionId?: string;
             };
 
             if (!userId || !totpCode) {
@@ -302,6 +309,14 @@ export const authController = {
 
             await auditService.logMfaEvent(userId, "MFA_VERIFIED", req.ip, req.get("User-Agent"));
             await redis.del(pendingKey);
+
+            // They just proved TOTP possession for their personal AuthCore account — if this is
+            // completing an OAuth-flow login for an application that ALSO requires MFA, don't
+            // immediately demand a second verification when /oauth/callback re-evaluates policy
+            // right after this.
+            if (sessionId) {
+                await markSecurityFeatureSatisfied(sessionId, "mfa");
+            }
 
             const user = await prisma.user.findUnique({ where: { id: userId } });
 

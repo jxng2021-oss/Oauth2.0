@@ -12,6 +12,7 @@ import { discoveryRoutes } from "./discovery/discovery.routes"
 import { userRoutes } from "./users/users.routes"
 import { passkeyRoutes } from "./passkeys/passkey.routes"
 import { clientRoutes } from "./clients/clients.routes"
+import { applicationRoutes } from "./applications/applications.routes"
 import { auditRoutes } from "./audit/audit.routes"
 import { healthRoutes } from "./health/health.routes"
 import { metricsRoute } from "./metrics/metrics.routes"
@@ -46,6 +47,7 @@ app.use("/oauth", oauthRoutes);
 app.use("/users", userRoutes);
 app.use("/users", passkeyRoutes);
 app.use("/clients", clientRoutes);
+app.use("/applications", applicationRoutes);
 app.use("/audit", auditRoutes);
 app.use("/health", healthRoutes);
 app.use("/metrics", metricsRoute);

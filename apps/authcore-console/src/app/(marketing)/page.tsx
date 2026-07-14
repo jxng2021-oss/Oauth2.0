@@ -401,7 +401,7 @@ export default function ConsoleLandingPage() {
           </div>
           <div style={{ padding: 20, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
             <code className="mono" style={{ color: "var(--color-ink)", fontSize: 13, whiteSpace: "nowrap", overflowX: "auto" }}>
-              curl -X POST localhost:4000/clients -d {"'"}{"{"}"name":"My App"{"}"}{"'"}
+              curl -X POST localhost:4000/applications -d {"'"}{"{"}"name":"My App"{"}"}{"'"}
             </code>
             <Copy size={14} style={{ color: "var(--color-muted)", flexShrink: 0 }} />
           </div>

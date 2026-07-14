@@ -25,7 +25,7 @@ import axios from "axios"
 
 // Approximate palettes for the live preview only — the real theme definitions live in the
 // oauth app's globals.css ([data-theme="..."] blocks) and are what actually gets applied.
-// Kept identical to /clients/new so the onboarding preview matches exactly.
+// Kept identical to /applications/new so the onboarding preview matches exactly.
 const PREVIEW_THEMES: Record<AppearanceKey, { canvas: string; card: string; border: string; ink: string; muted: string; primaryBtn: string; primaryText: string }> = {
     light: { canvas: "#ffffff", card: "#f5f5f5", border: "#e5e7eb", ink: "#111111", muted: "#6b7280", primaryBtn: "#111111", primaryText: "#ffffff" },
     dark: { canvas: "#101010", card: "#1e1e21", border: "#2a2a2e", ink: "#f5f5f5", muted: "#a1a1aa", primaryBtn: "#f5f5f5", primaryText: "#101010" },
@@ -168,7 +168,7 @@ export default function OnboardingPage() {
     const [theme, setThemeState] = useState<Theme>("system");
     const [language, setLanguage] = useState("en");
 
-    // Step 3 — trimmed version of the /clients/new wizard: sign-in preview + connect
+    // Step 3 — trimmed version of the /applications/new wizard: sign-in preview + connect
     // providers only, app configuration is skipped entirely and filled with defaults.
     const [appSubStep, setAppSubStep] = useState<"preview" | "providers">("preview");
     const [appForm, setAppForm] = useState({ name: "My First Application", logoUri: "" });
@@ -236,7 +236,7 @@ export default function OnboardingPage() {
         setClientError("");
 
         try {
-            const res = await api.post<{ client: { id: string; name: string } }>("/clients", {
+            const res = await api.post<{ application: { id: string; name: string } }>("/applications", {
                 name: appForm.name,
                 logoUri: appForm.logoUri.trim() || undefined,
                 clientType: "CONFIDENTIAL",
@@ -251,7 +251,7 @@ export default function OnboardingPage() {
                 })),
             });
 
-            setCreatedClient(res.data.client);
+            setCreatedClient(res.data.application);
             setStep("stack");
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
@@ -286,7 +286,7 @@ export default function OnboardingPage() {
         }
     };
 
-    // ── Step 3: application (reuses the /clients/new wizard's sign-in preview + connect
+    // ── Step 3: application (reuses the /applications/new wizard's sign-in preview + connect
     // providers steps, with app configuration skipped and defaulted) ──
     if (step === "application") {
 
@@ -316,7 +316,7 @@ export default function OnboardingPage() {
 
                         <StepDots current="application" />
 
-                        {/* Step indicator — same two steps as /clients/new, app configuration is skipped in onboarding */}
+                        {/* Step indicator — same two steps as /applications/new, app configuration is skipped in onboarding */}
                         <div className="flex items-center gap-3 mb-6">
                             <StepPill index={1} label="Sign-in preview" active done={false} />
                             <div style={{ width: 28, height: 1, background: "var(--border)" }} />

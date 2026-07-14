@@ -11,6 +11,8 @@ import { passkeyService } from "./passkey.service";
 import { passkeyRepository } from "./passkey.repository";
 import { resolveAppType, appCookieNames } from "../lib/app-type";
 import { securityVerificationService } from "../security/security-verification.service";
+import { authorizationCodeService } from "../oauth/services/authorization-code.service";
+import { consentFlowService } from "../oauth/services/consent-flow.service";
 
 const registerVerifySchema = z.object({
     response: z.record(z.string(), z.unknown()),
@@ -20,6 +22,9 @@ const registerVerifySchema = z.object({
 const loginVerifySchema = z.object({
     stateId: z.string().min(1),
     response: z.record(z.string(), z.unknown()),
+    // Present when this passkey login is completing a hosted /oauth/authorize flow rather than
+    // a plain accounts/console dashboard sign-in — see the sessionId branch below.
+    sessionId: z.string().min(1).optional(),
 });
 
 export const passkeyController = {
@@ -125,7 +130,37 @@ export const passkeyController = {
                 throw new AppError(400, "validation_error", body.error.issues[0].message);
             }
 
-            const user = await passkeyService.verifyLogin(body.data.stateId, body.data.response as never);
+            let user;
+            try {
+                user = await passkeyService.verifyLogin(body.data.stateId, body.data.response as never);
+            } catch (err) {
+                await auditService.logPasskeyFailed(undefined, req.ip, req.get("User-Agent"));
+                throw err;
+            }
+
+            // Completing a hosted /oauth/authorize login, not a dashboard sign-in — resume the
+            // OAuth flow instead of issuing a dashboard session/cookies. Mirrors how
+            // /users/login and /users/verify-mfa already branch on an optional sessionId.
+            if (body.data.sessionId) {
+                const oauthSession = await authorizationCodeService.getOAuthSession(body.data.sessionId);
+
+                await auditService.logPasskeyVerified(user.id, req.ip, req.get("User-Agent"), {
+                    applicationId: oauthSession.applicationId,
+                    oauthClientId: oauthSession.clientId,
+                    correlationId: body.data.sessionId,
+                });
+
+                const { redirect } = await consentFlowService.continueAuthorization({
+                    sessionId: body.data.sessionId,
+                    oauthSession,
+                    userId: user.id,
+                    ip: req.ip,
+                    userAgent: req.get("User-Agent"),
+                });
+
+                res.json({ redirect });
+                return;
+            }
 
             // Passkey authentication is already a strong two-factor-equivalent (device
             // possession + biometric/PIN) — skip the separate password+TOTP MFA step entirely,

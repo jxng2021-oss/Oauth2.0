@@ -25,7 +25,7 @@ export const tokenController = {
                 const client = params.client_secret ? await clientService.validateCredentials(params.client_id, params.client_secret) : await (async () => {
                     const c = await clientRepository.findByPublicClientId(params.client_id);
 
-                    if (!c || !c.isActive) {
+                    if (!c || !c.enabled || !c.application.isActive) {
                         throw new AppError(401, "invalid_client", "Client not found or inactive");
                     }
 
@@ -55,7 +55,7 @@ export const tokenController = {
                 const tokens = await tokenService.IssueTokenSet({
                     userId: user.id,
                     oauthClientId: client.id,
-                    publicClientId: client.publicClientId,
+                    publicClientId: client.clientId,
                     scope,
                     role: user.role,
                     email: user.email,
@@ -72,6 +72,8 @@ export const tokenController = {
                     // /oauth/consent step, where the browser really was the one calling us.
                     ip: browserIp ?? undefined,
                     userAgent: browserUserAgent ?? undefined,
+                    accessTokenLifetimeSeconds: client.accessTokenLifetimeSeconds,
+                    refreshTokenLifetimeSeconds: client.refreshTokenLifetimeSeconds,
                 });
 
                 auditService.logTokenIssued(user.id, client.id, req.ip, req.get("User-Agent"), correlationId ?? undefined);
@@ -99,7 +101,7 @@ export const tokenController = {
                     : await (async () => {
                         const c = await clientRepository.findByPublicClientId(params.client_id);
 
-                        if (!c || !c.isActive) {
+                        if (!c || !c.enabled || !c.application.isActive) {
                             throw new AppError(401, "invalid_client", "Client not found or inactive");
                         }
 

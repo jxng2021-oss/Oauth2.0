@@ -1,4 +1,4 @@
-import type { AuthCoreConfig, AuthorizationUrlOptions, AuthorizationUrlResult, DiscoveryDocument, IdTokenClaims, ResolvedConfig, AccessTokenClaims, SessionPayload, SessionResult, TokenSet, UserInfo } from "./types.js";
+import type { AuthCoreConfig, AuthorizationUrlOptions, AuthorizationUrlResult, DiscoveryDocument, EffectiveAccess, IdTokenClaims, ResolvedConfig, AccessTokenClaims, SessionPayload, SessionResult, TokenSet, UserInfo } from "./types.js";
 /**
  * Entry point for the AuthCore SDK. Handles OpenID Connect discovery, the
  * authorization code + PKCE flow, token verification, and user info lookups.
@@ -27,6 +27,20 @@ export declare class AuthCore {
         nonce?: string;
     }): Promise<IdTokenClaims>;
     getUserInfo(accessToken: string): Promise<UserInfo>;
+    /**
+     * Resolves the roles and permissions this access token's subject actually has within your
+     * application, per AuthCore's identity/RBAC system (Roles, Permissions, Groups configured
+     * in the console). Prefer the `requirePermission`/`requireRole` middleware over calling
+     * this directly — they cache the result on `req` for the lifetime of the request.
+     */
+    getEffectiveAccess(accessToken: string): Promise<EffectiveAccess>;
+    /**
+     * Revokes a token set (RFC 7009) — call this on logout so the refresh token can't be reused
+     * after the user signs out, not just `destroySession()`, which only clears the cookie.
+     * Prefers revoking the refresh token (kills the whole token family); falls back to the
+     * access token if there is no refresh token.
+     */
+    revokeSession(session: Pick<SessionPayload, "accessToken" | "refreshToken">): Promise<void>;
     /**
      * Builds an encrypted session cookie value from a freshly issued token set. Call this
      * once, right after `exchangeCodeForTokens()`, and set the result as a cookie.

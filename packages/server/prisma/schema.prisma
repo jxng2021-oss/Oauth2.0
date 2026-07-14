@@ -43,6 +43,24 @@ enum TokenType {
   REFRESH
 }
 
+// OPTIONAL: users are encouraged to enroll after sign-in but may skip (skip is remembered —
+// see UserSecurityPromptDismissal — so they aren't re-prompted). If already enrolled, they're
+// still asked to verify on every login. REQUIRED: enrollment must be completed before AuthCore
+// issues an Authorization Code or tokens; every subsequent login demands verification.
+enum SecurityPolicyMode {
+  OPTIONAL
+  REQUIRED
+}
+
+// Which per-user credential an Application's security policy is evaluating — MFA (TOTP) or
+// Passkey (WebAuthn). Both are shared/global per-User (see mfa.service.ts / passkey.service.ts)
+// — an Application's policy only gates whether enrollment/verification is required during that
+// app's OAuth login, it never creates a separate per-app credential.
+enum SecurityFeature {
+  MFA
+  PASSKEY
+}
+
 enum AuditAction {
   LOGIN
   FAILED_LOGIN
@@ -64,6 +82,12 @@ enum AuditAction {
   MFA_FAILED
   PASSKEY_REGISTERED
   PASSKEY_REMOVED
+  MFA_ENROLLMENT_REQUIRED
+  PASSKEY_ENROLLMENT_REQUIRED
+  PASSKEY_VERIFIED
+  PASSKEY_FAILED
+  SECURITY_ENROLLMENT_SKIPPED
+  APPLICATION_SECURITY_POLICY_UPDATED
   APPLICATION_CREATED
   APPLICATION_UPDATED
   APPLICATION_DELETED
@@ -83,6 +107,27 @@ enum AuditAction {
   RATE_LIMIT_EXCEEDED
   ACCOUNT_LOCKED
   ACCOUNT_UNLOCKED
+  ROLE_CREATED
+  ROLE_UPDATED
+  ROLE_ARCHIVED
+  ROLE_UNARCHIVED
+  ROLE_DELETED
+  PERMISSION_CREATED
+  PERMISSION_UPDATED
+  PERMISSION_DELETED
+  ROLE_PERMISSION_ASSIGNED
+  ROLE_PERMISSION_REMOVED
+  GROUP_CREATED
+  GROUP_UPDATED
+  GROUP_ARCHIVED
+  GROUP_UNARCHIVED
+  GROUP_DELETED
+  GROUP_MEMBER_ADDED
+  GROUP_MEMBER_REMOVED
+  GROUP_ROLE_ASSIGNED
+  GROUP_ROLE_REMOVED
+  USER_ROLE_ASSIGNED
+  USER_ROLE_REMOVED
 }
 
 enum AuditCategory {
@@ -111,6 +156,9 @@ enum AuditResourceType {
   SIGNING_KEY
   ORGANISATION
   SESSION
+  ROLE
+  PERMISSION
+  GROUP
 }
 
 // Internal AuthCore staff permission system (see instructions.md "Phase 1") — a completely
@@ -211,6 +259,9 @@ model User {
   apiKeys         ApiKey[]
   ssoSessions     SsoSession[]
   passkeys        PasskeyCredential[]
+  securityPromptDismissals UserSecurityPromptDismissal[]
+  applicationRoles ApplicationUserRole[]
+  applicationGroupMemberships ApplicationGroupMember[]
 
   // Internal AuthCore staff RBAC — completely separate from the developer-facing `role` field
   // above. A user can hold zero or more internal admin roles.
@@ -222,9 +273,11 @@ model User {
   @@map("users")
 }
 
-// A WebAuthn passkey registered against the user's AuthCore account (dashboard login only —
-// not to be confused with a future per-application passkey feature for OAuth clients' own
-// end users). Discoverable/resident credentials, so login can be usernameless.
+// A WebAuthn passkey registered against the user's AuthCore account — one shared set of
+// credentials per user, reused across every Application/OAuthClient they sign into (see
+// oauth/services/security-policy.service.ts). Registerable/verifiable both from the
+// accounts/console dashboards and, mid-OAuth-flow, from the hosted oauth app's /security/enroll
+// and /security/verify pages. Discoverable/resident credentials, so login can be usernameless.
 model PasskeyCredential {
   id           String    @id @default(uuid()) @db.Uuid
   userId       String    @map("user_id") @db.Uuid
@@ -254,9 +307,19 @@ model Application {
   websiteUri          String?
   signInMethods       String    @default("email") // space-separated: email, phone, username, google, github
   appearance          String    @default("light") // light, dark, blue, green, grey — theme for the hosted /authorize, /consent, and choose-account pages
-  // Whether this application opts its end users into MFA — purely a developer-facing display
-  // toggle today (drives the Users page's MFA column/filter), not yet an enforced requirement.
+  // Whether this application requires/offers MFA to its end users during its OAuth login flow —
+  // real and enforced (see oauth/services/security-policy.service.ts), gated further by
+  // mfaPolicy. Also still drives the Users page's MFA column/filter. Enabling this NEVER
+  // auto-enrolls any existing user — it only changes what's demanded on their next login to
+  // this application; enrollment itself stays a shared, per-User credential (see
+  // users/mfa.service.ts), reused across every application.
   mfaEnabled          Boolean   @default(false) @map("mfa_enabled")
+  mfaPolicy           SecurityPolicyMode @default(OPTIONAL) @map("mfa_policy")
+  // Same shape as mfaEnabled, for passkeys — shared across every OAuthClient under this
+  // Application. Real and enforced, gated by passkeysPolicy; passkey credentials themselves stay
+  // a shared, per-User credential (see passkeys/passkey.service.ts).
+  passkeysEnabled     Boolean   @default(false) @map("passkeys_enabled")
+  passkeysPolicy      SecurityPolicyMode @default(OPTIONAL) @map("passkeys_policy")
   isActive            Boolean   @default(true)
   deactivatedAt       DateTime? @map("deactivated_at")
   ownerId             String    @map("owner_id") @db.Uuid
@@ -269,9 +332,34 @@ model Application {
   oauthClients        OAuthClient[]
   oauthProviders      ApplicationOAuthProvider[]
   auditLogs           AuditLog[]
+  consents            UserConsent[]
+  securityPromptDismissals UserSecurityPromptDismissal[]
+  roles               ApplicationRole[]
+  permissions         ApplicationPermission[]
+  userRoles           ApplicationUserRole[]
+  groups              ApplicationGroup[]
 
   @@index([workspaceId])
   @@map("applications")
+}
+
+// Remembers that a user chose "Skip for now" on an Optional MFA/Passkey enrollment prompt for a
+// given Application, so they aren't re-prompted on every subsequent login. They can still enroll
+// anytime (via account settings or by revisiting the prompt manually) — this only silences the
+// automatic post-login nudge, it never blocks or disables anything.
+model UserSecurityPromptDismissal {
+  id            String          @id @default(uuid()) @db.Uuid
+  userId        String          @map("user_id") @db.Uuid
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  applicationId String          @map("application_id") @db.Uuid
+  application   Application     @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  feature       SecurityFeature
+  dismissedAt   DateTime        @default(now()) @map("dismissed_at")
+
+  @@unique([userId, applicationId, feature])
+  @@index([userId])
+  @@index([applicationId])
+  @@map("user_security_prompt_dismissals")
 }
 
 // The actual OAuth 2.0 / OIDC client registration — client_id/secret, redirect URIs, grant &
@@ -284,7 +372,10 @@ model OAuthClient {
   applicationId           String      @map("application_id") @db.Uuid
   application             Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
 
-  name                    String        // Web, iOS, Android, Desktop
+  name                    String        // free-text display name, e.g. "Web", "iOS (Enterprise)"
+  // web | ios | android | desktop | other — set at creation, immutable after (mirrors how
+  // clientType is immutable once created). Distinct from `name`, which stays editable.
+  platform                String   @default("web")
   description             String?
 
   clientId                String   @unique @map("client_id")
@@ -300,6 +391,15 @@ model OAuthClient {
 
   pkceRequired            Boolean  @default(true) @map("pkce_required")
 
+  // null = fall back to the platform-wide JWT_ACCESS_TOKEN_EXPIRY / JWT_REFRESH_TOKEN_EXPIRY
+  // env vars (see token/token.service.ts). Set to override per client.
+  accessTokenLifetimeSeconds  Int?     @map("access_token_lifetime_seconds")
+  refreshTokenLifetimeSeconds Int?     @map("refresh_token_lifetime_seconds")
+  // When false, refreshing this client's tokens re-validates/extends the same refresh token
+  // instead of single-use rotation — trades away reuse-detection for that client. Default true
+  // matches today's only (rotating) behavior.
+  refreshRotationEnabled      Boolean  @default(true) @map("refresh_rotation_enabled")
+
   enabled                 Boolean  @default(true)
 
   createdAt               DateTime @default(now())
@@ -308,7 +408,6 @@ model OAuthClient {
   authCodes               AuthorizationCode[]
   accessTokens            AccessToken[]
   refreshTokens           RefreshToken[]
-  consents                UserConsent[]
   auditLogs               AuditLog[]
   signingKeys             SigningKey[]
   webhooks                WebhookSubscription[]
@@ -460,22 +559,162 @@ model TokenBlacklist {
 // CONSENT & SECURITY MODELS
 // ==============================
 
+// Consent is granted once per Application, not per OAuthClient — approving "Apple" covers
+// every OAuth client under it (Web, iOS, Android, ...), matching how MFA/passkeys policy is
+// also Application-wide. See token/token.service.ts's revokeAllUserTokensForApplication for
+// the corresponding "revoke tokens across every client of this app" helper.
 model UserConsent {
   id            String      @id @default(uuid()) @db.Uuid
   userId        String      @map("user_id") @db.Uuid
   user          User        @relation(fields: [userId], references: [id])
-  oauthClientId String      @map("oauth_client_id")
-  oauthClient   OAuthClient @relation(fields: [oauthClientId], references: [id])
+  applicationId String      @map("application_id") @db.Uuid
+  application   Application @relation(fields: [applicationId], references: [id])
   scopes        String    // Granted scopes (space-separated)
   isActive      Boolean   @default(true)
   expiresAt     DateTime? @map("expires_at")
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  @@unique([userId, oauthClientId])
+  @@unique([userId, applicationId])
   @@index([userId])
-  @@index([oauthClientId])
+  @@index([applicationId])
   @@map("user_consents")
+}
+
+// ==============================
+// APPLICATION-LEVEL IDENTITY MANAGEMENT (RBAC)
+// ==============================
+// Authorization for a developer's own Application's end-users (the same Users already tracked
+// via UserConsent for that Application) — distinct from AuthCore's own internal admin RBAC
+// (AdminUserRole et al.) and from console/workspace membership. Every entity here is strictly
+// scoped to one Application and never shared across Applications/Workspaces. Archiving a Role or
+// Group hides it from "assign new" pickers but does NOT revoke existing assignments — see
+// identity/identity-resolution.service.ts, which resolves a user's effective roles/permissions
+// from both direct assignments and Group-inherited ones, including archived Roles/Groups.
+
+model ApplicationRole {
+  id            String      @id @default(uuid()) @db.Uuid
+  applicationId String      @map("application_id") @db.Uuid
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  name          String
+  description   String?
+  isArchived    Boolean     @default(false) @map("is_archived")
+  archivedAt    DateTime?   @map("archived_at")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  permissions   ApplicationRolePermission[]
+  userRoles     ApplicationUserRole[]
+  groupRoles    ApplicationGroupRole[]
+
+  @@unique([applicationId, name])
+  @@index([applicationId])
+  @@map("application_roles")
+}
+
+// key is the immutable "resource.action" identifier (e.g. "users.read") a future SDK checks
+// against; resource/action are split out at creation purely so the console can filter/group by
+// resource without re-parsing every row.
+model ApplicationPermission {
+  id            String      @id @default(uuid()) @db.Uuid
+  applicationId String      @map("application_id") @db.Uuid
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  key           String
+  resource      String
+  action        String
+  description   String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  roles         ApplicationRolePermission[]
+
+  @@unique([applicationId, key])
+  @@index([applicationId])
+  @@index([applicationId, resource])
+  @@map("application_permissions")
+}
+
+model ApplicationRolePermission {
+  id           String                 @id @default(uuid()) @db.Uuid
+  roleId       String                 @map("role_id") @db.Uuid
+  role         ApplicationRole        @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permissionId String                 @map("permission_id") @db.Uuid
+  permission   ApplicationPermission  @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime               @default(now())
+
+  @@unique([roleId, permissionId])
+  @@index([roleId])
+  @@index([permissionId])
+  @@map("application_role_permissions")
+}
+
+// Denormalizes applicationId (also reachable via role.applicationId) so queries for "this
+// application's user-role assignments" don't need an extra join — same pattern UserConsent uses.
+model ApplicationUserRole {
+  id            String          @id @default(uuid()) @db.Uuid
+  applicationId String          @map("application_id") @db.Uuid
+  application   Application     @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  userId        String          @map("user_id") @db.Uuid
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roleId        String          @map("role_id") @db.Uuid
+  role          ApplicationRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  assignedAt    DateTime        @default(now()) @map("assigned_at")
+  assignedBy    String?         @map("assigned_by") @db.Uuid // developer who assigned it; audit log has the full record
+
+  @@unique([userId, roleId])
+  @@index([applicationId])
+  @@index([userId])
+  @@index([roleId])
+  @@map("application_user_roles")
+}
+
+model ApplicationGroup {
+  id            String      @id @default(uuid()) @db.Uuid
+  applicationId String      @map("application_id") @db.Uuid
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  name          String
+  description   String?
+  isArchived    Boolean     @default(false) @map("is_archived")
+  archivedAt    DateTime?   @map("archived_at")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  members       ApplicationGroupMember[]
+  roles         ApplicationGroupRole[]
+
+  @@unique([applicationId, name])
+  @@index([applicationId])
+  @@map("application_groups")
+}
+
+model ApplicationGroupMember {
+  id        String           @id @default(uuid()) @db.Uuid
+  groupId   String           @map("group_id") @db.Uuid
+  group     ApplicationGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId    String           @map("user_id") @db.Uuid
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  addedAt   DateTime         @default(now()) @map("added_at")
+  addedBy   String?          @map("added_by") @db.Uuid
+
+  @@unique([groupId, userId])
+  @@index([groupId])
+  @@index([userId])
+  @@map("application_group_members")
+}
+
+model ApplicationGroupRole {
+  id         String           @id @default(uuid()) @db.Uuid
+  groupId    String           @map("group_id") @db.Uuid
+  group      ApplicationGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  roleId     String           @map("role_id") @db.Uuid
+  role       ApplicationRole  @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  assignedAt DateTime         @default(now()) @map("assigned_at")
+  assignedBy String?          @map("assigned_by") @db.Uuid
+
+  @@unique([groupId, roleId])
+  @@index([groupId])
+  @@index([roleId])
+  @@map("application_group_roles")
 }
 
 model MfaBackupCode {

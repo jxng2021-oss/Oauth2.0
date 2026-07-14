@@ -4,6 +4,11 @@ import type { AuditAction, AuditCategory, AuditSeverity, AuditStatus, AuditResou
 export interface AuditLogFilters {
     actorId?: string;
     clientId?: string;
+    // Aggregates across every OAuth client belonging to one Application (a console action
+    // sets applicationId directly; a runtime/OAuth action sets oauthClientId, joined here to
+    // its owning application) — used by the per-application Audit Logs page now that an app
+    // can have multiple clients.
+    applicationId?: string;
     action?: AuditAction;
     status?: AuditStatus;
     category?: AuditCategory;
@@ -31,7 +36,7 @@ const includeRelations = {
         select: { name: true },
     },
     oauthClient: {
-        select: { application: { select: { name: true } } },
+        select: { id: true, name: true, platform: true },
     },
 };
 
@@ -39,7 +44,7 @@ type LogWithJoins = {
     resourceType: AuditResourceType | null;
     resourceId: string | null;
     application: { name: string } | null;
-    oauthClient: { application: { name: string } } | null;
+    oauthClient: { id: string; name: string; platform: string } | null;
 };
 
 // Resolves a human-readable resourceName for entries whose resource isn't the application or
@@ -70,7 +75,7 @@ async function withResourceNames<T extends LogWithJoins>(
         resourceName: log.resourceType === "APPLICATION"
             ? (log.application?.name ?? null)
             : log.resourceType === "OAUTH_CLIENT"
-            ? (log.oauthClient?.application.name ?? null)
+            ? (log.oauthClient?.name ?? null)
             : (log.resourceId ? (nameById.get(log.resourceId) ?? null) : null),
     }));
 }
@@ -170,6 +175,9 @@ export const auditRepository = {
                 ],
                 ...(filters.actorId && { actorId: filters.actorId }),
                 ...(filters.clientId && { oauthClientId: filters.clientId }),
+                ...(filters.applicationId && {
+                    OR: [{ applicationId: filters.applicationId }, { oauthClient: { applicationId: filters.applicationId } }],
+                }),
                 ...(filters.action && { action: filters.action }),
                 ...(filters.status && { status: filters.status }),
                 ...(filters.category && { category: filters.category }),
@@ -273,9 +281,10 @@ export const auditRepository = {
 
     // Derived entirely from audit_logs + existing tables — no separate usage-tracking
     // infrastructure exists yet, so this is a simple v1 built on what's already logged.
-    // Pass oauthClientId to narrow the whole summary down to one application instead of the
-    // caller's whole workspace (used by the per-app Usage & Analytics tab).
-    async getUsageSummary(ownerId: string, workspaceId?: string, oauthClientId?: string) {
+    // Pass oauthClientId to narrow down to one specific OAuth client, or applicationId to
+    // aggregate across every client belonging to one application (used by the per-app
+    // Usage & Analytics tab) — otherwise defaults to the caller's whole workspace.
+    async getUsageSummary(ownerId: string, workspaceId?: string, oauthClientId?: string, applicationId?: string) {
 
         const clients = await prisma.oAuthClient.findMany({
             where: {
@@ -285,6 +294,7 @@ export const auditRepository = {
                     ...(workspaceId && { workspaceId }),
                 },
                 ...(oauthClientId && { id: oauthClientId }),
+                ...(applicationId && { applicationId }),
             },
             select: { id: true, application: { select: { name: true, isActive: true } } },
         });

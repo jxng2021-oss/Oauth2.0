@@ -9,7 +9,7 @@ export interface SearchItem {
     keywords: string[];
     category: "Navigation" | "Application settings" | "Application data";
     // "global" items resolve to a fixed path. "application" items only make sense while a
-    // specific application is open (/clients/[id]/...) and need that id substituted in.
+    // specific application is open (/applications/[id]/...) and need that id substituted in.
     scope: "global" | "application";
     path: string | ((clientId: string) => string);
 }
@@ -30,7 +30,7 @@ export const SEARCH_INDEX: SearchItem[] = [
         keywords: ["apps", "clients", "projects"],
         category: "Navigation",
         scope: "global",
-        path: "/clients",
+        path: "/applications",
     },
     {
         label: "Create application",
@@ -38,7 +38,7 @@ export const SEARCH_INDEX: SearchItem[] = [
         keywords: ["new", "add", "register", "app"],
         category: "Navigation",
         scope: "global",
-        path: "/clients/new",
+        path: "/applications/new",
     },
     {
         label: "Organisations",
@@ -67,12 +67,12 @@ export const SEARCH_INDEX: SearchItem[] = [
 
     // ── Per-application settings (shown only while an application is open) ──
     {
-        label: "Application details",
-        description: "Name, logo, client ID & secret",
-        keywords: ["name", "logo", "client id", "client secret", "settings"],
+        label: "General",
+        description: "Name, description, logo",
+        keywords: ["name", "logo", "description", "settings", "general"],
         category: "Application settings",
         scope: "application",
-        path: (id) => `/clients/${id}`,
+        path: (id) => `/applications/${id}`,
     },
     {
         label: "Sign-in methods",
@@ -80,7 +80,7 @@ export const SEARCH_INDEX: SearchItem[] = [
         keywords: ["email", "phone", "username", "google", "github", "login methods"],
         category: "Application settings",
         scope: "application",
-        path: (id) => `/clients/${id}`,
+        path: (id) => `/applications/${id}`,
     },
     {
         label: "Multi-factor authentication",
@@ -88,7 +88,7 @@ export const SEARCH_INDEX: SearchItem[] = [
         keywords: ["mfa", "2fa", "two factor", "otp", "security"],
         category: "Application settings",
         scope: "application",
-        path: (id) => `/clients/${id}/security`,
+        path: (id) => `/applications/${id}/security`,
     },
     {
         label: "OAuth provider credentials",
@@ -96,15 +96,23 @@ export const SEARCH_INDEX: SearchItem[] = [
         keywords: ["google", "github", "oauth", "social login", "bring your own"],
         category: "Application settings",
         scope: "application",
-        path: (id) => `/clients/${id}`,
+        path: (id) => `/applications/${id}`,
     },
     {
-        label: "Configuration",
-        description: "Scopes and redirect URIs",
-        keywords: ["scopes", "redirect uri", "callback url"],
+        label: "OAuth Clients",
+        description: "Web, iOS, Android clients",
+        keywords: ["oauth", "clients", "platform", "client id", "client secret", "redirect uri"],
         category: "Application settings",
         scope: "application",
-        path: (id) => `/clients/${id}`,
+        path: (id) => `/applications/${id}/oauth-clients`,
+    },
+    {
+        label: "Create OAuth Client",
+        description: "Register another platform",
+        keywords: ["oauth", "new client", "platform", "web", "ios", "android"],
+        category: "Application settings",
+        scope: "application",
+        path: (id) => `/applications/${id}/oauth-clients/new`,
     },
     {
         label: "Appearance",
@@ -112,15 +120,7 @@ export const SEARCH_INDEX: SearchItem[] = [
         keywords: ["theme", "branding", "colors", "light", "dark"],
         category: "Application settings",
         scope: "application",
-        path: (id) => `/clients/${id}`,
-    },
-    {
-        label: "Rotate client secret",
-        description: "Generate a new client secret",
-        keywords: ["secret", "rotate", "regenerate", "credentials"],
-        category: "Application settings",
-        scope: "application",
-        path: (id) => `/clients/${id}`,
+        path: (id) => `/applications/${id}`,
     },
 
     // ── Per-application data/resources ──
@@ -130,7 +130,7 @@ export const SEARCH_INDEX: SearchItem[] = [
         keywords: ["api", "keys", "tokens"],
         category: "Application data",
         scope: "application",
-        path: (id) => `/clients/${id}/api-keys`,
+        path: (id) => `/applications/${id}/api-keys`,
     },
     {
         label: "Create API key",
@@ -138,7 +138,7 @@ export const SEARCH_INDEX: SearchItem[] = [
         keywords: ["api", "new key", "generate"],
         category: "Application data",
         scope: "application",
-        path: (id) => `/clients/${id}/api-keys/new`,
+        path: (id) => `/applications/${id}/api-keys/new`,
     },
     {
         label: "Webhooks",
@@ -146,7 +146,7 @@ export const SEARCH_INDEX: SearchItem[] = [
         keywords: ["hooks", "events", "subscriptions"],
         category: "Application data",
         scope: "application",
-        path: (id) => `/clients/${id}/webhooks`,
+        path: (id) => `/applications/${id}/webhooks`,
     },
     {
         label: "Create webhook",
@@ -154,7 +154,7 @@ export const SEARCH_INDEX: SearchItem[] = [
         keywords: ["hooks", "new webhook", "subscribe"],
         category: "Application data",
         scope: "application",
-        path: (id) => `/clients/${id}/webhooks/new`,
+        path: (id) => `/applications/${id}/webhooks/new`,
     },
     {
         label: "Signing keys",
@@ -162,7 +162,7 @@ export const SEARCH_INDEX: SearchItem[] = [
         keywords: ["jwks", "keys", "rotate", "rsa"],
         category: "Application data",
         scope: "application",
-        path: (id) => `/clients/${id}/signing-keys`,
+        path: (id) => `/applications/${id}/signing-keys`,
     },
     {
         label: "Audit logs",
@@ -170,7 +170,7 @@ export const SEARCH_INDEX: SearchItem[] = [
         keywords: ["logs", "activity", "events", "history"],
         category: "Application data",
         scope: "application",
-        path: (id) => `/clients/${id}/audit-logs`,
+        path: (id) => `/applications/${id}/audit-logs`,
     },
     {
         label: "Usage & analytics",
@@ -178,7 +178,7 @@ export const SEARCH_INDEX: SearchItem[] = [
         keywords: ["usage", "analytics", "stats", "metrics", "traffic"],
         category: "Application data",
         scope: "application",
-        path: (id) => `/clients/${id}/usage`,
+        path: (id) => `/applications/${id}/usage`,
     },
     {
         label: "Users",
@@ -186,7 +186,7 @@ export const SEARCH_INDEX: SearchItem[] = [
         keywords: ["users", "consents", "end users", "suspend"],
         category: "Application data",
         scope: "application",
-        path: (id) => `/clients/${id}/users`,
+        path: (id) => `/applications/${id}/users`,
     },
     {
         label: "Passkeys",
@@ -194,22 +194,22 @@ export const SEARCH_INDEX: SearchItem[] = [
         keywords: ["passkey", "webauthn", "biometric"],
         category: "Application settings",
         scope: "application",
-        path: (id) => `/clients/${id}/security`,
+        path: (id) => `/applications/${id}/security`,
     },
     {
         label: "Roles & Permissions",
-        description: "Coming soon",
+        description: "Define roles and control what this application's users can access",
         keywords: ["roles", "permissions", "rbac", "access control", "identity"],
         category: "Application data",
         scope: "application",
-        path: (id) => `/clients/${id}/roles-permissions`,
+        path: (id) => `/applications/${id}/roles-permissions`,
     },
     {
         label: "Groups",
-        description: "Coming soon",
+        description: "Organize this application's users and grant them roles together",
         keywords: ["groups", "teams", "identity"],
         category: "Application data",
         scope: "application",
-        path: (id) => `/clients/${id}/groups`,
+        path: (id) => `/applications/${id}/groups`,
     },
 ];

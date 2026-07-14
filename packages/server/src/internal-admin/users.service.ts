@@ -189,7 +189,7 @@ export const internalAdminUsersService = {
                 workspaces: { select: { id: true, name: true, slug: true, createdAt: true } },
                 consents: {
                     where: { isActive: true },
-                    include: { oauthClient: { select: { id: true, name: true, application: { select: { name: true } } } } },
+                    include: { application: { select: { id: true, name: true } } },
                 },
             },
         });
@@ -222,9 +222,8 @@ export const internalAdminUsersService = {
             applications: {
                 owned: user.applications,
                 consents: user.consents.map((c) => ({
-                    oauthClientId: c.oauthClientId,
-                    applicationName: c.oauthClient.application.name,
-                    clientName: c.oauthClient.name,
+                    applicationId: c.applicationId,
+                    applicationName: c.application.name,
                     scopes: c.scopes,
                     grantedAt: c.createdAt,
                 })),

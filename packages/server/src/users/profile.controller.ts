@@ -261,8 +261,8 @@ export const profileController = {
                     id: true,
                     scopes: true,
                     createdAt: true,
-                    oauthClientId: true,
-                    oauthClient: { select: { application: { select: { id: true, name: true, websiteUri: true } } } },
+                    applicationId: true,
+                    application: { select: { id: true, name: true, websiteUri: true } },
                 },
             });
 
@@ -270,8 +270,8 @@ export const profileController = {
                 id: c.id,
                 scopes: c.scopes,
                 createdAt: c.createdAt,
-                clientId: c.oauthClientId,
-                client: c.oauthClient.application,
+                clientId: c.applicationId,
+                client: c.application,
             })));
         } catch (err) {
             next(err);
@@ -279,24 +279,27 @@ export const profileController = {
     },
 
     async revokeConsent(req: Request, res: Response, next: NextFunction) {
-    
+
         try {
-    
-            const oauthClientId = req.params.clientId as string
+
+            // Route param is still named :clientId for wire-compatibility with the accounts
+            // app's existing DELETE /users/me/consents/:clientId call, but consent (and thus
+            // this revoke) is Application-scoped — see prisma/schema.prisma's UserConsent.
+            const applicationId = req.params.clientId as string
 
             await prisma.userConsent.updateMany({
                 where: {
                     userId: req.user!.id,
-                    oauthClientId,
+                    applicationId,
                 },
                 data: { isActive: false },
             });
 
-            // Also revoke all tokens for this client + user combination
-            await tokenService.revokeAllUserTokensForClient(req.user!.id, oauthClientId);
+            // Revoke tokens across every OAuth client belonging to this application.
+            await tokenService.revokeAllUserTokensForApplication(req.user!.id, applicationId);
 
-            await auditService.logConsentRevoked(req.user!.id, oauthClientId, req.ip, req.get("User-Agent"));
-            webhookService.deliverEventForClient("consent.revoked", oauthClientId, { clientId: oauthClientId, userId: req.user!.id });
+            await auditService.logConsentRevoked(req.user!.id, applicationId, req.ip, req.get("User-Agent"));
+            webhookService.deliverEventForApplication("consent.revoked", applicationId, { applicationId, userId: req.user!.id });
 
             res.json({ message: "Access revoked successfully" });
         } catch (err) {

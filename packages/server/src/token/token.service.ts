@@ -13,6 +13,10 @@ export interface TokenPayload {
     clientId: string;   // OAuthClient.clientId (the public OAuth client_id, not the internal row id)
     scope: string;
     role: string;
+    // Unique per token — without this, two tokens signed for the same user+client+scope+role
+    // within the same second (jwt's `iat` only has 1s resolution, and RS256 signing is
+    // deterministic) come out byte-identical and collide on the DB's unique tokenHash index.
+    jti?: string;
     iat?: number;
     exp?: number;
     kid?: number;
@@ -29,6 +33,7 @@ export interface IdTokenPayload {
     nonce?: string;
     aud: string;    // client_id
     iss: string;    // auth server URL
+    jti?: string;
     iat?: string;
     exp?: string
 }
@@ -75,6 +80,14 @@ export const tokenService = {
         nonce?: string;
         ip?: string;
         userAgent?: string;
+        // Per-client overrides (OAuthClient.accessTokenLifetimeSeconds / refreshTokenLifetimeSeconds)
+        // — null/undefined falls back to the platform-wide JWT_ACCESS_TOKEN_EXPIRY /
+        // JWT_REFRESH_TOKEN_EXPIRY env vars, same as before this field existed.
+        accessTokenLifetimeSeconds?: number | null;
+        refreshTokenLifetimeSeconds?: number | null;
+        // Set only by rotateRefreshToken when the client has refreshRotationEnabled:false —
+        // reuses this exact raw refresh token instead of minting a new one.
+        reuseRefreshToken?: string;
     }): Promise<TokenSet> {
 
         const activeKey = await keyService.getActiveKey(params.oauthClientId);
@@ -91,7 +104,8 @@ export const tokenService = {
         }
 
 
-        const expiresIn = this.parseExpiry(env.JWT_ACCESS_TOKEN_EXPIRY);
+        const expiresIn = params.accessTokenLifetimeSeconds ?? this.parseExpiry(env.JWT_ACCESS_TOKEN_EXPIRY);
+        const refreshExpiresIn = params.refreshTokenLifetimeSeconds ?? this.parseExpiry(env.JWT_REFRESH_TOKEN_EXPIRY);
 
         // Access token
         const accessPayload: TokenPayload = {
@@ -99,11 +113,12 @@ export const tokenService = {
             clientId: params.publicClientId,
             scope: params.scope,
             role: params.role,
+            jti: crypto.randomUUID(),
         };
 
         const accessToken = jwt.sign(accessPayload, privateKey, {
             algorithm: "RS256",
-            expiresIn: env.JWT_ACCESS_TOKEN_EXPIRY as jwt.SignOptions["expiresIn"],
+            expiresIn,
             keyid: activeKey.kid,
         });
 
@@ -119,18 +134,21 @@ export const tokenService = {
             nonce: params.nonce,
             aud: params.publicClientId,
             iss: env.AUTH_SERVER_URL,
+            jti: crypto.randomUUID(),
         };
 
         const idToken = jwt.sign(IdPayload, privateKey, {
             algorithm: "RS256",
-            expiresIn: env.JWT_ACCESS_TOKEN_EXPIRY as jwt.SignOptions["expiresIn"],
+            expiresIn,
             keyid: activeKey.kid,
         });
 
-        // Refresh token (opaque) 
-        const rawRefreshToken = crypto.randomBytes(64).toString("hex");
+        // Refresh token (opaque). If reuseRefreshToken is set (refreshRotationEnabled:false on
+        // this client — see rotateRefreshToken), we hand back the SAME raw value the caller
+        // already has instead of minting + storing a new one: there's nothing to rotate.
+        const rawRefreshToken = params.reuseRefreshToken ?? crypto.randomBytes(64).toString("hex");
         const refreshTokenHash = this.hash(rawRefreshToken);
-        const refreshExpiresAt = new Date(Date.now() + this.parseExpiry(env.JWT_REFRESH_TOKEN_EXPIRY) * 1000);
+        const refreshExpiresAt = new Date(Date.now() + refreshExpiresIn * 1000);
 
         // Store hashes in Postgres
         const accessTokenHash = this.hash(accessToken);
@@ -146,17 +164,19 @@ export const tokenService = {
             },
         });
 
-        await prisma.refreshToken.create({
-            data: {
-                tokenHash: refreshTokenHash,
-                oauthClientId: params.oauthClientId,
-                userId: params.userId,
-                family: crypto.randomUUID(),
-                expiresAt: refreshExpiresAt,
-                ipAddress: params.ip,
-                userAgent: params.userAgent,
-            },
-        });
+        if (!params.reuseRefreshToken) {
+            await prisma.refreshToken.create({
+                data: {
+                    tokenHash: refreshTokenHash,
+                    oauthClientId: params.oauthClientId,
+                    userId: params.userId,
+                    family: crypto.randomUUID(),
+                    expiresAt: refreshExpiresAt,
+                    ipAddress: params.ip,
+                    userAgent: params.userAgent,
+                },
+            });
+        }
 
         return {
             accessToken,
@@ -197,6 +217,7 @@ export const tokenService = {
             clientId: params.publicClientId,
             scope: "openid profile email",  // Default scope for dashboard
             role: params.role,
+            jti: crypto.randomUUID(),
         };
 
         const accessToken = jwt.sign(accessPayload, privateKey, {
@@ -328,6 +349,30 @@ export const tokenService = {
             throw new AppError(401, "invalid_grant", "Refresh token has expired");
         }
 
+        // refreshRotationEnabled:false trades away reuse-detection for this client — reusing
+        // the same refresh token means there's no "old, now-revoked" token left to compare a
+        // stolen copy against. Default (true) is today's only behavior: single-use rotation.
+        if (!stored.oauthClient.refreshRotationEnabled) {
+            return this.IssueTokenSet({
+                userId: stored.userId,
+                oauthClientId: stored.oauthClient.id,
+                publicClientId: stored.oauthClient.clientId,
+                scope: stored.oauthClient.allowedScopes,
+                role: stored.user.role,
+                email: stored.user.email,
+                name: stored.user.givenName && stored.user.familyName ? `${stored.user.givenName} ${stored.user.familyName}` : undefined,
+                givenName: stored.user.givenName ?? undefined,
+                familyName: stored.user.familyName ?? undefined,
+                picture: stored.user.picture ?? undefined,
+                emailVerified: stored.user.emailVerified,
+                ip: stored.ipAddress ?? undefined,
+                userAgent: stored.userAgent ?? undefined,
+                accessTokenLifetimeSeconds: stored.oauthClient.accessTokenLifetimeSeconds,
+                refreshTokenLifetimeSeconds: stored.oauthClient.refreshTokenLifetimeSeconds,
+                reuseRefreshToken: rawRefreshToken,
+            });
+        }
+
         // Revoke old refresh token
         await prisma.refreshToken.update({
             where: { tokenHash: incomingHash },
@@ -352,6 +397,8 @@ export const tokenService = {
             // this chain's very first token was issued from a genuine browser request instead.
             ip: stored.ipAddress ?? undefined,
             userAgent: stored.userAgent ?? undefined,
+            accessTokenLifetimeSeconds: stored.oauthClient.accessTokenLifetimeSeconds,
+            refreshTokenLifetimeSeconds: stored.oauthClient.refreshTokenLifetimeSeconds,
         });
     },
 
@@ -485,6 +532,7 @@ export const tokenService = {
                     clientId: storedToken.oauthClient.clientId,
                     scope,
                     role: storedToken.user.role,
+                    jti: crypto.randomUUID(),
                 };
 
                 const newAccessToken = jwt.sign(accessPayload, privateKey, {
@@ -702,6 +750,18 @@ export const tokenService = {
             where: { userId, oauthClientId },
             data: { revokedAt: new Date() },
         });
+    },
+
+    // Revoke every access/refresh token for a user across EVERY OAuth client belonging to an
+    // Application — consent is granted per-Application now, so revoking/suspending a user's
+    // access to "Apple" must kill their tokens on Web, iOS, and Android at once, not just one.
+    async revokeAllUserTokensForApplication(userId: string, applicationId: string): Promise<void> {
+
+        const clients = await prisma.oAuthClient.findMany({ where: { applicationId }, select: { id: true } });
+
+        for (const { id: oauthClientId } of clients) {
+            await this.revokeAllUserTokensForClient(userId, oauthClientId);
+        }
     },
 
     // Revoke every access/refresh token ever issued to an OAuth client (all users) -

@@ -73,7 +73,7 @@ function OAuthMfaForm() {
 
             const mfaRes = await axios.post(
                 `${process.env.NEXT_PUBLIC_API_URL}/users/verify-mfa`,
-                { userId, totpCode: code }
+                { userId, totpCode: code, sessionId }
             );
 
             const callbackRes = await axios.post(

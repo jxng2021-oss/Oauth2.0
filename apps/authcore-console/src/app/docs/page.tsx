@@ -59,7 +59,7 @@ const FEATURES: FeatureLink[] = [
     description: "Manage a first-party session in your own backend with the Express SDK's cookie helpers, or verify bearer tokens directly.",
   },
   {
-    href: "/clients",
+    href: "/applications",
     icon: BookOpen,
     title: "OAuth clients",
     description: "Register applications, configure redirect URIs and scopes, and rotate client secrets from the console.",

@@ -31,7 +31,7 @@ export default function ExpressDocsPage() {
         <H2 id="register">Register an OAuth client</H2>
         <P>
           Before writing any code, register your application in the console as a <strong>Confidential</strong>{" "}
-          client under <a href="/clients/new" style={{ color: "var(--accent)" }}>Applications → New</a>, with your
+          client under <a href="/applications/new" style={{ color: "var(--accent)" }}>Applications → New</a>, with your
           callback URL (e.g. <code className="mono">http://localhost:4000/auth/callback</code>) added as a redirect
           URI. Note the Client ID and Client Secret shown on creation — the secret is shown only once.
         </P>
@@ -85,42 +85,51 @@ app.get("/auth/callback", async (req, res) => {
 
         <H2 id="protect-routes">Protect routes</H2>
         <P>
-          Use <code className="mono">requireSession</code> / <code className="mono">optionalSession</code> for the
-          cookie-based flow above — both transparently refresh the access token and re-set the cookie when it&apos;s
-          close to expiring. <code className="mono">req.authcore</code> holds the verified access-token claims;
-          <code className="mono"> req.authcoreSession</code> holds the full session payload.
+          <code className="mono">requireAuth</code> / <code className="mono">optionalAuth</code> are the only
+          auth-checking middleware — there&apos;s no separate cookie-based vs. bearer-based family to pick between.
+          Each request is checked, in order: an <code className="mono">Authorization: Bearer &lt;token&gt;</code>{" "}
+          header, then a plain <code className="mono">authcore_access_token</code> cookie, then — only if neither
+          is present — the encrypted <code className="mono">authcore_session</code> cookie set by{" "}
+          <code className="mono">establishSession</code>, transparently refreshing (and re-setting the cookie) if
+          the access token inside it is close to expiring. <code className="mono">req.authcore</code> holds the
+          verified access-token claims either way; <code className="mono">req.authcoreSession</code> is only set
+          when the match came from the session cookie.
         </P>
-        <CodeBlock code={`import { requireSession, optionalSession } from "@authcore/sdk/middleware";
+        <CodeBlock code={`import { requireAuth, optionalAuth } from "@authcore/sdk/middleware";
 
-app.get("/dashboard", requireSession(authcore), (req, res) => {
+app.get("/dashboard", requireAuth(authcore), (req, res) => {
   res.render("dashboard", { user: req.authcore });
 });
 
-app.get("/", optionalSession(authcore), (req, res) => {
+app.get("/", optionalAuth(authcore), (req, res) => {
   res.render("home", { loggedIn: !!req.authcore });
-});`} />
-        <P>
-          If your app instead accepts bearer tokens directly (e.g. a mobile client sending{" "}
-          <code className="mono">Authorization: Bearer &lt;token&gt;</code>), use{" "}
-          <code className="mono">requireAuth</code> / <code className="mono">optionalAuth</code> instead — these
-          verify the token but never auto-refresh it. Don&apos;t mix the two families on the same route.
-        </P>
-        <CodeBlock code={`import { requireAuth } from "@authcore/sdk/middleware";
+});
 
+// Works identically for a bearer-token caller (mobile client, another service) — no separate
+// middleware needed:
 app.get("/api/protected", requireAuth(authcore), (req, res) => {
   res.json({ userId: req.authcore.sub, scope: req.authcore.scope });
 });`} />
+        <P>
+          <strong>Testing tip:</strong> pasting a route&apos;s URL into a browser only exercises the session-cookie
+          path, and only works after actually logging in (via <code className="mono">/auth/login</code> above) in
+          that browser first. To test the bearer path, attach{" "}
+          <code className="mono">Authorization: Bearer &lt;token&gt;</code> yourself with curl/Postman, using a
+          token from <code className="mono">exchangeCodeForTokens</code>.
+        </P>
 
         <H2 id="logout">Logout</H2>
-        <CodeBlock code={`import { destroySession } from "@authcore/sdk/middleware";
+        <CodeBlock code={`import { requireAuth, logout } from "@authcore/sdk/middleware";
 
-app.post("/auth/logout", (req, res) => {
-  destroySession(authcore, res);
+app.post("/auth/logout", requireAuth(authcore), async (req, res) => {
+  await logout(authcore, res, req.authcoreSession);
   res.redirect("/");
 });`} />
         <P>
-          This only clears the local cookie. To also revoke the refresh token on AuthCore&apos;s side, call{" "}
-          <code className="mono">POST /oauth/revoke</code> yourself before redirecting.
+          <code className="mono">logout</code> revokes the session&apos;s tokens on AuthCore&apos;s side
+          (RFC 7009) before clearing the cookie, so the refresh token can&apos;t be replayed after logout. If you
+          only need to clear the local cookie without revoking anything server-side, call{" "}
+          <code className="mono">destroySession(authcore, res)</code> directly instead.
         </P>
       </DocsArticleLayout>
     </DocsShell>

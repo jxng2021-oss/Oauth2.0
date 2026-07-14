@@ -48,10 +48,10 @@ export function GlobalSearch() {
     const rootRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
 
-    // Only real when the current route actually has a client id segment (i.e. we're inside
-    // /clients/[id]/...) — application-scoped results are hidden otherwise, since there'd be
+    // Only real when the current route actually has an application id segment (i.e. we're inside
+    // /applications/[id]/...) — application-scoped results are hidden otherwise, since there'd be
     // nowhere valid for them to link to.
-    const currentClientId = pathname.startsWith("/clients/") && pathname !== "/clients/new"
+    const currentClientId = pathname.startsWith("/applications/") && pathname !== "/applications/new"
         ? (params.id as string | undefined)
         : undefined;
 

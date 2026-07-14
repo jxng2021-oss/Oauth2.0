@@ -18,18 +18,18 @@ export const requireClient = async (req: Request, res: Response, next: NextFunct
         // The "system" client is AuthCore's own internal identity (signs dashboard-login
         // tokens), not a developer-registered application — none of these per-app
         // console-facing routes should ever be reachable for it.
-        if (!client || client.name === "system") {
+        if (!client || client.application.name === "system") {
             throw new AppError(404, "client_not_found", "Client not found");
         }
 
-        const isOwner = client.ownerId === req.user!.id;
+        const isOwner = client.application.ownerId === req.user!.id;
         const isAdmin = req.user!.role === "ADMIN";
 
         if (!isOwner && !isAdmin) {
             throw new AppError(403, "forbidden", "Access denied");
         }
 
-        req.client = { id: client.id, ownerId: client.ownerId, workspaceId: client.workspaceId };
+        req.client = { id: client.id, ownerId: client.application.ownerId, workspaceId: client.application.workspaceId };
         next();
     } catch (err) {
         next(err);

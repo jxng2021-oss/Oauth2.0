@@ -11,7 +11,7 @@ interface Client {
     id: string;
     name: string;
     logoUri: string | null;
-    clientType: string;
+    oauthClientCount: number;
     isActive: boolean;
     createdAt: string;
 }
@@ -60,7 +60,7 @@ export default function OverviewPage() {
         if (!user) return;
 
         Promise.all([
-            api.get<Client[]>("/clients/mine"),
+            api.get<Client[]>("/applications/mine"),
             api.get<AuditLog[]>("/audit/mine"),
         ])
         .then(([c, a]) => {
@@ -99,9 +99,9 @@ export default function OverviewPage() {
                 },
                 {
                 icon: <Key size={14} style={{ color: "var(--accent)" }} />,
-                label: "Application type",
-                value: loading ? "—" : clients.filter(c => c.clientType === "CONFIDENTIAL").length + "/" + clients.length,
-                sub: "confidential/total",
+                label: "OAuth clients",
+                value: loading ? "—" : String(clients.reduce((sum, c) => sum + c.oauthClientCount, 0)),
+                sub: "across all applications",
                 },
                 {
                 icon: <ScrollText size={14} style={{ color: "var(--accent)" }} />,
@@ -145,7 +145,7 @@ export default function OverviewPage() {
                     Recent applications
                 </h2>
                 <Link
-                    href="/clients"
+                    href="/applications"
                     className="flex items-center gap-1 text-xs transition-colors"
                     style={{ color: "var(--accent)" }}
                 >
@@ -165,14 +165,14 @@ export default function OverviewPage() {
                 ) : clients.length === 0 ? (
                 <div className="text-center py-6">
                     <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
-                    No clients yet
+                    No applications yet
                     </p>
                     <Link
-                    href="/clients/new"
+                    href="/applications/new"
                     className="text-xs mt-2 inline-block"
                     style={{ color: "var(--accent)" }}
                     >
-                    Create your first client →
+                    Create your first application →
                     </Link>
                 </div>
                 ) : (
@@ -180,7 +180,7 @@ export default function OverviewPage() {
                     {clients.slice(0, 5).map((client) => (
                     <Link
                         key={client.id}
-                        href={`/clients/${client.id}`}
+                        href={`/applications/${client.id}`}
                         className="flex items-center justify-between px-2 py-2 rounded-lg transition-colors"
                         style={{ color: "inherit" }}
                         onMouseEnter={(e) => {

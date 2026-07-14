@@ -1,10 +1,12 @@
 import { resolveConfig, discoverEndpoints } from "./config.js";
 import { ConfigurationError } from "./errors.js";
-import { JwksClient } from "./jwks.js";
-import { generatePkce, generateState, generateNonce, buildAuthorizationUrl, exchangeAuthorizationCode, refreshAccessToken, } from "./oauth.js";
+import { JwksClient } from "./jwks.js"; ///a
+import { generatePkce, generateState, generateNonce, buildAuthorizationUrl, exchangeAuthorizationCode, refreshAccessToken, revokeToken, } from "./oauth.js";
 import { verifyAccessToken, verifyIdToken } from "./verify.js";
 import { getUserInfo } from "./userinfo.js";
 import { decryptSession, encryptSession, isExpired, requireSessionSecret } from "./session.js";
+import { parseJsonResponse } from "./utils.js";
+import { InvalidTokenError } from "./errors.js";
 /**
  * Entry point for the AuthCore SDK. Handles OpenID Connect discovery, the
  * authorization code + PKCE flow, token verification, and user info lookups.
@@ -120,6 +122,40 @@ export class AuthCore {
     async getUserInfo(accessToken) {
         const endpoints = await this.getDiscoveryDocument();
         return getUserInfo(this.config, endpoints, accessToken);
+    }
+    /**
+     * Resolves the roles and permissions this access token's subject actually has within your
+     * application, per AuthCore's identity/RBAC system (Roles, Permissions, Groups configured
+     * in the console). Prefer the `requirePermission`/`requireRole` middleware over calling
+     * this directly — they cache the result on `req` for the lifetime of the request.
+     */
+    async getEffectiveAccess(accessToken) {
+        const res = await this.config.fetch(`${this.config.issuer}/oauth/effective-access`, {
+            headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        const json = await parseJsonResponse(res);
+        if (!res.ok) {
+            throw new InvalidTokenError(json?.message ?? `Failed to resolve effective access (${res.status})`);
+        }
+        return json;
+    }
+    /**
+     * Revokes a token set (RFC 7009) — call this on logout so the refresh token can't be reused
+     * after the user signs out, not just `destroySession()`, which only clears the cookie.
+     * Prefers revoking the refresh token (kills the whole token family); falls back to the
+     * access token if there is no refresh token.
+     */
+    async revokeSession(session) {
+        const endpoints = await this.getDiscoveryDocument();
+        const token = session.refreshToken ?? session.accessToken;
+        const tokenTypeHint = session.refreshToken ? "refresh_token" : "access_token";
+        await revokeToken({
+            config: this.config,
+            endpoints,
+            token,
+            tokenTypeHint,
+            bearerToken: session.accessToken,
+        });
     }
     /**
      * Builds an encrypted session cookie value from a freshly issued token set. Call this

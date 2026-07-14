@@ -2,11 +2,11 @@ import bcrypt from "bcrypt"
 import crypto from "crypto"
 import { clientRepository } from "./client.repository"
 import { AppError } from "../middleware/error.middleware"
-import type { ClientWithRedirectUris } from "./client.repository"
+import type { OAuthClientWithApplication } from "./client.repository"
 
 const SECRET_ROUNDS = 12;
 
-const ALLOWED_SCOPES = [
+export const ALLOWED_SCOPES = [
     "openid",
     "profile",
     "email",
@@ -17,85 +17,74 @@ const ALLOWED_SCOPES = [
     "write",
 ];
 
-const ALLOWED_SIGN_IN_METHODS = ["email", "phone", "username", "google", "github"];
+export const ALLOWED_PLATFORMS = ["web", "ios", "android", "desktop", "other"];
 
-function validateSignInMethods(signInMethods: string): string {
-    const methods = signInMethods.split(" ").filter(Boolean);
+export function validateScopes(allowedScopes: string): void {
+    const requestedScopes = allowedScopes.split(" ").filter(Boolean);
+    const invalidScopes = requestedScopes.filter((s) => !ALLOWED_SCOPES.includes(s));
 
-    if (methods.length === 0) {
-        throw new AppError(400, "invalid_sign_in_methods", "At least one sign-in method is required");
+    if (invalidScopes.length > 0) {
+        throw new AppError(400, "invalid_scope", `Invalid scopes: ${invalidScopes.join(", ")}`);
+    }
+}
+
+export function validateRedirectUris(redirectUris: string[]): void {
+    for (const uri of redirectUris) {
+        try {
+            new URL(uri);
+        } catch {
+            throw new AppError(400, "invalid_redirect_uri", `Invalid redirect URI: ${uri}`);
+        }
     }
 
-    const invalid = methods.filter((m) => !ALLOWED_SIGN_IN_METHODS.includes(m));
-
-    if (invalid.length > 0) {
-        throw new AppError(400, "invalid_sign_in_methods", `Invalid sign-in methods: ${invalid.join(", ")}`);
+    if (redirectUris.length === 0) {
+        throw new AppError(400, "invalid_redirect_uri", "At least one redirect URI is required");
     }
+}
 
-    return methods.join(" ");
+export function validatePlatform(platform: string): void {
+    if (!ALLOWED_PLATFORMS.includes(platform)) {
+        throw new AppError(400, "invalid_platform", `Invalid platform: ${platform}`);
+    }
+}
+
+// Builds the clientSecretHash (CONFIDENTIAL only) + returns the raw secret to show once.
+// Shared by application.service.ts (the app's default client) and this module's own
+// createForApplication (additional OAuth clients).
+export async function buildSecret(clientType: "PUBLIC" | "CONFIDENTIAL"): Promise<{ rawSecret?: string; clientSecretHash?: string }> {
+    if (clientType !== "CONFIDENTIAL") return {};
+    const rawSecret = crypto.randomBytes(32).toString("hex");
+    const clientSecretHash = await bcrypt.hash(rawSecret, SECRET_ROUNDS);
+    return { rawSecret, clientSecretHash };
 }
 
 export const clientService = {
 
-    // Register new client
-    async register(
-        ownerId: string,
-        workspaceId: string,
+    // Add an additional OAuth Client (e.g. iOS, after the app already has a default Web
+    // client) under an existing Application — the "+ Create OAuth Client" action.
+    async createForApplication(
+        applicationId: string,
         data: {
             name: string;
-            description?: string;
-            logoUri?: string;
-            websiteUri?: string;
+            platform: string;
             clientType: "PUBLIC" | "CONFIDENTIAL";
             allowedScopes: string;
-            signInMethods?: string;
-            appearance?: string;
             redirectUris: string[];
         }
-    ): Promise<{ client: ClientWithRedirectUris; rawSecret?: string }> {
+    ): Promise<{ client: OAuthClientWithApplication; rawSecret?: string }> {
 
-        // Validate scopes
-        const requestedScopes = data.allowedScopes.split(" ").filter(Boolean);
-        const invalidScopes = requestedScopes.filter((s) => !ALLOWED_SCOPES.includes(s));
+        validateScopes(data.allowedScopes);
+        validateRedirectUris(data.redirectUris);
+        validatePlatform(data.platform);
 
-        if (invalidScopes.length > 0) {
-            throw new AppError(400, "invalid_scope", `Invalid scopes: ${invalidScopes.join(", ")}`);
-        }
-
-        // Validate redirect URIs
-        for (const uri of data.redirectUris) {
-            try {
-                new URL(uri);
-            } catch (err) {
-                throw new AppError(400, "invalid_redirect_uri", `Invalid redirect URI: ${uri}`);
-            }
-        }
-
-        if (data.redirectUris.length === 0) {
-            throw new AppError(400, "invalid_redirect_uri", "At least one redirect URI is required");
-        }
-
-        const signInMethods = validateSignInMethods(data.signInMethods ?? "email");
-
-        let rawSecret: string | undefined;
-        let clientSecretHash: string | undefined;
-
-        if (data.clientType === "CONFIDENTIAL") {
-            rawSecret = crypto.randomBytes(32).toString("hex");
-            clientSecretHash = await bcrypt.hash(rawSecret, SECRET_ROUNDS);
-        }
+        const { rawSecret, clientSecretHash } = await buildSecret(data.clientType);
 
         const client = await clientRepository.create({
+            applicationId,
             name: data.name,
-            description: data.description,
-            logoUri: data.logoUri,
-            websiteUri: data.websiteUri,
+            platform: data.platform,
             clientType: data.clientType,
             allowedScopes: data.allowedScopes,
-            signInMethods,
-            appearance: data.appearance ?? "light",
-            ownerId,
-            workspaceId,
             clientSecretHash,
             redirectUris: data.redirectUris,
         });
@@ -103,13 +92,11 @@ export const clientService = {
         return { client, rawSecret };
     },
 
-    validateSignInMethods,
-
     // Rotate client secret
     async rotateSecret(
         clientId: string,
         userId: string
-    ): Promise<{ rawSecret: string; client: ClientWithRedirectUris }> {
+    ): Promise<{ rawSecret: string; client: OAuthClientWithApplication }> {
 
         const isOwner = await clientRepository.isOwner(clientId, userId);
 
@@ -124,11 +111,7 @@ export const clientService = {
         }
 
         if (client.clientType === "PUBLIC") {
-            throw new AppError(
-                400,
-                "invalid_operation",
-                "Public clients do not have secrets"
-            );
+            throw new AppError(400, "invalid_operation", "Public clients do not have secrets");
         }
 
         const rawSecret = crypto.randomBytes(32).toString("hex");
@@ -140,15 +123,18 @@ export const clientService = {
     },
 
     // Validate client credentials (used during token exchange). clientId here is the wire
-    // protocol's public OAuth client_id, not our internal row id.
+    // protocol's public OAuth client_id, not our internal row id. A client is usable only if
+    // it's individually enabled AND its owning Application hasn't been deactivated — a
+    // deactivated Application blocks every one of its clients even if a given client's own
+    // `enabled` flag is still true.
     async validateCredentials(
         clientId: string,
         clientSecret: string
-    ): Promise<ClientWithRedirectUris> {
+    ): Promise<OAuthClientWithApplication> {
 
         const client = await clientRepository.findByPublicClientId(clientId);
 
-        if (!client || !client.isActive) {
+        if (!client || !client.enabled || !client.application.isActive) {
             throw new AppError(401, "invalid_client", "Client not found or inactive");
         }
 
@@ -169,7 +155,7 @@ export const clientService = {
 
     // Validate redirect URI
     validateRedirectUri(
-        client: ClientWithRedirectUris,
+        client: OAuthClientWithApplication,
         redirectUri: string
     ): void {
         const registered = client.redirectUris.map((r) => r.redirectUri);
@@ -180,7 +166,7 @@ export const clientService = {
     },
 
     // Strip secret from response
-    sanitize(client: ClientWithRedirectUris) {
+    sanitize(client: OAuthClientWithApplication) {
         const { clientSecretHash, ...safe } = client;
         return safe;
     }

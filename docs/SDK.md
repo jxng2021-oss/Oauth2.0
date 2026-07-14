@@ -127,8 +127,9 @@ Key design points:
   lives in a separate entry point (`@authcore/sdk/passport`).
 - **The SDK can manage your app's session cookie for you.** After the callback, hand the token
   set to `establishSession()`, which encrypts it into a cookie. On later requests,
-  `requireSession()`/`optionalSession()` decrypt that cookie and, if the access token has
-  expired, transparently call the refresh-token grant and re-issue the cookie.
+  `requireAuth()`/`optionalAuth()` decrypt that cookie (if there's no bearer token on the
+  request) and, if the access token has expired, transparently call the refresh-token grant and
+  re-issue the cookie.
 
 ### 2.2 Installing
 
@@ -205,35 +206,52 @@ app.get("/auth/callback", async (req, res) => {
 cookie, so tokens are never readable or tamperable by the browser even though the cookie is
 also marked `httpOnly`.
 
-**Step 4 — Protect routes (sessions refresh themselves automatically)**
+**Step 4 — Protect routes with `requireAuth`/`optionalAuth`**
+
+There is only one pair of auth-checking middleware — `requireAuth`/`optionalAuth` — and it
+covers both a browser session and a bearer-token API caller with no extra configuration. On
+every request it checks, in order: (1) an `Authorization: Bearer <token>` header, (2) a plain
+`authcore_access_token` cookie, then (3) — only if neither of those is present — the encrypted
+`authcore_session` cookie set by `establishSession()`, decrypting it and transparently
+refreshing (re-issuing the cookie) if the access token inside has expired or is within
+`sessionRefreshSkewSeconds` (default 30s) of expiring.
 
 ```ts
-import { requireSession, optionalSession, destroySession } from "@authcore/sdk/middleware";
+import { requireAuth, optionalAuth, destroySession, logout } from "@authcore/sdk/middleware";
 
-app.get("/profile", requireSession(authcore), (req, res) => {
-    res.json(req.authcore); // verified access token claims
-    // req.authcoreSession also has { accessToken, refreshToken, idToken, expiresAt, claims }
+app.get("/profile", requireAuth(authcore), (req, res) => {
+    res.json(req.authcore); // verified access token claims, however they were found
+    // req.authcoreSession is only set when the match came from the session cookie —
+    // { accessToken, refreshToken, idToken, expiresAt, claims }
 });
 
-app.get("/home", optionalSession(authcore), (req, res) => {
+app.get("/home", optionalAuth(authcore), (req, res) => {
     res.json({ loggedIn: Boolean(req.authcore) });
 });
 
-app.post("/auth/logout", (req, res) => {
-    destroySession(authcore, res);
+app.post("/auth/logout", requireAuth(authcore), async (req, res) => {
+    await logout(authcore, res, req.authcoreSession); // revokes tokens server-side, then clears the cookie
     res.redirect("/");
 });
 ```
 
-On every request, `requireSession`/`optionalSession` decrypt the session cookie. If the access
-token has expired (or is within `sessionRefreshSkewSeconds`, default 30s, of expiring), they
-transparently call the refresh-token grant and re-issue the cookie — the request proceeds with
-the refreshed claims. If the refresh token is also invalid/expired, the cookie is cleared and
-the request is treated as unauthenticated (`requireSession` responds 401; `optionalSession`
-leaves `req.authcore` undefined). Concurrent requests racing to refresh the same session are
-deduplicated (a single in-flight refresh is shared) — this matters because AuthCore's
-refresh-token grant revokes the whole token family if the same refresh token is redeemed twice
-("reuse detection").
+If nothing matches, `requireAuth` responds 401 (`UnauthorizedError`); `optionalAuth` never
+rejects — it just leaves `req.authcore` undefined. Concurrent requests racing to refresh the
+same session are deduplicated (a single in-flight refresh is shared) — this matters because
+AuthCore's refresh-token grant revokes the whole token family if the same refresh token is
+redeemed twice ("reuse detection").
+
+Use this same middleware whether the caller is a browser holding a session cookie from your
+login flow, a mobile client, another service, or a frontend using `@authcore/react` (see §6) —
+you don't need to know or branch on which kind of caller it is; whichever mechanism the request
+actually used is the one that gets checked.
+
+**Testing note:** if you're testing a route by pasting its URL into a browser, you're exercising
+the session-cookie path, which only works after actually logging in through `/auth/login` →
+`/auth/callback` in that same browser. If you're testing with curl/Postman/a script instead,
+attach `-H "Authorization: Bearer <token>"` with a token from `exchangeCodeForTokens()` — that
+exercises the bearer path. Both paths are always active; which one a given request hits depends
+only on what that request sends, not on any mode you configure.
 
 **Step 5 — Or call the token endpoints directly (no cookie session)**
 
@@ -242,24 +260,7 @@ const user = await authcore.getUserInfo(tokens.accessToken);
 const refreshed = await authcore.refreshTokens(tokens.refreshToken!);
 ```
 
-**Step 6 — Protect routes by bearer token instead of a session cookie**
-
-Use this for APIs where the caller sends its own access token (e.g. a mobile client, another
-service, or a frontend using `@authcore/react` — see §6):
-
-```ts
-import { requireAuth, optionalAuth } from "@authcore/sdk/middleware";
-
-app.get("/api/profile", requireAuth(authcore), (req, res) => {
-    res.json(req.authcore); // { sub, clientId, scope, role, iat, exp }
-});
-```
-
-`requireAuth`/`optionalAuth` look for a bearer token in `Authorization: Bearer <token>` first,
-falling back to an `authcore_access_token` cookie. Unlike `requireSession`, these do **not**
-auto-refresh.
-
-**Step 7 (optional) — Passport strategy**
+**Step 6 (optional) — Passport strategy**
 
 ```ts
 import passport from "passport";
@@ -284,64 +285,24 @@ equivalent) must be configured.
 
 ### 2.4 API reference
 
-**`new AuthCore(config)`**
-
-| Option | Required | Env var fallback | Default |
-|---|---|---|---|
-| `issuer` | yes | `AUTHCORE_ISSUER` | — |
-| `clientId` | yes | `AUTHCORE_CLIENT_ID` | — |
-| `clientSecret` | no | `AUTHCORE_CLIENT_SECRET` | — |
-| `redirectUri` | no | `AUTHCORE_REDIRECT_URI` | — |
-| `scope` | no | `AUTHCORE_SCOPE` | `"openid profile email"` |
-| `jwksCacheMaxAgeMs` | no | — | `3600000` (1 hour) |
-| `sessionSecret` | only for session helpers | `AUTHCORE_SESSION_SECRET` | — (min 32 chars) |
-| `sessionCookieName` | no | — | `"authcore_session"` |
-| `sessionRefreshSkewSeconds` | no | — | `30` |
-| `sessionMaxAgeSeconds` | no | — | `604800` (7 days) |
-| `fetch` | no | — | global `fetch` |
-
-**Methods**
-
-| Method | Description |
-|---|---|
-| `getDiscoveryDocument()` | Fetches (once, cached) `{issuer}/.well-known/openid-configuration`. |
-| `getAuthorizationUrl(options?)` | Returns `{ url, state, nonce, codeVerifier }`. Generates PKCE/state/nonce unless you pass your own. |
-| `exchangeCodeForTokens({ code, codeVerifier, redirectUri? })` | Exchanges an authorization code for a token set. |
-| `refreshTokens(refreshToken)` | Exchanges a refresh token for a new token set. Concurrent calls with the same token are deduplicated. |
-| `verifyAccessToken(token)` | Verifies signature (RS256 via JWKS) and expiry; returns `{ sub, clientId, scope, role, iat, exp }`. |
-| `verifyIdToken(token, { nonce? })` | Verifies signature, `exp`, `iss`, `aud` (against `clientId`), and optionally `nonce`. |
-| `getUserInfo(accessToken)` | Calls the userinfo endpoint with the given bearer token. |
-| `createSession(tokens)` | Encrypts a token set into a session cookie value. |
-| `readSession(cookieValue)` | Decrypts a session cookie without validating expiry/refreshing. Returns `null` if invalid/tampered. |
-| `getValidSession(cookieValue)` | Decrypts, refreshing automatically if expired. Returns `{ payload, refreshed, cookieValue }` or `null`. |
-
-**Express middleware (`@authcore/sdk/middleware`)**
-
-| Export | Description |
-|---|---|
-| `requireAuth(authcore)` / `optionalAuth(authcore)` | Verify a bearer token (header or `authcore_access_token` cookie). No auto-refresh. |
-| `establishSession(authcore, res, tokens)` | Encrypts a token set and sets it as the session cookie. Call once after the callback. |
-| `requireSession(authcore)` / `optionalSession(authcore)` | Validate the session cookie, transparently refreshing if expired. |
-| `destroySession(authcore, res)` | Clears the session cookie. Call on logout. |
-
-**Errors (`@authcore/sdk`, from `errors.ts`)** — all extend `AuthCoreError` (`{ code, message }`):
-
-- `ConfigurationError` — invalid/missing SDK config (including a missing/short `sessionSecret`).
-- `DiscoveryError` — discovery document couldn't be fetched or was malformed.
-- `JWKSDownloadError` — JWKS endpoint unreachable, or no key matches a given `kid`.
-- `InvalidTokenError` — signature, expiry, issuer, audience, or nonce check failed.
-- `TokenExchangeError` — the token endpoint returned an error (`status` + `responseBody`).
-- `UnauthorizedError` — no valid bearer token or session found.
+For the full, current list of every exported class/function/type across all three import paths
+(`@authcore/sdk`, `@authcore/sdk/middleware`, `@authcore/sdk/passport`) — constructor options,
+every `AuthCore` method, every middleware function with usage examples, every error class, and
+the `/oauth/effective-access` resource-server endpoint the identity/RBAC middleware depends on —
+see **[`SDK_functions.md`](./SDK_functions.md)**. That file is the maintained reference; this
+walkthrough only covers the subset needed to get a basic integration working end to end.
 
 ### 2.5 What's implemented / not implemented
 
 Implemented: SDK init, discovery, authorization URL generation, PKCE, state/nonce, code
-exchange, refresh, access/ID token verification, JWKS download+cache, UserInfo, Express
-middleware, encrypted session cookie with silent refresh, optional Passport strategy.
+exchange, refresh, access/ID token verification, JWKS download+cache, UserInfo, effective-access
+(roles/permissions) resolution, token revocation, unified bearer-or-session-cookie Express
+middleware (with scope/permission/role guards, logout, webhook verification, error handling),
+encrypted session cookie with silent refresh, optional Passport strategy.
 
 Not implemented: framework-specific server SDKs beyond Express/Passport, a CLI, RP-initiated
 logout URL generation (no such endpoint on the server), cross-instance session sync (refresh
-dedup is single-flight per Node process only).
+dedup is single-flight per Node process only). See `SDK_functions.md` §8 for the complete list.
 
 ---
 
@@ -673,9 +634,10 @@ and server-side route protection:
 2. Client components: wrap your app in `<AuthCoreProvider config={{ issuer, clientId }}>` from
    `@authcore/react`, and use `<SignIn/>`, `<UserButton/>`, etc.
 3. Server (API routes / server components / middleware): use `@authcore/sdk`'s `AuthCore`
-   instance with `requireAuth(authcore)` (bearer-token variant, **not** `requireSession` — you
-   have no session cookie in this setup, since `@authcore/react` manages its own tokens
-   client-side) to verify the access token the client sends. The client should attach
+   instance with `requireAuth(authcore)` to verify the access token the client sends — there's
+   no session cookie in this setup (`@authcore/react` manages its own tokens client-side), so
+   `requireAuth` naturally resolves via the bearer-token path rather than the session-cookie
+   path; you don't need to configure anything differently for this case. The client should attach
    `Authorization: Bearer <accessToken>` (available via `useAuthCore()._authFetch`, or read the
    token directly if you need it for a non-AuthCore API call — there's no public getter for the
    raw token today; use `_authFetch` for calls back to AuthCore itself, and store the access

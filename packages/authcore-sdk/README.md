@@ -63,14 +63,104 @@ from the discovered `jwks_uri`, cached, and refreshed automatically when an unre
 
 ## Express middleware
 
+`requireAuth`/`optionalAuth` are the **only** auth-checking middleware — there's no separate
+bearer-vs-session split to think about. Each request is checked, in order: (1) an
+`Authorization: Bearer <token>` header, (2) a plain `authcore_access_token` cookie, then
+(3) the encrypted `authcore_session` cookie set by `establishSession()` — decrypted and
+transparently refreshed (re-issuing the cookie) if the access token inside it is expired.
+Whichever one matches first wins; the other paths are only tried if it's absent.
+
 ```ts
 import express from "express";
 import { requireAuth, optionalAuth } from "@authcore/sdk/middleware";
 
 app.get("/profile", requireAuth(authcore), (req, res) => {
-    res.json(req.authcore); // verified access token claims
+    res.json(req.authcore); // verified access token claims, however they were found
 });
 ```
+
+`req.authcoreSession` (full token set) is only populated when the match came from the
+session cookie — a raw bearer request leaves it `undefined`.
+
+### Scopes
+
+```ts
+import { requireScope } from "@authcore/sdk/middleware";
+
+// Runs after requireAuth — reads req.authcore.scope, doesn't verify the token.
+app.post("/admin/settings", requireAuth(authcore), requireScope(authcore, "admin"), handler);
+```
+
+### Roles & permissions (identity/RBAC)
+
+Resolves the roles/permissions you've configured for this application in the AuthCore
+console (Roles & Permissions, Groups) against the signed-in user.
+
+```ts
+import { requireAuth, requirePermission, requireRole } from "@authcore/sdk/middleware";
+
+app.post(
+    "/billing/refund",
+    requireAuth(authcore),
+    requirePermission(authcore, "billing.refund"),
+    handler
+);
+
+app.get("/admin", requireAuth(authcore), requireRole(authcore, "admin"), handler);
+```
+
+Stack both on the same route and the resolved access is only fetched once — cached on
+`req.authcoreEffectiveAccess` for the life of the request.
+
+### Logout
+
+```ts
+import { requireAuth, logout } from "@authcore/sdk/middleware";
+
+app.post("/logout", requireAuth(authcore), async (req, res) => {
+    await logout(authcore, res, req.authcoreSession);
+    res.redirect("/");
+});
+```
+
+Unlike clearing the cookie yourself, this also revokes the refresh token server-side
+(RFC 7009), so it can't be replayed after logout.
+
+### Webhooks
+
+```ts
+import express from "express";
+import { verifyWebhook } from "@authcore/sdk/middleware";
+
+// Raw body parser must run first — signature verification needs the exact bytes AuthCore
+// signed, not a re-serialized req.body.
+app.post(
+    "/webhooks/authcore",
+    express.raw({ type: "application/json" }),
+    verifyWebhook(process.env.AUTHCORE_WEBHOOK_SECRET!),
+    (req, res) => {
+        console.log(req.body); // verified, parsed JSON payload
+        res.sendStatus(200);
+    }
+);
+```
+
+`verifyWebhookSignature(payload, signature, secret)` (from the root `@authcore/sdk`
+import) is also exported directly if you're not using Express or want to verify manually.
+
+### Error handling
+
+Every middleware above calls `next(err)` with one of this SDK's error classes on
+failure. Mount the error handler once, after your routes:
+
+```ts
+import { authcoreErrorHandler } from "@authcore/sdk/middleware";
+
+app.use(authcoreErrorHandler()); // maps UnauthorizedError -> 401, InsufficientScopeError -> 403, etc.
+```
+
+It only handles errors that are instances of this SDK's `AuthCoreError`; anything else is
+passed through to your own error-handling middleware via `next(err)`.
 
 ## Passport strategy (optional)
 

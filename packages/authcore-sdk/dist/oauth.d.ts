@@ -23,4 +23,17 @@ export declare function refreshAccessToken(params: {
     endpoints: DiscoveryDocument;
     refreshToken: string;
 }): Promise<TokenSet>;
+/**
+ * Revokes a single token (RFC 7009). AuthCore's revocation endpoint authenticates the *caller*
+ * via a Bearer access token — pass the session's still-live access token as `bearerToken`
+ * (it doesn't need to be the same token being revoked) and the refresh token (preferred, since
+ * revoking it also kills the token family) or access token as `token`.
+ */
+export declare function revokeToken(params: {
+    config: ResolvedConfig;
+    endpoints: DiscoveryDocument;
+    token: string;
+    tokenTypeHint?: "access_token" | "refresh_token";
+    bearerToken: string;
+}): Promise<void>;
 //# sourceMappingURL=oauth.d.ts.map

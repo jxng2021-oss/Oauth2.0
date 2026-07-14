@@ -346,9 +346,13 @@ body {
   color: var(--color-success);
 }
 
+/* `to` ends on `transform: none` (not translateY(0)) — with animation-fill-mode: forwards,
+   any non-"none" transform value left on the element after the animation ends turns it into
+   a containing block for position:fixed descendants (e.g. modal overlays), clipping them to
+   this element's box instead of the viewport. */
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  to { opacity: 1; transform: none; }
 }
 
 .fade-up { animation: fadeUp 0.3s ease forwards; }

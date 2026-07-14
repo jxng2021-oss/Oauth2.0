@@ -6,6 +6,8 @@ import { AppError } from "../../middleware/error.middleware"
 // OAuth session stored in redis while user logs in
 export interface OAuthSession {
     clientId: string;
+    // Owning Application id — consent is granted per-Application, not per-OAuthClient.
+    applicationId: string;
     redirectUri: string;
     state: string;
     codeChallenge: string;

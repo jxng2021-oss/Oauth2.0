@@ -15,7 +15,7 @@ import { useApi } from "@/hooks/use-api"
 
 const NAV_ITEMS = [
     { href: "/overview", label: "Overview", icon: LayoutDashboard },
-    { href: "/clients", label: "Applications", icon: AppWindow },
+    { href: "/applications", label: "Applications", icon: AppWindow },
     { href: "/organisations", label: "Organisations", icon: Building2 },
     { href: "/docs", label: "Documentation", icon: BookOpen },
 ];
@@ -55,22 +55,22 @@ export function ConsoleSidebar({ collapsed, onToggle }: ConsoleSidebarProps) {
     const { user, logout } = useAuth();
     const api = useApi();
 
-    // Present whenever we're anywhere under /clients/[id]/... — swaps the whole
+    // Present whenever we're anywhere under /applications/[id]/... — swaps the whole
     // sidebar to that application's own nav instead of the workspace-level one.
-    const clientId = pathname.startsWith("/clients/") ? (params.id as string | undefined) : undefined;
+    const applicationId = pathname.startsWith("/applications/") ? (params.id as string | undefined) : undefined;
 
     const [app, setApp] = useState<AppHeader | null>(null);
 
     useEffect(() => {
-        if (!clientId) {
+        if (!applicationId) {
             setApp(null);
             return;
         }
 
-        api.get<AppHeader>(`/clients/${clientId}`)
+        api.get<AppHeader>(`/applications/${applicationId}`)
             .then((res) => setApp(res.data))
             .catch(() => {});
-    }, [clientId]);
+    }, [applicationId]);
 
     const initials = [user?.givenName?.[0], user?.familyName?.[0]]
         .filter(Boolean).join("").toUpperCase() ||
@@ -80,7 +80,7 @@ export function ConsoleSidebar({ collapsed, onToggle }: ConsoleSidebarProps) {
         ? `${user.givenName}${user.familyName ? " " + user.familyName : ""}`
         : user?.username ?? "Account";
 
-    const appBasePath = clientId ? `/clients/${clientId}` : null;
+    const appBasePath = applicationId ? `/applications/${applicationId}` : null;
 
     const identityChildren = appBasePath ? [
         { href: `${appBasePath}/users`, label: "Users", icon: Users, exact: false },
@@ -178,14 +178,14 @@ export function ConsoleSidebar({ collapsed, onToggle }: ConsoleSidebarProps) {
                 </button>
             </div>
 
-            {/* Active application identity — only shown inside /clients/[id]/... */}
+            {/* Active application identity — only shown inside /applications/[id]/... */}
             {appBasePath && (
                 <div
                     className={collapsed ? "px-2 py-3 flex flex-col items-center gap-2" : "px-3 py-3 flex items-center gap-2"}
                     style={{ borderBottom: "1px solid var(--color-hairline)" }}
                 >
                     <Link
-                        href="/clients"
+                        href="/applications"
                         title="Back to Applications"
                         className="btn-icon-circular shrink-0"
                         style={{ width: 26, height: 26 }}

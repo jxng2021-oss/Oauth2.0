@@ -2,11 +2,16 @@ import { Router } from "express";
 import { authorizeController } from "./controllers/authorize.controller";
 import { tokenController } from "./controllers/token.controller";
 import { userinfoController } from "./controllers/userinfo.controller";
+import { effectiveAccessController } from "./controllers/effective-access.controller";
 import { revokeController } from "./controllers/revoke.controller";
 import { federatedAuthController } from "./controllers/federated-auth.controller";
+import { securityStepController } from "./controllers/security-step.controller";
 import { authenticate } from "../middleware/oauth-auth.middleware";
-import { rateLimitByIp } from "../middleware/rate-limit.middleware";
+import { rateLimitByIp, rateLimitByUser } from "../middleware/rate-limit.middleware";
 import { ssoController } from "../sso/sso.controller";
+import { profileController } from "../users/profile.controller";
+import { passkeyController } from "../passkeys/passkey.controller";
+import { securityVerificationController } from "../security/security-verification.controller";
 
 export const oauthRoutes = Router();
 
@@ -26,6 +31,7 @@ oauthRoutes.post("/token", rateLimitByIp("auth"), tokenController.issueToken);
 
 // Resource endpoints
 oauthRoutes.get("/userinfo", authenticate, userinfoController.getUserInfo);
+oauthRoutes.get("/effective-access", authenticate, effectiveAccessController.getEffectiveAccess);
 
 // Revocation 
 oauthRoutes.post("/revoke", authenticate, revokeController.revoke);
@@ -42,3 +48,34 @@ oauthRoutes.post("/sso/select", rateLimitByIp("api"), ssoController.selectAccoun
 // federated-identity.service.ts for why.
 oauthRoutes.get("/providers/:provider/start", rateLimitByIp("api"), federatedAuthController.start);
 oauthRoutes.get("/providers/:provider/callback", rateLimitByIp("api"), federatedAuthController.callback);
+
+// Application-level MFA/Passkey enrollment & verification — hit by the hosted oauth app's
+// /security/* pages when continueAuthorization() redirects there instead of straight to consent.
+// Gated by the security-step:pending Redis record (set by continueAuthorization), not a Bearer
+// token — there's no dashboard session yet at this point in the flow.
+oauthRoutes.post("/security/enroll/mfa/start", rateLimitByIp("sensitive"), securityStepController.startMfaEnrollment);
+oauthRoutes.post("/security/enroll/mfa/confirm", rateLimitByIp("sensitive"), securityStepController.confirmMfaEnrollment);
+oauthRoutes.post("/security/verify/mfa", rateLimitByIp("sensitive"), securityStepController.verifyMfa);
+oauthRoutes.post("/security/enroll/passkey/start", rateLimitByIp("sensitive"), securityStepController.startPasskeyEnrollment);
+oauthRoutes.post("/security/enroll/passkey/confirm", rateLimitByIp("sensitive"), securityStepController.confirmPasskeyEnrollment);
+oauthRoutes.post("/security/verify/passkey/start", rateLimitByIp("sensitive"), securityStepController.startPasskeyVerification);
+oauthRoutes.post("/security/verify/passkey/confirm", rateLimitByIp("sensitive"), securityStepController.confirmPasskeyVerification);
+oauthRoutes.post("/security/skip", rateLimitByIp("api"), securityStepController.skip);
+
+// Self-service MFA/passkey management for an already-authenticated end-user, callable by a
+// third-party backend via `@authcore/sdk` with the user's own access token — same controllers
+// the accounts dashboard uses (../users/profile.controller, ../passkeys/passkey.controller,
+// ../security/security-verification.controller), just mounted behind the Bearer-token-capable
+// `authenticate` above instead of the dashboard's session-cookie-only one. Both middlewares
+// populate the same `req.user` shape, so no controller changes were needed.
+oauthRoutes.post("/account/security-verification/request", authenticate, rateLimitByUser("sensitive"), securityVerificationController.request);
+oauthRoutes.post("/account/security-verification/confirm", authenticate, rateLimitByUser("sensitive"), securityVerificationController.confirm);
+
+oauthRoutes.post("/account/mfa/setup", authenticate, profileController.setupMfa);
+oauthRoutes.post("/account/mfa/enable", authenticate, profileController.enableMfa);
+oauthRoutes.post("/account/mfa/disable", authenticate, rateLimitByUser("sensitive"), profileController.disableMfa);
+
+oauthRoutes.get("/account/passkeys", authenticate, passkeyController.list);
+oauthRoutes.post("/account/passkeys/register/options", authenticate, rateLimitByUser("sensitive"), passkeyController.registerOptions);
+oauthRoutes.post("/account/passkeys/register/verify", authenticate, rateLimitByUser("sensitive"), passkeyController.registerVerify);
+oauthRoutes.delete("/account/passkeys/:id", authenticate, rateLimitByUser("sensitive"), passkeyController.remove);

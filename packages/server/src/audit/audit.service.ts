@@ -1,6 +1,15 @@
 import { auditRepository } from "./audit.repository";
 import type { AuditAction, AuditCategory, AuditSeverity, AuditStatus, AuditResourceType } from "../generated/prisma/enums";
 
+// Optional extra context OAuth-flow security events attach (which application/client/session
+// this MFA/Passkey event happened during) — omitted entirely by the existing authenticated
+// account-settings call sites (/users/me/mfa/*, passkeyController), which have no OAuth session.
+interface SecurityEventContext {
+    applicationId?: string;
+    oauthClientId?: string;
+    correlationId?: string;
+}
+
 export const auditService = {
 
     async log(data: {
@@ -135,15 +144,17 @@ export const auditService = {
         });
     },
 
-    async logConsentGranted(userId: string, oauthClientId: string, scopes: string, ip?: string, userAgent?: string, correlationId?: string) {
+    // Consent is granted per Application (covers every OAuth client under it), not per
+    // OAuthClient — see prisma/schema.prisma's UserConsent model comment.
+    async logConsentGranted(userId: string, applicationId: string, scopes: string, ip?: string, userAgent?: string, correlationId?: string) {
         return await this.log({
             category: "ACCOUNT",
             action: "CONSENT_GRANTED",
             status: "SUCCESS",
             actorId: userId,
-            oauthClientId,
-            resourceType: "OAUTH_CLIENT",
-            resourceId: oauthClientId,
+            applicationId,
+            resourceType: "APPLICATION",
+            resourceId: applicationId,
             correlationId,
             ip,
             userAgent,
@@ -151,15 +162,15 @@ export const auditService = {
         });
     },
 
-    async logConsentRevoked(userId: string, oauthClientId: string, ip?: string, userAgent?: string) {
+    async logConsentRevoked(userId: string, applicationId: string, ip?: string, userAgent?: string) {
         return await this.log({
             category: "ACCOUNT",
             action: "CONSENT_REVOKED",
             status: "SUCCESS",
             actorId: userId,
-            oauthClientId,
-            resourceType: "OAUTH_CLIENT",
-            resourceId: oauthClientId,
+            applicationId,
+            resourceType: "APPLICATION",
+            resourceId: applicationId,
             ip,
             userAgent,
         });
@@ -167,46 +178,46 @@ export const auditService = {
 
     // Developer-initiated: actorId is the developer performing the action, targetUserId is the
     // end user whose access to the developer's application was affected.
-    async logConsentSuspended(actorId: string, targetUserId: string, oauthClientId: string, ip?: string, userAgent?: string) {
+    async logConsentSuspended(actorId: string, targetUserId: string, applicationId: string, ip?: string, userAgent?: string) {
         return await this.log({
             category: "ACCOUNT",
             action: "CONSENT_SUSPENDED",
             status: "SUCCESS",
             actorId,
             targetUserId,
-            oauthClientId,
-            resourceType: "OAUTH_CLIENT",
-            resourceId: oauthClientId,
+            applicationId,
+            resourceType: "APPLICATION",
+            resourceId: applicationId,
             ip,
             userAgent,
         });
     },
 
-    async logConsentUnsuspended(actorId: string, targetUserId: string, oauthClientId: string, ip?: string, userAgent?: string) {
+    async logConsentUnsuspended(actorId: string, targetUserId: string, applicationId: string, ip?: string, userAgent?: string) {
         return await this.log({
             category: "ACCOUNT",
             action: "CONSENT_UNSUSPENDED",
             status: "SUCCESS",
             actorId,
             targetUserId,
-            oauthClientId,
-            resourceType: "OAUTH_CLIENT",
-            resourceId: oauthClientId,
+            applicationId,
+            resourceType: "APPLICATION",
+            resourceId: applicationId,
             ip,
             userAgent,
         });
     },
 
-    async logConsentDeleted(actorId: string, targetUserId: string, oauthClientId: string, ip?: string, userAgent?: string) {
+    async logConsentDeleted(actorId: string, targetUserId: string, applicationId: string, ip?: string, userAgent?: string) {
         return await this.log({
             category: "ACCOUNT",
             action: "CONSENT_DELETED",
             status: "SUCCESS",
             actorId,
             targetUserId,
-            oauthClientId,
-            resourceType: "OAUTH_CLIENT",
-            resourceId: oauthClientId,
+            applicationId,
+            resourceType: "APPLICATION",
+            resourceId: applicationId,
             ip,
             userAgent,
         });
@@ -216,7 +227,8 @@ export const auditService = {
         userId: string,
         action: "MFA_SETUP" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_VERIFIED" | "MFA_FAILED",
         ip?: string,
-        userAgent?: string
+        userAgent?: string,
+        ctx?: SecurityEventContext
     ) {
         return await this.log({
             category: "ACCOUNT",
@@ -226,15 +238,99 @@ export const auditService = {
             actorId: userId,
             ip,
             userAgent,
+            ...ctx,
         });
     },
 
-    async logPasskeyRegistered(userId: string, ip?: string, userAgent?: string) {
-        return await this.log({ category: "ACCOUNT", action: "PASSKEY_REGISTERED", status: "SUCCESS", actorId: userId, ip, userAgent });
+    async logPasskeyRegistered(userId: string, ip?: string, userAgent?: string, ctx?: SecurityEventContext) {
+        return await this.log({ category: "ACCOUNT", action: "PASSKEY_REGISTERED", status: "SUCCESS", actorId: userId, ip, userAgent, ...ctx });
     },
 
     async logPasskeyRemoved(userId: string, ip?: string, userAgent?: string) {
         return await this.log({ category: "ACCOUNT", severity: "WARNING", action: "PASSKEY_REMOVED", status: "SUCCESS", actorId: userId, ip, userAgent });
+    },
+
+    async logPasskeyVerified(userId: string, ip?: string, userAgent?: string, ctx?: SecurityEventContext) {
+        return await this.log({ category: "ACCOUNT", action: "PASSKEY_VERIFIED", status: "SUCCESS", actorId: userId, ip, userAgent, ...ctx });
+    },
+
+    async logPasskeyFailed(userId: string | undefined, ip?: string, userAgent?: string, ctx?: SecurityEventContext) {
+        return await this.log({ category: "ACCOUNT", severity: "WARNING", action: "PASSKEY_FAILED", status: "FAILURE", actorId: userId, ip, userAgent, ...ctx });
+    },
+
+    // Fires when an Application's Required MFA/Passkey policy blocks a login pending
+    // enrollment — distinct from MFA_FAILED/PASSKEY_FAILED, which are verification failures.
+    async logSecurityEnrollmentRequired(userId: string, feature: "mfa" | "passkey", ip?: string, userAgent?: string, ctx?: SecurityEventContext) {
+        return await this.log({
+            category: "ACCOUNT",
+            action: feature === "mfa" ? "MFA_ENROLLMENT_REQUIRED" : "PASSKEY_ENROLLMENT_REQUIRED",
+            status: "PENDING",
+            actorId: userId,
+            ip,
+            userAgent,
+            ...ctx,
+        });
+    },
+
+    async logSecurityEnrollmentSkipped(userId: string, feature: "mfa" | "passkey", applicationId: string, ip?: string, userAgent?: string, correlationId?: string) {
+        return await this.log({
+            category: "ACCOUNT",
+            action: "SECURITY_ENROLLMENT_SKIPPED",
+            status: "SUCCESS",
+            actorId: userId,
+            applicationId,
+            resourceType: "APPLICATION",
+            resourceId: applicationId,
+            correlationId,
+            ip,
+            userAgent,
+            metadata: { feature },
+        });
+    },
+
+    // Developer-side: enabling/disabling MFA or Passkeys, or changing Optional<->Required —
+    // fired alongside (not instead of) the generic logApplicationUpdated call so it's both in
+    // the general timeline and separately filterable.
+    async logApplicationSecurityPolicyUpdated(actorId: string, applicationId: string, changes: Record<string, unknown>, ip?: string, userAgent?: string) {
+        return await this.log({
+            category: "CONSOLE",
+            action: "APPLICATION_SECURITY_POLICY_UPDATED",
+            status: "SUCCESS",
+            actorId,
+            applicationId,
+            resourceType: "APPLICATION",
+            resourceId: applicationId,
+            ip,
+            userAgent,
+            metadata: { changes },
+        });
+    },
+
+    // Application-level Identity Management (Roles, Permissions, Groups, user↔role
+    // assignments) — one shared helper since all of these are simple "actor did X to a
+    // resourceType/resourceId within an application" events.
+    async logIdentityEvent(
+        actorId: string,
+        action: AuditAction,
+        applicationId: string,
+        resourceType: AuditResourceType,
+        resourceId: string,
+        metadata?: Record<string, unknown>,
+        ip?: string,
+        userAgent?: string
+    ) {
+        return await this.log({
+            category: "CONSOLE",
+            action,
+            status: "SUCCESS",
+            actorId,
+            applicationId,
+            resourceType,
+            resourceId,
+            ip,
+            userAgent,
+            metadata,
+        });
     },
 
     async logApplicationCreated(userId: string, applicationId: string, ip?: string, userAgent?: string) {

@@ -76,7 +76,10 @@ function OAuthLoginForm() {
                 { email, password, sessionId }
             );
 
-            // If MFA is required, redirect to MFA page
+            // If MFA is required, redirect to MFA page. This is the user's own personal-account
+            // MFA (verified via /users/verify-mfa, which issues real dashboard tokens directly)
+            // — a separate mechanism from the Application-level security policy steps under
+            // /oauth/security/*, which resume a not-yet-authenticated OAuth session instead.
             if (loginRes.data.mfaRequired) {
                 router.push(`/mfa?session_id=${sessionId}&user_id=${loginRes.data.userId}&client_name=${encodeURIComponent(clientName)}&appearance=${appearance}&logo_uri=${encodeURIComponent(logoUri)}`);
                 return;

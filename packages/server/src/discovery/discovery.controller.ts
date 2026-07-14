@@ -24,6 +24,11 @@ export const discoveryController = {
             // omitted for callers that don't know their client_id yet, or whose client_id
             // doesn't resolve to a real OAuth client.
             ...(client && { jwks_uri: `${issuer}/clients/${client.id}/keys/.well-known/jwks.json` }),
+            // Surfaced only when true, mirroring the console's per-application Security toggles —
+            // lets the SDK's userInfo() helper decide whether mfaEnabled/passkeysEnabled belong
+            // in its response without a separate client-config round trip.
+            ...(client?.application.mfaEnabled && { mfa_enabled: true }),
+            ...(client?.application.passkeysEnabled && { passkeys_enabled: true }),
             revocation_endpoint: `${issuer}/oauth/revoke`,
             response_types_supported: ["code"],
             subject_types_supported: ["public"],

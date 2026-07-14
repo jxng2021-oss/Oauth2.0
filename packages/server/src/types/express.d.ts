@@ -9,5 +9,6 @@ declare namespace Express {
         };
         workspaceId?: string;
         client?: { id: string; ownerId: string; workspaceId: string };
+        application?: { id: string; ownerId: string; workspaceId: string };
     }
 }

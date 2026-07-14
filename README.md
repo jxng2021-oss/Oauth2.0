@@ -598,21 +598,30 @@ See the full [SDK Reference](#sdk-reference--authcoresdk) below.
 | `jwks.ts` | `JwksClient` | Per-`kid` key cache; rate-limited refresh (max once/5s) with single-flight dedup |
 | `userinfo.ts` | `getUserInfo` | Bearer-authenticated `userinfo_endpoint` call |
 | `session.ts` | `extractBearerToken`, `isExpired`, `buildSessionCookieOptions`, `encryptSession`, `decryptSession`, `requireSessionSecret` | AES-256-GCM session-cookie encryption (`iv.authTag.ciphertext`, key = SHA-256 of the configured secret) |
-| `errors.ts` | `AuthCoreError` + `ConfigurationError`, `DiscoveryError`, `JWKSDownloadError`, `InvalidTokenError`, `TokenExchangeError`, `UnauthorizedError` | Typed error hierarchy |
-| `types.ts` | All public TS types (`AuthCoreConfig`, `TokenSet`, `AccessTokenClaims`, `IdTokenClaims`, `UserInfo`, `SessionPayload`, …) | No runtime code |
+| `errors.ts` | `AuthCoreError` + `ConfigurationError`, `DiscoveryError`, `JWKSDownloadError`, `InvalidTokenError`, `TokenExchangeError`, `UnauthorizedError`, `InsufficientScopeError`, `WebhookVerificationError` | Typed error hierarchy |
+| `types.ts` | All public TS types (`AuthCoreConfig`, `TokenSet`, `AccessTokenClaims`, `IdTokenClaims`, `UserInfo`, `EffectiveAccess`, `SessionPayload`, …) | No runtime code |
 | `utils.ts` | `stripTrailingSlash`, `base64UrlEncode`, `parseJsonResponse` | Small internal helpers |
+| `webhooks.ts` | `verifyWebhookSignature` | HMAC-SHA256 webhook signature verification (no Express dependency) |
 
 ### `./middleware` (Express)
 
-Augments `Request` with `authcore?: AccessTokenClaims` and `authcoreSession?: SessionPayload`.
+Augments `Request` with `authcore?: AccessTokenClaims`, `authcoreSession?: SessionPayload`, and
+`authcoreEffectiveAccess?: EffectiveAccess`. `requireAuth`/`optionalAuth` are the only
+auth-checking pair — each checks, in order, an `Authorization: Bearer` header, a plain
+`authcore_access_token` cookie, then (only if neither is present) the encrypted
+`authcore_session` cookie, transparently refreshing it if near-expiry.
 
 | Function | Behavior |
 |---|---|
-| `optionalAuth(authcore)` | Verifies bearer token if present, never rejects |
-| `requireAuth(authcore)` / `auth(authcore)` | Same, 401s if missing/invalid |
+| `optionalAuth(authcore)` | Resolves bearer header/cookie or session cookie, whichever is present; never rejects |
+| `requireAuth(authcore)` / `auth(authcore)` | Same, 401s if nothing matches |
 | `establishSession(authcore, res, tokens)` | `createSession` + set cookie |
-| `destroySession(authcore, res)` | Clear cookie |
-| `optionalSession(authcore)` / `requireSession(authcore)` | Decrypt + validate session cookie, transparently refresh and re-issue if expiring soon |
+| `destroySession(authcore, res)` | Clear cookie only (no revocation) |
+| `logout(authcore, res, session)` | Revokes tokens server-side (RFC 7009) via `authcore.revokeSession()`, then clears the cookie |
+| `requireScope(authcore, ...scopes)` | 403s unless `req.authcore.scope` includes every scope listed |
+| `requirePermission(authcore, ...permissions)` / `requireRole(authcore, ...roles)` | 403s based on the identity/RBAC system's resolved access (`authcore.getEffectiveAccess()`, cached on `req.authcoreEffectiveAccess`) |
+| `verifyWebhook(secret)` | Verifies `X-Webhook-Signature` against the raw body, parses `req.body` |
+| `authcoreErrorHandler()` | Maps this SDK's error classes to HTTP status codes |
 
 ### `./passport` (optional)
 

@@ -1,4 +1,5 @@
 import crypto from "crypto"
+import { prisma } from "../lib/prisma"
 import { webhookRepository } from "./webhooks.repository"
 import type { WebhookEvent, WebhookPayload } from "./webhooks.types"
 
@@ -6,6 +7,14 @@ const MAX_RETRIES = 3;
 const RETRY_DELAYS = [1000, 5000, 15000]; // 1s, 5s, 15s
 
 export const webhookService = {
+
+    // Consent events are Application-scoped now (one consent covers every OAuth client under
+    // an app), but webhook subscriptions stay OAuthClient-scoped — deliver to every client
+    // under the application so a webhook registered on any of Web/iOS/Android sees the event.
+    async deliverEventForApplication(event: WebhookEvent, applicationId: string, data: Record<string, unknown>) {
+        const clients = await prisma.oAuthClient.findMany({ where: { applicationId }, select: { id: true } });
+        await Promise.all(clients.map((c) => this.deliverEventForClient(event, c.id, data)));
+    },
 
     // Fire-and-forget by design: callers (login, client CRUD, token issuance, etc.)
     // must never block their own response on a third-party endpoint being slow or
