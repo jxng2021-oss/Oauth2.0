@@ -6,9 +6,13 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-// Create PostgreSQL connection pool
+// Create PostgreSQL connection pool.
+// Explicit `ssl` here (rather than relying on a `sslmode=require` query param)
+// because the DB's cert chain is self-signed, and newer pg-connection-string
+// versions treat 'require' as an alias for strict 'verify-full', which rejects it.
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
+  ssl: process.env.NODE_ENV === "production" ? { rejectUnauthorized: false } : undefined,
 });
 
 // Create adapter

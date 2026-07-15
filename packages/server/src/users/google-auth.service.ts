@@ -121,6 +121,7 @@ export const googleAuthService = {
         });
 
         if (!tokenRes.ok) {
+            console.error("Google token exchange failed:", tokenRes.status, await tokenRes.text());
             throw new AppError(401, "google_auth_failed", "Failed to exchange Google authorization code");
         }
 
@@ -131,6 +132,7 @@ export const googleAuthService = {
         });
 
         if (!userInfoRes.ok) {
+            console.error("Google userinfo fetch failed:", userInfoRes.status, await userInfoRes.text());
             throw new AppError(401, "google_auth_failed", "Failed to fetch Google account info");
         }
 

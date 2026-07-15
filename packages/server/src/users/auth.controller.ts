@@ -452,6 +452,7 @@ export const authController = {
             await establishSocialLoginSession(req, res, user, app);
         } catch (err) {
             if (err instanceof AppError) {
+                console.error("Google login failed:", err.code, err.message);
                 res.redirect(`${socialAppUrl(app)}/auth/login?error=google_auth_failed`);
                 return;
             }
