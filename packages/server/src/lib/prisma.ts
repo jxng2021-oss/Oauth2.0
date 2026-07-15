@@ -6,13 +6,24 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-// Create PostgreSQL connection pool.
-// Explicit `ssl` here (rather than relying on a `sslmode=require` query param)
-// because the DB's cert chain is self-signed, and newer pg-connection-string
-// versions treat 'require' as an alias for strict 'verify-full', which rejects it.
+// pg's ConnectionParameters re-parses `sslmode` out of the connection string and
+// merges it OVER any explicit `ssl` option passed alongside `connectionString`
+// (see pg/lib/connection-parameters.js), so a bare `ssl: {...}` override is silently
+// ignored. The DB's cert chain is self-signed, and newer pg-connection-string
+// versions treat sslmode=require as strict verify-full, which rejects it — so instead
+// rewrite the query param itself to sslmode=no-verify, which pg maps directly to
+// `rejectUnauthorized: false`.
+function resolveConnectionString(): string | undefined {
+  const url = process.env.DATABASE_URL;
+  if (!url || process.env.NODE_ENV !== "production") return url;
+
+  const parsed = new URL(url);
+  parsed.searchParams.set("sslmode", "no-verify");
+  return parsed.toString();
+}
+
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.NODE_ENV === "production" ? { rejectUnauthorized: false } : undefined,
+  connectionString: resolveConnectionString(),
 });
 
 // Create adapter
