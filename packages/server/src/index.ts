@@ -2,7 +2,7 @@ import "dotenv/config"
 import express from "express"
 import cors from "cors"
 import cookieParser from "cookie-parser"
-import helmet from "helmet"
+import helmetPkg from "helmet"
 import { env } from "./lib/env.js"
 import { prisma } from "./lib/prisma.js"
 import { redis } from "./lib/redis.js"
@@ -24,6 +24,11 @@ import { metricsMiddleware } from "./metrics/metrics.middleware.js"
 import { sessionMiddleware } from "./session/session.middleware.js"
 import { startClientRetentionJob } from "./clients/client-retention.job.js"
 import { deriveKeyStatus } from "./keys/key.service.js"
+
+// helmet's dual CJS/ESM typings resolve inconsistently across build
+// environments, so cast through `any` rather than rely on whichever
+// default-export shape TS picks up.
+const helmet = helmetPkg as unknown as (options?: any) => express.RequestHandler;
 
 const app = express();
 
@@ -115,12 +120,12 @@ async function initializeServer() {
             },
         });
 
-        const loggableKeys = activeKeys.filter((key) => key.oauthClient.application.name !== "system");
-        const clientCount = new Set(loggableKeys.map((key) => key.oauthClient.id)).size;
+        const loggableKeys = activeKeys.filter((key: any) => key.oauthClient.application.name !== "system");
+        const clientCount = new Set(loggableKeys.map((key: any) => key.oauthClient.id)).size;
 
         console.log(`✅ Key Store active. ${loggableKeys.length} active key(s) across ${clientCount} client(s):`);
         console.table(
-            loggableKeys.map((key) => ({
+            loggableKeys.map((key: any) => ({
                 "Key ID": key.kid,
                 Status: deriveKeyStatus({ isActive: true, activeUntil: key.activeUntil, expiresAt: key.expiresAt }),
                 Application: key.oauthClient.application.name,
