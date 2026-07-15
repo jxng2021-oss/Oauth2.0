@@ -1,10 +1,10 @@
 import type { Request, Response, NextFunction } from "express";
 import { UAParser } from "ua-parser-js";
-import { prisma } from "../lib/prisma";
-import { tokenService } from "../token";
-import { auditService } from "../audit/audit.service";
-import { webhookService } from "../webhooks/webhooks.service";
-import { AppError } from "../middleware/error.middleware";
+import { prisma } from "../lib/prisma.js";
+import { tokenService } from "../token/index.js";
+import { auditService } from "../audit/audit.service.js";
+import { webhookService } from "../webhooks/webhooks.service.js";
+import { AppError } from "../middleware/error.middleware.js";
 
 function parseDeviceInfo(userAgent: string | null) {
 

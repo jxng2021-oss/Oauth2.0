@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { discoveryController } from "./discovery.controller";
+import { discoveryController } from "./discovery.controller.js";
 
 export const discoveryRoutes = Router();
 

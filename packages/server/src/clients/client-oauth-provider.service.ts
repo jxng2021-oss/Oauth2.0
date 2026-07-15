@@ -1,7 +1,7 @@
-import { prisma } from "../lib/prisma";
-import { encryptionService } from "../lib/encryption.service";
-import { env } from "../lib/env";
-import { AppError } from "../middleware/error.middleware";
+import { prisma } from "../lib/prisma.js";
+import { encryptionService } from "../lib/encryption.service.js";
+import { env } from "../lib/env.js";
+import { AppError } from "../middleware/error.middleware.js";
 
 export const SUPPORTED_OAUTH_PROVIDERS = ["google", "github"] as const;
 export type SupportedOAuthProvider = (typeof SUPPORTED_OAUTH_PROVIDERS)[number];

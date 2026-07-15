@@ -1,8 +1,8 @@
 import bcrypt from "bcrypt"
 import crypto from "crypto"
-import { clientRepository } from "./client.repository"
-import { AppError } from "../middleware/error.middleware"
-import type { OAuthClientWithApplication } from "./client.repository"
+import { clientRepository } from "./client.repository.js"
+import { AppError } from "../middleware/error.middleware.js"
+import type { OAuthClientWithApplication } from "./client.repository.js"
 
 const SECRET_ROUNDS = 12;
 

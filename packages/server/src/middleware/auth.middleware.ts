@@ -1,9 +1,9 @@
 import type { Request, Response, NextFunction } from "express"
-import { tokenService } from "../token"
-import { AppError } from "./error.middleware"
-import { prisma } from "../lib/prisma";
-import { sessionService } from "../session/session.service"
-import { resolveAppType, appCookieNames } from "../lib/app-type";
+import { tokenService } from "../token/index.js"
+import { AppError } from "./error.middleware.js"
+import { prisma } from "../lib/prisma.js";
+import { sessionService } from "../session/session.service.js"
+import { resolveAppType, appCookieNames } from "../lib/app-type.js";
 
 export const authenticate = async (
     req: Request,

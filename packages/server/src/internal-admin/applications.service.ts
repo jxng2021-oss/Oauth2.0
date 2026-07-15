@@ -1,6 +1,6 @@
-import { prisma } from "../lib/prisma";
-import { AppError } from "../middleware/error.middleware";
-import { clientRepository } from "../clients/client.repository";
+import { prisma } from "../lib/prisma.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { clientRepository } from "../clients/client.repository.js";
 
 export const internalAdminApplicationsService = {
 

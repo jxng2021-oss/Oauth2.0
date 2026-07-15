@@ -1,13 +1,13 @@
 import type { Request, Response, NextFunction } from "express";
-import { tokenValidator } from "../validators/token.validator";
-import { authorizationCodeService } from "../services/authorization-code.service";
-import { clientService } from "../../clients/client.service";
-import { tokenService } from "../../token";
-import { clientRepository } from "../../clients/client.repository";
-import { prisma } from "../../lib/prisma";
-import { AppError } from "../../middleware/error.middleware";
-import { auditService } from "../../audit/audit.service";
-import { webhookService } from "../../webhooks/webhooks.service";
+import { tokenValidator } from "../validators/token.validator.js";
+import { authorizationCodeService } from "../services/authorization-code.service.js";
+import { clientService } from "../../clients/client.service.js";
+import { tokenService } from "../../token/index.js";
+import { clientRepository } from "../../clients/client.repository.js";
+import { prisma } from "../../lib/prisma.js";
+import { AppError } from "../../middleware/error.middleware.js";
+import { auditService } from "../../audit/audit.service.js";
+import { webhookService } from "../../webhooks/webhooks.service.js";
 
 export const tokenController = {
 

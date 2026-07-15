@@ -1,8 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
-import { ssoService } from "./sso.service";
-import { authorizationCodeService } from "../oauth/services/authorization-code.service";
-import { consentFlowService } from "../oauth/services/consent-flow.service";
-import { AppError } from "../middleware/error.middleware";
+import { ssoService } from "./sso.service.js";
+import { authorizationCodeService } from "../oauth/services/authorization-code.service.js";
+import { consentFlowService } from "../oauth/services/consent-flow.service.js";
+import { AppError } from "../middleware/error.middleware.js";
 
 export const ssoController = {
 

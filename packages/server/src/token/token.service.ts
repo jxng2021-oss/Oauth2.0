@@ -1,12 +1,12 @@
 import jwt from "jsonwebtoken"
 import crypto from "crypto"
-import { prisma } from "../lib/prisma"
-import { redis } from "../lib/redis"
-import { keyService } from "../keys/key.service"
-import { AppError } from "../middleware/error.middleware"
-import { env } from "../lib/env"
-import { blacklistService } from "./blacklist.service"
-import { auditService } from "../audit/audit.service"
+import { prisma } from "../lib/prisma.js"
+import { redis } from "../lib/redis.js"
+import { keyService } from "../keys/key.service.js"
+import { AppError } from "../middleware/error.middleware.js"
+import { env } from "../lib/env.js"
+import { blacklistService } from "./blacklist.service.js"
+import { auditService } from "../audit/audit.service.js"
 
 export interface TokenPayload {
     sub: string;    // user id

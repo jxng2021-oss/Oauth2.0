@@ -1,8 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
-import { AppError } from "../middleware/error.middleware";
-import { internalAdminAdministratorsService } from "./administrators.service";
-import { adminAuditService } from "../admin-rbac/admin-audit.service";
+import { AppError } from "../middleware/error.middleware.js";
+import { internalAdminAdministratorsService } from "./administrators.service.js";
+import { adminAuditService } from "../admin-rbac/admin-audit.service.js";
 
 const assignRoleSchema = z.object({
     userId: z.string().min(1),

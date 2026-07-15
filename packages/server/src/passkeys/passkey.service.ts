@@ -9,12 +9,12 @@ import {
     type AuthenticatorTransportFuture,
 } from "@simplewebauthn/server";
 import { isoUint8Array, isoBase64URL } from "@simplewebauthn/server/helpers";
-import { redis } from "../lib/redis";
-import { env } from "../lib/env";
-import { prisma } from "../lib/prisma";
-import { AppError } from "../middleware/error.middleware";
-import { passkeyRepository } from "./passkey.repository";
-import type { User } from "../generated/prisma/client";
+import { redis } from "../lib/redis.js";
+import { env } from "../lib/env.js";
+import { prisma } from "../lib/prisma.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { passkeyRepository } from "./passkey.repository.js";
+import type { User } from "../generated/prisma/client.js";
 
 // One shared set of passkey credentials per user (accounts + console dashboards, and — via the
 // hosted oauth app's /security/enroll and /security/verify pages — mid-OAuth-flow for

@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { applicationUsersController } from "./application-users.controller";
-import { authenticate } from "../middleware/auth.middleware";
-import { requireApplication } from "../middleware/application.middleware";
+import { applicationUsersController } from "./application-users.controller.js";
+import { authenticate } from "../middleware/auth.middleware.js";
+import { requireApplication } from "../middleware/application.middleware.js";
 
 // Mounted at /applications/:id/users — mergeParams so req.params.id is visible here.
 export const applicationUsersRoutes = Router({ mergeParams: true });

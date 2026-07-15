@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
-import { AppError } from "./error.middleware";
-import { clientRepository } from "../clients/client.repository";
+import { AppError } from "./error.middleware.js";
+import { clientRepository } from "../clients/client.repository.js";
 
 /** Every per-application route (signing keys, api-keys, webhooks) is nested under
  * /clients/:id/... — this validates the :id param refers to a real client the

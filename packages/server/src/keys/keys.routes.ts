@@ -1,8 +1,8 @@
 import { Router } from "express";
-import { jwksController } from "./jwks.controller";
-import { authenticate } from "../middleware/auth.middleware";
-import { requireClient } from "../middleware/client.middleware";
-import { rateLimitByIp } from "../middleware/rate-limit.middleware";
+import { jwksController } from "./jwks.controller.js";
+import { authenticate } from "../middleware/auth.middleware.js";
+import { requireClient } from "../middleware/client.middleware.js";
+import { rateLimitByIp } from "../middleware/rate-limit.middleware.js";
 
 // Mounted at /clients/:id/keys — mergeParams so req.params.id is visible here.
 export const keyRoutes = Router({ mergeParams: true });

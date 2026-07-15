@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
-import { AppError } from "./error.middleware";
-import { applicationRepository } from "../applications/application.repository";
+import { AppError } from "./error.middleware.js";
+import { applicationRepository } from "../applications/application.repository.js";
 
 /** Every application-scoped route (general config, OAuth clients list, users, the aggregate
  * sessions/signing-keys/api-keys/webhooks/audit views) is nested under /applications/:id/... —

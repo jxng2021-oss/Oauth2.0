@@ -1,8 +1,8 @@
 import { Request, Response, NextFunction } from "express";
-import { webhookRepository } from "./webhooks.repository";
-import { AppError } from "../middleware/error.middleware";
-import { auditService } from "../audit/audit.service";
-import type { WebhookEvent } from "./webhooks.types";
+import { webhookRepository } from "./webhooks.repository.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { auditService } from "../audit/audit.service.js";
+import type { WebhookEvent } from "./webhooks.types.js";
 import crypto from "crypto"
 
 const VALID_EVENTS: WebhookEvent[] = [

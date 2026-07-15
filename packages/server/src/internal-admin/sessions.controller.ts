@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
-import { prisma } from "../lib/prisma";
-import { sessionService } from "../session/session.service";
-import { adminAuditService } from "../admin-rbac/admin-audit.service";
+import { prisma } from "../lib/prisma.js";
+import { sessionService } from "../session/session.service.js";
+import { adminAuditService } from "../admin-rbac/admin-audit.service.js";
 
 export const internalAdminSessionsController = {
 

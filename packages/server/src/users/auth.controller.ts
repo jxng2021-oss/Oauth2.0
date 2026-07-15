@@ -1,22 +1,22 @@
 import type { Request, Response, NextFunction } from "express";
-import { userServices } from "./user.service";
-import { mfaService } from "./mfa.service";
-import { tokenService } from "../token";
-import { prisma } from "../lib/prisma";
-import { AppError } from "../middleware/error.middleware";
+import { userServices } from "./user.service.js";
+import { mfaService } from "./mfa.service.js";
+import { tokenService } from "../token/index.js";
+import { prisma } from "../lib/prisma.js";
+import { AppError } from "../middleware/error.middleware.js";
 import { z } from "zod"
-import { auditService } from "../audit/audit.service";
-import { sessionService } from "../session/session.service";
-import { googleAuthService, type ConsoleApp } from "./google-auth.service";
-import { githubAuthService } from "./github-auth.service";
-import { systemClientService } from "../clients/system-client.service";
-import { passkeyRepository } from "../passkeys/passkey.repository";
-import { authorizationCodeService } from "../oauth/services/authorization-code.service";
-import { markSecurityFeatureSatisfied } from "../oauth/services/consent-flow.service";
-import { clientRepository } from "../clients/client.repository";
-import { resolveAppType, appCookieNames } from "../lib/app-type";
-import { env } from "../lib/env";
-import type { User } from "../generated/prisma/client";
+import { auditService } from "../audit/audit.service.js";
+import { sessionService } from "../session/session.service.js";
+import { googleAuthService, type ConsoleApp } from "./google-auth.service.js";
+import { githubAuthService } from "./github-auth.service.js";
+import { systemClientService } from "../clients/system-client.service.js";
+import { passkeyRepository } from "../passkeys/passkey.repository.js";
+import { authorizationCodeService } from "../oauth/services/authorization-code.service.js";
+import { markSecurityFeatureSatisfied } from "../oauth/services/consent-flow.service.js";
+import { clientRepository } from "../clients/client.repository.js";
+import { resolveAppType, appCookieNames } from "../lib/app-type.js";
+import { env } from "../lib/env.js";
+import type { User } from "../generated/prisma/client.js";
 
 const socialAppUrl = (app: ConsoleApp) => (app === "console" ? env.CONSOLE_URL : env.ACCOUNTS_URL);
 const socialDashboardPath = (app: ConsoleApp) => (app === "console" ? "/overview" : "/dashboard");
@@ -210,7 +210,7 @@ export const authController = {
             if (enforceMfa) {
 
                 // Store pending auth in Redis, 5 mins window
-                const { redis } = await import("../lib/redis");
+                const { redis } = await import("../lib/redis.js");
                 const pendingKey = `mfa:pending:${user.id}`;
                 await redis.setex(pendingKey, 300, JSON.stringify({ userId: user.id }));
 
@@ -292,7 +292,7 @@ export const authController = {
             }
 
             // Check pending MFA state in Redis
-            const { redis } = await import("../lib/redis");
+            const { redis } = await import("../lib/redis.js");
             const pendingKey = `mfa:pending:${userId}`;
             const pending = await redis.get(pendingKey);
 

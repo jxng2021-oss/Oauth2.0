@@ -1,5 +1,5 @@
-import { redis } from "../lib/redis";
-import { prisma } from "../lib/prisma";
+import { redis } from "../lib/redis.js";
+import { prisma } from "../lib/prisma.js";
 
 const BLACKLIST_PREFIX = "blacklist:";
 const BLACKLIST_TTL = 60 * 60 * 24;

@@ -1,14 +1,14 @@
 import type { Request, Response, NextFunction } from "express";
-import { userServices } from "./user.service";
-import { mfaService } from "./mfa.service";
-import { userRepository } from "./user.repository";
-import { AppError } from "../middleware/error.middleware";
+import { userServices } from "./user.service.js";
+import { mfaService } from "./mfa.service.js";
+import { userRepository } from "./user.repository.js";
+import { AppError } from "../middleware/error.middleware.js";
 import { z } from "zod"
-import { prisma } from "../lib/prisma";
-import { tokenService } from "../token";
-import { auditService } from "../audit/audit.service";
-import { webhookService } from "../webhooks/webhooks.service";
-import { securityVerificationService } from "../security/security-verification.service";
+import { prisma } from "../lib/prisma.js";
+import { tokenService } from "../token/index.js";
+import { auditService } from "../audit/audit.service.js";
+import { webhookService } from "../webhooks/webhooks.service.js";
+import { securityVerificationService } from "../security/security-verification.service.js";
 
 const updateProfileSchema = z.object({
     givenName: z.string().optional(),

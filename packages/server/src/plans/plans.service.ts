@@ -1,4 +1,4 @@
-import { plansRepository } from "./plans.repository";
+import { plansRepository } from "./plans.repository.js";
 
 export interface PlanPricing {
     key: string;

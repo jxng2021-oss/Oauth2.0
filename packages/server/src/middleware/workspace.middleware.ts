@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
-import { AppError } from "./error.middleware";
-import { workspaceService } from "../workspaces/workspace.service";
+import { AppError } from "./error.middleware.js";
+import { workspaceService } from "../workspaces/workspace.service.js";
 
 /** Every workspace-scoped route (clients, api-keys, webhooks, audit logs) requires the
  * frontend to say which workspace it's acting in via this header — set from whatever

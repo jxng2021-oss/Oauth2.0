@@ -3,9 +3,9 @@
 // GitHub). There must be exactly one of these for the whole server, not one per user, since
 // unlike real applications there's no per-tenant isolation reason to split its signing key.
 import crypto from "crypto";
-import { prisma } from "../lib/prisma";
-import { AppError } from "../middleware/error.middleware";
-import type { OAuthClient } from "../generated/prisma/client";
+import { prisma } from "../lib/prisma.js";
+import { AppError } from "../middleware/error.middleware.js";
+import type { OAuthClient } from "../generated/prisma/client.js";
 
 // Marks the application row created by this bootstrap so later calls can find the same one
 // back by description, without depending on who ended up owning it (see below).

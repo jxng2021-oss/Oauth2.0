@@ -1,10 +1,10 @@
 import crypto from "crypto";
-import { prisma } from "../lib/prisma";
-import { AppError } from "../middleware/error.middleware";
-import { userServices } from "../users/user.service";
-import { emailService } from "../email/email.service";
-import { sessionService } from "../session/session.service";
-import type { Prisma } from "../generated/prisma/client";
+import { prisma } from "../lib/prisma.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { userServices } from "../users/user.service.js";
+import { emailService } from "../email/email.service.js";
+import { sessionService } from "../session/session.service.js";
+import type { Prisma } from "../generated/prisma/client.js";
 
 export type UserStatusFilter = "active" | "suspended" | "locked" | "pending_verification";
 export type UserRoleFilter = "DEVELOPER" | "SUPER_ADMIN" | "PLATFORM_ADMIN" | "SECURITY_ADMIN" | "SUPPORT_ADMIN" | "READ_ONLY_ADMIN";

@@ -1,7 +1,7 @@
-import { AppError } from "../middleware/error.middleware";
-import { groupRepository } from "./group.repository";
-import { roleRepository } from "./role.repository";
-import { prisma } from "../lib/prisma";
+import { AppError } from "../middleware/error.middleware.js";
+import { groupRepository } from "./group.repository.js";
+import { roleRepository } from "./role.repository.js";
+import { prisma } from "../lib/prisma.js";
 
 async function assertConsentedUser(applicationId: string, userId: string) {
     const consent = await prisma.userConsent.findUnique({ where: { userId_applicationId: { userId, applicationId } } });

@@ -1,6 +1,6 @@
-import { AppError } from "../middleware/error.middleware";
-import { roleRepository } from "./role.repository";
-import { permissionRepository } from "./permission.repository";
+import { AppError } from "../middleware/error.middleware.js";
+import { roleRepository } from "./role.repository.js";
+import { permissionRepository } from "./permission.repository.js";
 
 export const roleService = {
 

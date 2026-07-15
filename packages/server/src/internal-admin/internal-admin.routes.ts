@@ -1,20 +1,20 @@
 import { Router } from "express";
 import type { Request, Response, NextFunction } from "express";
-import { authenticate } from "../middleware/auth.middleware";
-import { requireInternalAdmin, requirePermission } from "../middleware/admin-permission.middleware";
-import { internalAdminUsersController } from "./users.controller";
-import { internalAdminApplicationsController } from "./applications.controller";
-import { internalAdminWorkspacesController } from "./workspaces.controller";
-import { internalAdminAuditController } from "./audit.controller";
-import { internalAdminSessionsController } from "./sessions.controller";
-import { internalAdminSigningKeysController } from "./signing-keys.controller";
-import { internalAdminApiKeysController } from "./api-keys.controller";
-import { internalAdminEmailsController } from "./emails.controller";
-import { internalAdminSystemController } from "./system.controller";
-import { internalAdminAdministratorsController } from "./administrators.controller";
-import { internalAdminPlansController } from "./plans.controller";
-import { permissionService } from "../admin-rbac/permission.service";
-import { adminAuditService } from "../admin-rbac/admin-audit.service";
+import { authenticate } from "../middleware/auth.middleware.js";
+import { requireInternalAdmin, requirePermission } from "../middleware/admin-permission.middleware.js";
+import { internalAdminUsersController } from "./users.controller.js";
+import { internalAdminApplicationsController } from "./applications.controller.js";
+import { internalAdminWorkspacesController } from "./workspaces.controller.js";
+import { internalAdminAuditController } from "./audit.controller.js";
+import { internalAdminSessionsController } from "./sessions.controller.js";
+import { internalAdminSigningKeysController } from "./signing-keys.controller.js";
+import { internalAdminApiKeysController } from "./api-keys.controller.js";
+import { internalAdminEmailsController } from "./emails.controller.js";
+import { internalAdminSystemController } from "./system.controller.js";
+import { internalAdminAdministratorsController } from "./administrators.controller.js";
+import { internalAdminPlansController } from "./plans.controller.js";
+import { permissionService } from "../admin-rbac/permission.service.js";
+import { adminAuditService } from "../admin-rbac/admin-audit.service.js";
 
 export const internalAdminRoutes = Router();
 

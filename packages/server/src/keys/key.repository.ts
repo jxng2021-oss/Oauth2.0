@@ -1,6 +1,6 @@
-import { prisma } from "../lib/prisma";
-import { SigningKey } from "../generated/prisma/client";
-import { encryptionService } from "../lib/encryption.service";
+import { prisma } from "../lib/prisma.js";
+import { SigningKey } from "../generated/prisma/client.js";
+import { encryptionService } from "../lib/encryption.service.js";
 
 export interface CreateKeyData {
     kid: string;

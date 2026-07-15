@@ -1,14 +1,14 @@
 import bcrypt from "bcrypt"
 import crypto from "crypto"
-import { userRepository } from "./user.repository"
-import { AppError } from "../middleware/error.middleware"
-import { prisma } from "../lib/prisma"
-import { redis } from "../lib/redis"
-import type { User } from "../generated/prisma/client"
-import { auditService } from "../audit/audit.service"
-import { emailService } from "../email/email.service"
-import { passwordValidator } from "../password/password.service"
-import { workspaceService } from "../workspaces/workspace.service"
+import { userRepository } from "./user.repository.js"
+import { AppError } from "../middleware/error.middleware.js"
+import { prisma } from "../lib/prisma.js"
+import { redis } from "../lib/redis.js"
+import type { User } from "../generated/prisma/client.js"
+import { auditService } from "../audit/audit.service.js"
+import { emailService } from "../email/email.service.js"
+import { passwordValidator } from "../password/password.service.js"
+import { workspaceService } from "../workspaces/workspace.service.js"
 
 const SALT_ROUNDS = 12;
 const MAX_FAILED_ATTEMPTS = 5;

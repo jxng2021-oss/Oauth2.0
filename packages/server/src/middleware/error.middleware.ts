@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
-import { env } from "../lib/env";
+import { env } from "../lib/env.js";
 
 export class AppError extends Error {
 

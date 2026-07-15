@@ -1,5 +1,5 @@
 import { Request,Response, NextFunction } from "express";
-import { metricsService } from "./metrics.service";
+import { metricsService } from "./metrics.service.js";
 
 export const metricsMiddleware = (req: Request, res: Response, next: NextFunction) => {
 

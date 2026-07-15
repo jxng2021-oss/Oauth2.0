@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
-import { prisma } from "../../lib/prisma";
-import { identityResolutionService } from "../../identity/identity-resolution.service";
-import { AppError } from "../../middleware/error.middleware";
+import { prisma } from "../../lib/prisma.js";
+import { identityResolutionService } from "../../identity/identity-resolution.service.js";
+import { AppError } from "../../middleware/error.middleware.js";
 
 export const effectiveAccessController = {
 

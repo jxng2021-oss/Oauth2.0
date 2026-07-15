@@ -1,11 +1,11 @@
 import type { Request, Response, NextFunction } from "express";
 import { UAParser } from "ua-parser-js";
-import { prisma } from "../lib/prisma";
-import { clientRepository } from "../clients/client.repository";
-import { keyService } from "../keys/key.service";
-import { apiKeyRepository } from "../api-keys/api-keys.repository";
-import { serialize as serializeApiKey } from "../api-keys/api-keys.controller";
-import { webhookRepository } from "../webhooks/webhooks.repository";
+import { prisma } from "../lib/prisma.js";
+import { clientRepository } from "../clients/client.repository.js";
+import { keyService } from "../keys/key.service.js";
+import { apiKeyRepository } from "../api-keys/api-keys.repository.js";
+import { serialize as serializeApiKey } from "../api-keys/api-keys.controller.js";
+import { webhookRepository } from "../webhooks/webhooks.repository.js";
 
 // Sessions, Signing Keys, API Keys, and Webhooks all stay OAuthClient-scoped in the backend
 // (each client has its own independent keys/sessions/webhooks) — these endpoints aggregate

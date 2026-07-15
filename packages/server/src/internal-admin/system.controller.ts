@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
-import { prisma } from "../lib/prisma";
-import { redis } from "../lib/redis";
-import { metricsService } from "../metrics/metrics.service";
+import { prisma } from "../lib/prisma.js";
+import { redis } from "../lib/redis.js";
+import { metricsService } from "../metrics/metrics.service.js";
 
 const TREND_DAYS = 14;
 

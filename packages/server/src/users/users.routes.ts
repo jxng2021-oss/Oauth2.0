@@ -1,10 +1,10 @@
 import { Router } from "express";
-import { authController } from "./auth.controller";
-import { profileController } from "./profile.controller";
-import { authenticate } from "../middleware/auth.middleware";
-import { rateLimitByIp, rateLimitByUser } from "../middleware/rate-limit.middleware";
-import { verficationController } from "../email/verification.controller";
-import { securityVerificationController } from "../security/security-verification.controller";
+import { authController } from "./auth.controller.js";
+import { profileController } from "./profile.controller.js";
+import { authenticate } from "../middleware/auth.middleware.js";
+import { rateLimitByIp, rateLimitByUser } from "../middleware/rate-limit.middleware.js";
+import { verficationController } from "../email/verification.controller.js";
+import { securityVerificationController } from "../security/security-verification.controller.js";
 
 export const userRoutes = Router();
 

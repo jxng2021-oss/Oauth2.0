@@ -1,5 +1,5 @@
-import { prisma } from "../lib/prisma";
-import type { AuditAction, AuditCategory, AuditSeverity, AuditStatus, AuditResourceType } from "../generated/prisma/enums";
+import { prisma } from "../lib/prisma.js";
+import type { AuditAction, AuditCategory, AuditSeverity, AuditStatus, AuditResourceType } from "../generated/prisma/enums.js";
 
 export interface AuditLogFilters {
     actorId?: string;

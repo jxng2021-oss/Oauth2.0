@@ -1,6 +1,6 @@
 import 'dotenv/config';  // Add this at the very top
-import { prisma } from "./prisma";
-import { redis } from "./redis";
+import { prisma } from "./prisma.js";
+import { redis } from "./redis.js";
 
 async function testConnections() {
 

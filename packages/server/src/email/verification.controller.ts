@@ -1,9 +1,9 @@
 import { Request, Response, NextFunction } from "express";
 import crypto from "crypto"
-import { prisma } from "../lib/prisma";
-import { emailService } from "./email.service";
-import { userRepository } from "../users/user.repository";
-import { AppError } from "../middleware/error.middleware";
+import { prisma } from "../lib/prisma.js";
+import { emailService } from "./email.service.js";
+import { userRepository } from "../users/user.repository.js";
+import { AppError } from "../middleware/error.middleware.js";
 
 export const verficationController = {
 

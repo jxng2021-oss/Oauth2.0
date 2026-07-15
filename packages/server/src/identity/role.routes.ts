@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { roleController } from "./role.controller";
-import { authenticate } from "../middleware/auth.middleware";
-import { requireApplication } from "../middleware/application.middleware";
+import { roleController } from "./role.controller.js";
+import { authenticate } from "../middleware/auth.middleware.js";
+import { requireApplication } from "../middleware/application.middleware.js";
 
 // Mounted at /applications/:id/roles — mergeParams so req.params.id is visible here.
 export const roleRoutes = Router({ mergeParams: true });

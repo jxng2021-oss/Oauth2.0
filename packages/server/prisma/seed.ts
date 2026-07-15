@@ -1,10 +1,10 @@
 import "dotenv/config"
-import { PrismaClient } from "../src/generated/prisma/client"
+import { PrismaClient } from "../src/generated/prisma/client.js"
 import { PrismaPg } from "@prisma/adapter-pg"
 import { Pool } from "pg"
 import bcrypt from "bcrypt"
 import crypto from "crypto"
-import { ADMIN_PERMISSIONS, DEFAULT_ADMIN_ROLES } from "../src/admin-rbac/permissions.catalog"
+import { ADMIN_PERMISSIONS, DEFAULT_ADMIN_ROLES } from "../src/admin-rbac/permissions.catalog.js"
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const adapter = new PrismaPg(pool);

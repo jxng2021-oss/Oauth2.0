@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
-import { internalAdminAuditService } from "./audit.service";
+import { internalAdminAuditService } from "./audit.service.js";
 
 export const internalAdminAuditController = {
 

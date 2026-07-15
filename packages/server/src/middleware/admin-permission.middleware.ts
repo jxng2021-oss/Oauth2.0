@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
-import { AppError } from "./error.middleware";
-import { permissionService } from "../admin-rbac/permission.service";
+import { AppError } from "./error.middleware.js";
+import { permissionService } from "../admin-rbac/permission.service.js";
 
 // Gates entry into the Admin application itself — the user must hold at least one internal
 // admin role, regardless of which specific permission a given route requires. Mount before

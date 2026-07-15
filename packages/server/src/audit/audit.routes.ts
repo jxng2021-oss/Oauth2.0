@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { auditController } from "./audit.controller";
-import { authenticate, requireAdmin } from "../middleware/auth.middleware";
-import { requireWorkspace } from "../middleware/workspace.middleware";
+import { auditController } from "./audit.controller.js";
+import { authenticate, requireAdmin } from "../middleware/auth.middleware.js";
+import { requireWorkspace } from "../middleware/workspace.middleware.js";
 
 export const auditRoutes = Router();
 

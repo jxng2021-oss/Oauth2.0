@@ -1,7 +1,7 @@
 import crypto from "crypto";
-import { redis } from "../lib/redis";
-import { AppError } from "../middleware/error.middleware";
-import { emailService } from "../email/email.service";
+import { redis } from "../lib/redis.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { emailService } from "../email/email.service.js";
 
 // Gates security-sensitive self-service actions (enabling MFA, registering a passkey) behind
 // a 6-digit code emailed to the account owner — proves whoever clicked "+" actually has access

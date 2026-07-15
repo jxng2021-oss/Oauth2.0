@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { groupController } from "./group.controller";
-import { authenticate } from "../middleware/auth.middleware";
-import { requireApplication } from "../middleware/application.middleware";
+import { groupController } from "./group.controller.js";
+import { authenticate } from "../middleware/auth.middleware.js";
+import { requireApplication } from "../middleware/application.middleware.js";
 
 // Mounted at /applications/:id/groups — mergeParams so req.params.id is visible here.
 export const groupRoutes = Router({ mergeParams: true });

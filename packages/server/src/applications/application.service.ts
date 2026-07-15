@@ -1,9 +1,9 @@
-import { prisma } from "../lib/prisma";
-import { applicationRepository } from "./application.repository";
-import { AppError } from "../middleware/error.middleware";
-import { validateScopes, validateRedirectUris, buildSecret } from "../clients/client.service";
-import type { Application } from "../generated/prisma/client";
-import type { OAuthClientWithApplication } from "../clients/client.repository";
+import { prisma } from "../lib/prisma.js";
+import { applicationRepository } from "./application.repository.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { validateScopes, validateRedirectUris, buildSecret } from "../clients/client.service.js";
+import type { Application } from "../generated/prisma/client.js";
+import type { OAuthClientWithApplication } from "../clients/client.repository.js";
 import crypto from "crypto";
 
 const ALLOWED_SIGN_IN_METHODS = ["email", "phone", "username", "google", "github"];

@@ -2,9 +2,9 @@ import speakeasy from "speakeasy";
 import qrcode from "qrcode";
 import crypto from "crypto";
 import bcrypt from "bcrypt"
-import { prisma } from "../lib/prisma";
-import { userRepository } from "./user.repository";
-import { AppError } from "../middleware/error.middleware";
+import { prisma } from "../lib/prisma.js";
+import { userRepository } from "./user.repository.js";
+import { AppError } from "../middleware/error.middleware.js";
 
 const BACKUP_CODE_COUNT = 10;
 const BACKUP_CODE_SALT_ROUNDS = 10;

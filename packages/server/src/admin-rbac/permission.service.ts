@@ -1,4 +1,4 @@
-import { prisma } from "../lib/prisma";
+import { prisma } from "../lib/prisma.js";
 
 // Internal AuthCore staff RBAC (instructions.md Phase 1) — completely separate from the
 // developer-facing User.role field and from workspace/organization permissions. A user's

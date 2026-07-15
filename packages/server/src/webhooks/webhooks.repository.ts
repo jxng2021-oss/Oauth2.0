@@ -1,5 +1,5 @@
-import { prisma } from "../lib/prisma";
-import { WebhookEvent } from "./webhooks.types";
+import { prisma } from "../lib/prisma.js";
+import { WebhookEvent } from "./webhooks.types.js";
 
 export interface WebhookSubscription {
     id: string;

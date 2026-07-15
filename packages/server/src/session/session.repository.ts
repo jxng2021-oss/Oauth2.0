@@ -1,5 +1,5 @@
-import { prisma } from "../lib/prisma";
-import type { UserSession } from "../generated/prisma/client";
+import { prisma } from "../lib/prisma.js";
+import type { UserSession } from "../generated/prisma/client.js";
 
 export const sessionRepository = {
 

@@ -1,5 +1,5 @@
-import { plansRepository, type PlanWithFeatures } from "../plans/plans.repository";
-import { AppError } from "../middleware/error.middleware";
+import { plansRepository, type PlanWithFeatures } from "../plans/plans.repository.js";
+import { AppError } from "../middleware/error.middleware.js";
 
 export interface UpdatePlanInput {
     priceMonthly?: number | null;

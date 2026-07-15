@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { workspaceController } from "./workspace.controller";
-import { authenticate } from "../middleware/auth.middleware";
-import { rateLimitByUser } from "../middleware/rate-limit.middleware";
+import { workspaceController } from "./workspace.controller.js";
+import { authenticate } from "../middleware/auth.middleware.js";
+import { rateLimitByUser } from "../middleware/rate-limit.middleware.js";
 
 export const workspaceRoutes = Router();
 

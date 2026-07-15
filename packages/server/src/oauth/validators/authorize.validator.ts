@@ -1,7 +1,7 @@
-import { AppError } from "../../middleware/error.middleware";
-import { clientRepository } from "../../clients/client.repository";
-import { clientService } from "../../clients/client.service";
-import type { OAuthClientWithApplication } from "../../clients/client.repository";
+import { AppError } from "../../middleware/error.middleware.js";
+import { clientRepository } from "../../clients/client.repository.js";
+import { clientService } from "../../clients/client.service.js";
+import type { OAuthClientWithApplication } from "../../clients/client.repository.js";
 
 export interface AuthorizeParams {
     client_id: string;

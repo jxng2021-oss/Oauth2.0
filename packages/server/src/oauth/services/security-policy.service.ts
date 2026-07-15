@@ -1,5 +1,5 @@
-import { prisma } from "../../lib/prisma";
-import { passkeyRepository } from "../../passkeys/passkey.repository";
+import { prisma } from "../../lib/prisma.js";
+import { passkeyRepository } from "../../passkeys/passkey.repository.js";
 
 export type SecurityFeature = "mfa" | "passkey";
 export type SecurityStepType = "enroll" | "verify" | "prompt";

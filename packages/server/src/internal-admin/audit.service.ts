@@ -1,5 +1,5 @@
-import { prisma } from "../lib/prisma";
-import type { AuditAction } from "../generated/prisma/client";
+import { prisma } from "../lib/prisma.js";
+import type { AuditAction } from "../generated/prisma/client.js";
 
 // Security-relevant AuditActions, surfaced as a filtered feed for the Admin app's "Security
 // Events" page — the underlying AuditLog table isn't security-specific, so this is a view over

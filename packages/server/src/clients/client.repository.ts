@@ -1,6 +1,6 @@
-import { prisma } from "../lib/prisma";
+import { prisma } from "../lib/prisma.js";
 import crypto from "crypto";
-import type { OAuthClient, RedirectUri, Application, Prisma } from "../generated/prisma/client";
+import type { OAuthClient, RedirectUri, Application, Prisma } from "../generated/prisma/client.js";
 
 // An OAuthClient's own honest shape — no borrowed Application fields anymore (that's what
 // `flatten()` used to do, back when every Application had exactly one OAuthClient). Every

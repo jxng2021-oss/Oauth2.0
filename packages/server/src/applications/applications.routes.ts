@@ -1,14 +1,14 @@
 import { Router } from "express";
-import { applicationController } from "./application.controller";
-import { applicationAggregatesController } from "./application-aggregates.controller";
-import { authenticate, requireAdmin } from "../middleware/auth.middleware";
-import { requireWorkspace } from "../middleware/workspace.middleware";
-import { requireApplication } from "../middleware/application.middleware";
-import { rateLimitByUser } from "../middleware/rate-limit.middleware";
-import { applicationUsersRoutes } from "./application-users.routes";
-import { permissionRoutes } from "../identity/permission.routes";
-import { roleRoutes } from "../identity/role.routes";
-import { groupRoutes } from "../identity/group.routes";
+import { applicationController } from "./application.controller.js";
+import { applicationAggregatesController } from "./application-aggregates.controller.js";
+import { authenticate, requireAdmin } from "../middleware/auth.middleware.js";
+import { requireWorkspace } from "../middleware/workspace.middleware.js";
+import { requireApplication } from "../middleware/application.middleware.js";
+import { rateLimitByUser } from "../middleware/rate-limit.middleware.js";
+import { applicationUsersRoutes } from "./application-users.routes.js";
+import { permissionRoutes } from "../identity/permission.routes.js";
+import { roleRoutes } from "../identity/role.routes.js";
+import { groupRoutes } from "../identity/group.routes.js";
 
 export const applicationRoutes = Router();
 

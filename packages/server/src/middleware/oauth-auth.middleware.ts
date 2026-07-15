@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express"
-import { tokenService } from "../token"
-import { AppError } from "./error.middleware"
-import { resolveAppType, appCookieNames } from "../lib/app-type"
+import { tokenService } from "../token/index.js"
+import { AppError } from "./error.middleware.js"
+import { resolveAppType, appCookieNames } from "../lib/app-type.js"
 
 export const authenticate = async (
     req: Request,

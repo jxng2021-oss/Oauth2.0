@@ -1,8 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
-import { AppError } from "../middleware/error.middleware";
-import { prisma } from "../lib/prisma";
-import { securityVerificationService } from "./security-verification.service";
+import { AppError } from "../middleware/error.middleware.js";
+import { prisma } from "../lib/prisma.js";
+import { securityVerificationService } from "./security-verification.service.js";
 
 const actionSchema = z.enum(["mfa_enable", "passkey_register"]);
 

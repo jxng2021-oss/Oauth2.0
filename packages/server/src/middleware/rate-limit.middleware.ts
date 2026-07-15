@@ -1,8 +1,8 @@
 import { RateLimiterRedis } from "rate-limiter-flexible"
-import { redis } from "../lib/redis"
+import { redis } from "../lib/redis.js"
 import type { Request, Response, NextFunction } from "express"
-import { AppError } from "./error.middleware"
-import { auditService } from "../audit/audit.service"
+import { AppError } from "./error.middleware.js"
+import { auditService } from "../audit/audit.service.js"
 
 // Limiters
 

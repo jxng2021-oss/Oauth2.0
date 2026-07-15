@@ -1,5 +1,5 @@
-import { prisma } from "../lib/prisma";
-import type { Workspace } from "../generated/prisma/client";
+import { prisma } from "../lib/prisma.js";
+import type { Workspace } from "../generated/prisma/client.js";
 
 // Only what the workspace switcher/list actually renders — slug, ownerId, createdAt,
 // updatedAt are detail-only data and would otherwise be sent for every workspace a user has.

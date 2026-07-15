@@ -1,9 +1,9 @@
 import type { Request, Response, NextFunction } from "express"
-import { clientService, validateScopes, validateRedirectUris } from "./client.service"
-import { clientRepository } from "./client.repository"
-import { AppError } from "../middleware/error.middleware"
-import { auditService } from "../audit/audit.service"
-import { webhookService } from "../webhooks/webhooks.service"
+import { clientService, validateScopes, validateRedirectUris } from "./client.service.js"
+import { clientRepository } from "./client.repository.js"
+import { AppError } from "../middleware/error.middleware.js"
+import { auditService } from "../audit/audit.service.js"
+import { webhookService } from "../webhooks/webhooks.service.js"
 import { z } from "zod"
 
 const updateClientSchema = z.object({

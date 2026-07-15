@@ -1,10 +1,10 @@
-import { prisma } from "../../lib/prisma";
-import { env } from "../../lib/env";
-import { auditService } from "../../audit/audit.service";
-import { authorizationCodeService, type OAuthSession } from "./authorization-code.service";
-import { securityPolicyService, type SecurityFeature } from "./security-policy.service";
-import { passkeyRepository } from "../../passkeys/passkey.repository";
-import { redis } from "../../lib/redis";
+import { prisma } from "../../lib/prisma.js";
+import { env } from "../../lib/env.js";
+import { auditService } from "../../audit/audit.service.js";
+import { authorizationCodeService, type OAuthSession } from "./authorization-code.service.js";
+import { securityPolicyService, type SecurityFeature } from "./security-policy.service.js";
+import { passkeyRepository } from "../../passkeys/passkey.repository.js";
+import { redis } from "../../lib/redis.js";
 
 const SECURITY_STEP_PENDING_TTL = 60 * 5; // 5 mins
 const SECURITY_STEP_SATISFIED_TTL = 60 * 10; // matches OAuth session TTL

@@ -1,9 +1,9 @@
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
-import { AppError } from "../middleware/error.middleware";
-import { auditService } from "../audit/audit.service";
-import { groupRepository } from "./group.repository";
-import { groupService } from "./group.service";
+import { AppError } from "../middleware/error.middleware.js";
+import { auditService } from "../audit/audit.service.js";
+import { groupRepository } from "./group.repository.js";
+import { groupService } from "./group.service.js";
 
 const createSchema = z.object({
     name: z.string().min(1).max(100),

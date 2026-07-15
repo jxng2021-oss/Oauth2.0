@@ -1,6 +1,6 @@
-import { prisma } from "../lib/prisma";
-import { normalizeEmail } from "../lib/email";
-import type { User } from "../generated/prisma/client";
+import { prisma } from "../lib/prisma.js";
+import { normalizeEmail } from "../lib/email.js";
+import type { User } from "../generated/prisma/client.js";
 
 export const userRepository = {
 

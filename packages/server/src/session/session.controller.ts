@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express";
-import { sessionService } from "./session.service";
-import { AppError } from "../middleware/error.middleware";
-import { auditService } from "../audit/audit.service";
+import { sessionService } from "./session.service.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { auditService } from "../audit/audit.service.js";
 
 export const sessionController = {
 

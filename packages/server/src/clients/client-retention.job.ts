@@ -1,5 +1,5 @@
-import { applicationRepository } from "../applications/application.repository";
-import { CLIENT_RETENTION_DAYS } from "./client.constants";
+import { applicationRepository } from "../applications/application.repository.js";
+import { CLIENT_RETENTION_DAYS } from "./client.constants.js";
 
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000; // once a day
 

@@ -1,13 +1,13 @@
 import crypto from "crypto"
-import { prisma } from "../lib/prisma"
-import { redis } from "../lib/redis"
-import { env } from "../lib/env"
-import { AppError } from "../middleware/error.middleware"
-import { userRepository } from "./user.repository"
-import { workspaceService } from "../workspaces/workspace.service"
-import { normalizeEmail } from "../lib/email"
-import type { User } from "../generated/prisma/client"
-import type { ConsoleApp } from "./google-auth.service"
+import { prisma } from "../lib/prisma.js"
+import { redis } from "../lib/redis.js"
+import { env } from "../lib/env.js"
+import { AppError } from "../middleware/error.middleware.js"
+import { userRepository } from "./user.repository.js"
+import { workspaceService } from "../workspaces/workspace.service.js"
+import { normalizeEmail } from "../lib/email.js"
+import type { User } from "../generated/prisma/client.js"
+import type { ConsoleApp } from "./google-auth.service.js"
 
 const STATE_PREFIX = "github_oauth_state:";
 const STATE_TTL_SECONDS = 5 * 60;

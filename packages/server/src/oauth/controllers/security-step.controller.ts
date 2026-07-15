@@ -1,13 +1,13 @@
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
-import { prisma } from "../../lib/prisma";
-import { AppError } from "../../middleware/error.middleware";
-import { auditService } from "../../audit/audit.service";
-import { mfaService } from "../../users/mfa.service";
-import { passkeyService } from "../../passkeys/passkey.service";
-import { authorizationCodeService } from "../services/authorization-code.service";
-import { consentFlowService, isSecurityStepPending, markSecurityFeatureSatisfied } from "../services/consent-flow.service";
-import { securityPolicyService } from "../services/security-policy.service";
+import { prisma } from "../../lib/prisma.js";
+import { AppError } from "../../middleware/error.middleware.js";
+import { auditService } from "../../audit/audit.service.js";
+import { mfaService } from "../../users/mfa.service.js";
+import { passkeyService } from "../../passkeys/passkey.service.js";
+import { authorizationCodeService } from "../services/authorization-code.service.js";
+import { consentFlowService, isSecurityStepPending, markSecurityFeatureSatisfied } from "../services/consent-flow.service.js";
+import { securityPolicyService } from "../services/security-policy.service.js";
 
 // Every endpoint here resumes the OAuth flow (like /oauth/callback and /oauth/consent) rather
 // than issuing a full AuthCore dashboard session — proof of identity is the Redis

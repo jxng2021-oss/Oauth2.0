@@ -1,5 +1,5 @@
-import { prisma } from "../lib/prisma";
-import type { Plan, PlanFeatureValue } from "../generated/prisma/client";
+import { prisma } from "../lib/prisma.js";
+import type { Plan, PlanFeatureValue } from "../generated/prisma/client.js";
 
 export type PlanWithFeatures = Plan & { featureValues: PlanFeatureValue[] };
 

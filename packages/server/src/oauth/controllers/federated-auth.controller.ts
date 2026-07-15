@@ -1,10 +1,10 @@
 import type { Request, Response, NextFunction } from "express";
-import { federatedIdentityService } from "../services/federated-identity.service";
-import { authorizationCodeService } from "../services/authorization-code.service";
-import { consentFlowService } from "../services/consent-flow.service";
-import { ssoService } from "../../sso/sso.service";
-import { AppError } from "../../middleware/error.middleware";
-import { renderOAuthErrorPage } from "../oauth-error-page";
+import { federatedIdentityService } from "../services/federated-identity.service.js";
+import { authorizationCodeService } from "../services/authorization-code.service.js";
+import { consentFlowService } from "../services/consent-flow.service.js";
+import { ssoService } from "../../sso/sso.service.js";
+import { AppError } from "../../middleware/error.middleware.js";
+import { renderOAuthErrorPage } from "../oauth-error-page.js";
 
 // Single, provider-agnostic broker between a developer's application and Google/GitHub —
 // the developer's app never talks to the provider directly, and the provider only ever sees

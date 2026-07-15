@@ -1,7 +1,7 @@
 import crypto from "crypto"
-import { prisma } from "../../lib/prisma"
-import { redis } from "../../lib/redis"
-import { AppError } from "../../middleware/error.middleware"
+import { prisma } from "../../lib/prisma.js"
+import { redis } from "../../lib/redis.js"
+import { AppError } from "../../middleware/error.middleware.js"
 
 // OAuth session stored in redis while user logs in
 export interface OAuthSession {

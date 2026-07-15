@@ -1,7 +1,7 @@
 import crypto from "crypto";
-import { AppError } from "../middleware/error.middleware";
-import { workspaceRepository, type WorkspaceSummary } from "./workspace.repository";
-import type { Workspace } from "../generated/prisma/client";
+import { AppError } from "../middleware/error.middleware.js";
+import { workspaceRepository, type WorkspaceSummary } from "./workspace.repository.js";
+import type { Workspace } from "../generated/prisma/client.js";
 
 const ALLOWED_STAGES = ["dev", "staging", "prod"];
 

@@ -1,9 +1,9 @@
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
-import { prisma } from "../lib/prisma";
-import { AppError } from "../middleware/error.middleware";
-import { emailService } from "../email/email.service";
-import { adminAuditService } from "../admin-rbac/admin-audit.service";
+import { prisma } from "../lib/prisma.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { emailService } from "../email/email.service.js";
+import { adminAuditService } from "../admin-rbac/admin-audit.service.js";
 
 const sendEmailSchema = z.object({
     userId: z.string().min(1),

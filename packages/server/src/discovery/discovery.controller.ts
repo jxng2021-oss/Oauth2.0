@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
-import { env } from "../lib/env";
-import { clientRepository } from "../clients/client.repository";
+import { env } from "../lib/env.js";
+import { clientRepository } from "../clients/client.repository.js";
 
 export const discoveryController = {
 

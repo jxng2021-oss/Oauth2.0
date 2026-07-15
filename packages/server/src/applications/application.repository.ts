@@ -1,5 +1,5 @@
-import { prisma } from "../lib/prisma";
-import type { Application } from "../generated/prisma/client";
+import { prisma } from "../lib/prisma.js";
+import type { Application } from "../generated/prisma/client.js";
 
 // Lean projection for the applications list page — everything else (workspaceId,
 // signInMethods, ownerId, ...) is detail-page-only data.

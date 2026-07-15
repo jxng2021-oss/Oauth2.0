@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { sessionService } from "./session.service";
+import { sessionService } from "./session.service.js";
 
 declare module "express" {
     interface Request {

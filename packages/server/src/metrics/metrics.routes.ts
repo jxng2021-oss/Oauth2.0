@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { metricsController } from "./metrics.controller";
-import { authenticate, requireAdmin } from "../middleware/auth.middleware";
+import { metricsController } from "./metrics.controller.js";
+import { authenticate, requireAdmin } from "../middleware/auth.middleware.js";
 
 export const metricsRoute = Router();
 

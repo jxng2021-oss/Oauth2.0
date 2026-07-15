@@ -1,5 +1,5 @@
-import { AppError } from "../middleware/error.middleware";
-import { permissionRepository } from "./permission.repository";
+import { AppError } from "../middleware/error.middleware.js";
+import { permissionRepository } from "./permission.repository.js";
 
 // lowercase snake_case "resource.action" — matches the examples in the spec (users.read,
 // orders.refund) without being so strict it rejects reasonable real-world keys.

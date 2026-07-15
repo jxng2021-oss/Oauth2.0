@@ -1,5 +1,5 @@
 import nodemailer, { TransportOptions } from "nodemailer"
-import { env } from "../lib/env";
+import { env } from "../lib/env.js";
 
 // Port 465 is implicit TLS (secure: true); 587/25 (Gmail, most providers) negotiate TLS via
 // STARTTLS after connecting in plaintext (secure: false) — nodemailer handles the upgrade.

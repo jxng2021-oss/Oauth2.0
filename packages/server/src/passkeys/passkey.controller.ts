@@ -1,18 +1,18 @@
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
-import { prisma } from "../lib/prisma";
-import { AppError } from "../middleware/error.middleware";
-import { auditService } from "../audit/audit.service";
-import { sessionService } from "../session/session.service";
-import { tokenService } from "../token";
-import { systemClientService } from "../clients/system-client.service";
-import { userServices } from "../users/user.service";
-import { passkeyService } from "./passkey.service";
-import { passkeyRepository } from "./passkey.repository";
-import { resolveAppType, appCookieNames } from "../lib/app-type";
-import { securityVerificationService } from "../security/security-verification.service";
-import { authorizationCodeService } from "../oauth/services/authorization-code.service";
-import { consentFlowService } from "../oauth/services/consent-flow.service";
+import { prisma } from "../lib/prisma.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { auditService } from "../audit/audit.service.js";
+import { sessionService } from "../session/session.service.js";
+import { tokenService } from "../token/index.js";
+import { systemClientService } from "../clients/system-client.service.js";
+import { userServices } from "../users/user.service.js";
+import { passkeyService } from "./passkey.service.js";
+import { passkeyRepository } from "./passkey.repository.js";
+import { resolveAppType, appCookieNames } from "../lib/app-type.js";
+import { securityVerificationService } from "../security/security-verification.service.js";
+import { authorizationCodeService } from "../oauth/services/authorization-code.service.js";
+import { consentFlowService } from "../oauth/services/consent-flow.service.js";
 
 const registerVerifySchema = z.object({
     response: z.record(z.string(), z.unknown()),

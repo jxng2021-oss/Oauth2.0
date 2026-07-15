@@ -1,11 +1,11 @@
 import { Router } from "express";
-import { clientController } from "./client.controller";
-import { authenticate, requireAdmin } from "../middleware/auth.middleware";
-import { rateLimitByUser } from "../middleware/rate-limit.middleware";
-import { keyRoutes } from "../keys/keys.routes";
-import { webhookRoutes } from "../webhooks/webhooks.routes";
-import { apiKeyRoutes } from "../api-keys/api-keys.routes";
-import { clientSessionsRoutes } from "./client-sessions.routes";
+import { clientController } from "./client.controller.js";
+import { authenticate, requireAdmin } from "../middleware/auth.middleware.js";
+import { rateLimitByUser } from "../middleware/rate-limit.middleware.js";
+import { keyRoutes } from "../keys/keys.routes.js";
+import { webhookRoutes } from "../webhooks/webhooks.routes.js";
+import { apiKeyRoutes } from "../api-keys/api-keys.routes.js";
+import { clientSessionsRoutes } from "./client-sessions.routes.js";
 
 export const clientRoutes = Router();
 

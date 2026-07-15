@@ -1,8 +1,8 @@
 
 import type { Request, Response, NextFunction } from "express";
-import { tokenService } from "../../token";
-import { auditService } from "../../audit/audit.service";
-import { webhookService } from "../../webhooks/webhooks.service";
+import { tokenService } from "../../token/index.js";
+import { auditService } from "../../audit/audit.service.js";
+import { webhookService } from "../../webhooks/webhooks.service.js";
 
 export const revokeController = {
 

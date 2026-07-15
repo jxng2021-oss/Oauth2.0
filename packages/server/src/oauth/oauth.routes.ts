@@ -1,17 +1,17 @@
 import { Router } from "express";
-import { authorizeController } from "./controllers/authorize.controller";
-import { tokenController } from "./controllers/token.controller";
-import { userinfoController } from "./controllers/userinfo.controller";
-import { effectiveAccessController } from "./controllers/effective-access.controller";
-import { revokeController } from "./controllers/revoke.controller";
-import { federatedAuthController } from "./controllers/federated-auth.controller";
-import { securityStepController } from "./controllers/security-step.controller";
-import { authenticate } from "../middleware/oauth-auth.middleware";
-import { rateLimitByIp, rateLimitByUser } from "../middleware/rate-limit.middleware";
-import { ssoController } from "../sso/sso.controller";
-import { profileController } from "../users/profile.controller";
-import { passkeyController } from "../passkeys/passkey.controller";
-import { securityVerificationController } from "../security/security-verification.controller";
+import { authorizeController } from "./controllers/authorize.controller.js";
+import { tokenController } from "./controllers/token.controller.js";
+import { userinfoController } from "./controllers/userinfo.controller.js";
+import { effectiveAccessController } from "./controllers/effective-access.controller.js";
+import { revokeController } from "./controllers/revoke.controller.js";
+import { federatedAuthController } from "./controllers/federated-auth.controller.js";
+import { securityStepController } from "./controllers/security-step.controller.js";
+import { authenticate } from "../middleware/oauth-auth.middleware.js";
+import { rateLimitByIp, rateLimitByUser } from "../middleware/rate-limit.middleware.js";
+import { ssoController } from "../sso/sso.controller.js";
+import { profileController } from "../users/profile.controller.js";
+import { passkeyController } from "../passkeys/passkey.controller.js";
+import { securityVerificationController } from "../security/security-verification.controller.js";
 
 export const oauthRoutes = Router();
 

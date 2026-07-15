@@ -1,5 +1,5 @@
-import { prisma } from "../lib/prisma";
-import type { AdminAuditEvent, AdminAuditOutcome } from "../generated/prisma/client";
+import { prisma } from "../lib/prisma.js";
+import type { AdminAuditEvent, AdminAuditOutcome } from "../generated/prisma/client.js";
 
 export interface LogAdminEventParams {
     event: AdminAuditEvent;

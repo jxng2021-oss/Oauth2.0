@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { plansController } from "./plans.controller";
-import { authenticate } from "../middleware/auth.middleware";
+import { plansController } from "./plans.controller.js";
+import { authenticate } from "../middleware/auth.middleware.js";
 
 export const plansRoutes = Router();
 

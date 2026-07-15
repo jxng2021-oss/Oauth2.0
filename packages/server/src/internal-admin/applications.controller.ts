@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
-import { internalAdminApplicationsService } from "./applications.service";
-import { adminAuditService } from "../admin-rbac/admin-audit.service";
+import { internalAdminApplicationsService } from "./applications.service.js";
+import { adminAuditService } from "../admin-rbac/admin-audit.service.js";
 
 export const internalAdminApplicationsController = {
 

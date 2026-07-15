@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { permissionController } from "./permission.controller";
-import { authenticate } from "../middleware/auth.middleware";
-import { requireApplication } from "../middleware/application.middleware";
+import { permissionController } from "./permission.controller.js";
+import { authenticate } from "../middleware/auth.middleware.js";
+import { requireApplication } from "../middleware/application.middleware.js";
 
 // Mounted at /applications/:id/permissions — mergeParams so req.params.id is visible here.
 export const permissionRoutes = Router({ mergeParams: true });

@@ -2,8 +2,8 @@ import type { Request, Response, NextFunction } from "express";
 import {
     internalAdminUsersService,
     type UserStatusFilter, type UserRoleFilter, type DateRangeFilter, type LastLoginFilter,
-} from "./users.service";
-import { adminAuditService } from "../admin-rbac/admin-audit.service";
+} from "./users.service.js";
+import { adminAuditService } from "../admin-rbac/admin-audit.service.js";
 
 export const internalAdminUsersController = {
 

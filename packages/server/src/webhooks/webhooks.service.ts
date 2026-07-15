@@ -1,7 +1,7 @@
 import crypto from "crypto"
-import { prisma } from "../lib/prisma"
-import { webhookRepository } from "./webhooks.repository"
-import type { WebhookEvent, WebhookPayload } from "./webhooks.types"
+import { prisma } from "../lib/prisma.js"
+import { webhookRepository } from "./webhooks.repository.js"
+import type { WebhookEvent, WebhookPayload } from "./webhooks.types.js"
 
 const MAX_RETRIES = 3;
 const RETRY_DELAYS = [1000, 5000, 15000]; // 1s, 5s, 15s

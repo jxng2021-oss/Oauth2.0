@@ -1,13 +1,13 @@
 import type { Request, Response, NextFunction } from "express";
-import { prisma } from "../lib/prisma";
-import { tokenService } from "../token";
-import { auditService } from "../audit/audit.service";
-import { webhookService } from "../webhooks/webhooks.service";
-import { AppError } from "../middleware/error.middleware";
-import { applicationRepository } from "./application.repository";
-import { roleRepository } from "../identity/role.repository";
-import { groupRepository } from "../identity/group.repository";
-import { identityResolutionService } from "../identity/identity-resolution.service";
+import { prisma } from "../lib/prisma.js";
+import { tokenService } from "../token/index.js";
+import { auditService } from "../audit/audit.service.js";
+import { webhookService } from "../webhooks/webhooks.service.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { applicationRepository } from "./application.repository.js";
+import { roleRepository } from "../identity/role.repository.js";
+import { groupRepository } from "../identity/group.repository.js";
+import { identityResolutionService } from "../identity/identity-resolution.service.js";
 
 // Which of this application's enabled sign-in methods actually apply to a given user, derived
 // from what's already on their account — no separate per-consent tracking of "how they signed

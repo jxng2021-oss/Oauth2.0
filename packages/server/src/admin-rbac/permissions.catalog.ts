@@ -1,4 +1,4 @@
-import type { AdminPermissionCategory } from "../generated/prisma/client";
+import type { AdminPermissionCategory } from "../generated/prisma/client.js";
 
 // Single source of truth for every internal-admin permission and the default system roles
 // (instructions.md "Phase 1"). Used by the seed script to upsert AdminPermission/AdminRole rows,

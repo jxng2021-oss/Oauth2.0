@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import type { Request, Response } from "express";
-import { prisma } from "../lib/prisma";
+import { prisma } from "../lib/prisma.js";
 
 export const SSO_COOKIE_NAME = "authcore_sso_session";
 const SSO_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days

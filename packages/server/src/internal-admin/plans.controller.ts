@@ -1,8 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
-import { internalAdminPlansService } from "./plans.service";
-import { adminAuditService } from "../admin-rbac/admin-audit.service";
-import { AppError } from "../middleware/error.middleware";
+import { internalAdminPlansService } from "./plans.service.js";
+import { adminAuditService } from "../admin-rbac/admin-audit.service.js";
+import { AppError } from "../middleware/error.middleware.js";
 
 const updatePlanSchema = z.object({
     priceMonthly: z.number().int().nullable().optional(),

@@ -1,5 +1,5 @@
-import { auditRepository } from "./audit.repository";
-import type { AuditAction, AuditCategory, AuditSeverity, AuditStatus, AuditResourceType } from "../generated/prisma/enums";
+import { auditRepository } from "./audit.repository.js";
+import type { AuditAction, AuditCategory, AuditSeverity, AuditStatus, AuditResourceType } from "../generated/prisma/enums.js";
 
 // Optional extra context OAuth-flow security events attach (which application/client/session
 // this MFA/Passkey event happened during) — omitted entirely by the existing authenticated

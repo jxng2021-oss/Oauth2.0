@@ -1,8 +1,8 @@
 import { Request, Response, NextFunction } from "express";
 import crypto from "crypto";
-import { apiKeyRepository } from "./api-keys.repository";
-import { AppError } from "../middleware/error.middleware";
-import { auditService } from "../audit/audit.service";
+import { apiKeyRepository } from "./api-keys.repository.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { auditService } from "../audit/audit.service.js";
 
 const KEY_PREFIX = "ak_live_";
 const EXPIRY_DAYS: Record<string, number | null> = {
