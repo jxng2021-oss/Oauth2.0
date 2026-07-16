@@ -10,6 +10,26 @@ export interface PasskeyInfo {
     lastUsedAt: string | null;
 }
 
+// The login page is usernameless/pre-auth, so it has no way to ask the server "does this
+// user have a passkey" before they've signed in. The only realistic signal is client-side:
+// remember on this browser whether a passkey was ever added, so the login page knows
+// whether to bother showing the button at all.
+const HAS_PASSKEY_STORAGE_KEY = "authcore_has_passkey";
+
+export function markHasPasskey(hasPasskey: boolean) {
+    if (typeof window === "undefined") return;
+    if (hasPasskey) {
+        localStorage.setItem(HAS_PASSKEY_STORAGE_KEY, "1");
+    } else {
+        localStorage.removeItem(HAS_PASSKEY_STORAGE_KEY);
+    }
+}
+
+export function getHasPasskeyHint(): boolean {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem(HAS_PASSKEY_STORAGE_KEY) === "1";
+}
+
 // Usernameless — the browser prompts the user to pick from any discoverable passkey it has
 // for this site, no email/username needed up front.
 export async function loginWithPasskey(api: AxiosInstance) {

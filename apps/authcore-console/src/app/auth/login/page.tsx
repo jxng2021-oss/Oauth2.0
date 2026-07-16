@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { ArrowLeft, Eye, EyeOff, Loader2, Fingerprint } from "lucide-react"
@@ -10,6 +10,7 @@ import { GitHubIcon } from "@/components/github-icon"
 import { useAuth } from "@/hooks/use-auth"
 import axios from "axios"
 import { API_BASE_URL } from "@/lib/api-url";
+import { getHasPasskeyHint } from "@/lib/passkey";
 
 export default function ConsoleLoginPage() {
 
@@ -22,6 +23,15 @@ export default function ConsoleLoginPage() {
     const [loading, setLoading] = useState(false);
     const [passkeyLoading, setPasskeyLoading] = useState(false);
     const [error, setError] = useState("");
+
+    // Usernameless login has no account context to ask the server "does this user have a
+    // passkey" — this browser-local hint (set when a passkey is added/removed in Settings)
+    // is the only signal available pre-auth. Read in an effect, not at initial render, so
+    // SSR/hydration always starts from the same (hidden) state.
+    const [showPasskeyLogin, setShowPasskeyLogin] = useState(false);
+    useEffect(() => {
+        setShowPasskeyLogin(getHasPasskeyHint());
+    }, []);
 
     // MFA state
     const [mfaRequired, setMfaRequired] = useState(false);
@@ -72,6 +82,27 @@ export default function ConsoleLoginPage() {
             const loggedInUser = await loginWithPasskey();
             router.push(loggedInUser?.onboardingCompletedAt ? "/overview" : "/onboarding");
         } catch (err: unknown) {
+            if (axios.isAxiosError(err) && err.response?.status !== undefined) {
+                setError(err.response?.data?.message ?? "Passkey sign-in failed");
+            }
+        } finally {
+            setPasskeyLoading(false);
+        }
+    };
+
+    // Standalone passwordless sign-in (not the MFA step above) — same usernameless flow,
+    // triggered straight from the main login screen.
+    const handlePasskeyLogin = async () => {
+        setPasskeyLoading(true);
+        setError("");
+
+        try {
+            const loggedInUser = await loginWithPasskey();
+            router.push(loggedInUser?.onboardingCompletedAt ? "/overview" : "/onboarding");
+        } catch (err: unknown) {
+            // Silent on non-Axios errors (e.g. WebAuthn NotAllowedError) — same as the MFA
+            // passkey step above, since that's almost always just the user cancelling the
+            // native picker, not a real failure worth surfacing.
             if (axios.isAxiosError(err) && err.response?.status !== undefined) {
                 setError(err.response?.data?.message ?? "Passkey sign-in failed");
             }
@@ -280,6 +311,17 @@ export default function ConsoleLoginPage() {
               <GitHubIcon size={15} />
               Sign in with GitHub
             </a>
+            {showPasskeyLogin && (
+              <button
+                type="button"
+                onClick={handlePasskeyLogin}
+                disabled={passkeyLoading}
+                className="btn-secondary w-full flex items-center justify-center gap-2"
+              >
+                {passkeyLoading ? <Loader2 size={15} className="animate-spin" /> : <Fingerprint size={15} />}
+                Sign in with Passkey
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-3 mb-4">
