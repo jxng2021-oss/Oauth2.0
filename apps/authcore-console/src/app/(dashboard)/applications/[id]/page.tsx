@@ -8,7 +8,6 @@ import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
-import { API_BASE_URL } from "@/lib/api-url";
     type SignInOptionKey,
     type AppearanceKey,
     BASIC_METHOD_KEYS,
@@ -18,6 +17,7 @@ import { API_BASE_URL } from "@/lib/api-url";
     APPEARANCE_OPTIONS,
     toggleSignInOption,
 } from "@/lib/signin-options"
+import { API_BASE_URL } from "@/lib/api-url";
 import axios from "axios"
 
 interface Application {
