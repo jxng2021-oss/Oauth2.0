@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { useApi } from "@/hooks/use-api";
+import { API_BASE_URL } from "@/lib/api-url";
 
 export interface AdminAuthUser {
     id: string;
@@ -52,11 +53,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         try {
-            const userRes = await api.get(`${process.env.NEXT_PUBLIC_API_URL}/users/me`);
+            const userRes = await api.get(`${API_BASE_URL}/users/me`);
             setUser(userRes.data);
 
             try {
-                const adminRes = await api.get(`${process.env.NEXT_PUBLIC_API_URL}/internal-admin/me`);
+                const adminRes = await api.get(`${API_BASE_URL}/internal-admin/me`);
                 setRoles(adminRes.data.roles);
                 setPermissions(adminRes.data.permissions);
                 setIsAuthenticatedNonAdmin(false);
@@ -83,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, [fetchSession]);
 
     const login = async (email: string, password: string) => {
-        const res = await api.post(`${process.env.NEXT_PUBLIC_API_URL}/users/login`, { email, password });
+        const res = await api.post(`${API_BASE_URL}/users/login`, { email, password });
 
         if (res.data.mfaRequired) {
             return { mfaRequired: true, userId: res.data.userId as string, hasPasskey: !!res.data.hasPasskey };
@@ -94,13 +95,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     const verifyMfa = async (userId: string, totpCode: string) => {
-        await api.post(`${process.env.NEXT_PUBLIC_API_URL}/users/verify-mfa`, { userId, totpCode });
+        await api.post(`${API_BASE_URL}/users/verify-mfa`, { userId, totpCode });
         await fetchSession(true);
     };
 
     const logout = useCallback(async () => {
         try {
-            await api.post(`${process.env.NEXT_PUBLIC_API_URL}/users/logout`, {});
+            await api.post(`${API_BASE_URL}/users/logout`, {});
         } catch {
             // Ignore logout errors
         }

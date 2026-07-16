@@ -7,6 +7,7 @@ import { Eye, EyeOff, Loader2, Check, X, Shield, AlertCircle } from "lucide-reac
 import { AuthCoreLogo } from "@/components/authcore-logo"
 import { useAuth } from "@/hooks/use-auth"
 import axios from "axios"
+import { API_BASE_URL } from "@/lib/api-url";
 
 interface PasswordValidation {
     length: boolean;
@@ -137,7 +138,7 @@ export default function SignupPage() {
 
         try {
             await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/users/signup/start`,
+                `${API_BASE_URL}/users/signup/start`,
                 form
             );
 
@@ -161,7 +162,7 @@ export default function SignupPage() {
 
         try {
             await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/users/signup/verify`,
+                `${API_BASE_URL}/users/signup/verify`,
                 { email: form.email, code }
             );
 
@@ -219,7 +220,7 @@ export default function SignupPage() {
 
         try {
             await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/users/signup/resend`,
+                `${API_BASE_URL}/users/signup/resend`,
                 { email: form.email }
             );
         } catch (err: unknown) {

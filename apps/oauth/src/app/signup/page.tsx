@@ -8,6 +8,7 @@ import { AuthCoreLogo } from "@/components/authcore-logo"
 import { Skeleton } from "@/components/ui/skeleton"
 import { applyAppearance } from "@/lib/appearance"
 import axios from "axios"
+import { API_BASE_URL } from "@/lib/api-url";
 
 function OAuthSignupForm() {
 
@@ -56,7 +57,7 @@ function OAuthSignupForm() {
         try {
 
             await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/users/signup/start`,
+                `${API_BASE_URL}/users/signup/start`,
                 form
             );
 
@@ -81,7 +82,7 @@ function OAuthSignupForm() {
         try {
 
             await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/users/signup/verify`,
+                `${API_BASE_URL}/users/signup/verify`,
                 { email: form.email, code }
             );
 
@@ -144,7 +145,7 @@ function OAuthSignupForm() {
 
         try {
             await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/users/signup/resend`,
+                `${API_BASE_URL}/users/signup/resend`,
                 { email: form.email }
             );
         } catch (err: unknown) {

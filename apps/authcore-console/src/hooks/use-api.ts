@@ -1,3 +1,5 @@
+import { API_BASE_URL } from "@/lib/api-url";
+
 // hooks/use-api.ts
 import axios from "axios";
 
@@ -5,7 +7,7 @@ axios.defaults.withCredentials = true;
 
 // ✅ Create a SINGLE instance outside the hook
 const apiInstance = axios.create({
-    baseURL: process.env.NEXT_PUBLIC_API_URL,
+    baseURL: API_BASE_URL,
     withCredentials: true,
     headers: {
         'x-app-type': 'console',  // Identify as console app

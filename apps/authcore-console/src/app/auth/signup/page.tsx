@@ -9,6 +9,7 @@ import { GoogleIcon } from "@/components/google-icon"
 import { GitHubIcon } from "@/components/github-icon"
 import { useAuth } from "@/hooks/use-auth"
 import axios from "axios"
+import { API_BASE_URL } from "@/lib/api-url";
 
 interface PasswordValidation {
     length: boolean;
@@ -131,7 +132,7 @@ export default function ConsoleSignupPage() {
 
         try {
             await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/users/signup/start`,
+                `${API_BASE_URL}/users/signup/start`,
                 form
             );
 
@@ -155,7 +156,7 @@ export default function ConsoleSignupPage() {
 
         try {
             await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/users/signup/verify`,
+                `${API_BASE_URL}/users/signup/verify`,
                 { email: form.email, code }
             );
 
@@ -213,7 +214,7 @@ export default function ConsoleSignupPage() {
 
         try {
             await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/users/signup/resend`,
+                `${API_BASE_URL}/users/signup/resend`,
                 { email: form.email }
             );
         } catch (err: unknown) {
@@ -353,14 +354,14 @@ export default function ConsoleSignupPage() {
 
                     <div className="space-y-2 mb-4">
                         <a
-                            href={`${process.env.NEXT_PUBLIC_API_URL}/users/auth/google?app=console`}
+                            href={`${API_BASE_URL}/users/auth/google?app=console`}
                             className="btn-secondary w-full flex items-center justify-center gap-2"
                         >
                             <GoogleIcon size={15} />
                             Sign up with Google
                         </a>
                         <a
-                            href={`${process.env.NEXT_PUBLIC_API_URL}/users/auth/github?app=console`}
+                            href={`${API_BASE_URL}/users/auth/github?app=console`}
                             className="btn-secondary w-full flex items-center justify-center gap-2"
                         >
                             <GitHubIcon size={15} />

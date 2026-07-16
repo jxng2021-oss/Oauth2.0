@@ -4,6 +4,7 @@ import { createContext, useContext, useState, useEffect, useCallback, type React
 import { useRouter } from "next/navigation"
 import { useApi } from "@/hooks/use-api";
 import { loginWithPasskey as loginWithPasskeyRequest } from "@/lib/passkey";
+import { API_BASE_URL } from "@/lib/api-url";
 
 export interface AuthUser {
     id: string;
@@ -50,7 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         try {
             const res = await api.get(
-                `${process.env.NEXT_PUBLIC_API_URL}/users/me`,
+                `${API_BASE_URL}/users/me`,
                 { withCredentials: true }
             );
             setUser(res.data);
@@ -77,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const login = async (email: string, password: string) => {
         const res = await api.post(
-            `${process.env.NEXT_PUBLIC_API_URL}/users/login`,
+            `${API_BASE_URL}/users/login`,
             { email, password },
             { withCredentials: true }
         );
@@ -102,7 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const logout = useCallback(async () => {
         try {
             await api.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/users/logout`,
+                `${API_BASE_URL}/users/logout`,
                 {},
                 { withCredentials: true }
             );

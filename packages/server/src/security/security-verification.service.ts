@@ -13,8 +13,9 @@ const CODE_PREFIX = "security-otp:";
 const CODE_TTL_SECONDS = 10 * 60;
 const VERIFIED_PREFIX = "security-otp-verified:";
 // Window to actually finish the gated action (scan the QR / complete the passkey ceremony)
-// after the code is confirmed, before having to verify again.
-const VERIFIED_TTL_SECONDS = 5 * 60;
+// after the code is confirmed, before having to verify again. Generous because the passkey
+// ceremony itself (native OS prompt, security key insertion, cross-device QR) can take a while.
+const VERIFIED_TTL_SECONDS = 15 * 60;
 const MAX_ATTEMPTS = 5;
 
 const ACTION_LABELS: Record<SecurityAction, string> = {

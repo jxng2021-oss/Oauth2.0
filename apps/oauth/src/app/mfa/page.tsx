@@ -7,6 +7,7 @@ import { AuthCoreLogo } from "@/components/authcore-logo"
 import { Skeleton } from "@/components/ui/skeleton"
 import { applyAppearance } from "@/lib/appearance"
 import axios from "axios"
+import { API_BASE_URL } from "@/lib/api-url";
 
 function OAuthMfaForm() {
 
@@ -72,12 +73,12 @@ function OAuthMfaForm() {
         try {
 
             const mfaRes = await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/users/verify-mfa`,
+                `${API_BASE_URL}/users/verify-mfa`,
                 { userId, totpCode: code, sessionId }
             );
 
             const callbackRes = await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/oauth/callback`,
+                `${API_BASE_URL}/oauth/callback`,
                 { session_id: sessionId, user_id: userId },
                 {
                     headers: { Authorization: `Bearer ${mfaRes.data.accessToken}` },

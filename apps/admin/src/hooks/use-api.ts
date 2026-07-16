@@ -1,9 +1,10 @@
 import axios from "axios";
+import { API_BASE_URL } from "@/lib/api-url";
 
 axios.defaults.withCredentials = true;
 
 const apiInstance = axios.create({
-    baseURL: process.env.NEXT_PUBLIC_API_URL,
+    baseURL: API_BASE_URL,
     withCredentials: true,
     headers: {
         "x-app-type": "admin", // Identify as the internal Admin app — its own cookie pair server-side

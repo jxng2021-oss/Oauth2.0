@@ -8,6 +8,7 @@ import { AuthCoreLogo } from "@/components/authcore-logo"
 import { Skeleton } from "@/components/ui/skeleton"
 import { applyAppearance } from "@/lib/appearance"
 import axios from "axios"
+import { API_BASE_URL } from "@/lib/api-url";
 
 function OAuthSecurityEnrollForm() {
 
@@ -40,7 +41,7 @@ function OAuthSecurityEnrollForm() {
     useEffect(() => {
         if (feature !== "mfa" || !sessionId) return;
 
-        axios.post(`${process.env.NEXT_PUBLIC_API_URL}/oauth/security/enroll/mfa/start`, { session_id: sessionId, user_id: userId })
+        axios.post(`${API_BASE_URL}/oauth/security/enroll/mfa/start`, { session_id: sessionId, user_id: userId })
             .then((res) => {
                 setQrCode(res.data.qrCode);
                 setSecret(res.data.secret);
@@ -91,7 +92,7 @@ function OAuthSecurityEnrollForm() {
 
         try {
 
-            const res = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/oauth/security/enroll/mfa/confirm`, {
+            const res = await axios.post(`${API_BASE_URL}/oauth/security/enroll/mfa/confirm`, {
                 session_id: sessionId, user_id: userId, totpCode,
             });
 
@@ -122,13 +123,13 @@ function OAuthSecurityEnrollForm() {
 
         try {
 
-            const { data: optionsJSON } = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/oauth/security/enroll/passkey/start`, {
+            const { data: optionsJSON } = await axios.post(`${API_BASE_URL}/oauth/security/enroll/passkey/start`, {
                 session_id: sessionId, user_id: userId,
             });
 
             const response = await startRegistration({ optionsJSON });
 
-            const res = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/oauth/security/enroll/passkey/confirm`, {
+            const res = await axios.post(`${API_BASE_URL}/oauth/security/enroll/passkey/confirm`, {
                 session_id: sessionId, user_id: userId, response,
             });
 

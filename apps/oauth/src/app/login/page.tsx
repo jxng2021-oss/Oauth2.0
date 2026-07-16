@@ -10,6 +10,7 @@ import { GitHubIcon } from "@/components/github-icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import { applyAppearance } from "@/lib/appearance";
 import axios from "axios";
+import { API_BASE_URL } from "@/lib/api-url";
 
 const BASIC_METHODS = ["email", "phone", "username"] as const;
 type BasicMethod = (typeof BASIC_METHODS)[number];
@@ -55,7 +56,7 @@ function OAuthLoginForm() {
 
     const startProviderLogin = (provider: "google" | "github") => {
         if (!sessionId) return;
-        window.location.href = `${process.env.NEXT_PUBLIC_API_URL}/oauth/providers/${provider}/start?session_id=${encodeURIComponent(sessionId)}`;
+        window.location.href = `${API_BASE_URL}/oauth/providers/${provider}/start?session_id=${encodeURIComponent(sessionId)}`;
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -72,7 +73,7 @@ function OAuthLoginForm() {
             // signed into has its own MFA requirement turned off, in which case the personal
             // AuthCore account MFA step is skipped for this login.
             const loginRes = await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/users/login`,
+                `${API_BASE_URL}/users/login`,
                 { email, password, sessionId }
             );
 
@@ -87,7 +88,7 @@ function OAuthLoginForm() {
 
             // Call OAuth callback with session + user
             const callbackRes = await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/oauth/callback`,
+                `${API_BASE_URL}/oauth/callback`,
                 { session_id: sessionId, user_id: loginRes.data.user.id },
                 {
                     headers: { Authorization: `Bearer ${loginRes.data.accessToken }` },

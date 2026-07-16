@@ -7,6 +7,7 @@ import { AuthCoreLogo } from "@/components/authcore-logo";
 import { Skeleton } from "@/components/ui/skeleton";
 import { applyAppearance } from "@/lib/appearance";
 import axios from "axios";
+import { API_BASE_URL } from "@/lib/api-url";
 
 interface SsoAccount {
     userId: string;
@@ -48,7 +49,7 @@ function ChooseAccountForm() {
         }
 
         axios
-            .get(`${process.env.NEXT_PUBLIC_API_URL}/oauth/sso/accounts`, { withCredentials: true })
+            .get(`${API_BASE_URL}/oauth/sso/accounts`, { withCredentials: true })
             .then((res) => setAccounts(res.data.accounts))
             .catch(() => setError("Couldn't load your accounts. Please sign in again."));
     }, [sessionId]);
@@ -61,7 +62,7 @@ function ChooseAccountForm() {
         try {
 
             const res = await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/oauth/sso/select`,
+                `${API_BASE_URL}/oauth/sso/select`,
                 { session_id: sessionId, user_id: userId },
                 { withCredentials: true }
             );

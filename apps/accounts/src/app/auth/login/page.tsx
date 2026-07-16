@@ -7,6 +7,7 @@ import { Eye, EyeOff, Loader2, Fingerprint } from "lucide-react"
 import { AuthCoreLogo } from "@/components/authcore-logo"
 import { useAuth } from "@/hooks/use-auth"
 import axios from "axios"
+import { API_BASE_URL } from "@/lib/api-url";
 
 export default function LoginPage() {
 
@@ -103,7 +104,7 @@ export default function LoginPage() {
         try {
 
             await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/users/verify-mfa`,
+                `${API_BASE_URL}/users/verify-mfa`,
                 { userId, totpCode: code },
                 { withCredentials: true }
             );

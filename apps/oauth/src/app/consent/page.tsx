@@ -7,6 +7,7 @@ import { AuthCoreLogo } from "@/components/authcore-logo"
 import { Skeleton } from "@/components/ui/skeleton"
 import { applyAppearance } from "@/lib/appearance"
 import axios from "axios"
+import { API_BASE_URL } from "@/lib/api-url";
 
 const SCOPE_META: Record<string, { label: string, description: string}> = {
 
@@ -84,7 +85,7 @@ function OAuthConsentForm() {
         try {
 
             const res = await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/oauth/consent`,
+                `${API_BASE_URL}/oauth/consent`,
                 {
                     session_id: sessionId,
                     user_id: userId,
@@ -111,7 +112,7 @@ function OAuthConsentForm() {
 
         try {
 
-            const res = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/oauth/deny`,
+            const res = await axios.post(`${API_BASE_URL}/oauth/deny`,
                 { session_id: sessionId }
             );
 

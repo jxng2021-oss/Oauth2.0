@@ -5,6 +5,7 @@ import Link from "next/link"
 import { ArrowLeft, Loader2, CheckCircle } from "lucide-react"
 import { AuthCoreLogo } from "@/components/authcore-logo"
 import axios from "axios"
+import { API_BASE_URL } from "@/lib/api-url";
 
 export default function ForgotPasswordPage() {
 
@@ -22,7 +23,7 @@ export default function ForgotPasswordPage() {
         try {
 
             await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/users/forgot-password`,
+                `${API_BASE_URL}/users/forgot-password`,
                 { email }
             );
             setSubmitted(true);

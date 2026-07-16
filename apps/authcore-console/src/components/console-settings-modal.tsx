@@ -302,6 +302,10 @@ function SecurityTab() {
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
                 setPasskeyError(err.response?.data?.message ?? "Failed to add passkey");
+            } else if (err instanceof Error) {
+                setPasskeyError(err.message || "Failed to add passkey");
+            } else {
+                setPasskeyError("Failed to add passkey");
             }
         } finally {
             setPasskeyBusy(false);

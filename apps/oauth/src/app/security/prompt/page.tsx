@@ -7,6 +7,7 @@ import { AuthCoreLogo } from "@/components/authcore-logo"
 import { Skeleton } from "@/components/ui/skeleton"
 import { applyAppearance } from "@/lib/appearance"
 import axios from "axios"
+import { API_BASE_URL } from "@/lib/api-url";
 
 function OAuthSecurityPromptForm() {
 
@@ -41,7 +42,7 @@ function OAuthSecurityPromptForm() {
         try {
 
             const res = await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/oauth/security/skip`,
+                `${API_BASE_URL}/oauth/security/skip`,
                 { session_id: sessionId, user_id: userId, feature }
             );
 

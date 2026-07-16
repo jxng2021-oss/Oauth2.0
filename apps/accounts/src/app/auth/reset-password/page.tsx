@@ -7,6 +7,7 @@ import { Eye, EyeOff, Loader2, CheckCircle, XCircle } from "lucide-react"
 import { AuthCoreLogo } from "@/components/authcore-logo"
 import { Skeleton } from "@/components/ui/skeleton"
 import axios from "axios"
+import { API_BASE_URL } from "@/lib/api-url";
 
 function ResetPasswordForm() {
 
@@ -47,7 +48,7 @@ function ResetPasswordForm() {
         try {
 
             await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/users/reset-password`,
+                `${API_BASE_URL}/users/reset-password`,
                 { token, newPassword: password }
             );
             setSuccess(true);

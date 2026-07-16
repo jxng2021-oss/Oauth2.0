@@ -8,6 +8,7 @@ import { AuthCoreLogo } from "@/components/authcore-logo"
 import { Skeleton } from "@/components/ui/skeleton"
 import { applyAppearance } from "@/lib/appearance"
 import axios from "axios"
+import { API_BASE_URL } from "@/lib/api-url";
 
 function OAuthSecurityVerifyForm() {
 
@@ -78,7 +79,7 @@ function OAuthSecurityVerifyForm() {
 
         try {
 
-            const res = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/oauth/security/verify/mfa`, {
+            const res = await axios.post(`${API_BASE_URL}/oauth/security/verify/mfa`, {
                 session_id: sessionId, user_id: userId, totpCode,
             });
 
@@ -100,7 +101,7 @@ function OAuthSecurityVerifyForm() {
 
         try {
 
-            const res = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/oauth/security/verify/mfa`, {
+            const res = await axios.post(`${API_BASE_URL}/oauth/security/verify/mfa`, {
                 session_id: sessionId, user_id: userId, backupCode,
             });
 
@@ -120,13 +121,13 @@ function OAuthSecurityVerifyForm() {
 
         try {
 
-            const { data } = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/oauth/security/verify/passkey/start`, {
+            const { data } = await axios.post(`${API_BASE_URL}/oauth/security/verify/passkey/start`, {
                 session_id: sessionId, user_id: userId,
             });
 
             const response = await startAuthentication({ optionsJSON: data.options });
 
-            const res = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/oauth/security/verify/passkey/confirm`, {
+            const res = await axios.post(`${API_BASE_URL}/oauth/security/verify/passkey/confirm`, {
                 session_id: sessionId, user_id: userId, stateId: data.stateId, response,
             });
 

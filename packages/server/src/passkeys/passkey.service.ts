@@ -43,7 +43,7 @@ export const passkeyService = {
             attestationType: "none",
             // Resident/discoverable credentials so login can be usernameless.
             authenticatorSelection: { residentKey: "required", userVerification: "preferred" },
-            excludeCredentials: existing.map((c) => ({ id: c.credentialId })),
+            excludeCredentials: existing.map((c: any) => ({ id: c.credentialId })),
         });
 
         await redis.setex(`${REG_CHALLENGE_PREFIX}${userId}`, CHALLENGE_TTL_SECONDS, options.challenge);

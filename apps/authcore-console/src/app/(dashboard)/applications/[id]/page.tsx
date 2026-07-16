@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
+import { API_BASE_URL } from "@/lib/api-url";
     type SignInOptionKey,
     type AppearanceKey,
     BASIC_METHOD_KEYS,
@@ -959,7 +960,7 @@ export default function ApplicationDetailPage() {
                                             style={{ background: "var(--color-surface-soft)", border: "1px solid var(--border)" }}
                                         >
                                             <code className="mono text-xs flex-1 min-w-0 truncate" style={{ color: "var(--text-primary)" }}>
-                                                {`${process.env.NEXT_PUBLIC_API_URL}/oauth/providers/${provider}/callback`}
+                                                {`${API_BASE_URL}/oauth/providers/${provider}/callback`}
                                             </code>
                                         </div>
                                         <button onClick={() => openProviderEdit(provider)} className="btn-secondary" style={{ padding: "6px 14px", fontSize: "12px" }}>

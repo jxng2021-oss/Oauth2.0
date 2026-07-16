@@ -9,6 +9,7 @@ import { GoogleIcon } from "@/components/google-icon"
 import { GitHubIcon } from "@/components/github-icon"
 import { useAuth } from "@/hooks/use-auth"
 import axios from "axios"
+import { API_BASE_URL } from "@/lib/api-url";
 
 export default function ConsoleLoginPage() {
 
@@ -106,7 +107,7 @@ export default function ConsoleLoginPage() {
         try {
 
             await axios.post(
-                `${process.env.NEXT_PUBLIC_API_URL}/users/verify-mfa`,
+                `${API_BASE_URL}/users/verify-mfa`,
                 { userId, totpCode: code },
                 { withCredentials: true }
             );
@@ -266,14 +267,14 @@ export default function ConsoleLoginPage() {
 
           <div className="space-y-2 mb-4">
             <a
-              href={`${process.env.NEXT_PUBLIC_API_URL}/users/auth/google?app=console`}
+              href={`${API_BASE_URL}/users/auth/google?app=console`}
               className="btn-secondary w-full flex items-center justify-center gap-2"
             >
               <GoogleIcon size={15} />
               Sign in with Google
             </a>
             <a
-              href={`${process.env.NEXT_PUBLIC_API_URL}/users/auth/github?app=console`}
+              href={`${API_BASE_URL}/users/auth/github?app=console`}
               className="btn-secondary w-full flex items-center justify-center gap-2"
             >
               <GitHubIcon size={15} />
