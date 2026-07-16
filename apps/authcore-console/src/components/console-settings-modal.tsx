@@ -11,7 +11,7 @@ import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
 import { GoogleIcon } from "@/components/google-icon"
 import { GitHubIcon } from "@/components/github-icon"
-import { listPasskeys, registerPasskey, removePasskey, markHasPasskey, type PasskeyInfo } from "@/lib/passkey"
+import { listPasskeys, registerPasskey, removePasskey, type PasskeyInfo } from "@/lib/passkey"
 import axios from "axios"
 
 const TABS = [
@@ -280,7 +280,6 @@ function SecurityTab() {
         try {
             const data = await listPasskeys(api);
             setPasskeys(data);
-            markHasPasskey(data.length > 0);
         } catch {
             // no-op — section just shows empty
         } finally {
@@ -366,11 +365,7 @@ function SecurityTab() {
         setRemovingPasskeyId(id);
         try {
             await removePasskey(api, id);
-            setPasskeys((prev) => {
-                const next = prev.filter((p) => p.id !== id);
-                markHasPasskey(next.length > 0);
-                return next;
-            });
+            setPasskeys((prev) => prev.filter((p) => p.id !== id));
         } catch {
             // no-op
         } finally {
