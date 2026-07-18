@@ -1,8 +1,10 @@
 import { prisma } from "../lib/prisma.js";
 import type { Application } from "../generated/prisma/client.js";
+import { clientOAuthProviderService } from "../clients/client-oauth-provider.service.js";
 
-// Lean projection for the applications list page — everything else (workspaceId,
-// signInMethods, ownerId, ...) is detail-page-only data.
+// Lean projection for the applications list page — everything else (workspaceId, ownerId, ...)
+// is detail-page-only data. signInMethods itself isn't included — just the derived
+// missingOAuthProviders, so the list page can flag an app incomplete without needing it.
 export interface ApplicationSummary {
     id: string;
     name: string;
@@ -12,6 +14,7 @@ export interface ApplicationSummary {
     deactivatedAt: Date | null;
     createdAt: Date;
     oauthClientCount: number;
+    missingOAuthProviders: string[];
 }
 
 export const applicationRepository = {
@@ -55,6 +58,8 @@ export const applicationRepository = {
             where: { ownerId, workspaceId, name: { not: "system" } },
             select: {
                 id: true, name: true, description: true, logoUri: true, isActive: true, deactivatedAt: true, createdAt: true,
+                signInMethods: true,
+                oauthProviders: { select: { provider: true } },
                 _count: { select: { oauthClients: true } },
             },
             orderBy: { createdAt: "desc" },
@@ -69,6 +74,10 @@ export const applicationRepository = {
             deactivatedAt: r.deactivatedAt,
             createdAt: r.createdAt,
             oauthClientCount: r._count.oauthClients,
+            missingOAuthProviders: clientOAuthProviderService.getMissingOAuthProviders(
+                r.signInMethods,
+                r.oauthProviders.map((p) => p.provider)
+            ),
         }));
     },
 

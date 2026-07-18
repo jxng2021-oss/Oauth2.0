@@ -138,8 +138,8 @@ export function GlobalSearch() {
                     autoCorrect="off"
                     autoCapitalize="off"
                     spellCheck={false}
-                    className="text-xs pl-7 pr-3 py-1.5 rounded-lg outline-none transition-colors"
-                    style={{ width: 220, background: "var(--color-surface-soft)", border: "1px solid var(--border)", color: "var(--text-primary)" }}
+                    className="text-xs pl-7 pr-3 py-1.5 rounded-lg outline-none transition-colors w-[120px] sm:w-[180px] md:w-[220px]"
+                    style={{ background: "var(--color-surface-soft)", border: "1px solid var(--border)", color: "var(--text-primary)" }}
                 />
             </div>
 
@@ -147,7 +147,7 @@ export function GlobalSearch() {
                 <div
                     className="absolute right-0 top-full mt-1.5 rounded-xl overflow-hidden"
                     style={{
-                        width: 480,
+                        width: "min(480px, calc(100vw - 24px))",
                         maxHeight: 420,
                         overflowY: "auto",
                         background: "var(--color-canvas)",

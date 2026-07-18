@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { ArrowLeft, ArrowRight, Plus, Trash2, Loader2, Copy, Check, Eye, EyeOff, Sparkles } from "lucide-react"
+import { ArrowLeft, ArrowRight, Plus, Trash2, Loader2, Copy, Check, Eye, EyeOff, Sparkles, AlertTriangle } from "lucide-react"
 import { AuthGuard } from "@/components/auth-guard"
 import { useApi } from "@/hooks/use-api"
 import { ConsoleLogo } from "@/components/console-logo"
@@ -25,9 +25,6 @@ import axios from "axios"
 const PREVIEW_THEMES: Record<AppearanceKey, { canvas: string; card: string; border: string; ink: string; muted: string; primaryBtn: string; primaryText: string }> = {
     light: { canvas: "#ffffff", card: "#f5f5f5", border: "#e5e7eb", ink: "#111111", muted: "#6b7280", primaryBtn: "#111111", primaryText: "#ffffff" },
     dark: { canvas: "#101010", card: "#1e1e21", border: "#2a2a2e", ink: "#f5f5f5", muted: "#a1a1aa", primaryBtn: "#f5f5f5", primaryText: "#101010" },
-    blue: { canvas: "#f5f8ff", card: "#e3edff", border: "#d3e2ff", ink: "#111111", muted: "#6b7280", primaryBtn: "#2563eb", primaryText: "#ffffff" },
-    green: { canvas: "#f4fbf6", card: "#e0f3e7", border: "#cdead9", ink: "#111111", muted: "#6b7280", primaryBtn: "#16a34a", primaryText: "#ffffff" },
-    grey: { canvas: "#e9eaec", card: "#dfe1e3", border: "#cfd2d6", ink: "#26282b", muted: "#4b4e53", primaryBtn: "#26282b", primaryText: "#ffffff" },
 };
 
 function StepPill({ index, label, active, done }: { index: number; label: string; active: boolean; done: boolean }) {
@@ -101,6 +98,7 @@ export default function NewApplicationPage() {
         clientId: string;
         clientSecret?: string;
         oauthProviders: { provider: string; providerClientId: string; callbackUrl: string }[];
+        missingOAuthProviders: string[];
     } | null>(null);
     const [copied, setCopied] = useState<string | null>(null);
     const [showSecret, setShowSecret] = useState(false);
@@ -132,17 +130,9 @@ export default function NewApplicationPage() {
 
         e.preventDefault();
 
-        if (selectedScopes.size === 0) {
-            setError("Select at least one scope");
-            return;
-        }
-
+        // Scopes and redirect URIs are both optional — a client with neither yet just can't
+        // complete a real login until they're added later from the OAuth Clients page.
         const validUris = redirectUris.filter((u) => u.trim());
-
-        if (validUris.length === 0) {
-            setError("Add at least one redirect URI.");
-            return;
-        }
 
         setLoading(true);
         setError("");
@@ -150,25 +140,31 @@ export default function NewApplicationPage() {
         try {
 
             const res = await api.post<{
-                application: { id: string; name: string };
+                application: { id: string; name: string; signInMethods: string };
                 defaultClient: { id: string; clientId: string; name: string };
                 clientSecret?: string;
                 oauthProviders: { provider: string; providerClientId: string; callbackUrl: string }[];
+                missingOAuthProviders: string[];
             }>("/applications", {
                 name: form.name,
                 description: form.description || undefined,
                 clientType: form.clientType,
                 websiteUri: form.websiteUri || undefined,
                 logoUri: form.logoUri.trim() || undefined,
-                allowedScopes: Array.from(selectedScopes).join(" "),
+                allowedScopes: Array.from(selectedScopes).join(" ") || undefined,
                 signInMethods: Array.from(signInOptions).join(" "),
                 appearance,
-                redirectUris: validUris,
-                oauthProviders: selectedOAuthProviders.map((provider) => ({
-                    provider,
-                    providerClientId: providerCreds[provider]?.clientId ?? "",
-                    providerClientSecret: providerCreds[provider]?.clientSecret ?? "",
-                })),
+                redirectUris: validUris.length > 0 ? validUris : undefined,
+                // Only providers with both fields actually filled in — an untouched/partial
+                // entry is simply omitted rather than sent as empty strings (the server
+                // requires non-empty clientId/secret for any entry that IS present).
+                oauthProviders: selectedOAuthProviders
+                    .filter((provider) => providerCreds[provider]?.clientId.trim() && providerCreds[provider]?.clientSecret.trim())
+                    .map((provider) => ({
+                        provider,
+                        providerClientId: providerCreds[provider]!.clientId,
+                        providerClientSecret: providerCreds[provider]!.clientSecret,
+                    })),
             });
 
             setCreated({
@@ -176,6 +172,7 @@ export default function NewApplicationPage() {
                 clientId: res.data.defaultClient.clientId,
                 clientSecret: res.data.clientSecret,
                 oauthProviders: res.data.oauthProviders ?? [],
+                missingOAuthProviders: res.data.missingOAuthProviders ?? [],
             });
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
@@ -300,6 +297,20 @@ export default function NewApplicationPage() {
                     </Link>
                     </div>
                 </div>
+
+                {created.missingOAuthProviders.length > 0 && (
+                    <div className="card p-4 mt-4 flex items-start gap-2.5" style={{ background: "var(--warning-bg)", borderColor: "var(--warning)" }}>
+                        <AlertTriangle size={15} style={{ color: "var(--warning)" }} className="shrink-0 mt-0.5" />
+                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                            <strong style={{ color: "var(--text-primary)" }}>Incomplete: </strong>
+                            {created.missingOAuthProviders.map((p) => OAUTH_PROVIDER_META[p]?.label ?? p).join(" and ")}{" "}
+                            {created.missingOAuthProviders.length > 1 ? "are" : "is"} enabled as a sign-in method, but{" "}
+                            {created.missingOAuthProviders.length > 1 ? "have" : "has"} no provider credentials yet — the
+                            button stays hidden from end users on your sign-in page until you add them from the
+                            application&apos;s page.
+                        </p>
+                    </div>
+                )}
 
                 {created.oauthProviders.length > 0 && (
                     <div className="card p-6 mt-4">
@@ -511,10 +522,16 @@ export default function NewApplicationPage() {
                                 <span className="text-xs font-medium" style={{ color: "var(--text-tertiary)" }}>Live preview</span>
                             </div>
 
-                            {/* Browser chrome mock — colored to match the chosen appearance */}
-                            <div className="rounded-lg overflow-hidden flex-1" style={{ border: `1px solid ${PREVIEW_THEMES[appearance].border}` }}>
+                            {/* Browser chrome mock — colored to match the chosen appearance. Sized
+                                to fill the whole panel height (not just its content's natural
+                                height) so a taller left column doesn't leave a gap that shows
+                                through as the console's own white card background underneath. */}
+                            <div
+                                className="rounded-lg overflow-hidden flex-1 flex flex-col"
+                                style={{ border: `1px solid ${PREVIEW_THEMES[appearance].border}`, background: PREVIEW_THEMES[appearance].canvas }}
+                            >
                                 <div
-                                    className="flex items-center gap-1.5 px-3 py-2"
+                                    className="flex items-center gap-1.5 px-3 py-2 shrink-0"
                                     style={{ background: PREVIEW_THEMES[appearance].canvas, borderBottom: `1px solid ${PREVIEW_THEMES[appearance].border}` }}
                                 >
                                     <span className="w-2 h-2 rounded-full" style={{ background: "#ff5f57" }} />
@@ -529,7 +546,7 @@ export default function NewApplicationPage() {
                                 </div>
 
                                 {/* Browser background — visible around the sign-in card, matching the real hosted page's layout */}
-                                <div className="p-6 flex justify-center" style={{ background: PREVIEW_THEMES[appearance].canvas, minHeight: 340 }}>
+                                <div className="p-6 flex items-center justify-center flex-1" style={{ background: PREVIEW_THEMES[appearance].canvas, minHeight: 340 }}>
                                     {/* The actual sign-in card, floating on the browser background above */}
                                     <div
                                         className="w-full max-w-72 h-fit rounded-xl p-5"
@@ -621,9 +638,22 @@ export default function NewApplicationPage() {
                                         </p>
                                     )}
 
-                                    <p className="text-xs text-center mt-4 pt-3" style={{ color: PREVIEW_THEMES[appearance].muted, borderTop: `1px solid ${PREVIEW_THEMES[appearance].border}` }}>
-                                        Secured by AuthCore
-                                    </p>
+                                    <div
+                                        className="flex items-center justify-center gap-1.5 mt-4 pt-3"
+                                        style={{ borderTop: `1px solid ${PREVIEW_THEMES[appearance].border}` }}
+                                    >
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img
+                                            src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQWwSM5nh0DHghs0h8dF1rsxLP77MTvKsjCtjMMcP4oCx2ZfK3NVDanGKY&s=10"
+                                            alt="AuthCore Logo"
+                                            width={14}
+                                            height={14}
+                                            style={{ objectFit: "contain" }}
+                                        />
+                                        <p className="text-xs" style={{ color: PREVIEW_THEMES[appearance].muted }}>
+                                            Secured by AuthCore
+                                        </p>
+                                    </div>
                                     </div>
                                 </div>
                             </div>
@@ -670,6 +700,9 @@ export default function NewApplicationPage() {
                         </h1>
                         <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                             Bring your own Google/GitHub app so your users sign in through it, not AuthCore&apos;s.
+                            Optional — you can add these later from the application&apos;s page. Until you do, the
+                            app is flagged as incomplete and its sign-in button for that provider stays hidden
+                            from end users.
                         </p>
                     </div>
                 </div>
@@ -736,7 +769,16 @@ export default function NewApplicationPage() {
                     })}
                 </div>
 
-                <div className="flex justify-end mt-5">
+                <div className="flex items-center justify-end gap-2 mt-5">
+                    {!providerCredsComplete && (
+                        <button
+                            type="button"
+                            onClick={() => setStep(3)}
+                            className="btn-secondary"
+                        >
+                            Add them later
+                        </button>
+                    )}
                     <button
                         onClick={() => setStep(3)}
                         disabled={!providerCredsComplete}

@@ -16,6 +16,7 @@ interface Application {
     deactivatedAt: string | null;
     createdAt: string;
     oauthClientCount: number;
+    missingOAuthProviders: string[];
 }
 
 const RETENTION_DAYS = 30;
@@ -55,7 +56,7 @@ export default function ApplicationsPage() {
 
     return (
         <AuthGuard>
-        <div className="flex-1 p-7 fade-up">
+        <div className="flex-1 p-4 md:p-7 fade-up">
             {/* Header */}
             <div className="flex items-center justify-between mb-7">
             <div>
@@ -165,6 +166,14 @@ export default function ApplicationsPage() {
                     <span className={`badge ${app.isActive ? "badge-green" : "badge-amber"}`}>
                         {app.isActive ? "Active" : "Deactivated"}
                     </span>
+                    {app.isActive && app.missingOAuthProviders.length > 0 && (
+                        <span
+                            className="badge badge-amber"
+                            title={`Missing provider credentials for: ${app.missingOAuthProviders.join(", ")}`}
+                        >
+                            Incomplete
+                        </span>
+                    )}
                     {!app.isActive && app.deactivatedAt && (
                         <span className="text-xs" style={{ color: "var(--warning)" }}>
                         {daysLeft(app.deactivatedAt)}d until deletion

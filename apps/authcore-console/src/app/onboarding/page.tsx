@@ -29,9 +29,6 @@ import axios from "axios"
 const PREVIEW_THEMES: Record<AppearanceKey, { canvas: string; card: string; border: string; ink: string; muted: string; primaryBtn: string; primaryText: string }> = {
     light: { canvas: "#ffffff", card: "#f5f5f5", border: "#e5e7eb", ink: "#111111", muted: "#6b7280", primaryBtn: "#111111", primaryText: "#ffffff" },
     dark: { canvas: "#101010", card: "#1e1e21", border: "#2a2a2e", ink: "#f5f5f5", muted: "#a1a1aa", primaryBtn: "#f5f5f5", primaryText: "#101010" },
-    blue: { canvas: "#f5f8ff", card: "#e3edff", border: "#d3e2ff", ink: "#111111", muted: "#6b7280", primaryBtn: "#2563eb", primaryText: "#ffffff" },
-    green: { canvas: "#f4fbf6", card: "#e0f3e7", border: "#cdead9", ink: "#111111", muted: "#6b7280", primaryBtn: "#16a34a", primaryText: "#ffffff" },
-    grey: { canvas: "#e9eaec", card: "#dfe1e3", border: "#cfd2d6", ink: "#26282b", muted: "#4b4e53", primaryBtn: "#26282b", primaryText: "#ffffff" },
 };
 
 function StepPill({ index, label, active, done }: { index: number; label: string; active: boolean; done: boolean }) {
@@ -450,10 +447,16 @@ export default function OnboardingPage() {
                                     <span className="text-xs font-medium" style={{ color: "var(--text-tertiary)" }}>Live preview</span>
                                 </div>
 
-                                {/* Browser chrome mock — colored to match the chosen appearance */}
-                                <div className="rounded-lg overflow-hidden flex-1" style={{ border: `1px solid ${PREVIEW_THEMES[appearance].border}` }}>
+                                {/* Browser chrome mock — colored to match the chosen appearance. Sized
+                                    to fill the whole panel height (not just its content's natural
+                                    height) so a taller left column doesn't leave a gap that shows
+                                    through as the console's own white card background underneath. */}
+                                <div
+                                    className="rounded-lg overflow-hidden flex-1 flex flex-col"
+                                    style={{ border: `1px solid ${PREVIEW_THEMES[appearance].border}`, background: PREVIEW_THEMES[appearance].canvas }}
+                                >
                                     <div
-                                        className="flex items-center gap-1.5 px-3 py-2"
+                                        className="flex items-center gap-1.5 px-3 py-2 shrink-0"
                                         style={{ background: PREVIEW_THEMES[appearance].canvas, borderBottom: `1px solid ${PREVIEW_THEMES[appearance].border}` }}
                                     >
                                         <span className="w-2 h-2 rounded-full" style={{ background: "#ff5f57" }} />
@@ -468,7 +471,7 @@ export default function OnboardingPage() {
                                     </div>
 
                                     {/* Browser background — visible around the sign-in card, matching the real hosted page's layout */}
-                                    <div className="p-6 flex justify-center" style={{ background: PREVIEW_THEMES[appearance].canvas, minHeight: 340 }}>
+                                    <div className="p-6 flex items-center justify-center flex-1" style={{ background: PREVIEW_THEMES[appearance].canvas, minHeight: 340 }}>
                                         {/* The actual sign-in card, floating on the browser background above */}
                                         <div
                                             className="w-full max-w-72 h-fit rounded-xl p-5"
@@ -560,9 +563,22 @@ export default function OnboardingPage() {
                                             </p>
                                         )}
 
-                                        <p className="text-xs text-center mt-4 pt-3" style={{ color: PREVIEW_THEMES[appearance].muted, borderTop: `1px solid ${PREVIEW_THEMES[appearance].border}` }}>
-                                            Secured by AuthCore
-                                        </p>
+                                        <div
+                                            className="flex items-center justify-center gap-1.5 mt-4 pt-3"
+                                            style={{ borderTop: `1px solid ${PREVIEW_THEMES[appearance].border}` }}
+                                        >
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img
+                                                src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQWwSM5nh0DHghs0h8dF1rsxLP77MTvKsjCtjMMcP4oCx2ZfK3NVDanGKY&s=10"
+                                                alt="AuthCore Logo"
+                                                width={14}
+                                                height={14}
+                                                style={{ objectFit: "contain" }}
+                                            />
+                                            <p className="text-xs" style={{ color: PREVIEW_THEMES[appearance].muted }}>
+                                                Secured by AuthCore
+                                            </p>
+                                        </div>
                                         </div>
                                     </div>
                                 </div>

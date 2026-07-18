@@ -23,7 +23,7 @@ export const OAUTH_PROVIDER_META: Record<string, { label: string; icon: React.Re
     github: { label: "GitHub", icon: <GitHubIcon size={15} />, consoleName: "GitHub OAuth App settings" },
 };
 
-export type AppearanceKey = "light" | "dark" | "blue" | "green" | "grey";
+export type AppearanceKey = "light" | "dark";
 
 // Theme applied to the hosted /authorize (login), /consent, and choose-account pages —
 // swatch colors here are just for the picker UI, the real palettes live in the oauth
@@ -31,9 +31,6 @@ export type AppearanceKey = "light" | "dark" | "blue" | "green" | "grey";
 export const APPEARANCE_OPTIONS: { value: AppearanceKey; label: string; swatch: string; textSwatch: string }[] = [
     { value: "light", label: "Light", swatch: "#ffffff", textSwatch: "#111111" },
     { value: "dark", label: "Dark", swatch: "#101010", textSwatch: "#f5f5f5" },
-    { value: "blue", label: "Blue", swatch: "#2563eb", textSwatch: "#ffffff" },
-    { value: "green", label: "Green", swatch: "#16a34a", textSwatch: "#ffffff" },
-    { value: "grey", label: "Grey", swatch: "#9ca3af", textSwatch: "#111111" },
 ];
 
 /** Toggles `key` in a sign-in-methods set, keeping email/phone/username mutually exclusive. */

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "AuthCore Console - Developer Console for OAuth 2.0",
-  description: "Register OAuth clients, manage signing keys, and audit every event on your AuthCore authorization server.",
+  title: "AuthCore Console - Developer Console for Your Identity Platform",
+  description: "Manage users, roles, and passkeys. Register OAuth clients and rotate signing keys. Organize teams into workspaces. All from one console.",
 };
 
 export default function MarketingLayout({

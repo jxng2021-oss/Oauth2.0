@@ -196,7 +196,7 @@ export default function GroupDetailPage() {
     if (loading) {
         return (
             <AuthGuard>
-                <div className="flex-1 p-7 fade-up">
+                <div className="flex-1 p-4 md:p-7 fade-up">
                     <Skeleton className="h-4 w-32 mb-2" />
                     <Skeleton className="h-3 w-44 mb-6" />
                     <div className="space-y-4">
@@ -208,14 +208,14 @@ export default function GroupDetailPage() {
     }
 
     if (error && !group) {
-        return <AuthGuard><div className="flex-1 p-7"><div className="error-msg">{error}</div></div></AuthGuard>;
+        return <AuthGuard><div className="flex-1 p-4 md:p-7"><div className="error-msg">{error}</div></div></AuthGuard>;
     }
 
     if (!group) return null;
 
     return (
         <AuthGuard>
-        <div className="flex-1 p-7 fade-up">
+        <div className="flex-1 p-4 md:p-7 fade-up">
             <div className="flex items-center justify-between mb-7">
                 <div>
                     <h1 className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>{group.name}</h1>
@@ -226,7 +226,7 @@ export default function GroupDetailPage() {
 
             {error && <div className="error-msg mb-4">{error}</div>}
 
-            <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
+            <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
             <div className="lg:col-span-3 space-y-4">
 
                 <div className="card p-5">

@@ -1,4 +1,4 @@
-export const APPEARANCES = ["light", "dark", "blue", "green", "grey"] as const;
+export const APPEARANCES = ["light", "dark"] as const;
 export type Appearance = (typeof APPEARANCES)[number];
 
 /** Applies a client's chosen appearance (from the `appearance` query param) to the page. */

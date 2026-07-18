@@ -95,7 +95,7 @@ export default function NewOAuthClientPage() {
     if (created) {
         return (
             <AuthGuard>
-                <div className="flex-1 p-7 fade-up max-w-xl mx-auto">
+                <div className="flex-1 p-4 md:p-7 fade-up max-w-xl mx-auto">
                 <div className="card p-6" style={{ borderColor: "var(--success)", background: "var(--success-bg)" }}>
                     <div className="flex items-center gap-2 mb-4">
                         <div className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: "var(--success-bg)" }}>
@@ -170,7 +170,7 @@ export default function NewOAuthClientPage() {
 
     return (
         <AuthGuard>
-        <div className="flex-1 p-7 fade-up max-w-5xl mx-auto">
+        <div className="flex-1 p-4 md:p-7 fade-up max-w-5xl mx-auto">
             <div className="flex items-center gap-3 mb-7">
                 <Link href={backHref} className="btn-secondary" style={{ padding: "7px 10px" }}>
                     <ArrowLeft size={13} />

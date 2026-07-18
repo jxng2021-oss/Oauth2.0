@@ -5,7 +5,7 @@ import Link from "next/link"
 import { usePathname, useParams } from "next/navigation"
 import {
     LayoutDashboard, AppWindow, BookOpen, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen,
-    Settings, Users, ScrollText, KeyRound, Webhook, BarChart3, ArrowLeft, Building2,
+    Settings, Users, ScrollText, KeyRound, Webhook, BarChart3, ArrowLeft, Building2, X,
     Fingerprint, Laptop, Link2, KeySquare, UserCog, ShieldCheck, Users2, type LucideIcon,
 } from "lucide-react"
 import { ConsoleLogo } from "./console-logo"
@@ -42,6 +42,9 @@ function isGroupItem(item: NavItem): item is NavGroupItem {
 interface ConsoleSidebarProps {
     collapsed: boolean;
     onToggle: () => void;
+    isDesktop: boolean;
+    mobileOpen: boolean;
+    onNavigate: () => void;
 }
 
 interface AppHeader {
@@ -49,7 +52,7 @@ interface AppHeader {
     logoUri: string | null;
 }
 
-export function ConsoleSidebar({ collapsed, onToggle }: ConsoleSidebarProps) {
+export function ConsoleSidebar({ collapsed, onToggle, isDesktop, mobileOpen, onNavigate }: ConsoleSidebarProps) {
     const pathname = usePathname();
     const params = useParams();
     const { user, logout } = useAuth();
@@ -144,15 +147,18 @@ export function ConsoleSidebar({ collapsed, onToggle }: ConsoleSidebarProps) {
         <aside
             className="shrink-0 flex flex-col overflow-hidden"
             style={{
-                width: collapsed ? 72 : 232,
+                // On mobile the sidebar is never "collapsed" (that's a desktop space-saving
+                // feature) — it's a full-width drawer that's either fully on- or off-screen.
+                width: isDesktop ? (collapsed ? 72 : 232) : 232,
                 height: "100vh",
                 position: "fixed",
                 top: 0,
                 left: 0,
                 background: "var(--color-canvas)",
                 borderRight: "1px solid var(--color-hairline)",
-                transition: "width 0.2s ease",
-                zIndex: 10,
+                transition: "width 0.2s ease, transform 0.2s ease",
+                transform: !isDesktop && !mobileOpen ? "translateX(-100%)" : "translateX(0)",
+                zIndex: 20,
             }}
         >
             {/* Logo / toggle */}
@@ -160,22 +166,34 @@ export function ConsoleSidebar({ collapsed, onToggle }: ConsoleSidebarProps) {
                 className={collapsed ? "px-0 py-5 flex flex-col items-center gap-2" : "px-5 py-5 flex items-center justify-between"}
                 style={{ borderBottom: "1px solid var(--color-hairline)" }}
             >
-                <Link href="/" title="Go to AuthCore Console home">
+                <Link href="/" title="Go to AuthCore Console home" onClick={onNavigate}>
                     {collapsed ? (
                         <ConsoleLogo size="sm" iconOnly />
                     ) : (
                         <ConsoleLogo size="sm" />
                     )}
                 </Link>
-                <button
-                    onClick={onToggle}
-                    aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                    title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                    className="btn-icon-circular"
-                    style={{ width: 28, height: 28, flexShrink: 0 }}
-                >
-                    {collapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
-                </button>
+                {isDesktop ? (
+                    <button
+                        onClick={onToggle}
+                        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                        title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                        className="btn-icon-circular"
+                        style={{ width: 28, height: 28, flexShrink: 0 }}
+                    >
+                        {collapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
+                    </button>
+                ) : (
+                    <button
+                        onClick={onNavigate}
+                        aria-label="Close navigation"
+                        title="Close navigation"
+                        className="btn-icon-circular"
+                        style={{ width: 28, height: 28, flexShrink: 0 }}
+                    >
+                        <X size={14} />
+                    </button>
+                )}
             </div>
 
             {/* Active application identity — only shown inside /applications/[id]/... */}
@@ -187,6 +205,7 @@ export function ConsoleSidebar({ collapsed, onToggle }: ConsoleSidebarProps) {
                     <Link
                         href="/applications"
                         title="Back to Applications"
+                        onClick={onNavigate}
                         className="btn-icon-circular shrink-0"
                         style={{ width: 26, height: 26 }}
                     >
@@ -274,6 +293,7 @@ export function ConsoleSidebar({ collapsed, onToggle }: ConsoleSidebarProps) {
                                                             <Link
                                                                 key={child.href}
                                                                 href={child.href}
+                                                                onClick={onNavigate}
                                                                 className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-all"
                                                                 style={{
                                                                     background: childActive ? "var(--color-surface-soft)" : "transparent",
@@ -305,6 +325,7 @@ export function ConsoleSidebar({ collapsed, onToggle }: ConsoleSidebarProps) {
                                         key={href}
                                         href={href}
                                         title={collapsed ? label : undefined}
+                                        onClick={onNavigate}
                                         className="flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-all group"
                                         style={{
                                             background: active ? "var(--color-surface-soft)" : "transparent",

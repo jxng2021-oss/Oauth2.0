@@ -899,7 +899,7 @@ function PreferencesTab() {
 
     // Lazy-initialized from localStorage (safe here — this modal only ever mounts client-side,
     // after the user opens it) so there's no separate setState-on-mount effect needed.
-    const [theme, setThemeState] = useState<Theme>(() => (localStorage.getItem("authcore-theme") as Theme | null) ?? "system");
+    const [theme, setThemeState] = useState<Theme>(() => (localStorage.getItem("authcore-theme") as Theme | null) ?? "light");
 
     useEffect(() => {
         applyTheme(theme);
@@ -984,52 +984,49 @@ export function ConsoleSettingsModal({ open, onClose }: { open: boolean; onClose
         >
             <div
                 onClick={(e) => e.stopPropagation()}
-                className="card"
+                className="card flex flex-col md:flex-row"
                 style={{
                     width: "100%",
                     maxWidth: 850,
-                    height: 580,
-                    display: "flex",
+                    height: "min(580px, 92vh)",
                     overflow: "hidden",
                 }}
             >
-                {/* Tab list */}
+                {/* Tab list — a horizontal scrollable row on mobile, a left sidebar at md+ */}
                 <div
-                    className="shrink-0"
+                    className="shrink-0 flex flex-row md:flex-col overflow-x-auto md:overflow-x-visible gap-1 md:gap-0"
                     style={{
-                        width: 180,
+                        borderBottom: "1px solid var(--color-hairline)",
                         borderRight: "1px solid var(--color-hairline)",
-                        padding: 16,
+                        padding: 12,
                         background: "var(--color-surface-soft)",
                     }}
                 >
-                    <p className="text-sm font-semibold mb-4 px-2" style={{ color: "var(--color-ink)" }}>
+                    <p className="hidden md:block text-sm font-semibold mb-4 px-2 w-full" style={{ color: "var(--color-ink)" }}>
                         Settings
                     </p>
-                    <div className="space-y-0.5">
-                        {TABS.map(({ id, label, icon: Icon }) => {
-                            const active = activeTab === id;
-                            return (
-                                <button
-                                    key={id}
-                                    onClick={() => setActiveTab(id)}
-                                    className="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-xs transition-all text-left"
-                                    style={{
-                                        background: active ? "var(--color-canvas)" : "transparent",
-                                        color: active ? "var(--color-ink)" : "var(--color-muted)",
-                                        fontWeight: active ? 600 : 400,
-                                        boxShadow: active ? "0 1px 2px rgba(0,0,0,0.05)" : "none",
-                                    }}
-                                >
-                                    <Icon
-                                        size={14}
-                                        style={{ color: active ? "var(--color-ink)" : "var(--color-muted-soft)", flexShrink: 0 }}
-                                    />
-                                    {label}
-                                </button>
-                            );
-                        })}
-                    </div>
+                    {TABS.map(({ id, label, icon: Icon }) => {
+                        const active = activeTab === id;
+                        return (
+                            <button
+                                key={id}
+                                onClick={() => setActiveTab(id)}
+                                className="shrink-0 flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-all text-left whitespace-nowrap md:w-full md:mb-0.5"
+                                style={{
+                                    background: active ? "var(--color-canvas)" : "transparent",
+                                    color: active ? "var(--color-ink)" : "var(--color-muted)",
+                                    fontWeight: active ? 600 : 400,
+                                    boxShadow: active ? "0 1px 2px rgba(0,0,0,0.05)" : "none",
+                                }}
+                            >
+                                <Icon
+                                    size={14}
+                                    style={{ color: active ? "var(--color-ink)" : "var(--color-muted-soft)", flexShrink: 0 }}
+                                />
+                                {label}
+                            </button>
+                        );
+                    })}
                 </div>
 
                 {/* Content */}
@@ -1048,7 +1045,7 @@ export function ConsoleSettingsModal({ open, onClose }: { open: boolean; onClose
                             <X size={14} />
                         </button>
                     </div>
-                    <div className="flex-1 overflow-y-auto px-8 py-5">
+                    <div className="flex-1 overflow-y-auto px-4 md:px-8 py-5">
                         <div style={{ maxWidth: 560, margin: "0 auto" }}>
                             {activeTab === "profile" && <ProfileTab />}
                             {activeTab === "security" && <SecurityTab />}

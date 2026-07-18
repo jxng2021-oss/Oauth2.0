@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { Trash2, Loader2, ExternalLink, RotateCcw, Eye, EyeOff, X, Plus } from "lucide-react"
+import { Trash2, Loader2, ExternalLink, RotateCcw, Eye, EyeOff, X, Plus, AlertTriangle } from "lucide-react"
 import { AuthGuard } from "@/components/auth-guard"
 import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
@@ -79,6 +79,7 @@ export default function ApplicationDetailPage() {
     const [signInEditing, setSignInEditing] = useState(false);
     const [signInForm, setSignInForm] = useState<Set<SignInOptionKey>>(new Set());
     const [signInSaving, setSignInSaving] = useState(false);
+    const [disablingProvider, setDisablingProvider] = useState<string | null>(null);
 
     // Appearance
     const [appearanceEditing, setAppearanceEditing] = useState(false);
@@ -225,6 +226,25 @@ export default function ApplicationDetailPage() {
         }
     };
 
+    // Quick fix from the "incomplete" warning banner — turns off a social sign-in method that
+    // has no provider credentials yet, instead of making the dev go set credentials up.
+    const disableSignInMethod = async (provider: string) => {
+        setDisablingProvider(provider);
+        setError("");
+
+        try {
+            const remaining = (application?.signInMethods.split(" ") ?? []).filter((m) => m !== provider);
+            const res = await api.put<Application>(`/applications/${applicationId}`, { signInMethods: remaining.join(" ") });
+            setApplication(res.data);
+        } catch (err: unknown) {
+            if (axios.isAxiosError(err)) {
+                setError(err.response?.data?.message ?? "Failed to update sign-in methods.");
+            }
+        } finally {
+            setDisablingProvider(null);
+        }
+    };
+
     // ── Appearance edit ──
     const openAppearanceEdit = () => {
         setAppearanceForm((application?.appearance ?? "light") as AppearanceKey);
@@ -309,7 +329,7 @@ export default function ApplicationDetailPage() {
     if (loading) {
         return (
             <AuthGuard>
-                <div className="flex-1 p-7 fade-up">
+                <div className="flex-1 p-4 md:p-7 fade-up">
                     {/* Header */}
                     <div className="flex items-center gap-3 mb-7">
                         <Skeleton className="h-8 w-8 rounded-lg" />
@@ -320,7 +340,7 @@ export default function ApplicationDetailPage() {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
+                    <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
                         <div className="lg:col-span-3 space-y-4">
                             <div className="card p-5">
                                 <Skeleton className="h-3 w-32 mb-3" />
@@ -358,16 +378,24 @@ export default function ApplicationDetailPage() {
     if (error || !application) {
         return (
             <AuthGuard>
-                <div className="flex-1 p-7">
+                <div className="flex-1 p-4 md:p-7">
                 <div className="error-msg">{error || "Application not found."}</div>
                 </div>
             </AuthGuard>
         );
     }
 
+    // Enabled as a sign-in method but no provider credentials configured yet — end users would
+    // see e.g. "Continue with Google" but it wouldn't actually work.
+    const configuredProviderKeys = oauthProviders.map((p) => p.provider);
+    const missingOAuthProviders = application.signInMethods
+        .split(" ")
+        .filter((m): m is SignInOptionKey => IMPLEMENTED_OAUTH_PROVIDERS.includes(m as SignInOptionKey))
+        .filter((m) => !configuredProviderKeys.includes(m));
+
     return (
         <AuthGuard>
-        <div className="flex-1 p-7 fade-up">
+        <div className="flex-1 p-4 md:p-7 fade-up">
             {/* Header */}
             <div className="flex items-start justify-between mb-7">
             <div className="flex items-center gap-3">
@@ -413,6 +441,42 @@ export default function ApplicationDetailPage() {
             )}
             </div>
             </div>
+
+            {application.isActive && missingOAuthProviders.length > 0 && (
+            <div
+                className="card p-4 mb-4 flex items-center justify-between gap-3"
+                style={{ background: "var(--warning-bg)", borderColor: "var(--warning)" }}
+            >
+                <div className="flex items-start gap-2.5">
+                    <AlertTriangle size={15} style={{ color: "var(--warning)" }} className="shrink-0 mt-0.5" />
+                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                        <strong style={{ color: "var(--text-primary)" }}>Incomplete: </strong>
+                        {missingOAuthProviders.map((p) => OAUTH_PROVIDER_META[p]?.label ?? p).join(" and ")}{" "}
+                        {missingOAuthProviders.length > 1 ? "are" : "is"} enabled as a sign-in method, but{" "}
+                        {missingOAuthProviders.length > 1 ? "have" : "has"} no provider credentials configured yet —
+                        the button stays hidden from end users until you add them.
+                    </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                    {missingOAuthProviders.map((provider) => (
+                        <button
+                            key={provider}
+                            type="button"
+                            onClick={() => disableSignInMethod(provider)}
+                            disabled={disablingProvider === provider}
+                            className="btn-secondary flex items-center gap-1.5"
+                            style={{ padding: "6px 14px", fontSize: "12px" }}
+                        >
+                            {disablingProvider === provider && <Loader2 size={11} className="animate-spin" />}
+                            Disable {OAUTH_PROVIDER_META[provider]?.label ?? provider}
+                        </button>
+                    ))}
+                    <a href="#oauth-provider-credentials" className="btn-primary" style={{ padding: "6px 14px", fontSize: "12px" }}>
+                        Add credentials
+                    </a>
+                </div>
+            </div>
+            )}
 
             {!application.isActive && application.deactivatedAt && (
             <div
@@ -473,7 +537,7 @@ export default function ApplicationDetailPage() {
 
             {error && <div className="error-msg mb-4">{error}</div>}
 
-            <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
+            <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
             <div className="lg:col-span-3">
 
             {/* General */}
@@ -763,7 +827,7 @@ export default function ApplicationDetailPage() {
 
             {appearanceEditing ? (
                 <>
-                <div className="grid grid-cols-5 gap-1.5">
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
                 {APPEARANCE_OPTIONS.map(({ value, label, swatch, textSwatch }) => {
                     const selected = appearanceForm === value;
                     return (
@@ -814,7 +878,7 @@ export default function ApplicationDetailPage() {
                 unconfigured provider's box collapses into a "+ Add OAuth Provider" tile instead
                 of taking up a full-width row, so a single configured provider doesn't stretch
                 into an awkward wide rectangle. */}
-            <div className="mb-4 mt-5">
+            <div className="mb-4 mt-5" id="oauth-provider-credentials">
                 <h2 className="text-xs font-medium mb-1" style={{ color: "var(--text-secondary)" }}>
                     OAuth provider credentials
                 </h2>

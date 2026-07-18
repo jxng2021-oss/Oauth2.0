@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 const THEME_INIT_SCRIPT = `
 (function() {
     try {
-        var theme = localStorage.getItem("authcore-theme") || "system";
+        var theme = localStorage.getItem("authcore-theme") || "light";
         var resolved = theme === "system"
             ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
             : theme;

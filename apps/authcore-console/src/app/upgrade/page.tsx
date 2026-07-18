@@ -4,7 +4,6 @@ import { useState, useEffect, Fragment } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { ArrowLeft, Check, Minus, Sparkles, ChevronDown } from "lucide-react"
-import { AuthGuard } from "@/components/auth-guard"
 import { ConsoleLogo } from "@/components/console-logo"
 import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
@@ -350,7 +349,6 @@ export default function UpgradePage() {
     }, [user]);
 
     return (
-        <AuthGuard>
         <div className="min-h-screen" style={{ background: "var(--color-canvas)" }}>
             {/* Header — no sidebar on this page */}
             <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: "1px solid var(--color-hairline)" }}>
@@ -557,6 +555,5 @@ export default function UpgradePage() {
                 </div>
             </div>
         </div>
-        </AuthGuard>
     );
 }

@@ -11,6 +11,8 @@ const TOC: DocsTocItem[] = [
   { id: "login-route", label: "Login route" },
   { id: "callback-route", label: "Callback route" },
   { id: "protect-routes", label: "Protect routes" },
+  { id: "rbac", label: "Roles & permissions" },
+  { id: "error-handling", label: "Error handling" },
   { id: "logout", label: "Logout" },
 ];
 
@@ -117,6 +119,62 @@ app.get("/api/protected", requireAuth(authcore), (req, res) => {
           <code className="mono">Authorization: Bearer &lt;token&gt;</code> yourself with curl/Postman, using a
           token from <code className="mono">exchangeCodeForTokens</code>.
         </P>
+
+        <H2 id="rbac">Roles & permissions</H2>
+        <P>
+          Beyond authentication, gate routes by what the signed-in user is actually allowed to do —{" "}
+          <code className="mono">requireRole</code> and <code className="mono">requirePermission</code> check the
+          token subject against the Roles, Permissions, and Groups you&apos;ve configured for this application in
+          the console. Both run after <code className="mono">requireAuth</code>, which is what populates the token
+          claims they read.
+        </P>
+        <CodeBlock code={`import { requireAuth, requireRole, requirePermission } from "@authcore/sdk/middleware";
+
+// Passes if the user holds at least one of the listed roles
+app.get("/admin", requireAuth(authcore), requireRole(authcore, "admin"), (req, res) => {
+  res.render("admin");
+});
+
+// Passes only if the user holds every listed permission
+app.delete(
+  "/posts/:id",
+  requireAuth(authcore),
+  requirePermission(authcore, "posts:delete"),
+  (req, res) => {
+    // ...
+  }
+);`} />
+        <P>
+          Stacking both on the same route only calls AuthCore once — the resolved role/permission set is cached on{" "}
+          <code className="mono">req.authcoreEffectiveAccess</code> for the lifetime of the request. This is a
+          separate check from OAuth <code className="mono">scope</code> (what your client was granted at
+          authorization time): <code className="mono">requireScope</code> checks the token&apos;s{" "}
+          <code className="mono">scope</code> claim directly, with no extra request.
+        </P>
+        <CodeBlock code={`import { requireAuth, requireScope } from "@authcore/sdk/middleware";
+
+app.get(
+  "/api/reports",
+  requireAuth(authcore),
+  requireScope(authcore, "reports:read"),
+  (req, res) => {
+    // ...
+  }
+);`} />
+
+        <H2 id="error-handling">Error handling</H2>
+        <P>
+          <code className="mono">requireAuth</code>, <code className="mono">requireScope</code>,{" "}
+          <code className="mono">requireRole</code>, and <code className="mono">requirePermission</code> all reject
+          via <code className="mono">next(err)</code> rather than sending a response themselves. Mount{" "}
+          <code className="mono">authcoreErrorHandler()</code> after every route that uses this SDK&apos;s
+          middleware to turn those errors into sensible status codes and a small JSON body automatically.
+        </P>
+        <CodeBlock code={`import { authcoreErrorHandler } from "@authcore/sdk/middleware";
+
+// ...all your routes...
+
+app.use(authcoreErrorHandler());`} />
 
         <H2 id="logout">Logout</H2>
         <CodeBlock code={`import { requireAuth, logout } from "@authcore/sdk/middleware";

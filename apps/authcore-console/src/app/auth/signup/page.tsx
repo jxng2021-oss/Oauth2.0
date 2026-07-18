@@ -320,8 +320,18 @@ export default function ConsoleSignupPage() {
     return (
         <div
             className="min-h-screen flex items-center justify-center p-4"
-            style={{ position: "relative", zIndex: 1 }}
+            style={{ position: "relative", zIndex: 1, overflow: "hidden" }}
         >
+            {/* Soft radial glow behind the card — purely decorative */}
+            <div
+                aria-hidden="true"
+                style={{
+                    position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)",
+                    width: 900, height: 900, borderRadius: "50%", zIndex: -1, pointerEvents: "none",
+                    background: "radial-gradient(circle, var(--color-surface-soft) 0%, transparent 65%)",
+                }}
+            />
+
             <Link
                 href="/"
                 className="flex items-center gap-1.5 text-xs font-medium"
@@ -331,196 +341,222 @@ export default function ConsoleSignupPage() {
                 Back to home
             </Link>
 
-            <div className="w-full max-w-md fade-up">
+            <div className="w-full max-w-md md:max-w-3xl fade-up">
 
                 <div className="flex justify-center mb-8">
                     <ConsoleLogo size="md" />
                 </div>
 
-                <div className="card p-7">
-                    <div className="mb-6">
+                {/* Card — form on the left, every "Sign up with ..." provider stacked on the
+                    right, same layout as the login page so adding providers doesn't stack
+                    everything vertically above the form. */}
+                <div className="glass-card p-7 md:p-9">
+                    <div className="mb-7 text-center">
                         <h1
-                            className="text-base font-semibold mb-1"
-                            style={{ color: "var(--text-primary)" }}
+                            className="text-lg font-semibold mb-1.5"
+                            style={{ color: "var(--text-primary)", letterSpacing: "-0.01em" }}
                         >
                             Create your Console account
                         </h1>
-                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                        <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
                             Manage your OAuth clients and API credentials
                         </p>
                     </div>
 
                     {error && <div className="error-msg mb-4">{error}</div>}
 
-                    <div className="space-y-2 mb-4">
-                        <a
-                            href={`${API_BASE_URL}/users/auth/google?app=console`}
-                            className="btn-secondary w-full flex items-center justify-center gap-2"
-                        >
-                            <GoogleIcon size={15} />
-                            Sign up with Google
-                        </a>
-                        <a
-                            href={`${API_BASE_URL}/users/auth/github?app=console`}
-                            className="btn-secondary w-full flex items-center justify-center gap-2"
-                        >
-                            <GitHubIcon size={15} />
-                            Sign up with GitHub
-                        </a>
-                    </div>
+                    <div className="flex flex-col md:flex-row gap-6 md:gap-8">
+                        {/* Left: account details form */}
+                        <div className="flex-1 min-w-0">
+                            <form onSubmit={handleSubmit} className="space-y-3">
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label
+                                            className="block text-xs font-medium mb-1.5"
+                                            style={{ color: "var(--text-secondary)" }}
+                                        >
+                                            First name
+                                        </label>
+                                        <input
+                                            type="text"
+                                            name="givenName"
+                                            className="input-base"
+                                            placeholder="Alex"
+                                            value={form.givenName}
+                                            onChange={handleChange}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label
+                                            className="block text-xs font-medium mb-1.5"
+                                            style={{ color: "var(--text-secondary)" }}
+                                        >
+                                            Last name
+                                        </label>
+                                        <input
+                                            type="text"
+                                            name="familyName"
+                                            className="input-base"
+                                            placeholder="Chen"
+                                            value={form.familyName}
+                                            onChange={handleChange}
+                                        />
+                                    </div>
+                                </div>
 
-                    <div className="flex items-center gap-3 mb-4">
-                        <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
-                        <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>or</span>
-                        <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
-                    </div>
+                                <div>
+                                    <label
+                                        className="block text-xs font-medium mb-1.5"
+                                        style={{ color: "var(--text-secondary)" }}
+                                    >
+                                        Username
+                                    </label>
+                                    <input
+                                        type="text"
+                                        name="username"
+                                        className="input-base"
+                                        placeholder="alexchen"
+                                        value={form.username}
+                                        onChange={handleChange}
+                                        required
+                                    />
+                                </div>
 
-                    <form onSubmit={handleSubmit} className="space-y-3">
-                        <div className="grid grid-cols-2 gap-3">
-                            <div>
-                                <label
-                                    className="block text-xs font-medium mb-1.5"
-                                    style={{ color: "var(--text-secondary)" }}
-                                >
-                                    First name
-                                </label>
-                                <input
-                                    type="text"
-                                    name="givenName"
-                                    className="input-base"
-                                    placeholder="Alex"
-                                    value={form.givenName}
-                                    onChange={handleChange}
-                                />
-                            </div>
-                            <div>
-                                <label
-                                    className="block text-xs font-medium mb-1.5"
-                                    style={{ color: "var(--text-secondary)" }}
-                                >
-                                    Last name
-                                </label>
-                                <input
-                                    type="text"
-                                    name="familyName"
-                                    className="input-base"
-                                    placeholder="Chen"
-                                    value={form.familyName}
-                                    onChange={handleChange}
-                                />
-                            </div>
-                        </div>
+                                <div>
+                                    <label
+                                        className="block text-xs font-medium mb-1.5"
+                                        style={{ color: "var(--text-secondary)" }}
+                                    >
+                                        Email
+                                    </label>
+                                    <input
+                                        type="email"
+                                        name="email"
+                                        className="input-base"
+                                        placeholder="you@example.com"
+                                        value={form.email}
+                                        onChange={handleChange}
+                                        required
+                                        autoFocus
+                                    />
+                                </div>
 
-                        <div>
-                            <label
-                                className="block text-xs font-medium mb-1.5"
-                                style={{ color: "var(--text-secondary)" }}
-                            >
-                                Username
-                            </label>
-                            <input
-                                type="text"
-                                name="username"
-                                className="input-base"
-                                placeholder="alexchen"
-                                value={form.username}
-                                onChange={handleChange}
-                                required
-                            />
-                        </div>
+                                <div>
+                                    <label
+                                        className="block text-xs font-medium mb-1.5"
+                                        style={{ color: "var(--text-secondary)" }}
+                                    >
+                                        Password
+                                    </label>
+                                    <div className="relative">
+                                        <input
+                                            type={showPassword ? "text" : "password"}
+                                            name="password"
+                                            className="input-base pr-9"
+                                            placeholder="Create a strong password"
+                                            value={form.password}
+                                            onChange={handleChange}
+                                            onFocus={() => setPasswordFocused(true)}
+                                            onBlur={() => setPasswordFocused(false)}
+                                            required
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowPassword(!showPassword)}
+                                            className="absolute right-3 top-1/2 -translate-y-1/2"
+                                            style={{ color: "var(--text-tertiary)" }}
+                                        >
+                                            {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                                        </button>
+                                    </div>
 
-                        <div>
-                            <label
-                                className="block text-xs font-medium mb-1.5"
-                                style={{ color: "var(--text-secondary)" }}
-                            >
-                                Email
-                            </label>
-                            <input
-                                type="email"
-                                name="email"
-                                className="input-base"
-                                placeholder="you@example.com"
-                                value={form.email}
-                                onChange={handleChange}
-                                required
-                                autoFocus
-                            />
-                        </div>
+                                    {(passwordFocused || form.password) && (
+                                        <div
+                                            className="mt-3 p-3 rounded-lg space-y-1.5"
+                                            style={{
+                                                background: "var(--color-surface-card)",
+                                                border: "1px solid var(--color-hairline)",
+                                            }}
+                                        >
+                                            <p className="text-xs font-medium mb-2" style={{ color: "var(--text-secondary)" }}>
+                                                Password requirements:
+                                            </p>
+                                            <ValidationItem valid={passwordValidation.length} text="At least 10 characters" />
+                                            <ValidationItem valid={passwordValidation.noSequences} text="No sequential characters (abc, 123, aaaa)" />
+                                            <ValidationItem valid={passwordValidation.noPatterns} text="No common words or personal information" />
+                                            <ValidationItem valid={passwordValidation.entropy} text="Mix of uppercase, lowercase, numbers, and symbols" />
 
-                        <div>
-                            <label
-                                className="block text-xs font-medium mb-1.5"
-                                style={{ color: "var(--text-secondary)" }}
-                            >
-                                Password
-                            </label>
-                            <div className="relative">
-                                <input
-                                    type={showPassword ? "text" : "password"}
-                                    name="password"
-                                    className="input-base pr-9"
-                                    placeholder="Create a strong password"
-                                    value={form.password}
-                                    onChange={handleChange}
-                                    onFocus={() => setPasswordFocused(true)}
-                                    onBlur={() => setPasswordFocused(false)}
-                                    required
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2"
-                                    style={{ color: "var(--text-tertiary)" }}
-                                >
-                                    {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
-                                </button>
-                            </div>
-
-                            {(passwordFocused || form.password) && (
-                                <div
-                                    className="mt-3 p-3 rounded-lg space-y-1.5"
-                                    style={{
-                                        background: "var(--color-surface-card)",
-                                        border: "1px solid var(--color-hairline)",
-                                    }}
-                                >
-                                    <p className="text-xs font-medium mb-2" style={{ color: "var(--text-secondary)" }}>
-                                        Password requirements:
-                                    </p>
-                                    <ValidationItem valid={passwordValidation.length} text="At least 10 characters" />
-                                    <ValidationItem valid={passwordValidation.noSequences} text="No sequential characters (abc, 123, aaaa)" />
-                                    <ValidationItem valid={passwordValidation.noPatterns} text="No common words or personal information" />
-                                    <ValidationItem valid={passwordValidation.entropy} text="Mix of uppercase, lowercase, numbers, and symbols" />
-
-                                    {passwordValidation.length && passwordValidation.noSequences && passwordValidation.noPatterns && passwordValidation.entropy ? (
-                                        <div className="flex items-center gap-2 mt-2 pt-2 border-t" style={{ borderColor: "var(--color-hairline)" }}>
-                                            <Shield size={12} className="text-green-500" />
-                                            <span className="text-xs text-green-500">Strong password!</span>
-                                        </div>
-                                    ) : form.password && (
-                                        <div className="flex items-center gap-2 mt-2 pt-2 border-t" style={{ borderColor: "var(--color-hairline)" }}>
-                                            <AlertCircle size={12} style={{ color: "var(--color-error)" }} />
-                                            <span className="text-xs" style={{ color: "var(--color-error)" }}>
-                                                Please meet all requirements above
-                                            </span>
+                                            {passwordValidation.length && passwordValidation.noSequences && passwordValidation.noPatterns && passwordValidation.entropy ? (
+                                                <div className="flex items-center gap-2 mt-2 pt-2 border-t" style={{ borderColor: "var(--color-hairline)" }}>
+                                                    <Shield size={12} className="text-green-500" />
+                                                    <span className="text-xs text-green-500">Strong password!</span>
+                                                </div>
+                                            ) : form.password && (
+                                                <div className="flex items-center gap-2 mt-2 pt-2 border-t" style={{ borderColor: "var(--color-hairline)" }}>
+                                                    <AlertCircle size={12} style={{ color: "var(--color-error)" }} />
+                                                    <span className="text-xs" style={{ color: "var(--color-error)" }}>
+                                                        Please meet all requirements above
+                                                    </span>
+                                                </div>
+                                            )}
                                         </div>
                                     )}
                                 </div>
-                            )}
+
+                                <div className="pt-1">
+                                    <button
+                                        type="submit"
+                                        className="btn-primary w-full"
+                                        disabled={!!(loading || (form.password && !isPasswordValid))}
+                                    >
+                                        {loading && <Loader2 size={13} className="animate-spin" />}
+                                        {loading ? "Creating account..." : "Create account"}
+                                    </button>
+                                </div>
+                            </form>
                         </div>
 
-                        <div className="pt-1">
-                            <button
-                                type="submit"
-                                className="btn-primary w-full"
-                                disabled={!!(loading || (form.password && !isPasswordValid))}
-                            >
-                                {loading && <Loader2 size={13} className="animate-spin" />}
-                                {loading ? "Creating account..." : "Create account"}
-                            </button>
+                        {/* Divider — horizontal "or" when stacked on mobile, a vertical rule
+                            with a centered "or" badge between columns at md+ */}
+                        <div className="flex md:hidden items-center gap-3">
+                            <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
+                            <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>or</span>
+                            <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
                         </div>
-                    </form>
+                        <div className="hidden md:flex items-center justify-center" style={{ position: "relative", width: 1, background: "var(--color-hairline)" }}>
+                            <span
+                                className="text-xs font-medium"
+                                style={{
+                                    position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)",
+                                    width: 26, height: 26, borderRadius: "var(--radius-full)", display: "flex",
+                                    alignItems: "center", justifyContent: "center",
+                                    background: "var(--color-canvas)", border: "1px solid var(--color-hairline)",
+                                    color: "var(--text-tertiary)",
+                                }}
+                            >
+                                or
+                            </span>
+                        </div>
+
+                        {/* Right: every social provider — add new ones here, this column
+                            just grows */}
+                        <div className="flex-1 min-w-0 flex flex-col justify-center gap-2">
+                            <a
+                                href={`${API_BASE_URL}/users/auth/google?app=console`}
+                                className="btn-secondary w-full flex items-center justify-center gap-2"
+                            >
+                                <GoogleIcon size={15} />
+                                Sign up with Google
+                            </a>
+                            <a
+                                href={`${API_BASE_URL}/users/auth/github?app=console`}
+                                className="btn-secondary w-full flex items-center justify-center gap-2"
+                            >
+                                <GitHubIcon size={15} />
+                                Sign up with GitHub
+                            </a>
+                        </div>
+                    </div>
 
                     <p className="text-center text-xs mt-5" style={{ color: "var(--text-tertiary)" }}>
                         Already have an account?{" "}

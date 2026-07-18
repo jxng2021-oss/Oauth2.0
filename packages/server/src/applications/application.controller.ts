@@ -17,12 +17,14 @@ const registerApplicationSchema = z.object({
     logoUri: z.string().url().optional(),
     websiteUri: z.string().url().optional(),
     signInMethods: z.string().min(1).optional(),
-    appearance: z.enum(["light", "dark", "blue", "green", "grey"]).optional(),
+    appearance: z.enum(["light", "dark"]).optional(),
     // The default "Web" OAuth client, created in the same call — see decision #5 in the
-    // Application <-> OAuthClient split plan.
+    // Application <-> OAuthClient split plan. Both scopes and redirect URIs are optional here
+    // (unlike createOAuthClientSchema below) — a dev can finish them later from the OAuth
+    // Clients page; the client just can't complete a real login until they're added.
     clientType: z.enum(["PUBLIC", "CONFIDENTIAL"]),
-    allowedScopes: z.string().min(1),
-    redirectUris: z.array(z.string()).min(1),
+    allowedScopes: z.string().optional(),
+    redirectUris: z.array(z.string()).optional(),
     oauthProviders: z.array(z.object({
         provider: z.enum(SUPPORTED_OAUTH_PROVIDERS),
         providerClientId: z.string().min(1),
@@ -36,7 +38,7 @@ const updateApplicationSchema = z.object({
     logoUri: z.string().url().optional(),
     websiteUri: z.string().url().optional(),
     signInMethods: z.string().min(1).optional(),
-    appearance: z.enum(["light", "dark", "blue", "green", "grey"]).optional(),
+    appearance: z.enum(["light", "dark"]).optional(),
     mfaEnabled: z.boolean().optional(),
     mfaPolicy: z.enum(["OPTIONAL", "REQUIRED"]).optional(),
     passkeysEnabled: z.boolean().optional(),
@@ -68,8 +70,10 @@ export const applicationController = {
 
             const { oauthProviders, ...appData } = body.data;
 
-            // Validate before writing anything — a dev claiming "google" as a sign-in method
-            // without supplying Google app credentials (or vice versa) is rejected here.
+            // Only rejects orphaned credentials (supplied for a provider that isn't an enabled
+            // sign-in method) — a sign-in method with no credentials yet is fine, the app is
+            // just flagged incomplete (see missingOAuthProviders in the response) until they're
+            // added.
             clientOAuthProviderService.validate(appData.signInMethods ?? "email", oauthProviders ?? []);
 
             const { application, defaultClient, rawSecret } = await applicationService.register(req.user!.id, req.workspaceId!, appData);
@@ -88,6 +92,10 @@ export const applicationController = {
                 defaultClient: clientService.sanitize(defaultClient),
                 ...(rawSecret && { clientSecret: rawSecret }),
                 oauthProviders: oauthProviderCallbacks,
+                missingOAuthProviders: clientOAuthProviderService.getMissingOAuthProviders(
+                    application.signInMethods,
+                    oauthProviderCallbacks.map((p) => p.provider)
+                ),
             });
         } catch (err) {
             next(err);

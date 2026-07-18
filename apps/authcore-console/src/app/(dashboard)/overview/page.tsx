@@ -74,7 +74,7 @@ export default function OverviewPage() {
 
     return (
         <AuthGuard>
-        <div className="flex-1 p-7 fade-up">
+        <div className="flex-1 p-4 md:p-7 fade-up">
             {/* Header */}
             <div className="mb-7">
             <h1
@@ -89,7 +89,7 @@ export default function OverviewPage() {
             </div>
 
             {/* Stats */}
-            <div className="grid grid-cols-3 gap-3 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
             {[
                 {
                 icon: <AppWindow size={14} style={{ color: "var(--accent)" }} />,
@@ -134,7 +134,7 @@ export default function OverviewPage() {
             ))}
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Recent clients */}
             <div className="card p-5 fade-up-1">
                 <div className="flex items-center justify-between mb-4">

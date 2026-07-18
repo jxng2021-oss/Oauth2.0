@@ -94,7 +94,7 @@ export default function PermissionDetailPage() {
     if (loading) {
         return (
             <AuthGuard>
-                <div className="flex-1 p-7 fade-up">
+                <div className="flex-1 p-4 md:p-7 fade-up">
                     <Skeleton className="h-4 w-32 mb-2" />
                     <Skeleton className="h-3 w-44 mb-6" />
                     <div className="card p-5"><Skeleton className="h-9 w-full rounded-lg" /></div>
@@ -104,14 +104,14 @@ export default function PermissionDetailPage() {
     }
 
     if (error && !permission) {
-        return <AuthGuard><div className="flex-1 p-7"><div className="error-msg">{error}</div></div></AuthGuard>;
+        return <AuthGuard><div className="flex-1 p-4 md:p-7"><div className="error-msg">{error}</div></div></AuthGuard>;
     }
 
     if (!permission) return null;
 
     return (
         <AuthGuard>
-        <div className="flex-1 p-7 fade-up">
+        <div className="flex-1 p-4 md:p-7 fade-up">
             <div className="mb-7">
                 <h1 className="text-base font-semibold mono" style={{ color: "var(--text-primary)" }}>{permission.key}</h1>
                 <p className="text-xs" style={{ color: "var(--text-secondary)" }}>Permission</p>
@@ -119,7 +119,7 @@ export default function PermissionDetailPage() {
 
             {error && <div className="error-msg mb-4">{error}</div>}
 
-            <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
+            <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
             <div className="lg:col-span-3 space-y-4">
 
                 <div className="card p-5">

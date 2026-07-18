@@ -94,46 +94,6 @@
   --color-success-bg: #12301f;
 }
 
-:root[data-theme="blue"] {
-  --color-canvas: #f5f8ff;
-  --color-surface-soft: #eaf1ff;
-  --color-surface-card: #e3edff;
-  --color-surface-strong: #cfe0ff;
-  --color-hairline: #d3e2ff;
-  --color-hairline-soft: #e6eefe;
-
-  --color-primary: #2563eb;
-  --color-primary-active: #1d4ed8;
-
-  --color-on-primary: #ffffff;
-}
-
-:root[data-theme="green"] {
-  --color-canvas: #f4fbf6;
-  --color-surface-soft: #e9f7ee;
-  --color-surface-card: #e0f3e7;
-  --color-surface-strong: #c8ead4;
-  --color-hairline: #cdead9;
-  --color-hairline-soft: #e3f5ea;
-
-  --color-primary: #16a34a;
-  --color-primary-active: #128a3e;
-
-  --color-on-primary: #ffffff;
-}
-
-:root[data-theme="grey"] {
-  --color-canvas: #e9eaec;
-  --color-surface-soft: #f1f2f3;
-  --color-surface-card: #dfe1e3;
-  --color-surface-strong: #cacdd1;
-  --color-hairline: #cfd2d6;
-  --color-hairline-soft: #dcdee1;
-
-  --color-ink: #26282b;
-  --color-body: #4b4e53;
-}
-
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background-color: var(--color-canvas);

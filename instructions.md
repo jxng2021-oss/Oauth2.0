@@ -1,1178 +1,364 @@
-You are working inside the AuthCore SDK repository.
-
-Your task is to inspect the existing SDK architecture and implement the developer-facing server SDK functionality for application-scoped MFA management.
-
-Do not redesign the entire SDK. Follow the existing folder structure, naming conventions, HTTP client abstractions, error-handling patterns, exports, TypeScript style, linting rules, and testing conventions already present in the repository.
-
-The goal is to allow developers using AuthCore to expose backend routes such as:
-
-```ts
-import {
-  createAuthCore,
-  requireAuth,
-  AuthCoreError,
-} from "@authcore/sdk";
-
-const authcore = createAuthCore({
-  issuer: process.env.AUTHCORE_ISSUER!,
-  applicationId: process.env.AUTHCORE_APPLICATION_ID!,
-  clientId: process.env.AUTHCORE_CLIENT_ID!,
-  clientSecret: process.env.AUTHCORE_CLIENT_SECRET!,
-});
-
-authRouter.get(
-  "/mfa",
-  requireAuth(authcore),
-  async (req, res, next) => {
-    try {
-      const status = await req.auth.mfa.getStatus();
-
-      res.status(200).json(status);
-    } catch (error) {
-      next(error);
-    }
-  },
-);
-
-authRouter.post(
-  "/mfa/activation",
-  requireAuth(authcore),
-  async (req, res, next) => {
-    try {
-      const result = await req.auth.mfa.beginActivation({
-        preferredMethod: req.body.preferredMethod,
-      });
-
-      res.status(201).json(result);
-    } catch (error) {
-      next(error);
-    }
-  },
-);
-
-authRouter.post(
-  "/mfa/activation/verify",
-  requireAuth(authcore),
-  async (req, res, next) => {
-    try {
-      const result = await req.auth.mfa.verifyActivation({
-        flowId: req.body.flowId,
-        challengeId: req.body.challengeId,
-        code: req.body.code,
-      });
-
-      res.status(200).json(result);
-    } catch (error) {
-      next(error);
-    }
-  },
-);
-
-authRouter.delete(
-  "/mfa",
-  requireAuth(authcore),
-  async (req, res, next) => {
-    try {
-      const result = await req.auth.mfa.disableForApplication();
-
-      res.status(200).json(result);
-    } catch (error) {
-      next(error);
-    }
-  },
-);
-```
-
-## Important product model
-
-AuthCore has two separate concepts:
-
-1. Global AuthCore MFA credentials
-2. Application-scoped MFA usage and policy
-
-A user's TOTP credential, recovery codes, verified email, and other authentication methods belong to the global AuthCore user.
-
-A developer Application only determines whether MFA is disabled, optional, or required for access to that Application.
-
-The server SDK functions being implemented here must operate on the authenticated user's relationship with the current Application.
-
-They must not directly delete or disable the user's global AuthCore MFA credential.
-
-For example:
+I want you to redesign and refactor the OAuth Client details page. The current page is technically functional, but the visual hierarchy, spacing, information density, grouping, and overall polish are poor.
 
-* A user may already have AuthCore MFA enabled globally.
-* A developer later enables MFA for their Application.
-* The user should be able to verify their existing global MFA credential and activate its use for that Application.
-* AuthCore must not create a duplicate TOTP credential unnecessarily.
-* If the user disables MFA for an optional Application, only the Application-level preference should change.
-* The global AuthCore MFA credential must remain active.
-* If the Application requires MFA, the user must not be allowed to disable it for that Application.
+Do not only make superficial CSS changes. Inspect the existing implementation, understand the component structure and data flow, then improve the page comprehensively while preserving all existing functionality.
 
-## Scope
+## Main objective
 
-Only implement the exposed server SDK functionality developers will use.
+Redesign the OAuth Client details page so it feels like a polished production developer dashboard similar in quality to modern products such as Clerk, WorkOS, Stripe, Vercel, Linear, or Auth0, without directly copying any of them.
 
-Implement:
+The design should feel:
 
-* TypeScript types
-* MFA service/client methods
-* authenticated request-context integration
-* public exports
-* SDK error propagation
-* unit tests
-* relevant type tests or compile tests
-* concise SDK documentation or examples if the repository already contains documentation for SDK features
+- Clean
+- Professional
+- Developer-focused
+- Compact but not cramped
+- Easy to scan
+- Visually consistent with the rest of AuthCore
+- Suitable for both light and dark themes
+- Responsive across desktop, tablet, and mobile
 
-Do not implement:
+## Problems with the current page
 
-* AuthCore backend database models
-* AuthCore backend controllers or routes
-* MFA email delivery
-* TOTP generation or verification logic
-* Redis security-flow storage
-* React components
-* browser SDK functions
-* passkey SDK functions
-* developer frontend pages
-* developer backend application routes outside tests/examples
-* global credential deletion APIs
-* management APIs that accept an arbitrary user ID
-* a new SDK architecture unrelated to the existing design
+The current implementation has several issues:
 
-Assume that AuthCore's backend either already exposes or will expose the required MFA endpoints.
+1. The page is too wide and visually empty.
+2. Cards are oversized relative to the amount of content.
+3. Information is split into many disconnected boxes without a strong hierarchy.
+4. Labels and values are too far apart.
+5. The two-column layout feels unbalanced.
+6. The page lacks a proper header and clear primary actions.
+7. Important information such as the client ID, redirect URIs, scopes, grant types, and security settings is difficult to scan.
+8. Pills and badges are overused and visually inconsistent.
+9. The danger zone dominates too much horizontal space.
+10. The credentials section does not feel sufficiently secure or deliberate.
+11. The page looks like a collection of generic cards rather than one cohesive configuration interface.
+12. The nested sidebar and the content area do not feel visually connected.
+13. There is too much unused whitespace between fields.
+14. The current design does not clearly separate editable configuration from read-only metadata.
+15. “Coming soon” items such as DPoP and mTLS add clutter to the main configuration view.
 
-If exact backend endpoint paths already exist in the SDK or repository, use them.
+## Required redesign
 
-If they do not exist, define the endpoint path constants in one clear location so they can be adjusted later. Do not spread hard-coded paths throughout the SDK.
+### 1. Create a stronger page header
 
-## Required public API
+At the top of the content area, create a proper OAuth client header containing:
 
-The authenticated request context should expose:
+- Back navigation to OAuth Clients
+- Client icon
+- Client name
+- Short subtitle, for example:
+  “Web application · Confidential client”
+- Enabled/Disabled status badge
+- Primary action button: “Edit client”
+- Secondary overflow menu for actions such as disable, delete, or regenerate credentials
 
-```ts
-req.auth.mfa.getStatus();
+Do not place the status badge in a random corner disconnected from the title.
 
-req.auth.mfa.beginActivation({
-  preferredMethod: "TOTP",
-});
+The header should clearly establish what resource the developer is viewing.
 
-req.auth.mfa.verifyActivation({
-  flowId,
-  challengeId,
-  code,
-});
+### 2. Use a constrained content width
 
-req.auth.mfa.disableForApplication();
-```
+Do not stretch the content across the entire screen.
 
-The exact capitalization of enum values should follow the repository's existing conventions. Prefer lowercase wire values such as `"totp"` if that is already the project convention.
+Use a centered content container with a sensible maximum width, approximately 1100–1280px depending on the project’s design system.
 
-The public API should conceptually support:
+The page should still use available space well, but fields should not have enormous distances between their labels and values.
 
-```ts
-type AuthenticatedMfaApi = {
-  getStatus(): Promise<MfaStatus>;
+### 3. Replace the current card grid with clearer sections
 
-  beginActivation(
-    input?: BeginMfaActivationInput,
-  ): Promise<BeginMfaActivationResult>;
+Use a more cohesive layout.
 
-  verifyActivation(
-    input: VerifyMfaActivationInput,
-  ): Promise<VerifyMfaActivationResult>;
+Recommended structure:
 
-  disableForApplication(): Promise<DisableApplicationMfaResult>;
-};
-```
+#### Overview
+Show concise client metadata:
 
-## Authentication-context requirement
+- Application type
+- Client type
+- Status
+- Created date
+- Last updated date
 
-The SDK must derive the user, Application, and OAuth Client context from the token verified by `requireAuth(authcore)`.
+This can be a compact definition list or metadata row rather than a large card.
 
-Do not require developers to pass:
+#### Credentials
+Show:
 
-```ts
-userId
-applicationId
-oauthClientId
-accessToken
-```
+- Client ID
+- Client secret state
+- Copy action
+- Reveal action only if supported securely
+- Rotate secret action
+- Last rotated timestamp, if available
 
-into every MFA function.
+Treat the client secret as a sensitive credential.
 
-Do not design this:
+Use clear warning copy explaining that rotating the secret invalidates the previous secret after the platform’s defined behavior.
 
-```ts
-authcore.mfa.beginActivation({
-  userId: req.body.userId,
-});
-```
+Do not visually expose the secret by default.
 
-That would allow developers to accidentally trust a user identifier supplied by an untrusted client.
+#### OAuth configuration
+Group these together:
 
-The preferred design is:
+- Redirect URIs
+- Allowed scopes
+- Grant types
+- Response types
+- Token endpoint authentication method
+- PKCE requirement
 
-```ts
-req.auth.mfa.beginActivation();
-```
+Redirect URIs should be displayed as a clean list, not as one oversized disabled input.
 
-The MFA API attached to `req.auth` must already be bound to the authenticated request context and access token.
+Each URI row should support:
 
-Inspect how the SDK currently attaches authenticated user data and helper methods to the Express request.
+- Copy
+- Edit
+- Remove, where permitted
 
-Extend that existing mechanism rather than adding a separate incompatible middleware pattern.
+Include an “Add redirect URI” action when editing is supported.
 
-## Required functions
+Scopes, grants, and response types can use compact tags, but avoid excessive pill styling.
 
-### 1. `getStatus()`
+#### Token and security settings
+Group:
 
-Purpose:
+- Access token lifetime
+- Refresh token lifetime
+- Refresh token rotation
+- PKCE
+- Token endpoint authentication method
 
-Return the current authenticated user's MFA state for the current Application.
+Use clear values such as:
 
-Example:
+- “15 minutes”
+- “30 days”
+- “Required”
+- “Enabled”
+- “client_secret_basic”
 
-```ts
-const status = await req.auth.mfa.getStatus();
-```
+Do not show “Platform default” without allowing the user to understand what that default currently means. Display something like:
 
-Suggested return type:
+“15 minutes — platform default”
 
-```ts
-export type MfaPolicy =
-  | "disabled"
-  | "optional"
-  | "required";
+If the data is unavailable, keep the existing value but improve its presentation.
 
-export type MfaMethodType =
-  | "totp"
-  | "email"
-  | "recovery_code";
+Move experimental or unavailable capabilities such as DPoP and mTLS into a separate “Advanced security” or “Upcoming features” area, preferably collapsed or de-emphasized.
 
-export type MfaMethodSummary = {
-  id: string;
-  type: MfaMethodType;
-  name?: string;
-  createdAt?: string;
-  lastUsedAt?: string | null;
-};
+### 4. Improve information density
 
-export type MfaStatus = {
-  applicationPolicy: MfaPolicy;
-  available: boolean;
+Use compact rows with consistent alignment.
 
-  globallyEnrolled: boolean;
-  enabledForApplication: boolean;
+For configuration sections:
 
-  requiresEnrollment: boolean;
-  requiresVerification: boolean;
+- Place the label on the left
+- Place the current value and action on the right
+- Use subtle dividers
+- Keep row heights consistent
+- Avoid giant empty cards
 
-  methods: MfaMethodSummary[];
-};
-```
+A section should usually have:
 
-The SDK should preserve additional backend fields where useful, but do not return untyped `any`.
+- Section title
+- Optional one-line description
+- Compact configuration rows
+- One edit action at section level
 
-The distinction between the following fields is essential:
+Avoid placing a separate Edit button on every small card unless necessary.
 
-```ts
-globallyEnrolled
-enabledForApplication
-```
+### 5. Improve the danger zone
 
-Example:
+The danger zone should be clearly separated near the bottom of the page, but should not visually overpower the rest of the screen.
 
-```json
-{
-  "applicationPolicy": "optional",
-  "available": true,
-  "globallyEnrolled": true,
-  "enabledForApplication": false,
-  "requiresEnrollment": false,
-  "requiresVerification": true,
-  "methods": [
-    {
-      "id": "mfa_123",
-      "type": "totp",
-      "name": "Authenticator app"
-    }
-  ]
-}
-```
+Use a contained red-tinted border or subtle background.
 
-This means the user already has a global AuthCore MFA credential but has not activated MFA usage for this Application.
+Include two distinct actions:
 
-### 2. `beginActivation()`
+#### Disable OAuth client
+Description:
+“Temporarily prevents new authorization and token requests. This action can be reversed.”
 
-Purpose:
+Button:
+“Disable client”
 
-Start an Application-scoped MFA activation flow.
+#### Delete OAuth client
+Description:
+“Permanently deletes this OAuth client and its configuration. This action cannot be undone.”
 
-Example:
+Button:
+“Delete client”
 
-```ts
-const result = await req.auth.mfa.beginActivation({
-  preferredMethod: "totp",
-});
-```
+Require confirmation dialogs.
 
-Input:
+For deletion, require the user to type the client name before confirming.
 
-```ts
-export type BeginMfaActivationInput = {
-  preferredMethod?: Exclude<
-    MfaMethodType,
-    "recovery_code"
-  >;
-};
-```
-
-AuthCore decides whether the user must:
-
-* enroll a new global MFA method, or
-* verify an existing global MFA method
-
-The SDK must not force the developer to choose between separate low-level enrollment and verification endpoints.
-
-Suggested result type:
-
-```ts
-export type MfaActivationNextStep =
-  | "enroll"
-  | "verify";
+Do not place destructive actions in the normal primary action hierarchy.
 
-export type BeginMfaActivationResult = {
-  flowId: string;
-  challengeId?: string;
-  enrollmentId?: string;
+### 6. Improve badges and status styling
 
-  method: Exclude<MfaMethodType, "recovery_code">;
-  nextStep: MfaActivationNextStep;
+Use badges only where they provide meaningful status:
 
-  requiresEnrollment: boolean;
-  requiresVerification: boolean;
-
-  expiresAt: string;
+- Enabled
+- Disabled
+- Confidential
+- Public
+- Required
+- Optional
+- Coming soon
 
-  destination?: string;
+Do not use badges for every ordinary value.
 
-  totp?: {
-    otpauthUri: string;
-    manualEntryKey?: string;
-    qrCodeDataUrl?: string;
-  };
-};
-```
-
-For a user who already has global MFA:
+For example, “Web” can be plain text with an icon instead of a pill.
 
-```json
-{
-  "flowId": "sec_flow_123",
-  "challengeId": "mfa_challenge_123",
-  "method": "totp",
-  "nextStep": "verify",
-  "requiresEnrollment": false,
-  "requiresVerification": true,
-  "expiresAt": "2026-07-14T10:30:00+08:00"
-}
-```
-
-For a user who needs new TOTP enrollment:
-
-```json
-{
-  "flowId": "sec_flow_123",
-  "enrollmentId": "mfa_enroll_123",
-  "method": "totp",
-  "nextStep": "enroll",
-  "requiresEnrollment": true,
-  "requiresVerification": false,
-  "expiresAt": "2026-07-14T10:30:00+08:00",
-  "totp": {
-    "otpauthUri": "otpauth://totp/...",
-    "manualEntryKey": "ABCD EFGH IJKL"
-  }
-}
-```
-
-Do not make all result fields required when they only apply to one branch.
-
-Use a discriminated union if that better matches the existing SDK style.
-
-For example:
+Ensure semantic colors:
 
-```ts
-export type BeginMfaActivationResult =
-  | {
-      nextStep: "verify";
-      flowId: string;
-      challengeId: string;
-      method: "totp" | "email";
-      requiresEnrollment: false;
-      requiresVerification: true;
-      expiresAt: string;
-      destination?: string;
-    }
-  | {
-      nextStep: "enroll";
-      flowId: string;
-      enrollmentId: string;
-      method: "totp" | "email";
-      requiresEnrollment: true;
-      requiresVerification: false;
-      expiresAt: string;
-      destination?: string;
-      totp?: {
-        otpauthUri: string;
-        manualEntryKey?: string;
-        qrCodeDataUrl?: string;
-      };
-    };
-```
+- Green for enabled or secure states
+- Amber for warnings
+- Red for destructive or invalid states
+- Neutral gray for metadata
+- Blue or brand accent for primary actions
 
-Prefer the discriminated union if it improves developer type narrowing.
+### 7. Improve typography and spacing
 
-### 3. `verifyActivation()`
+Establish a strong typography hierarchy:
 
-Purpose:
+- Page title
+- Resource subtitle
+- Section title
+- Section description
+- Field label
+- Field value
+- Supporting text
 
-Complete either:
+Use consistent spacing tokens from the project’s existing design system.
 
-* verification of an existing global MFA credential, or
-* verification of a newly enrolled MFA credential
+Avoid arbitrary pixel values when reusable spacing variables or utility classes already exist.
 
-Example:
+The visual density should resemble a serious administrative dashboard, not a marketing page.
 
-```ts
-const result = await req.auth.mfa.verifyActivation({
-  flowId,
-  challengeId,
-  code,
-});
-```
+### 8. Improve responsive behavior
 
-The input should support either a challenge ID or enrollment ID, depending on how the backend API is designed.
+On smaller screens:
 
-Preferred discriminated input:
+- Collapse the two-column layout into one column
+- Keep sensitive values copyable
+- Prevent long client IDs and redirect URIs from overflowing
+- Use truncation with tooltips where appropriate
+- Allow sections and rows to stack cleanly
+- Ensure action buttons remain usable
+- Avoid horizontal page scrolling
 
-```ts
-export type VerifyExistingMfaActivationInput = {
-  type: "challenge";
-  flowId: string;
-  challengeId: string;
-  code: string;
-};
+### 9. Preserve all current behavior
 
-export type VerifyNewMfaEnrollmentInput = {
-  type: "enrollment";
-  flowId: string;
-  enrollmentId: string;
-  code: string;
-};
+Do not break:
 
-export type VerifyMfaActivationInput =
-  | VerifyExistingMfaActivationInput
-  | VerifyNewMfaEnrollmentInput;
-```
+- Client ID copying
+- Secret rotation
+- Status display
+- Client editing
+- Redirect URI management
+- Scope configuration
+- Grant type configuration
+- Token settings
+- Disable behavior
+- Delete behavior
+- Navigation
+- Existing API calls
+- Existing authorization checks
+- Existing loading, error, and empty states
 
-However, if the backend already exposes one identifier field, match the actual API instead of inventing a conflicting wire contract.
+Do not replace real backend data with hardcoded mock data.
 
-Suggested result:
+### 10. Inspect and reuse the existing design system
 
-```ts
-export type VerifyMfaActivationResult = {
-  enabledForApplication: true;
-  globallyEnrolled: true;
+Before editing:
 
-  method: {
-    id: string;
-    type: "totp" | "email";
-    name?: string;
-    createdAt?: string;
-  };
+1. Locate the OAuth Client details route and all components it uses.
+2. Locate shared components such as:
+   - Button
+   - Card
+   - Badge
+   - Dialog
+   - Dropdown menu
+   - Tooltip
+   - Copy button
+   - Input
+   - Select
+   - Tabs
+   - Skeleton
+3. Locate design tokens, typography styles, spacing rules, and theme variables.
+4. Reuse shared components instead of introducing duplicate implementations.
+5. Check nearby AuthCore pages and keep the redesign visually consistent.
 
-  recoveryCodes?: string[];
-};
-```
+If the current shared components are inadequate, improve them carefully in a reusable way without causing regressions elsewhere.
 
-Recovery codes should only be present when AuthCore created a new global MFA credential.
+## Suggested page structure
 
-They should not be returned when an existing credential was merely verified for another Application.
+Use this as the default structure unless the existing architecture suggests a better implementation:
 
-The SDK must not log, cache, or persist recovery codes.
+OAuth Client Header
 
-### 4. `disableForApplication()`
+Overview
 
-Purpose:
+Credentials
 
-Disable MFA usage for the current authenticated user in the current Application.
+OAuth Configuration
 
-Example:
+Token & Security
 
-```ts
-const result =
-  await req.auth.mfa.disableForApplication();
-```
+Advanced Security
 
-Suggested result:
+Danger Zone
 
-```ts
-export type DisableApplicationMfaResult = {
-  enabledForApplication: false;
-  globallyEnrolled: boolean;
-};
-```
+Tabs are optional. Only introduce tabs if the page remains too long after improving density.
 
-This operation must never imply that the user's global AuthCore MFA method was deleted.
+A possible tab structure is:
 
-The SDK should call only the Application-scoped disable endpoint.
+- General
+- OAuth
+- Security
+- Advanced
 
-Do not implement this as a global credential removal method.
+However, prefer a strong single-page layout if all important information remains easy to scan.
 
-If the backend returns an error because the Application policy is required, preserve the structured error:
+## Interaction requirements
 
-```ts
-{
-  code: "MFA_REQUIRED_BY_APPLICATION";
-  message: string;
-}
-```
+- Add hover and focus states to interactive controls.
+- Use tooltips for copy icons and technical values.
+- Show a brief success state after copying.
+- Show loading states while saving or rotating credentials.
+- Disable actions while a request is in progress.
+- Display actionable error messages.
+- Use confirmation dialogs for sensitive changes.
+- Ensure keyboard accessibility.
+- Preserve visible focus indicators.
+- Add appropriate aria-labels to icon-only buttons.
 
-The SDK should expose this through the normal `AuthCoreError` mechanism.
+## Code quality requirements
 
-## Internal SDK structure
+- Use TypeScript properly.
+- Avoid `any` unless absolutely necessary.
+- Keep components reasonably small.
+- Extract repeated configuration row patterns into reusable components.
+- Do not over-engineer the solution.
+- Do not rewrite unrelated parts of the application.
+- Avoid introducing a completely new styling framework.
+- Follow the project’s existing naming and folder conventions.
+- Run the relevant linting, type-checking, and tests.
+- Fix any errors caused by the changes.
 
-Inspect the current repository before making changes.
+## Deliverables
 
-Use the closest equivalent existing pattern for services such as:
+Implement the redesign directly.
 
-* user information
-* sessions
-* authorization
-* management APIs
-* authenticated request helpers
-* token-bound API clients
-
-A reasonable conceptual structure may be:
-
-```text
-src/
-  auth/
-    context.ts
-    require-auth.ts
-  mfa/
-    mfa.types.ts
-    mfa.client.ts
-    authenticated-mfa.ts
-    index.ts
-  errors/
-  http/
-  index.ts
-```
-
-Do not force this exact structure if the repository already follows another consistent structure.
-
-The important separation is:
-
-1. Raw HTTP MFA client
-2. Authenticated request-bound MFA wrapper
-3. Public types
-4. Public exports
+After implementation, provide a report containing:
 
-### Raw HTTP client
+1. Files changed
+2. Components created or refactored
+3. Main UX improvements
+4. Existing functionality preserved
+5. Responsive behavior implemented
+6. Accessibility improvements
+7. Any backend limitations that prevented a UI improvement
+8. Lint, type-check, build, and test results
 
-Conceptually:
-
-```ts
-class MfaClient {
-  constructor(
-    private readonly http: AuthCoreHttpClient,
-  ) {}
-
-  getStatus(
-    accessToken: string,
-  ): Promise<MfaStatus> {
-    // ...
-  }
-
-  beginActivation(
-    accessToken: string,
-    input?: BeginMfaActivationInput,
-  ): Promise<BeginMfaActivationResult> {
-    // ...
-  }
-
-  verifyActivation(
-    accessToken: string,
-    input: VerifyMfaActivationInput,
-  ): Promise<VerifyMfaActivationResult> {
-    // ...
-  }
-
-  disableForApplication(
-    accessToken: string,
-  ): Promise<DisableApplicationMfaResult> {
-    // ...
-  }
-}
-```
-
-This raw client may accept an access token internally.
-
-The public developer API attached to `req.auth` should not require the developer to supply it manually.
-
-### Authenticated wrapper
-
-Conceptually:
-
-```ts
-class AuthenticatedMfa {
-  constructor(
-    private readonly client: MfaClient,
-    private readonly accessToken: string,
-  ) {}
-
-  getStatus() {
-    return this.client.getStatus(
-      this.accessToken,
-    );
-  }
-
-  beginActivation(
-    input?: BeginMfaActivationInput,
-  ) {
-    return this.client.beginActivation(
-      this.accessToken,
-      input,
-    );
-  }
-
-  verifyActivation(
-    input: VerifyMfaActivationInput,
-  ) {
-    return this.client.verifyActivation(
-      this.accessToken,
-      input,
-    );
-  }
-
-  disableForApplication() {
-    return this.client.disableForApplication(
-      this.accessToken,
-    );
-  }
-}
-```
-
-Use private fields, readonly properties, factories, closures, or plain objects according to the existing codebase style.
-
-## Express request typing
-
-Extend the SDK's existing request authentication type so TypeScript understands:
-
-```ts
-req.auth.mfa
-```
-
-Do not require application developers to manually declare module augmentation just for MFA if the SDK already provides Express request typing.
-
-The authenticated context should include:
-
-```ts
-export type AuthenticatedRequestContext = {
-  // Existing fields
-  userId: string;
-  applicationId: string;
-  oauthClientId?: string;
-  accessToken: string;
-
-  // New functionality
-  mfa: AuthenticatedMfaApi;
-};
-```
-
-Do not expose the raw access token publicly if the current SDK intentionally hides it.
-
-The conceptual example above does not require changing an existing security decision.
-
-If the existing SDK calls the context something other than `req.auth`, preserve the current API unless the repository is already moving toward `req.auth`.
-
-The final exposed developer experience must still support the requested pattern.
-
-## HTTP behavior
-
-Use the existing shared HTTP client.
-
-Do not introduce a second fetch wrapper unless necessary.
-
-The HTTP client should continue to handle:
-
-* issuer/base URL normalization
-* authorization header
-* JSON serialization
-* JSON parsing
-* timeout behavior
-* network errors
-* non-2xx responses
-* AuthCore error payload parsing
-* request IDs or correlation IDs if already supported
-
-Potential endpoint mapping:
-
-```ts
-GET    /sdk/security/mfa
-POST   /sdk/security/mfa/activation
-POST   /sdk/security/mfa/activation/verify
-DELETE /sdk/security/mfa
-```
-
-These paths are examples only.
-
-First search the repository for existing backend endpoint definitions, constants, documentation, tests, or previous MFA API references.
-
-Use existing paths where available.
-
-If no exact endpoint exists, add centralized constants such as:
-
-```ts
-const MFA_ENDPOINTS = {
-  status: "/v1/security/mfa",
-  activation: "/v1/security/mfa/activation",
-  verifyActivation:
-    "/v1/security/mfa/activation/verify",
-} as const;
-```
-
-Do not scatter path strings across unrelated files.
-
-## Error handling
-
-All backend errors must use the SDK's existing `AuthCoreError` class or equivalent structured error.
-
-Preserve fields such as:
-
-```ts
-code
-message
-statusCode
-requestId
-details
-cause
-```
-
-where supported.
-
-Expected error codes may include:
-
-```ts
-"MFA_NOT_ENABLED_FOR_APPLICATION"
-"MFA_REQUIRED_BY_APPLICATION"
-"MFA_ALREADY_ENABLED_FOR_APPLICATION"
-"MFA_ACTIVATION_FLOW_EXPIRED"
-"MFA_CHALLENGE_EXPIRED"
-"MFA_CHALLENGE_NOT_FOUND"
-"MFA_ENROLLMENT_NOT_FOUND"
-"INVALID_MFA_CODE"
-"MFA_ATTEMPTS_EXCEEDED"
-"MFA_METHOD_NOT_AVAILABLE"
-"EMAIL_VERIFICATION_REQUIRED"
-"UNAUTHENTICATED"
-"FORBIDDEN"
-```
-
-Do not hard-code special branching for every possible error unless the existing SDK uses error subclasses.
-
-At minimum, ensure the backend's code, message, status, and details are preserved.
-
-Example developer handling:
-
-```ts
-try {
-  await req.auth.mfa.disableForApplication();
-} catch (error) {
-  if (
-    error instanceof AuthCoreError &&
-    error.code ===
-      "MFA_REQUIRED_BY_APPLICATION"
-  ) {
-    // Application requires MFA.
-  }
-
-  throw error;
-}
-```
-
-Do not return `null` or `false` for failed security operations.
-
-Failures must reject with a structured error.
-
-## Input validation
-
-Follow the existing SDK validation strategy.
-
-If the SDK already validates inputs before sending requests, validate:
-
-* non-empty flow ID
-* non-empty challenge or enrollment ID
-* MFA code format
-* allowed preferred method
-* mutually exclusive challenge and enrollment inputs
-
-Do not make the SDK more restrictive than the backend without a strong reason.
-
-A TOTP or email code may commonly contain six digits, but avoid permanently hard-coding exactly six digits if AuthCore's backend supports other lengths.
-
-A reasonable validation may be:
-
-```ts
-/^[0-9]{4,10}$/
-```
-
-or rely on backend validation if that matches the rest of the SDK.
-
-Never log the MFA code.
-
-## Security requirements
-
-The implementation must follow these rules:
-
-1. Do not accept a user ID from an untrusted request body.
-2. Do not accept an Application ID from an untrusted request body.
-3. Bind MFA operations to the verified authenticated context.
-4. Do not expose global TOTP secrets after enrollment.
-5. Do not store or log verification codes.
-6. Do not store or log recovery codes.
-7. Do not turn off global AuthCore MFA when disabling it for one Application.
-8. Do not allow the SDK to bypass an Application's required MFA policy.
-9. Do not convert backend authorization failures into successful SDK responses.
-10. Do not expose client secrets or management credentials through `req.auth`.
-11. Do not use `any` for public MFA types.
-12. Do not silently swallow network or parsing failures.
-13. Redact sensitive response fields from debug logs if the SDK has debug logging.
-14. Avoid logging entire activation responses because they may include an `otpauthUri`, manual entry key, or recovery codes.
-15. Ensure the server SDK remains safe for concurrent requests and does not store request access tokens in shared mutable global state.
-
-## Public exports
-
-Ensure developers can import the expected SDK entry points:
-
-```ts
-import {
-  createAuthCore,
-  requireAuth,
-  AuthCoreError,
-} from "@authcore/sdk";
-```
-
-Also export relevant MFA types from the package root where that matches the existing SDK convention:
-
-```ts
-import type {
-  MfaStatus,
-  MfaPolicy,
-  MfaMethodType,
-  BeginMfaActivationInput,
-  BeginMfaActivationResult,
-  VerifyMfaActivationInput,
-  VerifyMfaActivationResult,
-  DisableApplicationMfaResult,
-} from "@authcore/sdk";
-```
-
-Do not require developers to import from unstable internal paths such as:
-
-```ts
-@authcore/sdk/dist/internal/mfa
-```
-
-Update package exports if necessary.
-
-Ensure both runtime and type exports work in the build formats supported by the repository, such as ESM and CommonJS.
-
-## Backward compatibility
-
-Do not break current SDK initialization or authentication middleware.
-
-Existing code such as:
-
-```ts
-const authcore = createAuthCore(config);
-
-app.use(requireAuth(authcore));
-```
-
-must continue to function.
-
-Only add `mfa` to the authenticated context.
-
-Do not rename existing fields or alter current token-verification behavior.
-
-## Tests
-
-Add comprehensive tests using the repository's existing test runner and mocking approach.
-
-At minimum, cover the following.
-
-### Raw MFA client tests
-
-1. `getStatus()` sends the correct authenticated GET request.
-2. `beginActivation()` sends the correct POST body.
-3. `beginActivation()` supports omitted input.
-4. `verifyActivation()` sends challenge input correctly.
-5. `verifyActivation()` sends enrollment input correctly if both modes are supported.
-6. `disableForApplication()` sends the correct DELETE request.
-7. Successful responses are typed and returned.
-8. Error responses become `AuthCoreError`.
-9. Backend error code and status are preserved.
-10. Network failures follow the existing SDK error strategy.
-
-### Authenticated context tests
-
-1. `requireAuth(authcore)` attaches `req.auth.mfa`.
-2. MFA functions use the verified request access token.
-3. Developers are not required to pass `userId`.
-4. Two concurrent requests do not share access tokens.
-5. Existing authenticated-context fields remain unchanged.
-
-### Type-level behavior
-
-Verify that this compiles:
-
-```ts
-const status = await req.auth.mfa.getStatus();
-
-if (status.applicationPolicy === "required") {
-  // correctly narrowed
-}
-```
-
-Verify that the `beginActivation()` result can be narrowed:
-
-```ts
-const result =
-  await req.auth.mfa.beginActivation();
-
-if (result.nextStep === "verify") {
-  result.challengeId;
-}
-
-if (result.nextStep === "enroll") {
-  result.enrollmentId;
-}
-```
-
-Verify that invalid calls fail type checking where type-test infrastructure exists:
-
-```ts
-req.auth.mfa.verifyActivation({
-  flowId: "flow",
-  code: "123456",
-});
-```
-
-The call above should not compile if either `challengeId` or `enrollmentId` is required.
-
-### Sensitive-data tests
-
-If logging or instrumentation exists, verify that the following are not emitted to logs:
-
-* MFA code
-* manual TOTP secret
-* full `otpauthUri`
-* recovery codes
-* authorization header
-
-## Documentation
-
-If the repository contains README documentation or API references for server SDK features, add a concise MFA section.
-
-Include an example equivalent to:
-
-```ts
-import express from "express";
-
-import {
-  createAuthCore,
-  requireAuth,
-  AuthCoreError,
-} from "@authcore/sdk";
-
-const authRouter = express.Router();
-
-const authcore = createAuthCore({
-  issuer: process.env.AUTHCORE_ISSUER!,
-  applicationId:
-    process.env.AUTHCORE_APPLICATION_ID!,
-  clientId:
-    process.env.AUTHCORE_CLIENT_ID!,
-  clientSecret:
-    process.env.AUTHCORE_CLIENT_SECRET!,
-});
-
-authRouter.get(
-  "/mfa",
-  requireAuth(authcore),
-  async (req, res, next) => {
-    try {
-      const status =
-        await req.auth.mfa.getStatus();
-
-      res.json(status);
-    } catch (error) {
-      next(error);
-    }
-  },
-);
-
-authRouter.post(
-  "/mfa/activation",
-  requireAuth(authcore),
-  async (req, res, next) => {
-    try {
-      const activation =
-        await req.auth.mfa.beginActivation({
-          preferredMethod:
-            req.body.preferredMethod,
-        });
-
-      res.status(201).json(activation);
-    } catch (error) {
-      next(error);
-    }
-  },
-);
-
-authRouter.post(
-  "/mfa/activation/verify",
-  requireAuth(authcore),
-  async (req, res, next) => {
-    try {
-      const result =
-        await req.auth.mfa.verifyActivation(
-          req.body,
-        );
-
-      res.json(result);
-    } catch (error) {
-      next(error);
-    }
-  },
-);
-
-authRouter.delete(
-  "/mfa",
-  requireAuth(authcore),
-  async (req, res, next) => {
-    try {
-      const result =
-        await req.auth.mfa
-          .disableForApplication();
-
-      res.json(result);
-    } catch (error) {
-      next(error);
-    }
-  },
-);
-```
-
-Document clearly:
-
-* `disableForApplication()` only disables MFA usage for the current Application.
-* It does not remove the user's global AuthCore MFA credential.
-* It fails when the Application's MFA policy is required.
-* `beginActivation()` automatically determines whether enrollment or verification is needed.
-* MFA functions operate on the currently authenticated user.
-* Developers must not accept a user ID from the frontend for these operations.
-
-## Implementation process
-
-Follow this sequence:
-
-### Phase 1: Repository inspection
-
-Inspect:
-
-* package entry points
-* SDK factory
-* Express middleware
-* authenticated request context
-* HTTP client
-* error classes
-* existing feature clients
-* tests
-* exports
-* tsconfig and build configuration
-
-Document internally which patterns you are following before modifying code.
-
-Do not create duplicate infrastructure.
-
-### Phase 2: Types
-
-Add all MFA public and internal types.
-
-Use discriminated unions where they improve safe narrowing.
-
-Avoid `any`, broad index signatures, and duplicated response definitions.
-
-### Phase 3: HTTP client
-
-Implement the raw MFA HTTP methods using the shared SDK HTTP client.
-
-Centralize endpoint paths.
-
-Ensure authorization is passed using the authenticated request token.
-
-### Phase 4: Authenticated wrapper
-
-Create the request-bound MFA API.
-
-Attach it to the authenticated context produced by `requireAuth(authcore)`.
-
-Ensure the token and request context are scoped to the individual request.
-
-### Phase 5: Public exports
-
-Expose the required runtime functions and MFA types through stable package entry points.
-
-Update package export maps where required.
-
-### Phase 6: Tests
-
-Implement unit tests, middleware-context tests, error tests, concurrency tests, and type tests.
-
-### Phase 7: Documentation
-
-Add concise usage documentation following the existing project documentation structure.
-
-### Phase 8: Verification
-
-Run:
-
-* formatter
-* linter
-* TypeScript compilation
-* unit tests
-* package build
-* export/import smoke tests
-
-Fix all relevant errors caused by the implementation.
-
-## Final response requirements
-
-After implementation, provide:
-
-1. A concise summary of the SDK functionality added.
-2. A list of files created or modified.
-3. The final public functions and their signatures.
-4. The endpoint paths used.
-5. Any assumptions made about backend endpoint contracts.
-6. Test results.
-7. Any backend functionality still required before the SDK methods can work against a live AuthCore deployment.
-8. Any compatibility or migration notes.
-
-Do not claim the SDK works end-to-end against AuthCore unless the required backend endpoints exist and were actually tested.
-
-Do not implement unrelated refactors or additional features.
+Do not stop after writing a plan. Inspect the codebase, implement the redesign, validate it, and report the result.

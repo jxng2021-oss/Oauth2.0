@@ -252,8 +252,18 @@ export default function ConsoleLoginPage() {
     return (
     <div
       className="min-h-screen flex items-center justify-center p-4"
-      style={{ position: "relative", zIndex: 1 }}
+      style={{ position: "relative", zIndex: 1, overflow: "hidden" }}
     >
+      {/* Soft radial glow behind the card — purely decorative */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)",
+          width: 900, height: 900, borderRadius: "50%", zIndex: -1, pointerEvents: "none",
+          background: "radial-gradient(circle, var(--color-surface-soft) 0%, transparent 65%)",
+        }}
+      />
+
       <Link
         href="/"
         className="flex items-center gap-1.5 text-xs font-medium"
@@ -263,112 +273,137 @@ export default function ConsoleLoginPage() {
         Back to home
       </Link>
 
-      <div className="w-full max-w-sm fade-up">
+      <div className="w-full max-w-sm md:max-w-2xl fade-up">
 
         {/* Header */}
         <div className="flex justify-center mb-8">
           <ConsoleLogo size="md" />
         </div>
 
-        {/* Card */}
-        <div className="card p-7">
-          <div className="mb-6">
+        {/* Card — form on the left, every "Sign in with ..." provider stacked on the right, so
+            adding more providers over time grows the right column's list instead of stacking
+            everything vertically above the form. */}
+        <div className="glass-card p-7 md:p-9">
+          <div className="mb-7 text-center">
             <h1
-              className="text-base font-semibold mb-1"
-              style={{ color: "var(--text-primary)" }}
+              className="text-lg font-semibold mb-1.5"
+              style={{ color: "var(--text-primary)", letterSpacing: "-0.01em" }}
             >
               Sign in to Console
             </h1>
-            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
               Manage your OAuth clients and API credentials
             </p>
           </div>
 
           {error && <div className="error-msg mb-4">{error}</div>}
 
-          <div className="space-y-2 mb-4">
-            <a
-              href={`${API_BASE_URL}/users/auth/google?app=console`}
-              className="btn-secondary w-full flex items-center justify-center gap-2"
-            >
-              <GoogleIcon size={15} />
-              Sign in with Google
-            </a>
-            <a
-              href={`${API_BASE_URL}/users/auth/github?app=console`}
-              className="btn-secondary w-full flex items-center justify-center gap-2"
-            >
-              <GitHubIcon size={15} />
-              Sign in with GitHub
-            </a>
-            <button
-              type="button"
-              onClick={handlePasskeyLogin}
-              disabled={passkeyLoading}
-              className="btn-secondary w-full flex items-center justify-center gap-2"
-            >
-              {passkeyLoading ? <Loader2 size={15} className="animate-spin" /> : <Fingerprint size={15} />}
-              Sign in with Passkey
-            </button>
-          </div>
-
-          <div className="flex items-center gap-3 mb-4">
-            <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
-            <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>or</span>
-            <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-3">
-            <div>
-              <label
-                className="block text-xs font-medium mb-1.5"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                Email
-              </label>
-              <input
-                type="email"
-                className="input-base"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoFocus
-              />
+          <div className="flex flex-col md:flex-row gap-6 md:gap-8">
+            {/* Left: email/password */}
+            <div className="flex-1 min-w-0">
+              <form onSubmit={handleSubmit} className="space-y-3">
+                <div>
+                  <label
+                    className="block text-xs font-medium mb-1.5"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    className="input-base"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    autoFocus
+                  />
+                </div>
+                <div>
+                  <label
+                    className="block text-xs font-medium mb-1.5"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      className="input-base pr-9"
+                      placeholder="••••••••"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2"
+                      style={{ color: "var(--text-tertiary)" }}
+                    >
+                      {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </button>
+                  </div>
+                </div>
+                <div className="pt-1">
+                  <button type="submit" className="btn-primary w-full" disabled={loading}>
+                    {loading && <Loader2 size={13} className="animate-spin" />}
+                    {loading ? "Signing in..." : "Sign in"}
+                  </button>
+                </div>
+              </form>
             </div>
-            <div>
-              <label
-                className="block text-xs font-medium mb-1.5"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  className="input-base pr-9"
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2"
-                  style={{ color: "var(--text-tertiary)" }}
-                >
-                  {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
-                </button>
-              </div>
+
+            {/* Divider — horizontal "or" when stacked on mobile, a vertical rule with a
+                centered "or" badge between columns at md+ */}
+            <div className="flex md:hidden items-center gap-3">
+              <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
+              <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>or</span>
+              <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
             </div>
-            <div className="pt-1">
-              <button type="submit" className="btn-primary w-full" disabled={loading}>
-                {loading && <Loader2 size={13} className="animate-spin" />}
-                {loading ? "Signing in..." : "Sign in"}
+            <div className="hidden md:flex items-center justify-center" style={{ position: "relative", width: 1, background: "var(--color-hairline)" }}>
+              <span
+                className="text-xs font-medium"
+                style={{
+                  position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)",
+                  width: 26, height: 26, borderRadius: "var(--radius-full)", display: "flex",
+                  alignItems: "center", justifyContent: "center",
+                  background: "var(--color-canvas)", border: "1px solid var(--color-hairline)",
+                  color: "var(--text-tertiary)",
+                }}
+              >
+                or
+              </span>
+            </div>
+
+            {/* Right: every social/passwordless provider — add new ones here, this column
+                just grows */}
+            <div className="flex-1 min-w-0 flex flex-col justify-center gap-2">
+              <a
+                href={`${API_BASE_URL}/users/auth/google?app=console`}
+                className="btn-secondary w-full flex items-center justify-center gap-2"
+              >
+                <GoogleIcon size={15} />
+                Sign in with Google
+              </a>
+              <a
+                href={`${API_BASE_URL}/users/auth/github?app=console`}
+                className="btn-secondary w-full flex items-center justify-center gap-2"
+              >
+                <GitHubIcon size={15} />
+                Sign in with GitHub
+              </a>
+              <button
+                type="button"
+                onClick={handlePasskeyLogin}
+                disabled={passkeyLoading}
+                className="btn-secondary w-full flex items-center justify-center gap-2"
+              >
+                {passkeyLoading ? <Loader2 size={15} className="animate-spin" /> : <Fingerprint size={15} />}
+                Sign in with Passkey
               </button>
             </div>
-          </form>
+          </div>
 
           <p className="text-center text-xs mt-5" style={{ color: "var(--text-tertiary)" }}>
             Don&apos;t have an account?{" "}

@@ -99,7 +99,7 @@ export default function RolesPermissionsPage() {
 
     return (
         <AuthGuard>
-        <div className="flex-1 p-7 fade-up">
+        <div className="flex-1 p-4 md:p-7 fade-up">
             {/* Header */}
             <div className="flex items-center justify-between mb-6">
                 <div>

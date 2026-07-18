@@ -44,13 +44,20 @@ export const applicationService = {
             signInMethods?: string;
             appearance?: string;
             clientType: "PUBLIC" | "CONFIDENTIAL";
-            allowedScopes: string;
-            redirectUris: string[];
+            allowedScopes?: string;
+            redirectUris?: string[];
         }
     ): Promise<{ application: Application; defaultClient: OAuthClientWithApplication; rawSecret?: string }> {
 
-        validateScopes(data.allowedScopes);
-        validateRedirectUris(data.redirectUris);
+        // Both optional at creation — a client with no scopes/redirect URIs yet just can't
+        // complete a real login until they're added later from the OAuth Clients page.
+        // validateRedirectUris rejects an empty list (it's also used where at least one really
+        // is required), so it's only called when the dev actually supplied some.
+        const allowedScopes = data.allowedScopes ?? "";
+        const redirectUris = data.redirectUris ?? [];
+
+        validateScopes(allowedScopes);
+        if (redirectUris.length > 0) validateRedirectUris(redirectUris);
 
         const signInMethods = validateSignInMethods(data.signInMethods ?? "email");
         const { rawSecret, clientSecretHash } = await buildSecret(data.clientType);
@@ -77,13 +84,13 @@ export const applicationService = {
                     platform: "web",
                     clientId: crypto.randomUUID(),
                     clientType: data.clientType,
-                    allowedScopes: data.allowedScopes,
+                    allowedScopes,
                     clientSecretHash,
                     grantTypes: ["AUTHORIZATION_CODE", "REFRESH_TOKEN"],
                     responseTypes: ["CODE"],
                     tokenEndpointAuthMethod: data.clientType === "CONFIDENTIAL" ? "CLIENT_SECRET_BASIC" : "NONE",
                     pkceRequired: true,
-                    redirectUris: { create: data.redirectUris.map((uri) => ({ redirectUri: uri })) },
+                    redirectUris: { create: redirectUris.map((uri) => ({ redirectUri: uri })) },
                 },
                 include: { redirectUris: true, application: true },
             });

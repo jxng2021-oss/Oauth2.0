@@ -31,8 +31,12 @@ function unpackSecret(providerClientSecretEnc: string): string {
 
 export const clientOAuthProviderService = {
 
-    // Ensures every "google"/"github" sign-in method has matching credentials supplied,
-    // and that no credentials were supplied for a provider that isn't a sign-in method.
+    // Only checks that no credentials were supplied for a provider that isn't a sign-in
+    // method — that direction is always a real mistake (orphaned credentials for a provider
+    // the app never offers). A sign-in method with no credentials yet is allowed: providers can
+    // be connected later from the application's page, and applicationRepository's
+    // missingOAuthProviders flags the app as incomplete in the meantime (see
+    // findAllByOwnerSummary / getMissingOAuthProviders).
     validate(
         signInMethods: string,
         oauthProviders: { provider: string; providerClientId: string; providerClientSecret: string }[]
@@ -44,14 +48,6 @@ export const clientOAuthProviderService = {
             const requiresCredentials = methods.includes(provider);
             const hasCredentials = provided.includes(provider);
 
-            if (requiresCredentials && !hasCredentials) {
-                throw new AppError(
-                    400,
-                    "missing_oauth_credentials",
-                    `Sign-in method "${provider}" requires providerClientId/providerClientSecret`
-                );
-            }
-
             if (hasCredentials && !requiresCredentials) {
                 throw new AppError(
                     400,
@@ -60,6 +56,17 @@ export const clientOAuthProviderService = {
                 );
             }
         }
+    },
+
+    // Which of this application's enabled social sign-in methods still have no matching
+    // provider credentials configured — a non-empty result means the application is
+    // "incomplete": end users would see e.g. "Continue with Google" but it wouldn't actually
+    // work yet.
+    getMissingOAuthProviders(signInMethods: string, configuredProviders: string[]): string[] {
+        const methods = signInMethods.split(" ").filter(Boolean);
+        return SUPPORTED_OAUTH_PROVIDERS.filter(
+            (provider) => methods.includes(provider) && !configuredProviders.includes(provider)
+        );
     },
 
     async createForClient(

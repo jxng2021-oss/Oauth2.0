@@ -71,7 +71,7 @@ export default function GroupsPage() {
 
     return (
         <AuthGuard>
-        <div className="flex-1 p-7 fade-up">
+        <div className="flex-1 p-4 md:p-7 fade-up">
             <div className="flex items-center justify-between mb-6">
                 <div>
                     <h1 className="text-lg font-semibold mb-0.5" style={{ color: "var(--text-primary)" }}>Groups</h1>

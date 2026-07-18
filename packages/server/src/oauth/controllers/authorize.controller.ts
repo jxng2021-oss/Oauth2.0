@@ -10,6 +10,23 @@ import { auditService } from "../../audit/audit.service.js"
 import { webhookService } from "../../webhooks/webhooks.service.js"
 import { renderOAuthErrorPage } from "../oauth-error-page.js"
 import { ssoService } from "../../sso/sso.service.js"
+import { clientOAuthProviderService, SUPPORTED_OAUTH_PROVIDERS } from "../../clients/client-oauth-provider.service.js"
+
+// The hosted login/choose-account page renders a "Continue with Google/GitHub" button purely
+// off whichever methods are in this string — so a social method with no configured provider
+// credentials must never reach it, or end users see a button that does nothing when clicked.
+// Non-social methods (email/phone/username) never depend on provider credentials, so they
+// always pass through as-is.
+async function resolveAvailableSignInMethods(applicationId: string, signInMethods: string): Promise<string> {
+
+    const methods = signInMethods.split(" ").filter(Boolean);
+    const configured = await clientOAuthProviderService.listForClient(applicationId);
+    const configuredProviders = new Set(configured.map((p) => p.provider));
+
+    return methods
+        .filter((m) => !(SUPPORTED_OAUTH_PROVIDERS as readonly string[]).includes(m) || configuredProviders.has(m))
+        .join(" ");
+}
 
 export const authorizeController = {
 
@@ -43,6 +60,11 @@ export const authorizeController = {
             // paths below, after the consent screen if new scopes are being requested)
             await authorizationCodeService.storeOAuthSession(sessionId, oauthSession);
 
+            const availableSignInMethods = await resolveAvailableSignInMethods(
+                params.client.applicationId,
+                params.client.application.signInMethods
+            );
+
             // SSO: does this browser already have one or more recognized AuthCore accounts
             // (signed in via this OAuth flow within the last 30 days)? If so, skip credentials
             // entirely and show the account picker instead of the login form — always shown,
@@ -56,7 +78,7 @@ export const authorizeController = {
                 chooseAccountUrl.searchParams.set("session_id", sessionId);
                 chooseAccountUrl.searchParams.set("client_name", params.client.application.name);
                 chooseAccountUrl.searchParams.set("scope", params.scope);
-                chooseAccountUrl.searchParams.set("sign_in_methods", params.client.application.signInMethods);
+                chooseAccountUrl.searchParams.set("sign_in_methods", availableSignInMethods);
                 chooseAccountUrl.searchParams.set("appearance", params.client.application.appearance);
                 if (params.client.application.logoUri) {
                     chooseAccountUrl.searchParams.set("logo_uri", params.client.application.logoUri);
@@ -72,7 +94,7 @@ export const authorizeController = {
             loginUrl.searchParams.set("session_id", sessionId);
             loginUrl.searchParams.set("client_name", params.client.application.name);
             loginUrl.searchParams.set("scope", params.scope);
-            loginUrl.searchParams.set("sign_in_methods", params.client.application.signInMethods);
+            loginUrl.searchParams.set("sign_in_methods", availableSignInMethods);
             loginUrl.searchParams.set("appearance", params.client.application.appearance);
             if (params.client.application.logoUri) {
                 loginUrl.searchParams.set("logo_uri", params.client.application.logoUri);
