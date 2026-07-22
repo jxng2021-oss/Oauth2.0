@@ -1,13 +1,23 @@
 import crypto from "crypto";
-import { prisma } from "../lib/prisma";
-import { redis } from "../lib/redis";
-import { env } from "../lib/env";
-import { AppError } from "../middleware/error.middleware";
-import { userRepository } from "./user.repository";
-import { workspaceService } from "../workspaces/workspace.service";
-import { normalizeEmail } from "../lib/email";
+import { prisma } from "../lib/prisma.js";
+import { redis } from "../lib/redis.js";
+import { env } from "../lib/env.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { userRepository } from "./user.repository.js";
+import { workspaceService } from "../workspaces/workspace.service.js";
+import { normalizeEmail } from "../lib/email.js";
 const STATE_PREFIX = "google_oauth_state:";
 const STATE_TTL_SECONDS = 5 * 60;
+// PKCE (Ticket SEC-039, matrix rows SOC-04/SOC-05) — defense-in-depth against authorization-code
+// interception on the outbound leg of first-party social login, on top of the existing
+// confidential client-secret-based exchange. code_verifier per RFC 7636 (43-128 chars from the
+// unreserved URL-safe alphabet; base64url of 32 random bytes satisfies this).
+function generateCodeVerifier() {
+    return crypto.randomBytes(32).toString("base64url");
+}
+function codeChallengeFromVerifier(verifier) {
+    return crypto.createHash("sha256").update(verifier).digest("base64url");
+}
 function requireGoogleConfig() {
     if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.GOOGLE_REDIRECT_URI) {
         throw new AppError(500, "google_oauth_not_configured", "Sign in with Google is not configured on this server");
@@ -32,6 +42,17 @@ export const googleAuthService = {
         url.searchParams.set("scope", "openid email profile");
         url.searchParams.set("state", params.state);
         url.searchParams.set("prompt", "select_account");
+        if (params.codeChallenge) {
+            url.searchParams.set("code_challenge", params.codeChallenge);
+            url.searchParams.set("code_challenge_method", "S256");
+        }
+        // Sent outbound as defense-in-depth (Ticket SEC-039); not currently validated against
+        // the returned id_token's nonce claim, since this codebase deliberately never decodes
+        // the ID token at all — it resolves identity via the userinfo REST call instead (see
+        // Findings SOC-07/SOC-08 in OAUTH-OIDC-SECURITY-REVIEW.md, a separate, still-open gap).
+        if (params.nonce) {
+            url.searchParams.set("nonce", params.nonce);
+        }
         return url.toString();
     },
     /**
@@ -43,18 +64,21 @@ export const googleAuthService = {
     async getAuthUrl(app) {
         const { clientId, redirectUri } = requireGoogleConfig();
         const state = crypto.randomBytes(24).toString("hex");
-        await redis.setex(`${STATE_PREFIX}${state}`, STATE_TTL_SECONDS, app);
-        return this.buildAuthUrl({ clientId, redirectUri, state });
+        const codeVerifier = generateCodeVerifier();
+        const nonce = crypto.randomBytes(16).toString("hex");
+        const stateData = { app, codeVerifier, nonce };
+        await redis.setex(`${STATE_PREFIX}${state}`, STATE_TTL_SECONDS, JSON.stringify(stateData));
+        return this.buildAuthUrl({ clientId, redirectUri, state, codeChallenge: codeChallengeFromVerifier(codeVerifier), nonce });
     },
-    /** Recovers which frontend app initiated the flow, consuming the one-time state token. */
+    /** Recovers which frontend app initiated the flow and the PKCE verifier, consuming the one-time state token. */
     async consumeState(state) {
         const key = `${STATE_PREFIX}${state}`;
-        const app = await redis.get(key);
-        if (!app) {
+        const raw = await redis.get(key);
+        if (!raw) {
             throw new AppError(400, "invalid_state", "Google sign-in session expired or invalid — please try again");
         }
         await redis.del(key);
-        return app;
+        return JSON.parse(raw);
     },
     /**
      * Exchanges a Google authorization code for the signed-in user's profile, using an explicit
@@ -71,9 +95,11 @@ export const googleAuthService = {
                 client_secret: params.clientSecret,
                 redirect_uri: params.redirectUri,
                 grant_type: "authorization_code",
+                ...(params.codeVerifier ? { code_verifier: params.codeVerifier } : {}),
             }),
         });
         if (!tokenRes.ok) {
+            console.error("Google token exchange failed:", tokenRes.status, await tokenRes.text());
             throw new AppError(401, "google_auth_failed", "Failed to exchange Google authorization code");
         }
         const tokens = (await tokenRes.json());
@@ -81,14 +107,15 @@ export const googleAuthService = {
             headers: { Authorization: `Bearer ${tokens.access_token}` },
         });
         if (!userInfoRes.ok) {
+            console.error("Google userinfo fetch failed:", userInfoRes.status, await userInfoRes.text());
             throw new AppError(401, "google_auth_failed", "Failed to fetch Google account info");
         }
         return (await userInfoRes.json());
     },
     /** Exchanges a code for AuthCore's own shared dashboard Google app. */
-    async exchangeCode(code) {
+    async exchangeCode(code, codeVerifier) {
         const { clientId, clientSecret, redirectUri } = requireGoogleConfig();
-        return this.exchangeCodeWithCredentials({ clientId, clientSecret, redirectUri, code });
+        return this.exchangeCodeWithCredentials({ clientId, clientSecret, redirectUri, code, codeVerifier });
     },
     /**
      * Finds the existing user for this Google account (by googleId, then by email), or

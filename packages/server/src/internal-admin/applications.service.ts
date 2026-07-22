@@ -80,6 +80,20 @@ export const internalAdminApplicationsService = {
         return prisma.oAuthClient.update({ where: { id: oauthClientId }, data: { enabled } });
     },
 
+    // Finding OAUTH-03 / Ticket SEC-040 — disabling refresh-token rotation removes reuse
+    // detection for this client's refresh tokens entirely; previously a low-friction,
+    // self-service, unaudited client-owner action, now admin-only (see
+    // internalAdminApplicationsController.setOAuthClientRefreshRotation for the audit trail).
+    async setOAuthClientRefreshRotation(oauthClientId: string, refreshRotationEnabled: boolean) {
+        const client = await prisma.oAuthClient.findUnique({ where: { id: oauthClientId } });
+
+        if (!client) {
+            throw new AppError(404, "client_not_found", "OAuth client not found");
+        }
+
+        return prisma.oAuthClient.update({ where: { id: oauthClientId }, data: { refreshRotationEnabled } });
+    },
+
     async deleteOAuthClient(oauthClientId: string) {
         return prisma.oAuthClient.delete({ where: { id: oauthClientId } });
     },

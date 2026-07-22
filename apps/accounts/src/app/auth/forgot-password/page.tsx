@@ -4,11 +4,16 @@ import React, { useState } from "react"
 import Link from "next/link"
 import { ArrowLeft, Loader2, CheckCircle } from "lucide-react"
 import { AuthCoreLogo } from "@/components/authcore-logo"
+import { useApi } from "@/hooks/use-api"
 import axios from "axios"
 import { API_BASE_URL } from "@/lib/api-url";
 
 export default function ForgotPasswordPage() {
 
+    // Unlike axios's bare default export, this instance already carries withCredentials and the
+    // CSRF double-submit header (see hooks/use-api.ts) — using the bare import here was silently
+    // sending requests with no x-csrf-token header at all, rejected as csrf_token_mismatch.
+    const api = useApi();
     const [email, setEmail] = useState("");
     const [loading, setLoading] = useState(false);
     const [submitted, setSubmitted] = useState(false);
@@ -22,7 +27,7 @@ export default function ForgotPasswordPage() {
 
         try {
 
-            await axios.post(
+            await api.post(
                 `${API_BASE_URL}/users/forgot-password`,
                 { email }
             );

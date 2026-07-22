@@ -79,6 +79,8 @@ export interface TokenSet {
 export interface AccessTokenClaims {
     sub: string;
     clientId: string;
+    aud: string;
+    iss: string;
     scope: string;
     role: string;
     iat: number;
@@ -156,119 +158,5 @@ export interface SessionResult {
     refreshed: boolean;
     /** Re-encrypted cookie value. Only needs to be re-set on the response when `refreshed` is true. */
     cookieValue: string;
-}
-/**
- * Application-scoped MFA enforcement policy, set by the developer in the console for their
- * Application. Distinct from whether the user has a global AuthCore MFA credential at all —
- * see {@link MfaStatus.globallyEnrolled} vs. {@link MfaStatus.enabledForApplication}.
- */
-export type MfaPolicy = "disabled" | "optional" | "required";
-export type MfaMethodType = "totp" | "email" | "recovery_code";
-/** One of the user's global AuthCore MFA methods, as summarized by `getStatus()`. */
-export interface MfaMethodSummary {
-    id: string;
-    type: MfaMethodType;
-    name?: string;
-    createdAt?: string;
-    lastUsedAt?: string | null;
-}
-/**
- * The authenticated user's Application-scoped MFA state, from `req.authcore.mfa.getStatus()`.
- * `globallyEnrolled` and `enabledForApplication` are deliberately separate: a user can already
- * have a global AuthCore MFA credential (e.g. TOTP) without having activated its use for this
- * particular Application yet.
- */
-export interface MfaStatus {
-    applicationPolicy: MfaPolicy;
-    available: boolean;
-    globallyEnrolled: boolean;
-    enabledForApplication: boolean;
-    requiresEnrollment: boolean;
-    requiresVerification: boolean;
-    methods: MfaMethodSummary[];
-}
-export interface BeginMfaActivationInput {
-    preferredMethod?: Exclude<MfaMethodType, "recovery_code">;
-}
-export type MfaActivationNextStep = "enroll" | "verify";
-/**
- * Result of `beginActivation()`. AuthCore decides whether the user needs to verify an existing
- * global MFA credential (`nextStep: "verify"`) or enroll a new one (`nextStep: "enroll"`) —
- * narrow on `nextStep` before reading `challengeId`/`enrollmentId`/`totp`.
- */
-export type BeginMfaActivationResult = {
-    nextStep: "verify";
-    flowId: string;
-    challengeId: string;
-    method: Exclude<MfaMethodType, "recovery_code">;
-    requiresEnrollment: false;
-    requiresVerification: true;
-    expiresAt: string;
-    destination?: string;
-} | {
-    nextStep: "enroll";
-    flowId: string;
-    enrollmentId: string;
-    method: Exclude<MfaMethodType, "recovery_code">;
-    requiresEnrollment: true;
-    requiresVerification: false;
-    expiresAt: string;
-    destination?: string;
-    totp?: {
-        otpauthUri: string;
-        manualEntryKey?: string;
-        qrCodeDataUrl?: string;
-    };
-};
-/** Completes verification of an existing global MFA credential started by `beginActivation()`. */
-export interface VerifyExistingMfaActivationInput {
-    type: "challenge";
-    flowId: string;
-    challengeId: string;
-    code: string;
-}
-/** Completes verification of a brand-new global MFA credential started by `beginActivation()`. */
-export interface VerifyNewMfaEnrollmentInput {
-    type: "enrollment";
-    flowId: string;
-    enrollmentId: string;
-    code: string;
-}
-export type VerifyMfaActivationInput = VerifyExistingMfaActivationInput | VerifyNewMfaEnrollmentInput;
-/**
- * Result of `verifyActivation()`. `recoveryCodes` is only present when AuthCore created a
- * brand-new global MFA credential during this flow (`type: "enrollment"`); it's omitted when an
- * existing credential was merely verified for use with another Application.
- */
-export interface VerifyMfaActivationResult {
-    enabledForApplication: true;
-    globallyEnrolled: true;
-    method: {
-        id: string;
-        type: Exclude<MfaMethodType, "recovery_code">;
-        name?: string;
-        createdAt?: string;
-    };
-    recoveryCodes?: string[];
-}
-/**
- * Result of `disableForApplication()`. Only ever reflects the Application-scoped preference —
- * the user's global AuthCore MFA credential (`globallyEnrolled`) is never affected by this call.
- */
-export interface DisableApplicationMfaResult {
-    enabledForApplication: false;
-    globallyEnrolled: boolean;
-}
-/**
- * The Application-scoped MFA API bound to the current authenticated request, attached at
- * `req.authcore.mfa` by `requireAuth`/`optionalAuth`. Every method is already scoped to the
- * verified access token behind the current request — callers never pass a userId, applicationId,
- * or access token themselves.
- */
-export interface AuthenticatedMfaApi {
-    getStatus(): Promise<MfaStatus>;
-    beginActivation(input?: BeginMfaActivationInput): Promise<BeginMfaActivationResult>;
-    verifyActivation(input: VerifyMfaActivationInput): Promise<VerifyMfaActivationResult>;
-    disableForApplication(): Promise<DisableApplicationMfaResult>;
 }
 //# sourceMappingURL=types.d.ts.map

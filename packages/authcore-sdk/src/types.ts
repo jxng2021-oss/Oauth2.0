@@ -86,6 +86,10 @@ export interface TokenSet {
 export interface AccessTokenClaims {
     sub: string;
     clientId: string;
+    // Standard OAuth/JWT claims (RFC 8725/9068), now verified explicitly by verifyAccessToken
+    // (see verify.ts) — additive alongside clientId, not a replacement.
+    aud: string;
+    iss: string;
     scope: string;
     role: string;
     iat: number;

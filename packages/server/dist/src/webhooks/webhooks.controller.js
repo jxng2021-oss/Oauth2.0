@@ -1,6 +1,7 @@
-import { webhookRepository } from "./webhooks.repository";
-import { AppError } from "../middleware/error.middleware";
-import { auditService } from "../audit/audit.service";
+import { webhookRepository } from "./webhooks.repository.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { auditService } from "../audit/audit.service.js";
+import { packWebhookSecret } from "./webhooks.service.js";
 import crypto from "crypto";
 const VALID_EVENTS = [
     "user.created", "user.updated", "user.deleted", "user.login", "user.logout",
@@ -25,14 +26,14 @@ export const webhookController = {
                 description,
                 url,
                 events,
-                secret,
+                secret: packWebhookSecret(secret),
                 ownerId: req.user.id,
                 oauthClientId,
             });
             await auditService.logWebhookCreated(req.user.id, subscription.id, oauthClientId, req.ip, req.get("User-Agent"));
             res.status(201).json({
                 ...subscription,
-                secret, // only shown once
+                secret, // only shown once — the raw value, not the encrypted one just persisted
             });
         }
         catch (err) {

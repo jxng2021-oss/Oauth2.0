@@ -25,6 +25,10 @@ export const ADMIN_PERMISSIONS = [
     // SIGNING_KEYS
     { name: "authcore.signing_keys.read", description: "View OAuth client signing keys", category: "SIGNING_KEYS" },
     { name: "authcore.signing_keys.rotate", description: "Rotate OAuth client signing keys", category: "SIGNING_KEYS" },
+    // Deliberately separate from .rotate (Finding OAUTH-09, Ticket SEC-019): emergency
+    // revocation is an immediate, no-grace-period, one-way action distinct from routine
+    // rotation, and warrants its own narrower grant.
+    { name: "authcore.signing_keys.revoke", description: "Emergency hard-revoke a specific OAuth client signing key ahead of its natural rotation schedule", category: "SIGNING_KEYS" },
     // API_KEYS
     { name: "authcore.api_keys.manage", description: "View and revoke API keys platform-wide", category: "API_KEYS" },
     // EMAIL
@@ -67,6 +71,7 @@ export const DEFAULT_ADMIN_ROLES = [
             "authcore.sessions.revoke",
             "authcore.signing_keys.read",
             "authcore.signing_keys.rotate",
+            "authcore.signing_keys.revoke",
         ],
     },
     {

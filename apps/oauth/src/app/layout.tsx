@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css"
+import { CsrfInit } from "@/lib/csrf"
 
 export const metadata: Metadata = {
     title: "Sign in - AuthCore",
@@ -17,6 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     return (
         <html lang="en">
         <body>
+            <CsrfInit />
             <div
             className="relative min-h-screen flex items-center justify-center p-4"
             style={{ zIndex: 1 }}

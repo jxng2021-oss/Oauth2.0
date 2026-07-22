@@ -18,12 +18,15 @@ import { healthRoutes } from "./health/health.routes.js"
 import { metricsRoute } from "./metrics/metrics.routes.js"
 import { sessionRoutes } from "./session/session.routes.js"
 import { internalAdminRoutes } from "./internal-admin/internal-admin.routes.js"
+import { adminAuthRoutes } from "./internal-admin/admin-auth.routes.js"
 import { workspaceRoutes } from "./workspaces/workspaces.routes.js"
 import { plansRoutes } from "./plans/plans.routes.js"
 import { metricsMiddleware } from "./metrics/metrics.middleware.js"
 import { sessionMiddleware } from "./session/session.middleware.js"
 import { startClientRetentionJob } from "./clients/client-retention.job.js"
 import { deriveKeyStatus } from "./keys/key.service.js"
+import { verifyOrigin } from "./middleware/csrf-origin.middleware.js"
+import { verifyCsrfToken } from "./middleware/csrf-token.middleware.js"
 
 // helmet's dual CJS/ESM typings resolve inconsistently across build
 // environments, so cast through `any` rather than rely on whichever
@@ -37,14 +40,20 @@ app.use(helmet());
 app.use(
     cors({
         origin: [env.ACCOUNTS_URL, env.CONSOLE_URL, env.OAUTH_URL, env.ADMIN_URL],
-        credentials: true
+        credentials: true,
+        // Ticket SEC-021 (21b) — the CSRF token value is carried in a response header (not read
+        // from the cookie directly, since the cookie is set on the API's own origin and is
+        // unreadable via document.cookie from a cross-origin frontend page). CORS hides all
+        // custom response headers from JS by default unless explicitly exposed here.
+        exposedHeaders: ["x-csrf-token"],
     })
 );
 
 app.use(express.json());
 app.use(cookieParser());
-app.use(express.urlencoded({ extended: true }));
 app.use(metricsMiddleware);
+app.use(verifyOrigin);
+app.use(verifyCsrfToken);
 
 app.use(discoveryRoutes);
 app.use("/oauth", oauthRoutes);
@@ -57,6 +66,10 @@ app.use("/audit", auditRoutes);
 app.use("/health", healthRoutes);
 app.use("/metrics", metricsRoute);
 app.use("/sessions", sessionRoutes);
+// Finding SESSION-02 (part 2) / Ticket SEC-046 — mounted before internalAdminRoutes so these
+// (mostly unauthenticated) auth-alias routes are never reached through that router's blanket
+// `authenticate + requireInternalAdmin` gate.
+app.use("/internal-admin/auth", adminAuthRoutes);
 app.use("/internal-admin", internalAdminRoutes);
 app.use("/workspaces", workspaceRoutes);
 app.use("/plans", plansRoutes);

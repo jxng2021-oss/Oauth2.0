@@ -1,12 +1,12 @@
 import crypto from "crypto";
-import { redis } from "../../lib/redis";
-import { env } from "../../lib/env";
-import { AppError } from "../../middleware/error.middleware";
-import { clientOAuthProviderService, SUPPORTED_OAUTH_PROVIDERS } from "../../clients/client-oauth-provider.service";
-import { clientRepository } from "../../clients/client.repository";
-import { authorizationCodeService } from "./authorization-code.service";
-import { googleAuthService } from "../../users/google-auth.service";
-import { githubAuthService } from "../../users/github-auth.service";
+import { redis } from "../../lib/redis.js";
+import { env } from "../../lib/env.js";
+import { AppError } from "../../middleware/error.middleware.js";
+import { clientOAuthProviderService, SUPPORTED_OAUTH_PROVIDERS } from "../../clients/client-oauth-provider.service.js";
+import { clientRepository } from "../../clients/client.repository.js";
+import { authorizationCodeService } from "./authorization-code.service.js";
+import { googleAuthService } from "../../users/google-auth.service.js";
+import { githubAuthService } from "../../users/github-auth.service.js";
 // AuthCore acts as a broker between the developer's own Google/GitHub OAuth app and the
 // developer's application: the developer's app never talks to Google/GitHub directly, and
 // Google/GitHub only ever see the developer's own OAuth app, never AuthCore's dashboard one.

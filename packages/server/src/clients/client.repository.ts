@@ -51,7 +51,13 @@ export const clientRepository = {
                 clientSecretHash: data.clientSecretHash,
                 grantTypes: ["AUTHORIZATION_CODE", "REFRESH_TOKEN"],
                 responseTypes: ["CODE"],
-                tokenEndpointAuthMethod: data.clientType === "CONFIDENTIAL" ? "CLIENT_SECRET_BASIC" : "NONE",
+                // CLIENT_SECRET_POST, not CLIENT_SECRET_BASIC: the token endpoint only ever reads
+                // client_secret from the request body (token.controller.ts) — there is no
+                // Authorization: Basic header parsing anywhere in this codebase. Registering
+                // confidential clients as CLIENT_SECRET_BASIC would claim a transport that isn't
+                // actually implemented (see Finding OAUTH-05, Ticket SEC-008's data-correctness
+                // check).
+                tokenEndpointAuthMethod: data.clientType === "CONFIDENTIAL" ? "CLIENT_SECRET_POST" : "NONE",
                 pkceRequired: true,
                 redirectUris: {
                     create: data.redirectUris.map((uri) => ({ redirectUri: uri })),

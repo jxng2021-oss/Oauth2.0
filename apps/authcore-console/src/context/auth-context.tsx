@@ -24,7 +24,7 @@ export interface AuthUser {
 interface AuthContextValue {
     user: AuthUser | null;
     loading: boolean;
-    login: (email: string, password: string) => Promise<{ mfaRequired: boolean; userId?: string; user?: AuthUser | null; hasPasskey?: boolean }>;
+    login: (email: string, password: string) => Promise<{ mfaRequired: boolean; userId?: string; challengeToken?: string; user?: AuthUser | null; hasPasskey?: boolean }>;
     loginWithPasskey: () => Promise<AuthUser | null>;
     logout: () => void;
     refreshUser: (skipPathCheck?: boolean) => Promise<AuthUser | null>;
@@ -84,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         );
 
         if (res.data.mfaRequired) {
-            return { mfaRequired: true, userId: res.data.userId as string, hasPasskey: !!res.data.hasPasskey };
+            return { mfaRequired: true, userId: res.data.userId as string, challengeToken: res.data.challengeToken as string, hasPasskey: !!res.data.hasPasskey };
         }
 
         // Fetch user after successful login (cookies are already set)

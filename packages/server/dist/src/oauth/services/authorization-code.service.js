@@ -1,7 +1,8 @@
 import crypto from "crypto";
-import { prisma } from "../../lib/prisma";
-import { redis } from "../../lib/redis";
-import { AppError } from "../../middleware/error.middleware";
+import { prisma } from "../../lib/prisma.js";
+import { redis } from "../../lib/redis.js";
+import { AppError } from "../../middleware/error.middleware.js";
+import { auditService } from "../../audit/audit.service.js";
 const SESSION_TTL = 60 * 10; // 10 mins
 const CODE_TTL = 60 * 10; // 10 mins code expiry
 export const authorizationCodeService = {
@@ -50,9 +51,6 @@ export const authorizationCodeService = {
         if (!stored) {
             throw new AppError(400, "invalid_grant", "Authorization code not found");
         }
-        if (stored.used) {
-            throw new AppError(400, "invalid_grant", "Authorization code already used");
-        }
         if (stored.expiresAt < new Date()) {
             throw new AppError(400, "invalid_grant", "Authorization code has expired");
         }
@@ -62,13 +60,23 @@ export const authorizationCodeService = {
         if (stored.redirectUri !== params.redirectUri) {
             throw new AppError(400, "invalid_grant", "redirect_uri mismatch");
         }
-        // Verify PKCE 
+        // Verify PKCE
         this.verifyPkce(params.codeVerifier, stored.codeChallenge, stored.codeChallengeMethod);
-        // Mark as used, single use enforced
-        await prisma.authorizationCode.update({
-            where: { codeHash },
+        // Atomic single-use consumption (Finding OAUTH-02, Ticket SEC-007): the conditional
+        // `where: { used: false }` makes the flip-to-used a single atomic statement, closing the
+        // read-then-write race where two concurrent requests could both pass a separate `used`
+        // check before either write committed. `count === 0` is now the single source of truth
+        // for "already used" — it covers both a code that was already used before our initial
+        // read above, and one consumed by a concurrent request in between that read and this
+        // write; both are indistinguishable from here and both are a replay attempt.
+        const result = await prisma.authorizationCode.updateMany({
+            where: { codeHash, used: false },
             data: { used: true },
         });
+        if (result.count === 0) {
+            auditService.logAuthCodeReplay(stored.userId, stored.oauthClientId, params.ip, params.userAgent, stored.correlationId ?? undefined);
+            throw new AppError(400, "invalid_grant", "Authorization code already used");
+        }
         return {
             userId: stored.userId,
             scope: stored.scope,

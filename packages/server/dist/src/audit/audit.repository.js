@@ -1,4 +1,4 @@
-import { prisma } from "../lib/prisma";
+import { prisma } from "../lib/prisma.js";
 const includeRelations = {
     actor: {
         select: { email: true, username: true },
@@ -10,7 +10,7 @@ const includeRelations = {
         select: { name: true },
     },
     oauthClient: {
-        select: { application: { select: { name: true } } },
+        select: { id: true, name: true, platform: true },
     },
 };
 // Resolves a human-readable resourceName for entries whose resource isn't the application or
@@ -35,7 +35,7 @@ async function withResourceNames(logs) {
         resourceName: log.resourceType === "APPLICATION"
             ? (log.application?.name ?? null)
             : log.resourceType === "OAUTH_CLIENT"
-                ? (log.oauthClient?.application.name ?? null)
+                ? (log.oauthClient?.name ?? null)
                 : (log.resourceId ? (nameById.get(log.resourceId) ?? null) : null),
     }));
 }
@@ -119,6 +119,9 @@ export const auditRepository = {
                 ],
                 ...(filters.actorId && { actorId: filters.actorId }),
                 ...(filters.clientId && { oauthClientId: filters.clientId }),
+                ...(filters.applicationId && {
+                    OR: [{ applicationId: filters.applicationId }, { oauthClient: { applicationId: filters.applicationId } }],
+                }),
                 ...(filters.action && { action: filters.action }),
                 ...(filters.status && { status: filters.status }),
                 ...(filters.category && { category: filters.category }),
@@ -205,9 +208,10 @@ export const auditRepository = {
     },
     // Derived entirely from audit_logs + existing tables — no separate usage-tracking
     // infrastructure exists yet, so this is a simple v1 built on what's already logged.
-    // Pass oauthClientId to narrow the whole summary down to one application instead of the
-    // caller's whole workspace (used by the per-app Usage & Analytics tab).
-    async getUsageSummary(ownerId, workspaceId, oauthClientId) {
+    // Pass oauthClientId to narrow down to one specific OAuth client, or applicationId to
+    // aggregate across every client belonging to one application (used by the per-app
+    // Usage & Analytics tab) — otherwise defaults to the caller's whole workspace.
+    async getUsageSummary(ownerId, workspaceId, oauthClientId, applicationId) {
         const clients = await prisma.oAuthClient.findMany({
             where: {
                 application: {
@@ -216,6 +220,7 @@ export const auditRepository = {
                     ...(workspaceId && { workspaceId }),
                 },
                 ...(oauthClientId && { id: oauthClientId }),
+                ...(applicationId && { applicationId }),
             },
             select: { id: true, application: { select: { name: true, isActive: true } } },
         });

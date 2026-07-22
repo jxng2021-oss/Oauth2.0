@@ -1,6 +1,6 @@
-import { prisma } from "../lib/prisma";
-import { AppError } from "../middleware/error.middleware";
-import { ADMIN_PERMISSIONS } from "../admin-rbac/permissions.catalog";
+import { prisma } from "../lib/prisma.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { ADMIN_PERMISSIONS } from "../admin-rbac/permissions.catalog.js";
 export const internalAdminAdministratorsService = {
     // Every user who holds at least one AdminRole, with their roles attached.
     async listAdministrators() {

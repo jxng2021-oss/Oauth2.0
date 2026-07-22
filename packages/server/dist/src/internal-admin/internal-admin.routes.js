@@ -1,18 +1,19 @@
 import { Router } from "express";
-import { authenticate } from "../middleware/auth.middleware";
-import { requireInternalAdmin, requirePermission } from "../middleware/admin-permission.middleware";
-import { internalAdminUsersController } from "./users.controller";
-import { internalAdminApplicationsController } from "./applications.controller";
-import { internalAdminWorkspacesController } from "./workspaces.controller";
-import { internalAdminAuditController } from "./audit.controller";
-import { internalAdminSessionsController } from "./sessions.controller";
-import { internalAdminSigningKeysController } from "./signing-keys.controller";
-import { internalAdminApiKeysController } from "./api-keys.controller";
-import { internalAdminEmailsController } from "./emails.controller";
-import { internalAdminSystemController } from "./system.controller";
-import { internalAdminAdministratorsController } from "./administrators.controller";
-import { permissionService } from "../admin-rbac/permission.service";
-import { adminAuditService } from "../admin-rbac/admin-audit.service";
+import { authenticate } from "../middleware/auth.middleware.js";
+import { requireInternalAdmin, requirePermission } from "../middleware/admin-permission.middleware.js";
+import { internalAdminUsersController } from "./users.controller.js";
+import { internalAdminApplicationsController } from "./applications.controller.js";
+import { internalAdminWorkspacesController } from "./workspaces.controller.js";
+import { internalAdminAuditController } from "./audit.controller.js";
+import { internalAdminSessionsController } from "./sessions.controller.js";
+import { internalAdminSigningKeysController } from "./signing-keys.controller.js";
+import { internalAdminApiKeysController } from "./api-keys.controller.js";
+import { internalAdminEmailsController } from "./emails.controller.js";
+import { internalAdminSystemController } from "./system.controller.js";
+import { internalAdminAdministratorsController } from "./administrators.controller.js";
+import { internalAdminPlansController } from "./plans.controller.js";
+import { permissionService } from "../admin-rbac/permission.service.js";
+import { adminAuditService } from "../admin-rbac/admin-audit.service.js";
 export const internalAdminRoutes = Router();
 // Every route below requires a valid dashboard session AND at least one internal AdminRole.
 // Per instructions.md, this is a completely separate authorization domain from
@@ -63,6 +64,7 @@ internalAdminRoutes.get("/oauth-clients", requirePermission("authcore.oauth_clie
 internalAdminRoutes.get("/oauth-clients/:id", requirePermission("authcore.oauth_clients.read"), internalAdminApplicationsController.getOAuthClientDetail);
 internalAdminRoutes.post("/oauth-clients/:id/disable", requirePermission("authcore.oauth_clients.update"), internalAdminApplicationsController.disableOAuthClient);
 internalAdminRoutes.post("/oauth-clients/:id/enable", requirePermission("authcore.oauth_clients.update"), internalAdminApplicationsController.enableOAuthClient);
+internalAdminRoutes.post("/oauth-clients/:id/refresh-rotation", requirePermission("authcore.oauth_clients.update"), internalAdminApplicationsController.setOAuthClientRefreshRotation);
 internalAdminRoutes.delete("/oauth-clients/:id", requirePermission("authcore.oauth_clients.delete"), internalAdminApplicationsController.removeOAuthClient);
 // Workspaces
 internalAdminRoutes.get("/workspaces", requirePermission("authcore.workspaces.read"), internalAdminWorkspacesController.list);
@@ -79,6 +81,9 @@ internalAdminRoutes.delete("/sessions/:id", requirePermission("authcore.sessions
 internalAdminRoutes.get("/signing-keys", requirePermission("authcore.signing_keys.read"), internalAdminSigningKeysController.list);
 internalAdminRoutes.post("/signing-keys/rotate-all", requirePermission("authcore.signing_keys.rotate"), internalAdminSigningKeysController.rotateAll);
 internalAdminRoutes.post("/signing-keys/:oauthClientId/rotate", requirePermission("authcore.signing_keys.rotate"), internalAdminSigningKeysController.rotateOne);
+// Emergency hard-revocation (Finding OAUTH-09, Ticket SEC-019) — gated by its own dedicated
+// permission, distinct from .rotate, given the immediate/irreversible blast radius.
+internalAdminRoutes.post("/signing-keys/:kid/revoke", requirePermission("authcore.signing_keys.revoke"), internalAdminSigningKeysController.revokeOne);
 // API keys
 internalAdminRoutes.get("/api-keys", requirePermission("authcore.api_keys.manage"), internalAdminApiKeysController.list);
 internalAdminRoutes.post("/api-keys/:id/revoke", requirePermission("authcore.api_keys.manage"), internalAdminApiKeysController.revoke);
@@ -91,3 +96,6 @@ internalAdminRoutes.get("/administrators/roles", requirePermission("authcore.adm
 internalAdminRoutes.get("/administrators/permissions", requirePermission("authcore.admins.read"), internalAdminAdministratorsController.listPermissions);
 internalAdminRoutes.post("/administrators/roles/assign", requirePermission("authcore.admins.manage"), internalAdminAdministratorsController.assignRole);
 internalAdminRoutes.delete("/administrators/:userId/roles/:roleId", requirePermission("authcore.admins.manage"), internalAdminAdministratorsController.removeRole);
+// Plans (authcore-console /upgrade page pricing/limits/features)
+internalAdminRoutes.get("/plans", requirePermission("authcore.billing.read"), internalAdminPlansController.list);
+internalAdminRoutes.put("/plans/:id", requirePermission("authcore.billing.manage"), internalAdminPlansController.update);

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { clientController } from "./client.controller.js";
-import { authenticate, requireAdmin } from "../middleware/auth.middleware.js";
+import { authenticate } from "../middleware/auth.middleware.js";
+import { requireInternalAdmin } from "../middleware/admin-permission.middleware.js";
 import { rateLimitByUser } from "../middleware/rate-limit.middleware.js";
 import { keyRoutes } from "../keys/keys.routes.js";
 import { webhookRoutes } from "../webhooks/webhooks.routes.js";
@@ -27,4 +28,4 @@ clientRoutes.post("/:id/rotate-secret", authenticate, rateLimitByUser("sensitive
 clientRoutes.delete("/:id", authenticate, clientController.deleteOne);
 
 // Admin
-clientRoutes.get("/", authenticate, requireAdmin, clientController.listAll);
+clientRoutes.get("/", authenticate, requireInternalAdmin, clientController.listAll);

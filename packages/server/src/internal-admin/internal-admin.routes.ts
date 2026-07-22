@@ -73,6 +73,7 @@ internalAdminRoutes.get("/oauth-clients", requirePermission("authcore.oauth_clie
 internalAdminRoutes.get("/oauth-clients/:id", requirePermission("authcore.oauth_clients.read"), internalAdminApplicationsController.getOAuthClientDetail);
 internalAdminRoutes.post("/oauth-clients/:id/disable", requirePermission("authcore.oauth_clients.update"), internalAdminApplicationsController.disableOAuthClient);
 internalAdminRoutes.post("/oauth-clients/:id/enable", requirePermission("authcore.oauth_clients.update"), internalAdminApplicationsController.enableOAuthClient);
+internalAdminRoutes.post("/oauth-clients/:id/refresh-rotation", requirePermission("authcore.oauth_clients.update"), internalAdminApplicationsController.setOAuthClientRefreshRotation);
 internalAdminRoutes.delete("/oauth-clients/:id", requirePermission("authcore.oauth_clients.delete"), internalAdminApplicationsController.removeOAuthClient);
 
 // Workspaces
@@ -93,6 +94,9 @@ internalAdminRoutes.delete("/sessions/:id", requirePermission("authcore.sessions
 internalAdminRoutes.get("/signing-keys", requirePermission("authcore.signing_keys.read"), internalAdminSigningKeysController.list);
 internalAdminRoutes.post("/signing-keys/rotate-all", requirePermission("authcore.signing_keys.rotate"), internalAdminSigningKeysController.rotateAll);
 internalAdminRoutes.post("/signing-keys/:oauthClientId/rotate", requirePermission("authcore.signing_keys.rotate"), internalAdminSigningKeysController.rotateOne);
+// Emergency hard-revocation (Finding OAUTH-09, Ticket SEC-019) — gated by its own dedicated
+// permission, distinct from .rotate, given the immediate/irreversible blast radius.
+internalAdminRoutes.post("/signing-keys/:kid/revoke", requirePermission("authcore.signing_keys.revoke"), internalAdminSigningKeysController.revokeOne);
 
 // API keys
 internalAdminRoutes.get("/api-keys", requirePermission("authcore.api_keys.manage"), internalAdminApiKeysController.list);

@@ -3,53 +3,14 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
-    ArrowRight, ArrowLeft, Check, Loader2, Eye, EyeOff, Sparkles, Rocket, Building2,
+    ArrowRight, ArrowLeft, Check, Loader2, Sparkles, Rocket, Building2,
     Sun, Moon, Monitor, Server, Code2, HelpCircle,
 } from "lucide-react"
 import { AuthGuard } from "@/components/auth-guard"
 import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
 import { ConsoleLogo } from "@/components/console-logo"
-import { GoogleIcon } from "@/components/google-icon"
-import { GitHubIcon } from "@/components/github-icon"
-import {
-    type SignInOptionKey,
-    type AppearanceKey,
-    IMPLEMENTED_OAUTH_PROVIDERS,
-    OAUTH_PROVIDER_META,
-    SIGNIN_OPTIONS,
-    APPEARANCE_OPTIONS,
-    toggleSignInOption as toggleSignInOptionInSet,
-} from "@/lib/signin-options"
 import axios from "axios"
-
-// Approximate palettes for the live preview only — the real theme definitions live in the
-// oauth app's globals.css ([data-theme="..."] blocks) and are what actually gets applied.
-// Kept identical to /applications/new so the onboarding preview matches exactly.
-const PREVIEW_THEMES: Record<AppearanceKey, { canvas: string; card: string; border: string; ink: string; muted: string; primaryBtn: string; primaryText: string }> = {
-    light: { canvas: "#ffffff", card: "#f5f5f5", border: "#e5e7eb", ink: "#111111", muted: "#6b7280", primaryBtn: "#111111", primaryText: "#ffffff" },
-    dark: { canvas: "#101010", card: "#1e1e21", border: "#2a2a2e", ink: "#f5f5f5", muted: "#a1a1aa", primaryBtn: "#f5f5f5", primaryText: "#101010" },
-};
-
-function StepPill({ index, label, active, done }: { index: number; label: string; active: boolean; done: boolean }) {
-    return (
-        <div className="flex items-center gap-2">
-            <div
-                className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-semibold shrink-0"
-                style={{
-                    background: active || done ? "var(--accent)" : "var(--color-surface-card)",
-                    color: active || done ? "white" : "var(--text-tertiary)",
-                    border: active || done ? "none" : "1px solid var(--border)",
-                }}
-            >
-                {done ? <Check size={11} strokeWidth={3} /> : index}
-            </div>
-            <span className="text-xs font-medium" style={{ color: active ? "var(--text-primary)" : "var(--text-tertiary)" }}>
-                {label}
-            </span>
-        </div>
-    );
-}
 
 type UsageIntent = "personal" | "business" | "enterprise";
 type Theme = "light" | "dark" | "system";
@@ -165,14 +126,12 @@ export default function OnboardingPage() {
     const [theme, setThemeState] = useState<Theme>("system");
     const [language, setLanguage] = useState("en");
 
-    // Step 3 — trimmed version of the /applications/new wizard: sign-in preview + connect
-    // providers only, app configuration is skipped entirely and filled with defaults.
-    const [appSubStep, setAppSubStep] = useState<"preview" | "providers">("preview");
-    const [appForm, setAppForm] = useState({ name: "My First Application", logoUri: "" });
-    const [signInOptions, setSignInOptions] = useState<Set<SignInOptionKey>>(new Set(["email", "google"]));
-    const [appearance, setAppearance] = useState<AppearanceKey>("light");
-    const [providerCreds, setProviderCreds] = useState<Record<string, { clientId: string; clientSecret: string }>>({});
-    const [showProviderSecret, setShowProviderSecret] = useState<Record<string, boolean>>({});
+    // Step 3 — just a name, nothing else. Sign-in methods, OAuth provider credentials,
+    // appearance, and every other app-config field a new user doesn't need on day one are all
+    // left at sane defaults (email-only sign-in, light theme, no social providers) and can be
+    // changed anytime from the Applications tab — the point of onboarding is a quick, working
+    // application, not a full setup wizard.
+    const [appForm, setAppForm] = useState({ name: "My First Application" });
     const [creatingClient, setCreatingClient] = useState(false);
     const [clientError, setClientError] = useState("");
     const [createdClient, setCreatedClient] = useState<{ id: string; name: string } | null>(null);
@@ -210,23 +169,6 @@ export default function OnboardingPage() {
         localStorage.setItem("authcore-language", lang);
     };
 
-    const toggleSignInOption = (key: SignInOptionKey) => {
-        setSignInOptions((prev) => toggleSignInOptionInSet(prev, key));
-    };
-
-    const selectedOAuthProviders = Array.from(signInOptions).filter((k) => IMPLEMENTED_OAUTH_PROVIDERS.includes(k));
-
-    const updateProviderCred = (provider: string, field: "clientId" | "clientSecret", value: string) => {
-        setProviderCreds((prev) => ({
-            ...prev,
-            [provider]: { clientId: prev[provider]?.clientId ?? "", clientSecret: prev[provider]?.clientSecret ?? "", [field]: value },
-        }));
-    };
-
-    const providerCredsComplete = selectedOAuthProviders.every(
-        (p) => providerCreds[p]?.clientId.trim() && providerCreds[p]?.clientSecret.trim()
-    );
-
     const createClient = async () => {
 
         setCreatingClient(true);
@@ -235,17 +177,11 @@ export default function OnboardingPage() {
         try {
             const res = await api.post<{ application: { id: string; name: string } }>("/applications", {
                 name: appForm.name,
-                logoUri: appForm.logoUri.trim() || undefined,
                 clientType: "CONFIDENTIAL",
                 allowedScopes: "openid profile email",
-                signInMethods: Array.from(signInOptions).join(" "),
-                appearance,
+                signInMethods: "email",
+                appearance: "light",
                 redirectUris: ["http://localhost:3000/callback"],
-                oauthProviders: selectedOAuthProviders.map((provider) => ({
-                    provider,
-                    providerClientId: providerCreds[provider]?.clientId ?? "",
-                    providerClientSecret: providerCreds[provider]?.clientSecret ?? "",
-                })),
             });
 
             setCreatedClient(res.data.application);
@@ -283,431 +219,6 @@ export default function OnboardingPage() {
         }
     };
 
-    // ── Step 3: application (reuses the /applications/new wizard's sign-in preview + connect
-    // providers steps, with app configuration skipped and defaulted) ──
-    if (step === "application") {
-
-        if (appSubStep === "preview") {
-
-            const hasBasicMethod = signInOptions.has("email") || signInOptions.has("phone") || signInOptions.has("username");
-            const hasSocialMethod = signInOptions.has("google") || signInOptions.has("github");
-
-            const basicLabel = signInOptions.has("email")
-                ? { label: "Email address", placeholder: "you@example.com", needsPassword: true }
-                : signInOptions.has("phone")
-                ? { label: "Phone number", placeholder: "+1 (555) 000-0000", needsPassword: false }
-                : { label: "Username", placeholder: "Choose a username", needsPassword: true };
-
-            return (
-                <AuthGuard>
-                <div className="min-h-screen" style={{ background: "var(--color-canvas)" }}>
-                    <div className="max-w-6xl mx-auto px-6 py-8 fade-up">
-
-                        {/* Top bar */}
-                        <div className="flex items-center justify-between mb-8">
-                            <ConsoleLogo size="sm" />
-                            <button onClick={skipApplication} className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
-                                Skip for now
-                            </button>
-                        </div>
-
-                        <StepDots current="application" />
-
-                        {/* Step indicator — same two steps as /applications/new, app configuration is skipped in onboarding */}
-                        <div className="flex items-center gap-3 mb-6">
-                            <StepPill index={1} label="Sign-in preview" active done={false} />
-                            <div style={{ width: 28, height: 1, background: "var(--border)" }} />
-                            <StepPill index={2} label="Connect providers" active={false} done={false} />
-                        </div>
-
-                        <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
-
-                            {/* Configure panel */}
-                            <div className="lg:col-span-2 card p-6">
-                                <h1 className="text-base font-semibold mb-1" style={{ color: "var(--text-primary)" }}>
-                                    Create your first application
-                                </h1>
-                                <p className="text-xs mb-4" style={{ color: "var(--text-secondary)" }}>
-                                    This shows up on the sign-in screen your users see. You can rename it anytime.
-                                </p>
-                                <input
-                                    type="text"
-                                    className="input-base mb-4"
-                                    value={appForm.name}
-                                    onChange={(e) => setAppForm((p) => ({ ...p, name: e.target.value }))}
-                                    autoFocus
-                                />
-
-                                <h2 className="text-sm font-semibold mb-1" style={{ color: "var(--text-primary)" }}>
-                                    App logo
-                                </h2>
-                                <p className="text-xs mb-2" style={{ color: "var(--text-secondary)" }}>
-                                    Optional, a image shown beside your app name on sign-in page.
-                                </p>
-                                <div className="flex items-center gap-3 mb-6">
-                                    <div
-                                        className="w-10 h-10 rounded-lg shrink-0 flex items-center justify-center overflow-hidden"
-                                        style={{ background: "var(--color-surface-card)", border: "1px solid var(--border)" }}
-                                    >
-                                        {appForm.logoUri.trim() ? (
-                                            // eslint-disable-next-line @next/next/no-img-element
-                                            <img src={appForm.logoUri.trim()} alt="" className="w-full h-full object-cover" />
-                                        ) : (
-                                            <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>—</span>
-                                        )}
-                                    </div>
-                                    <input
-                                        type="url"
-                                        className="input-base flex-1"
-                                        placeholder="https://yourapp.com/logo.png"
-                                        value={appForm.logoUri}
-                                        onChange={(e) => setAppForm((p) => ({ ...p, logoUri: e.target.value }))}
-                                    />
-                                </div>
-
-                                <h2 className="text-sm font-semibold mb-1" style={{ color: "var(--text-primary)" }}>
-                                    Sign-in methods
-                                </h2>
-                                <p className="text-xs mb-4" style={{ color: "var(--text-secondary)" }}>
-                                    Pick what you&apos;d like to offer. It drives the preview alongside.
-                                </p>
-
-                                <div className="grid grid-cols-2 gap-2">
-                                    {SIGNIN_OPTIONS.map(({ key, label, desc, icon }) => {
-                                        const selected = signInOptions.has(key);
-                                        return (
-                                            <button
-                                                key={key}
-                                                type="button"
-                                                onClick={() => toggleSignInOption(key)}
-                                                className="flex items-center gap-2.5 p-2.5 rounded-lg text-left transition-all"
-                                                style={{
-                                                    background: selected ? "var(--color-surface-card)" : "var(--color-canvas)",
-                                                    border: `1px solid ${selected ? "var(--color-ink)" : "var(--border)"}`,
-                                                }}
-                                            >
-                                                <div
-                                                    className="w-3.5 h-3.5 rounded flex items-center justify-center shrink-0"
-                                                    style={{
-                                                        background: selected ? "var(--accent)" : "transparent",
-                                                        border: `1.5px solid ${selected ? "var(--accent)" : "var(--border-strong)"}`,
-                                                    }}
-                                                >
-                                                    {selected && <Check size={9} color="white" strokeWidth={3} />}
-                                                </div>
-                                                <div style={{ color: selected ? "var(--text-primary)" : "var(--text-secondary)" }}>
-                                                    <p className="text-xs font-medium flex items-center gap-1.5">{icon} {label}</p>
-                                                    <p className="text-xs" style={{ color: "var(--text-tertiary)", fontSize: "10px" }}>{desc}</p>
-                                                </div>
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-
-                                <h2 className="text-sm font-semibold mb-1 mt-6" style={{ color: "var(--text-primary)" }}>
-                                    Appearance
-                                </h2>
-                                <p className="text-xs mb-4" style={{ color: "var(--text-secondary)" }}>
-                                    Sets the theme of the hosted pages your users see.
-                                </p>
-
-                                <div className="grid grid-cols-5 gap-2">
-                                    {APPEARANCE_OPTIONS.map(({ value, label, swatch, textSwatch }) => {
-                                        const selected = appearance === value;
-                                        return (
-                                            <button
-                                                key={value}
-                                                type="button"
-                                                onClick={() => setAppearance(value)}
-                                                className="flex flex-col items-center gap-1.5 p-2 rounded-lg transition-all"
-                                                style={{
-                                                    background: selected ? "var(--color-surface-card)" : "var(--color-canvas)",
-                                                    border: `1px solid ${selected ? "var(--color-ink)" : "var(--border)"}`,
-                                                }}
-                                            >
-                                                <div
-                                                    className="w-7 h-7 rounded-full flex items-center justify-center"
-                                                    style={{ background: swatch, border: "1px solid var(--border)" }}
-                                                >
-                                                    {selected && <Check size={12} color={textSwatch} strokeWidth={3} />}
-                                                </div>
-                                                <span className="text-xs" style={{ color: selected ? "var(--text-primary)" : "var(--text-secondary)" }}>
-                                                    {label}
-                                                </span>
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-
-                            {/* Preview panel */}
-                            <div className="lg:col-span-3 card p-4 flex flex-col">
-                                <div className="flex items-center gap-1.5 mb-3">
-                                    <Sparkles size={12} style={{ color: "var(--text-tertiary)" }} />
-                                    <span className="text-xs font-medium" style={{ color: "var(--text-tertiary)" }}>Live preview</span>
-                                </div>
-
-                                {/* Browser chrome mock — colored to match the chosen appearance. Sized
-                                    to fill the whole panel height (not just its content's natural
-                                    height) so a taller left column doesn't leave a gap that shows
-                                    through as the console's own white card background underneath. */}
-                                <div
-                                    className="rounded-lg overflow-hidden flex-1 flex flex-col"
-                                    style={{ border: `1px solid ${PREVIEW_THEMES[appearance].border}`, background: PREVIEW_THEMES[appearance].canvas }}
-                                >
-                                    <div
-                                        className="flex items-center gap-1.5 px-3 py-2 shrink-0"
-                                        style={{ background: PREVIEW_THEMES[appearance].canvas, borderBottom: `1px solid ${PREVIEW_THEMES[appearance].border}` }}
-                                    >
-                                        <span className="w-2 h-2 rounded-full" style={{ background: "#ff5f57" }} />
-                                        <span className="w-2 h-2 rounded-full" style={{ background: "#febc2e" }} />
-                                        <span className="w-2 h-2 rounded-full" style={{ background: "#28c840" }} />
-                                        <span
-                                            className="ml-2 text-xs px-2 py-0.5 rounded mono flex-1 truncate"
-                                            style={{ background: PREVIEW_THEMES[appearance].card, color: PREVIEW_THEMES[appearance].muted, fontSize: "10px" }}
-                                        >
-                                            auth.yourapp.com/sign-in
-                                        </span>
-                                    </div>
-
-                                    {/* Browser background — visible around the sign-in card, matching the real hosted page's layout */}
-                                    <div className="p-6 flex items-center justify-center flex-1" style={{ background: PREVIEW_THEMES[appearance].canvas, minHeight: 340 }}>
-                                        {/* The actual sign-in card, floating on the browser background above */}
-                                        <div
-                                            className="w-full max-w-72 h-fit rounded-xl p-5"
-                                            style={{
-                                                background: PREVIEW_THEMES[appearance].canvas,
-                                                border: `1px solid ${PREVIEW_THEMES[appearance].border}`,
-                                                boxShadow: "0 4px 16px rgba(0,0,0,0.08)",
-                                            }}
-                                        >
-                                        {appForm.logoUri.trim() && (
-                                            <div className="flex items-center justify-center gap-1.5 mb-2">
-                                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                <img src={appForm.logoUri.trim()} alt="" className="w-4 h-4 rounded object-cover shrink-0" />
-                                                <span className="text-xs font-medium" style={{ color: PREVIEW_THEMES[appearance].muted }}>
-                                                    {appForm.name.trim() || "your app"}
-                                                </span>
-                                            </div>
-                                        )}
-                                        <h2 className="text-sm font-semibold text-center mb-1" style={{ color: PREVIEW_THEMES[appearance].ink }}>
-                                            Sign in to {appForm.name.trim() || "your app"}
-                                        </h2>
-                                        <p className="text-xs text-center mb-4" style={{ color: PREVIEW_THEMES[appearance].muted }}>
-                                            Welcome back! Please sign in to continue
-                                        </p>
-
-                                        <div className="space-y-2">
-                                            {signInOptions.has("google") && (
-                                                <button
-                                                    type="button"
-                                                    className="w-full flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-medium"
-                                                    style={{ background: PREVIEW_THEMES[appearance].card, border: `1px solid ${PREVIEW_THEMES[appearance].border}`, color: PREVIEW_THEMES[appearance].ink }}
-                                                >
-                                                    <GoogleIcon size={14} /> Continue with Google
-                                                </button>
-                                            )}
-                                            {signInOptions.has("github") && (
-                                                <button
-                                                    type="button"
-                                                    className="w-full flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-medium"
-                                                    style={{ background: PREVIEW_THEMES[appearance].card, border: `1px solid ${PREVIEW_THEMES[appearance].border}`, color: PREVIEW_THEMES[appearance].ink }}
-                                                >
-                                                    <GitHubIcon size={14} /> Continue with GitHub
-                                                </button>
-                                            )}
-                                        </div>
-
-                                        {hasSocialMethod && hasBasicMethod && (
-                                            <div className="flex items-center gap-3 my-4">
-                                                <div style={{ flex: 1, height: 1, background: PREVIEW_THEMES[appearance].border }} />
-                                                <span className="text-xs" style={{ color: PREVIEW_THEMES[appearance].muted }}>or</span>
-                                                <div style={{ flex: 1, height: 1, background: PREVIEW_THEMES[appearance].border }} />
-                                            </div>
-                                        )}
-
-                                        {hasBasicMethod && (
-                                            <div className={hasSocialMethod ? "" : "mt-4"}>
-                                                <p className="text-xs font-medium mb-1.5" style={{ color: PREVIEW_THEMES[appearance].ink }}>{basicLabel.label}</p>
-                                                <input
-                                                    readOnly
-                                                    placeholder={basicLabel.placeholder}
-                                                    className="w-full rounded-lg px-3 py-2 text-xs mb-3"
-                                                    style={{ background: PREVIEW_THEMES[appearance].card, border: `1px solid ${PREVIEW_THEMES[appearance].border}`, color: PREVIEW_THEMES[appearance].muted }}
-                                                />
-                                                {basicLabel.needsPassword && (
-                                                    <>
-                                                        <p className="text-xs font-medium mb-1.5" style={{ color: PREVIEW_THEMES[appearance].ink }}>Password</p>
-                                                        <input
-                                                            readOnly
-                                                            type="password"
-                                                            placeholder="••••••••"
-                                                            className="w-full rounded-lg px-3 py-2 text-xs mb-3"
-                                                            style={{ background: PREVIEW_THEMES[appearance].card, border: `1px solid ${PREVIEW_THEMES[appearance].border}`, color: PREVIEW_THEMES[appearance].muted }}
-                                                        />
-                                                    </>
-                                                )}
-                                                <button
-                                                    type="button"
-                                                    className="w-full flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium"
-                                                    style={{ background: PREVIEW_THEMES[appearance].primaryBtn, color: PREVIEW_THEMES[appearance].primaryText }}
-                                                >
-                                                    {basicLabel.needsPassword ? "Sign in" : "Continue"} <ArrowRight size={13} />
-                                                </button>
-                                            </div>
-                                        )}
-
-                                        {!hasBasicMethod && !hasSocialMethod && (
-                                            <p className="text-xs text-center py-4" style={{ color: PREVIEW_THEMES[appearance].muted }}>
-                                                Select at least one sign-in method to preview it here.
-                                            </p>
-                                        )}
-
-                                        <div
-                                            className="flex items-center justify-center gap-1.5 mt-4 pt-3"
-                                            style={{ borderTop: `1px solid ${PREVIEW_THEMES[appearance].border}` }}
-                                        >
-                                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                                            <img
-                                                src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQWwSM5nh0DHghs0h8dF1rsxLP77MTvKsjCtjMMcP4oCx2ZfK3NVDanGKY&s=10"
-                                                alt="AuthCore Logo"
-                                                width={14}
-                                                height={14}
-                                                style={{ objectFit: "contain" }}
-                                            />
-                                            <p className="text-xs" style={{ color: PREVIEW_THEMES[appearance].muted }}>
-                                                Secured by AuthCore
-                                            </p>
-                                        </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Sits under the preview panel specifically — since the left panel is
-                                naturally taller, this fills the gap below the shorter right panel
-                                instead of leaving blank space. */}
-                            <div className="lg:col-start-3 lg:col-span-3 flex justify-end">
-                                {clientError && <div className="error-msg mr-auto">{clientError}</div>}
-                                <button
-                                    onClick={() => (selectedOAuthProviders.length > 0 ? setAppSubStep("providers") : createClient())}
-                                    disabled={!appForm.name.trim() || creatingClient}
-                                    className="btn-primary flex items-center gap-1.5"
-                                >
-                                    {creatingClient && <Loader2 size={13} className="animate-spin" />}
-                                    {selectedOAuthProviders.length > 0 ? "Connect your OAuth apps" : "Create application"}
-                                    <ArrowRight size={13} />
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                </AuthGuard>
-            );
-        }
-
-        // appSubStep === "providers"
-        return (
-            <AuthGuard>
-            <div className="min-h-screen p-7 fade-up" style={{ background: "var(--color-canvas)" }}>
-            <div className="max-w-3xl mx-auto">
-                <div className="flex items-center justify-between mb-6">
-                    <ConsoleLogo size="sm" />
-                    <button onClick={skipApplication} className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
-                        Skip for now
-                    </button>
-                </div>
-                <StepDots current="application" />
-
-                <div className="flex items-center gap-3 mb-5">
-                    <button type="button" onClick={() => setAppSubStep("preview")} className="btn-secondary" style={{ padding: "7px 10px" }}>
-                        <ArrowLeft size={13} />
-                    </button>
-                    <div>
-                        <h1 className="text-base font-semibold mb-0.5" style={{ color: "var(--text-primary)" }}>
-                            Connect your OAuth apps
-                        </h1>
-                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                            Bring your own Google/GitHub app so your users sign in through it, not AuthCore&apos;s.
-                        </p>
-                    </div>
-                </div>
-
-                <div className="flex items-center gap-3 mb-6">
-                    <StepPill index={1} label="Sign-in preview" active={false} done />
-                    <div style={{ width: 28, height: 1, background: "var(--border)" }} />
-                    <StepPill index={2} label="Connect providers" active done={false} />
-                </div>
-
-                <div className="space-y-4 mb-5">
-                    {selectedOAuthProviders.map((provider) => {
-                        const meta = OAUTH_PROVIDER_META[provider];
-                        const cred = providerCreds[provider] ?? { clientId: "", clientSecret: "" };
-                        const revealed = showProviderSecret[provider] ?? false;
-
-                        return (
-                            <div key={provider} className="card p-5">
-                                <h2 className="text-sm font-semibold mb-1 flex items-center gap-2" style={{ color: "var(--text-primary)" }}>
-                                    {meta?.icon} {meta?.label ?? provider}
-                                </h2>
-                                <p className="text-xs mb-4" style={{ color: "var(--text-secondary)" }}>
-                                    From your app&apos;s registration in {meta?.consoleName ?? "the provider's console"}.
-                                </p>
-                                <div className="space-y-3">
-                                    <div>
-                                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Client ID</label>
-                                        <input
-                                            type="text"
-                                            className="input-base"
-                                            value={cred.clientId}
-                                            onChange={(e) => updateProviderCred(provider, "clientId", e.target.value)}
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Client Secret</label>
-                                        <div className="relative">
-                                            <input
-                                                type={revealed ? "text" : "password"}
-                                                className="input-base pr-9"
-                                                value={cred.clientSecret}
-                                                onChange={(e) => updateProviderCred(provider, "clientSecret", e.target.value)}
-                                            />
-                                            <button
-                                                type="button"
-                                                onClick={() => setShowProviderSecret((prev) => ({ ...prev, [provider]: !revealed }))}
-                                                className="absolute right-3 top-1/2 -translate-y-1/2"
-                                                style={{ color: "var(--text-tertiary)" }}
-                                            >
-                                                {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
-
-                {clientError && <div className="error-msg mb-3">{clientError}</div>}
-
-                <div className="flex justify-end">
-                    <button
-                        onClick={createClient}
-                        disabled={!providerCredsComplete || creatingClient}
-                        className="btn-primary flex items-center gap-1.5"
-                    >
-                        {creatingClient && <Loader2 size={13} className="animate-spin" />}
-                        Create application
-                        <ArrowRight size={13} />
-                    </button>
-                </div>
-            </div>
-            </div>
-            </AuthGuard>
-        );
-    }
-
-    // ── Steps 1, 2, 4, 5: shared narrow-card shell ──
     return (
         <AuthGuard>
         <div className="min-h-screen flex items-center justify-center p-4" style={{ background: "var(--color-canvas)" }}>
@@ -799,6 +310,47 @@ export default function OnboardingPage() {
                                 </button>
                                 <button onClick={() => setStep("application")} className="btn-primary flex items-center gap-1.5">
                                     Continue <ArrowRight size={13} />
+                                </button>
+                            </div>
+                        </>
+                    )}
+
+                    {step === "application" && (
+                        <>
+                            <h1 className="text-base font-semibold mb-1 text-center" style={{ color: "var(--text-primary)" }}>
+                                Name your first application
+                            </h1>
+                            <p className="text-xs mb-5 text-center" style={{ color: "var(--text-secondary)" }}>
+                                That&apos;s all we need to get started — sign-in methods, OAuth providers, and
+                                everything else can be added anytime from the Applications tab.
+                            </p>
+
+                            <input
+                                type="text"
+                                className="input-base mb-5"
+                                placeholder="My First Application"
+                                value={appForm.name}
+                                onChange={(e) => setAppForm({ name: e.target.value })}
+                                autoFocus
+                            />
+
+                            {clientError && <div className="error-msg mb-4">{clientError}</div>}
+
+                            <button
+                                onClick={createClient}
+                                disabled={!appForm.name.trim() || creatingClient}
+                                className="btn-primary w-full flex items-center justify-center gap-1.5 mb-3"
+                            >
+                                {creatingClient && <Loader2 size={13} className="animate-spin" />}
+                                {creatingClient ? "Creating..." : "Create application"}
+                            </button>
+
+                            <div className="flex items-center justify-between">
+                                <button onClick={() => setStep("preferences")} className="text-xs flex items-center gap-1" style={{ color: "var(--text-tertiary)" }}>
+                                    <ArrowLeft size={12} /> Back
+                                </button>
+                                <button onClick={skipApplication} className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+                                    Skip for now
                                 </button>
                             </div>
                         </>

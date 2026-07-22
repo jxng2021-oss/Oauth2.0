@@ -68,6 +68,9 @@ export const keyRepository = {
             where: {
                 kid,
                 expiresAt: { gt: now }, // Not expired yet
+                isRevoked: false, // Emergency-revoked keys are never valid for verification,
+                                  // independent of the routine rotation/expiry window (Finding
+                                  // OAUTH-09, Ticket SEC-019).
             },
             include: { oauthClient: { select: { clientId: true } } },
         });
@@ -168,6 +171,23 @@ export const keyRepository = {
         await prisma.signingKey.update({
             where: { id },
             data: { isActive: false, rotatedAt: new Date() },
+        });
+    },
+
+    // Emergency hard-revocation (Finding OAUTH-09, Ticket SEC-019) — distinct from
+    // deactivateAll/deactivateById above, which only affect isActive/rotatedAt as part of
+    // routine rotation. Returns null if no key exists for this kid (not found), matching the
+    // shape of the other find*/verification helpers rather than throwing here — the caller
+    // (keyService.revokeKey) decides what a "not found" outcome means.
+    async revokeByKid(kid: string): Promise<SigningKey | null> {
+
+        const key = await prisma.signingKey.findUnique({ where: { kid } });
+
+        if (!key) return null;
+
+        return prisma.signingKey.update({
+            where: { kid },
+            data: { isRevoked: true, revokedAt: new Date() },
         });
     },
 };

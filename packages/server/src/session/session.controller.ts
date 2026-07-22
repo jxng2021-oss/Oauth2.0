@@ -2,6 +2,8 @@ import { Request, Response, NextFunction } from "express";
 import { sessionService } from "./session.service.js";
 import { AppError } from "../middleware/error.middleware.js";
 import { auditService } from "../audit/audit.service.js";
+import { permissionService } from "../admin-rbac/permission.service.js";
+import { securityRevocationService } from "../security/security-revocation.service.js";
 
 export const sessionController = {
 
@@ -45,7 +47,7 @@ export const sessionController = {
                 throw new AppError(404, "session_not_found", "Session not found");
             }
 
-            if (session.userId !== req.user!.id && req.user!.role !== "ADMIN") {
+            if (session.userId !== req.user!.id && !(await permissionService.isInternalAdmin(req.user!.id))) {
                 throw new AppError(403, "forbidden", "Cannot revoke another user's session");
             }
 
@@ -58,11 +60,19 @@ export const sessionController = {
         }
     },
 
+    // Finding SESSION-05 / Ticket SEC-051 — this is the platform's primary self-service "I think
+    // I'm compromised" action; previously it only revoked UserSession rows, leaving a stolen
+    // refresh token free to keep silently minting fresh access tokens via silent refresh,
+    // entirely unaffected. Now uses the shared securityRevocationService primitive (also used by
+    // SEC-024's password-change/reset cascade and SEC-049's admin suspend), which revokes
+    // sessions AND refresh/access tokens together and logs one unified audit event — the
+    // existing logSessionRevoked("all") call is kept alongside it since it's a distinct,
+    // already-established event some tooling may already key off of.
     async revokeAllSessions(req: Request, res: Response, next: NextFunction) {
 
         try {
 
-            await sessionService.revokeAllUserSessions(req.user!.id);
+            await securityRevocationService.revokeAllForUser(req.user!.id, "revoke_all_sessions", req.ip, req.get("User-Agent"));
             await auditService.logSessionRevoked(req.user!.id, "all", req.ip, req.get("User-Agent"));
 
             res.json({ message: "All sessions revoked successfully" });

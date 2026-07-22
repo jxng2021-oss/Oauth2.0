@@ -8,6 +8,7 @@ import { ConsoleLogo } from "@/components/console-logo"
 import { GoogleIcon } from "@/components/google-icon"
 import { GitHubIcon } from "@/components/github-icon"
 import { useAuth } from "@/hooks/use-auth"
+import { useApi } from "@/hooks/use-api"
 import axios from "axios"
 import { API_BASE_URL } from "@/lib/api-url";
 
@@ -24,6 +25,10 @@ export default function ConsoleSignupPage() {
 
     const router = useRouter();
     const { login } = useAuth();
+    // Unlike axios's bare default export, this instance already carries withCredentials and the
+    // CSRF double-submit header (see hooks/use-api.ts) — using the bare import here was silently
+    // sending requests with no x-csrf-token header at all, rejected as csrf_token_mismatch.
+    const api = useApi();
 
     const [form, setForm] = useState({
         email: "",
@@ -131,7 +136,7 @@ export default function ConsoleSignupPage() {
         }
 
         try {
-            await axios.post(
+            await api.post(
                 `${API_BASE_URL}/users/signup/start`,
                 form
             );
@@ -155,7 +160,7 @@ export default function ConsoleSignupPage() {
         setError("");
 
         try {
-            await axios.post(
+            await api.post(
                 `${API_BASE_URL}/users/signup/verify`,
                 { email: form.email, code }
             );
@@ -213,7 +218,7 @@ export default function ConsoleSignupPage() {
         setError("");
 
         try {
-            await axios.post(
+            await api.post(
                 `${API_BASE_URL}/users/signup/resend`,
                 { email: form.email }
             );

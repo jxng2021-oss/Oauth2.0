@@ -1,6 +1,6 @@
 import crypto from "crypto";
-import { AppError } from "../middleware/error.middleware";
-import { workspaceRepository } from "./workspace.repository";
+import { AppError } from "../middleware/error.middleware.js";
+import { workspaceRepository } from "./workspace.repository.js";
 const ALLOWED_STAGES = ["dev", "staging", "prod"];
 function slugify(input) {
     return input

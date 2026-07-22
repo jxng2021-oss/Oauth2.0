@@ -20,6 +20,7 @@ export default function AdminLoginPage() {
 
     const [mfaRequired, setMfaRequired] = useState(false);
     const [userId, setUserId] = useState("");
+    const [challengeToken, setChallengeToken] = useState("");
     const [totpCode, setTotpCode] = useState("");
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -32,6 +33,7 @@ export default function AdminLoginPage() {
             if (result.mfaRequired) {
                 setMfaRequired(true);
                 setUserId(result.userId ?? "");
+                setChallengeToken(result.challengeToken ?? "");
             } else {
                 router.push("/dashboard");
             }
@@ -48,7 +50,7 @@ export default function AdminLoginPage() {
         setError("");
 
         try {
-            await verifyMfa(userId, totpCode);
+            await verifyMfa(userId, totpCode, challengeToken);
             router.push("/dashboard");
         } catch (err: unknown) {
             setError(axios.isAxiosError(err) ? (err.response?.data?.message ?? "Invalid code") : "Something went wrong");

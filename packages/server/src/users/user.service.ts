@@ -9,10 +9,29 @@ import { auditService } from "../audit/audit.service.js"
 import { emailService } from "../email/email.service.js"
 import { passwordValidator } from "../password/password.service.js"
 import { workspaceService } from "../workspaces/workspace.service.js"
+import { metricsService } from "../metrics/metrics.service.js"
+import { securityRevocationService } from "../security/security-revocation.service.js"
 
 const SALT_ROUNDS = 12;
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_DURATION_MINUTES = 30;
+// Device/IP-consistency signal (Finding AUTH-05, Ticket SEC-025): failed attempts from a single
+// source IP lock out at the normal threshold (matches a legitimate user mistyping their own
+// password from their usual device) — but once failures start arriving from more than one
+// distinct IP, that's the signature of a distributed attacker spraying guesses across sources
+// specifically to stay under the per-IP rate limiter while still reaching the account-level
+// threshold. Requiring 3x the attempts in that case raises the bar materially without touching
+// the legitimate-user experience at all (their attempts almost never span multiple IPs).
+const DISTRIBUTED_ATTEMPT_THRESHOLD = MAX_FAILED_ATTEMPTS * 3;
+// Login timing side-channel (Finding AUTH-06, Ticket SEC-026): the "user not found" branch
+// previously returned immediately with no bcrypt call, while the "wrong password" branch always
+// ran a real bcrypt.compare — a measurable latency gap an attacker could use to enumerate valid
+// email addresses via response-timing analysis alone, without ever seeing a different response
+// body. This is a fixed, precomputed hash (bcrypt.hash of an arbitrary placeholder, cost factor
+// matching SALT_ROUNDS above) compared against on the not-found path — never a hash of any real
+// credential, and never intended to actually match; its only purpose is to make both failure
+// branches incur comparable bcrypt cost.
+const DUMMY_PASSWORD_HASH = "$2b$12$Wg4KqEQKkXgYHkfcw9zRZeyQpK.ZakSlUGqDV7d7NYZh4Mht2cWe6";
 
 // Signup is two-step: startSignup validates everything and stashes the pending account
 // (already-hashed password included) in Redis under this key, keyed by email, then emails a
@@ -185,7 +204,12 @@ export const userServices = {
 
         const user = await userRepository.findByEmail(email);
 
-        if (!user) {            
+        if (!user) {
+            // Timing side-channel closure (Finding AUTH-06, Ticket SEC-026) — runs a real bcrypt
+            // comparison (against a fixed dummy hash, never a real credential) so this branch
+            // costs comparable latency to the wrong-password branch below, rather than returning
+            // near-instantly and letting response timing alone reveal whether the email exists.
+            await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
             throw new AppError(401, "invalid_credentials", "Invalid email or password");
         }
 
@@ -207,17 +231,29 @@ export const userServices = {
 
         if (!passwordMatch) {
 
-            const updated = await userRepository.incrementFailedLogins(user.id);
+            const updated = await userRepository.incrementFailedLogins(user.id, ip);
 
-            if (updated.failedLoginAttempts >= MAX_FAILED_ATTEMPTS) {
+            // Device/IP-consistency signal (Finding AUTH-05, Ticket SEC-025) — see
+            // DISTRIBUTED_ATTEMPT_THRESHOLD above for the reasoning.
+            const distinctIpCount = new Set(updated.failedLoginIps.filter(Boolean)).size;
+            const isDistributedPattern = distinctIpCount >= 2;
+            const effectiveThreshold = isDistributedPattern ? DISTRIBUTED_ATTEMPT_THRESHOLD : MAX_FAILED_ATTEMPTS;
+
+            if (updated.failedLoginAttempts >= effectiveThreshold) {
 
                 const lockedUntil = new Date(
                     Date.now() + LOCK_DURATION_MINUTES * 60 * 1000
                 );
-                
+
                 await userRepository.lockAccount(user.id, lockedUntil);
 
-                auditService.logAccountLocked(user.id, ip, userAgent);
+                const pattern = isDistributedPattern ? "distributed" : "single-source";
+                auditService.logAccountLocked(user.id, ip, userAgent, {
+                    pattern,
+                    distinctIpCount,
+                    failedAttempts: updated.failedLoginAttempts,
+                });
+                metricsService.incrementAccountLockout(pattern);
                 throw new AppError(423, "account_locked", `Too many failed attempts. Account locked for ${LOCK_DURATION_MINUTES} minutes`);
             }
 
@@ -258,7 +294,9 @@ export const userServices = {
     async changePassword(
         userId: string,
         currentPassword: string,
-        newPassword: string
+        newPassword: string,
+        ip?: string,
+        userAgent?: string
     ): Promise<void> {
 
         const user = await userRepository.findById(userId);
@@ -273,8 +311,39 @@ export const userServices = {
             throw new AppError(401, "invalid_credentials", "Current password is incorrect   ")
         }
 
+        // Same strength/breach screening as startSignup (Finding AUTH-01, Ticket SEC-022) — a
+        // password change previously had no floor at all, letting an account be downgraded to
+        // a weak/known-breached password that would have been rejected at signup.
+        const pwnedCheck = await passwordValidator.validate(newPassword, [user.email, user.username ?? ""]);
+
+        if (!pwnedCheck.isValid) {
+            throw new AppError(400, "weak_password", `${pwnedCheck.reason}`);
+        }
+
         const newHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
         await userRepository.update(userId, { passwordHash: newHash });
+
+        await this.revokeAllSecurityContext(userId, "password_change", ip, userAgent);
+    },
+
+    // Cascading revocation (Finding AUTH-03, Ticket SEC-024) — a user's own remediation action
+    // (changing or resetting their own password) must actually terminate any attacker-held
+    // session/token, not just update the password hash. Every UserSession, RefreshToken, and
+    // outstanding AccessToken for this user is revoked unconditionally, including the one making
+    // this very request — the more conservative/secure interpretation of "terminate any
+    // attacker-held session"; a caller is expected to establish a fresh session/token set after
+    // this completes, same as after any other forced logout. Delegates to the shared
+    // securityRevocationService primitive (Finding SESSION-05, Ticket SEC-051), which
+    // consolidates what used to be independent copies of this same logic here, in
+    // internal-admin/users.service.ts's suspend(), and in session.controller.ts's self-service
+    // "revoke all sessions" action.
+    async revokeAllSecurityContext(
+        userId: string,
+        trigger: "password_change" | "password_reset",
+        ip?: string,
+        userAgent?: string
+    ): Promise<void> {
+        await securityRevocationService.revokeAllForUser(userId, trigger, ip, userAgent);
     },
 
     // Password reset
@@ -353,17 +422,44 @@ export const userServices = {
             throw new AppError(400, "invalid_token", "Reset token is invalid or expired");
         }
 
+        // Same strength/breach screening as startSignup/changePassword (Finding AUTH-01,
+        // Ticket SEC-022) — a password reset previously had no floor at all.
+        const user = await userRepository.findById(reset.userId);
+
+        if (!user) {
+            throw new AppError(404, "user_not_found", "User not found");
+        }
+
+        const pwnedCheck = await passwordValidator.validate(newPassword, [user.email, user.username ?? ""]);
+
+        if (!pwnedCheck.isValid) {
+            throw new AppError(400, "weak_password", `${pwnedCheck.reason}`);
+        }
+
         const newHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
 
-        await Promise.all([
-            userRepository.update(reset.userId, { passwordHash: newHash }),
-            prisma.passwordReset.update({
-                where: { tokenHash },
-                data: { used: true },
-            }),
-        ]);
+        // Atomic single-use consumption (Finding AUTH-04, Ticket SEC-030) — same pattern as
+        // authorization-code.service.ts (SEC-007) and mfa.service.ts's verifyBackupCode
+        // (SEC-029): the conditional `where: { used: false }` makes the flip-to-used a single
+        // atomic statement, closing the read-then-write race where two concurrent requests
+        // presenting the same valid token could both pass the check above before either write
+        // committed. `count === 0` means a concurrent request already consumed this token
+        // between our initial read and this write — treated identically to "already used".
+        // The password hash is only written once we're certain this request is the sole winner.
+        const consumed = await prisma.passwordReset.updateMany({
+            where: { tokenHash, used: false },
+            data: { used: true },
+        });
+
+        if (consumed.count === 0) {
+            throw new AppError(400, "invalid_token", "Reset token is invalid or expired");
+        }
+
+        await userRepository.update(reset.userId, { passwordHash: newHash });
 
         auditService.logPasswordResetCompleted(reset.userId, ip, userAgent);
+
+        await this.revokeAllSecurityContext(reset.userId, "password_reset", ip, userAgent);
     },
 
     // Public profile

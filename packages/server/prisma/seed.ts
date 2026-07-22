@@ -40,7 +40,11 @@ async function ensureSystemClient(ownerId: string, workspaceId: string): Promise
             allowedScopes: "openid profile email",
             grantTypes: ["AUTHORIZATION_CODE", "REFRESH_TOKEN"],
             responseTypes: ["CODE"],
-            tokenEndpointAuthMethod: "CLIENT_SECRET_BASIC",
+            // CLIENT_SECRET_POST, not CLIENT_SECRET_BASIC — matches client.repository.ts's
+            // create() default (Ticket SEC-008 data-correctness check): the token endpoint only
+            // ever reads client_secret from the request body, never an Authorization: Basic
+            // header.
+            tokenEndpointAuthMethod: "CLIENT_SECRET_POST",
             pkceRequired: false,
             enabled: true,
         },
@@ -393,7 +397,11 @@ async function main() {
                 allowedScopes: "openid profile email offline_access",
                 grantTypes: ["AUTHORIZATION_CODE", "REFRESH_TOKEN"],
                 responseTypes: ["CODE"],
-                tokenEndpointAuthMethod: "CLIENT_SECRET_BASIC",
+                // CLIENT_SECRET_POST, not CLIENT_SECRET_BASIC — matches client.repository.ts's
+            // create() default (Ticket SEC-008 data-correctness check): the token endpoint only
+            // ever reads client_secret from the request body, never an Authorization: Basic
+            // header.
+            tokenEndpointAuthMethod: "CLIENT_SECRET_POST",
                 pkceRequired: true,
                 enabled: true,
                 redirectUris: {

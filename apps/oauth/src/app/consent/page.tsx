@@ -47,7 +47,6 @@ function OAuthConsentForm() {
     const router = useRouter();
 
     const sessionId = searchParams.get("session_id") ?? "";
-    const userId = searchParams.get("user_id") ?? "";
     const clientName = searchParams.get("client_name") ?? "An application";
     const logoUri = searchParams.get("logo_uri") ?? "";
     let scope = searchParams.get("scope") ?? "";
@@ -84,13 +83,16 @@ function OAuthConsentForm() {
 
         try {
 
+            // The acting user is determined server-side from the caller's own session/
+            // access-token cookie — this endpoint no longer trusts a client-supplied user_id
+            // (see docs/security/OAUTH-OIDC-SECURITY-REVIEW.md Finding OAUTH-01).
             const res = await axios.post(
                 `${API_BASE_URL}/oauth/consent`,
                 {
                     session_id: sessionId,
-                    user_id: userId,
                     approved_scopes: Array.from(approvedScopes).join(" "),
-                }
+                },
+                { withCredentials: true }
             );
 
             router.push(res.data.redirect);
@@ -112,8 +114,10 @@ function OAuthConsentForm() {
 
         try {
 
-            const res = await axios.post(`${API_BASE_URL}/oauth/deny`,
-                { session_id: sessionId }
+            const res = await axios.post(
+                `${API_BASE_URL}/oauth/deny`,
+                { session_id: sessionId },
+                { withCredentials: true }
             );
 
             router.push(res.data.redirect);

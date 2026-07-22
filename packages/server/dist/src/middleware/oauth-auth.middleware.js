@@ -1,6 +1,6 @@
-import { tokenService } from "../token";
-import { AppError } from "./error.middleware";
-import { resolveAppType, appCookieNames } from "../lib/app-type";
+import { tokenService } from "../token/index.js";
+import { AppError } from "./error.middleware.js";
+import { resolveAppType, appCookieNames } from "../lib/app-type.js";
 export const authenticate = async (req, res, next) => {
     try {
         // Third-party OAuth clients (e.g. apps using @authcore/sdk) authenticate with a
@@ -32,15 +32,9 @@ export const authenticate = async (req, res, next) => {
         next(err);
     }
 };
-export const requireAdmin = (req, _res, next) => {
-    if (!req.user) {
-        return next(new AppError(401, "unauthorized", "Authentication required"));
-    }
-    if (req.user.role !== "ADMIN") {
-        return next(new AppError(403, "forbidden", "Admin access required"));
-    }
-    next();
-};
+// requireAdmin was removed by Ticket SEC-003 (docs/security/SECURITY-REMEDIATION-BACKLOG.md,
+// Finding TENANT-02) — this export had zero importers anywhere in the codebase (it was a dead
+// duplicate of auth.middleware.ts's own requireAdmin, also removed by the same ticket).
 export const requireScope = (...scopes) => {
     return (req, _res, next) => {
         if (!req.user) {

@@ -1,4 +1,4 @@
-import { metricsService } from "./metrics.service";
+import { metricsService } from "./metrics.service.js";
 export const metricsController = {
     async getMetrics(req, res, next) {
         try {

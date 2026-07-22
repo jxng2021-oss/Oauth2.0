@@ -14,7 +14,7 @@
 | 4 | Query/header/upload size limits | **MISSING** | No explicit configuration found for any of these; `express.urlencoded({ extended: true })` also has no `limit` set. No upload middleware (multer etc.) exists in the codebase. |
 | 5 | CORS allowlist | **VERIFIED** | `cors({ origin: [env.ACCOUNTS_URL, env.CONSOLE_URL, env.OAUTH_URL, env.ADMIN_URL], credentials: true })` — a fixed, env-sourced array, never a reflected `req.headers.origin` and never `origin: true`. |
 | 6 | Credentialed CORS safety | **VERIFIED** | `credentials: true` paired with the fixed allowlist above, never `'*'` — a valid, safe combination. |
-| 7 | CSRF protection | **MISSING — see Finding API-01 (HIGH)** | No CSRF token mechanism (double-submit, synchronizer token) exists anywhere in the codebase, and cookies are set `sameSite: 'none'` in production across every cookie-setting call site — meaning `SameSite` provides **zero** CSRF protection in this configuration, and nothing else compensates. |
+| 7 | CSRF protection | **REMEDIATED — see Finding API-01 (HIGH), Ticket SEC-021** | `express.urlencoded` scoped to only `/oauth/token`/`/oauth/revoke`; a global Origin/Referer verification middleware; and a double-submit-cookie/response-header CSRF token mechanism now wired across all four frontends. |
 | 8 | Host-header trust | **VERIFIED safe** | No usage of `req.headers.host`/`req.hostname`/`req.protocol` found anywhere in first-party source; all URL construction (discovery issuer, email links) uses fixed `env.*_URL` values. |
 | 9 | Proxy-trust / forwarded-header configuration | **PARTIAL** | `app.set("trust proxy", 1)` — trusts exactly one hop, a deliberate (not blind `true`) choice. Correctness for IP-based rate limiting depends on the actual deployment topology matching "exactly one trusted proxy in front" — **UNVERIFIED** whether this matches production reality. |
 | 10 | Safe redirects | **VERIFIED** (per Phase 2's dedicated trace) | See `OAUTH-OIDC-SECURITY-REVIEW.md` §1 item 21 — no open-redirect primitive found in the OAuth error/consent paths. |
@@ -86,7 +86,7 @@ Key derivation: `rateLimitByIp` → `req.ip` only; `rateLimitByUser` → `req.us
 
 | Route | Rate limit | Concern |
 |---|---|---|
-| `GET /clients/:id/keys/.well-known/jwks.json` | **NONE** | **See Finding ABUSE-01 (MEDIUM)** — extends Phase 2's OAUTH-13 (no negative caching) with confirmation that there is also zero rate limiting at all on this specific route, compounding the random-`kid`-flooding concern. |
+| `GET /clients/:id/keys/.well-known/jwks.json` | **`api` tier (60/60s/IP), Finding ABUSE-01 remediated via Ticket SEC-015** | Now carries `rateLimitByIp("api")`; the companion OAUTH-13 negative-caching gap was closed in the same ticket. |
 | `POST /clients/:id/api-keys` (create) | **NONE** (auth-only) | Unbounded API-key creation. |
 | `POST /clients/:id/webhooks` (create) | **NONE** (auth-only) | Unbounded webhook-subscription creation — relevant given the SSRF gap in §2, since each new subscription is a fresh SSRF attempt vector with no throttle. |
 | All `/internal-admin/*` routes (~40 endpoints, including `signing-keys/rotate-all`) | **NONE** — permission-gated only | See Finding ABUSE-03 (MEDIUM). |
@@ -245,6 +245,39 @@ Verification test: From a separate-origin test page, submit a plain HTML form PO
 Related standards: OWASP ASVS 5 V4 (CSRF); OWASP CSRF Prevention Cheat Sheet; instructions.md Part 8 ("CSRF protections").
 ```
 
+**STATUS: REMEDIATED (Ticket SEC-021, `docs/security/SECURITY-REMEDIATION-BACKLOG.md`).** All three of the ticket's sub-changes are now implemented:
+- **21a (complete):** `express.urlencoded` is no longer mounted globally in `packages/server/src/index.ts`. It is now scoped to exactly the two routes confirmed to legitimately need it — `POST /oauth/token` and `POST /oauth/revoke` (both consumed by `packages/authcore-sdk` per RFC 6749/RFC 7009, and neither cookie-authenticated) — via route-level middleware in `oauth.routes.ts`. Every other route is now JSON-only; the confirmed bare-HTML-form vector against `POST /clients/:id/webhooks` is closed by this alone (no parser exists anymore that can populate `req.body` from a form-urlencoded submission on that route).
+- **21b, server-side Origin verification layer:** `packages/server/src/middleware/csrf-origin.middleware.ts` (`verifyOrigin`) is mounted globally, ahead of routing. It rejects any non-safe-method, non-Bearer-authenticated request whose `Origin` (or, absent that, `Referer`) header is present but doesn't match AuthCore's own first-party frontend origins — the OWASP "Verifying Origin With Standard Headers" pattern. This independently blocks the demonstrated webhook-creation PoC (a genuine cross-site form submission always carries an `Origin` header a malicious page cannot forge).
+- **21b, token-based mechanism (2026-07-20, completing "complete coverage"):** A new `packages/server/src/middleware/csrf-token.middleware.ts` (`verifyCsrfToken`, mounted immediately after `verifyOrigin`) adds a double-submit-cookie CSRF token. Because the four frontends run on separate origins from the API, the token can't be read via `document.cookie` cross-origin (cookies and JS's access to them are scoped to the setting domain regardless of `httpOnly`) — instead, the token is carried on an `x-csrf-token` *response* header (CORS `exposedHeaders`), which a cross-site attacker's page is never permitted to read (no CORS match for a foreign origin), achieving the same "attacker can't learn the token" property double-submit-cookie normally gets from same-origin-only readability. All four frontends now capture this header (response interceptor) and echo it back (request interceptor) on mutating requests: `apps/accounts`, `apps/authcore-console`, and `apps/admin` via their shared `use-api.ts` axios instance; `apps/oauth` (which has no shared instance — every page calls bare `axios` directly) via a new `lib/csrf.ts` registered globally against axios's singleton from the root layout, plus a bootstrap `GET /health` call on load since this app, unlike the other three, has no auth-context that naturally fires a priming GET before a user's first mutating action (e.g. login).
+
+  **Regression found during manual browser testing and fixed (2026-07-20):** `apps/accounts`,
+  `apps/authcore-console`, and `apps/admin` each learned the CSRF token only as a side effect of
+  their `AuthProvider`'s own `GET /users/me` (or `/internal-admin/auth/me`) call on mount — which
+  all three deliberately *skip* while the visitor is on `/auth/login`, to avoid a pointless auth
+  check on a page whose whole point is that they aren't authenticated yet. That left a real gap:
+  a browser session whose very first request is the login form's own `POST` (e.g. a fresh tab or
+  incognito window landing directly on `/auth/login`, with no prior navigation in that
+  tab/profile) had no token to attach, and the legitimate login itself was rejected with
+  `403 csrf_token_mismatch` — discovered when manually verifying SEC-001 in a fresh incognito
+  window logged in as a second test account. Fixed the same way `apps/oauth` already handled its
+  own lack of an auth-context: each of the three apps' `use-api.ts` now fires an unconditional,
+  side-effect-free `GET /health` bootstrap call at module load time, independent of route or auth
+  state, specifically to prime the token before any form can possibly be submitted. `tsc --noEmit`
+  clean on all three apps afterward. This is a correctness fix to the already-implemented
+  mechanism, not a change to its security properties — the CSRF check itself was never the bug,
+  only the frontend's token-acquisition timing.
+
+This finding can now be considered fully remediated. Verified by three test suites:
+`packages/server/src/middleware/__tests__/csrf-origin.test.ts` (8 tests),
+`packages/server/src/webhooks/__tests__/webhook-csrf.test.ts` (4 tests, including the exact
+documented PoC reproduction), and `packages/server/src/middleware/__tests__/csrf-token.test.ts`
+(7 tests, including the legitimate double-submit round-trip and a simulated cross-site forgery
+attempt) — 19/19 passing. `tsc --noEmit` clean across `packages/server` and all four frontend
+apps. Standard "not yet deployed" caveat applies (this sandboxed engagement cannot perform a
+production deploy or verify the bootstrap-GET race condition against real network latency), but
+there is no remaining implementation gap.
+```
+
 ### Finding API-02
 ```
 Finding ID: API-02
@@ -343,6 +376,15 @@ Likelihood: Medium — no special access required, straightforward to attempt.
 Recommended remediation: Add a generous api-tier rate limit to this route (high enough not to interfere with legitimate JWKS-fetching clients, which typically cache aggressively) and/or address the underlying negative-caching gap from Finding OAUTH-13.
 Verification test: Flood the JWKS endpoint with requests; confirm throttling activates once remediated.
 Related standards: instructions.md Part 9 ("JWKS abuse through random kid values").
+```
+
+STATUS: REMEDIATED (Ticket SEC-015, docs/security/SECURITY-REMEDIATION-BACKLOG.md) — implemented together with the companion Finding OAUTH-13 negative-caching fix (`OAUTH-OIDC-SECURITY-REVIEW.md`), per the ticket's own "keep them as one ticket since they're both small and target the same root cause" framing.
+
+What changed: `keys.routes.ts`'s `GET /.well-known/jwks.json` now carries `rateLimitByIp("api")` (60 requests/60s per IP) — the most generous existing tier in this codebase, chosen deliberately per this finding's own recommended remediation ("high enough not to interfere with legitimate JWKS-fetching clients, which typically cache aggressively"). No new rate-limit tier was introduced; reusing the proven `api` tier avoided adding new rate-limiting machinery for a single route.
+
+Tests added: `packages/server/src/keys/__tests__/jwks-rate-limit.test.ts` (2 tests) — a request within the limit reaches the real controller; a request the limiter rejects (mocked) never reaches it, asserting 429. A genuine flood-based load test against a live rate limiter (the finding's own suggested verification) was not possible in this sandboxed environment — same constraint noted throughout this engagement for anything requiring live infrastructure. Full suite: 112/112 passing.
+
+No data migration, no schema change. This finding can be closed in full — see Finding OAUTH-13's own status note for the companion negative-caching change and its added observability metrics.
 ```
 
 ### Finding ABUSE-02

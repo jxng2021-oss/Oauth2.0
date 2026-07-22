@@ -114,18 +114,21 @@ export const authorizeController = {
     },
 
     // Called by accounts app after user logs in
-    // User is now authenticated, check consent, then issue auth code
+    // User is now authenticated, check consent, then issue auth code.
+    // The acting user is always req.user.id (set by the `authenticate` middleware from the
+    // caller's own verified session/access token) — never a client-supplied value. See
+    // docs/security/OAUTH-OIDC-SECURITY-REVIEW.md Finding OAUTH-01: this endpoint used to trust
+    // a raw `user_id` field in the request body with no verification at all, allowing anyone to
+    // complete another user's OAuth consent transaction.
     async callback(req: Request, res: Response, next: NextFunction) {
 
         try {
 
-            const { session_id, user_id } = req.body as {
-                session_id: string;
-                user_id: string;
-            };
+            const { session_id } = req.body as { session_id: string };
+            const user_id = req.user!.id;
 
-            if (!session_id || !user_id) {
-                throw new AppError(400, "invalid_request", "session_id and user_id required");
+            if (!session_id) {
+                throw new AppError(400, "invalid_request", "session_id required");
             }
 
             // Retrieve OAuth session from Redis
@@ -149,19 +152,20 @@ export const authorizeController = {
         }
     },
 
-    // Called by accounts app after user approves consent
+    // Called by accounts app after user approves consent. Same acting-user rule as callback()
+    // above — req.user.id only, never a client-supplied user_id (Finding OAUTH-01).
     async consent(req: Request, res: Response, next: NextFunction) {
 
         try {
 
-            const { session_id, user_id, approved_scopes } = req.body as {
+            const { session_id, approved_scopes } = req.body as {
                 session_id: string;
-                user_id: string;
                 approved_scopes: string;
             };
+            const user_id = req.user!.id;
 
-            if (!session_id || !user_id || !approved_scopes) {
-                throw new AppError(400, "invalid_request", "session_id, user_id, and approved_scopes required");
+            if (!session_id || !approved_scopes) {
+                throw new AppError(400, "invalid_request", "session_id and approved_scopes required");
             }
 
             const oauthSession = await authorizationCodeService.getOAuthSession(session_id);

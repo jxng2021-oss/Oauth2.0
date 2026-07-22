@@ -1,6 +1,6 @@
-import { tokenService } from "../../token";
-import { auditService } from "../../audit/audit.service";
-import { webhookService } from "../../webhooks/webhooks.service";
+import { tokenService } from "../../token/index.js";
+import { auditService } from "../../audit/audit.service.js";
+import { webhookService } from "../../webhooks/webhooks.service.js";
 export const revokeController = {
     async revoke(req, res, next) {
         try {
@@ -10,7 +10,11 @@ export const revokeController = {
                 return;
             }
             const tokenType = token_type_hint === "refresh_token" ? "REFRESH" : "ACCESS";
-            const revoked = await tokenService.revokeToken(token, tokenType);
+            // Ownership check (Finding OAUTH-11, Ticket SEC-013): only the token's own owner
+            // (the authenticated caller, via the `authenticate` middleware on this route) can
+            // revoke it — see revokeToken's own comment for why a non-owned token is treated
+            // identically to an unknown one rather than a distinct rejection.
+            const revoked = await tokenService.revokeToken(token, tokenType, req.user.id);
             if (revoked) {
                 await auditService.logTokenRevoked(revoked.userId, revoked.oauthClientId, req.ip, req.get("User-Agent"));
                 webhookService.deliverEventForClient("token.revoked", revoked.oauthClientId, { clientId: revoked.oauthClientId, userId: revoked.userId });

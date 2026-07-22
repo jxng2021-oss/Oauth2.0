@@ -58,7 +58,8 @@ function OAuthSignupForm() {
 
             await axios.post(
                 `${API_BASE_URL}/users/signup/start`,
-                form
+                form,
+                { withCredentials: true } // required to send the csrf_token cookie back on this mutating request
             );
 
             setStep("code");
@@ -83,7 +84,8 @@ function OAuthSignupForm() {
 
             await axios.post(
                 `${API_BASE_URL}/users/signup/verify`,
-                { email: form.email, code }
+                { email: form.email, code },
+                { withCredentials: true } // required to send the csrf_token cookie back on this mutating request
             );
 
             setSuccess(true);
@@ -146,7 +148,8 @@ function OAuthSignupForm() {
         try {
             await axios.post(
                 `${API_BASE_URL}/users/signup/resend`,
-                { email: form.email }
+                { email: form.email },
+                { withCredentials: true } // required to send the csrf_token cookie back on this mutating request
             );
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {

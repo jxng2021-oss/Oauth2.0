@@ -4,8 +4,15 @@ import { clientRepository } from "./client.repository.js"
 import { AppError } from "../middleware/error.middleware.js"
 import { auditService } from "../audit/audit.service.js"
 import { webhookService } from "../webhooks/webhooks.service.js"
+import { permissionService } from "../admin-rbac/permission.service.js"
+import { tokenService } from "../token/index.js"
 import { z } from "zod"
 
+// refreshRotationEnabled is deliberately NOT in this self-service schema (Finding OAUTH-03,
+// Ticket SEC-040) — disabling refresh-token reuse detection for a client is now an
+// internal-admin-only action (see internalAdminApplicationsController.setOAuthClientRefreshRotation),
+// requiring a justification and a distinct audit trail, closing the previously unaudited
+// self-service escalation path any client owner had.
 const updateClientSchema = z.object({
     name: z.string().min(1).max(100).optional(),
     allowedScopes: z.string().optional(),
@@ -13,7 +20,6 @@ const updateClientSchema = z.object({
     enabled: z.boolean().optional(),
     accessTokenLifetimeSeconds: z.number().int().positive().nullable().optional(),
     refreshTokenLifetimeSeconds: z.number().int().positive().nullable().optional(),
-    refreshRotationEnabled: z.boolean().optional(),
 });
 
 export const clientController = {
@@ -30,7 +36,7 @@ export const clientController = {
             }
 
             const isOwner = client.application.ownerId === req.user!.id;
-            const isAdmin = req.user!.role === "ADMIN";
+            const isAdmin = isOwner || (await permissionService.isInternalAdmin(req.user!.id));
 
             if (!isOwner && !isAdmin) {
                 throw new AppError(403, "forbidden", "Access denied");
@@ -70,10 +76,26 @@ export const clientController = {
             if (body.data.allowedScopes !== undefined) validateScopes(body.data.allowedScopes);
             if (body.data.redirectUris !== undefined) validateRedirectUris(body.data.redirectUris);
 
+            // Finding SESSION-03 / Ticket SEC-048 — disabling a client here (the only path a
+            // developer has to do so — there is no dedicated disable action for OAuth clients
+            // the way applications/application.controller.ts::deactivate is for Applications)
+            // previously only flipped enabled:false, with no revocation of already-issued
+            // credentials. Detected as a true->false transition so this never fires on an
+            // ordinary update (e.g. a name change) that happens to include enabled:true, or on a
+            // client that was already disabled.
+            const wasEnabled = client.enabled;
+
             const updated = await clientRepository.update(clientId, body.data);
-            await auditService.logApplicationUpdated(req.user!.id, updated.applicationId, req.ip, req.get("User-Agent"));
+
+            let revoked: { accessTokensBlacklisted: number; refreshTokensRevoked: number } | undefined;
+
+            if (wasEnabled && body.data.enabled === false) {
+                revoked = await tokenService.revokeAllTokensForClient(clientId);
+            }
+
+            await auditService.logApplicationUpdated(req.user!.id, updated.applicationId, req.ip, req.get("User-Agent"), revoked ? { revoked } : undefined);
             webhookService.deliverEventForClient("application.updated", clientId, { clientId, name: updated.name });
-            res.json(clientService.sanitize(updated));
+            res.json({ ...clientService.sanitize(updated), ...(revoked ? { revoked } : {}) });
         } catch (err) {
             next(err);
         }
@@ -118,7 +140,7 @@ export const clientController = {
             }
 
             const isOwner = await clientRepository.isOwner(clientId, req.user!.id);
-            const isAdmin = req.user!.role === "ADMIN";
+            const isAdmin = isOwner || (await permissionService.isInternalAdmin(req.user!.id));
 
             if (!isOwner && !isAdmin) {
                 throw new AppError(403, "forbidden", "Access denied");

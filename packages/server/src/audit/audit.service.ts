@@ -116,6 +116,21 @@ export const auditService = {
         });
     },
 
+    // Finding SESSION-01, Ticket SEC-044 — distinct from logSessionRevoked (the dashboard
+    // session_token): this is the browser-wide SSO account-picker entry, a different resource
+    // with a different consequence (no longer silently re-authenticatable via the picker).
+    async logSsoSessionRevoked(userId: string, ip?: string, userAgent?: string) {
+        return await this.log({
+            category: "ACCOUNT",
+            action: "SSO_SESSION_REVOKED",
+            status: "SUCCESS",
+            actorId: userId,
+            resourceType: "SESSION",
+            ip,
+            userAgent,
+        });
+    },
+
     async logTokenReuseDetected(userId: string, ip?: string, userAgent?: string) {
         return this.log({
             category: "ACCOUNT",
@@ -141,6 +156,54 @@ export const auditService = {
             correlationId,
             ip,
             userAgent,
+        });
+    },
+
+    // Fired when an authorization code fails redemption because it was already consumed —
+    // either a stale double-click/network-retry from the legitimate client, or a genuine
+    // concurrent-redemption/replay attempt (see Finding OAUTH-02, Ticket SEC-007). Not
+    // necessarily malicious on its own (unlike logTokenReuseDetected's refresh-token-family
+    // signal), so this is WARNING, not CRITICAL, and does not trigger any automatic revocation.
+    async logAuthCodeReplay(userId: string, oauthClientId: string, ip?: string, userAgent?: string, correlationId?: string) {
+        return await this.log({
+            category: "ACCOUNT",
+            severity: "WARNING",
+            action: "AUTH_CODE_REPLAY",
+            status: "FAILURE",
+            actorId: userId,
+            oauthClientId,
+            resourceType: "OAUTH_CLIENT",
+            resourceId: oauthClientId,
+            correlationId,
+            ip,
+            userAgent,
+        });
+    },
+
+    // Fired when a token-endpoint request's presented authentication (secret present/absent)
+    // doesn't match the client's registered tokenEndpointAuthMethod (Finding OAUTH-05, Ticket
+    // SEC-008) — kept distinct from a generic invalid_client/bad-secret failure so operators can
+    // tell "someone's misconfigured client" apart from "an attacker probing method confusion"
+    // during rollout, per the ticket's own observability requirement. No actorId: this fires
+    // before any user identity is known, only the client is.
+    async logClientAuthMethodMismatch(
+        oauthClientId: string,
+        registeredMethod: string,
+        reason: "missing_secret" | "unexpected_secret",
+        ip?: string,
+        userAgent?: string
+    ) {
+        return await this.log({
+            category: "ACCOUNT",
+            severity: "WARNING",
+            action: "CLIENT_AUTH_METHOD_MISMATCH",
+            status: "FAILURE",
+            oauthClientId,
+            resourceType: "OAUTH_CLIENT",
+            resourceId: oauthClientId,
+            ip,
+            userAgent,
+            metadata: { registeredMethod, reason },
         });
     },
 
@@ -239,6 +302,25 @@ export const auditService = {
             ip,
             userAgent,
             ...ctx,
+        });
+    },
+
+    // Finding SESSION-07/MFA-05, Ticket SEC-052 — a rejected legacy dashboard-login MFA step-2
+    // attempt lacking a valid, matching challenge-token continuity is logged distinctly from an
+    // ordinary wrong-TOTP-code failure, per the ticket's own "potential attack signal"
+    // observability requirement. Reuses the existing MFA_FAILED action (same category/severity
+    // as any other MFA failure) with a distinguishing metadata reason, rather than adding a new
+    // AuditAction enum value for what is still fundamentally a failed-MFA-attempt event.
+    async logMfaChallengeInvalid(userId: string | undefined, ip?: string, userAgent?: string) {
+        return await this.log({
+            category: "ACCOUNT",
+            severity: "WARNING",
+            action: "MFA_FAILED",
+            status: "FAILURE",
+            actorId: userId,
+            ip,
+            userAgent,
+            metadata: { reason: "invalid_challenge_token_continuity" },
         });
     },
 
@@ -347,7 +429,7 @@ export const auditService = {
         });
     },
 
-    async logApplicationUpdated(userId: string, applicationId: string, ip?: string, userAgent?: string) {
+    async logApplicationUpdated(userId: string, applicationId: string, ip?: string, userAgent?: string, metadata?: Record<string, unknown>) {
         return await this.log({
             category: "CONSOLE",
             action: "APPLICATION_UPDATED",
@@ -358,6 +440,7 @@ export const auditService = {
             resourceId: applicationId,
             ip,
             userAgent,
+            metadata,
         });
     },
 
@@ -475,6 +558,32 @@ export const auditService = {
         return await this.log({ category: "ACCOUNT", severity: "WARNING", action: "PASSWORD_RESET_COMPLETED", status: "SUCCESS", actorId: userId, ip, userAgent });
     },
 
+    // Fired once per changePassword/resetPassword call as the cascading revocation this ticket
+    // (Finding AUTH-03, Ticket SEC-024) adds — a user's own remediation action must actually
+    // terminate any attacker-held session/token, and this records exactly how many were, useful
+    // for support/debugging per the ticket's own observability requirement.
+    async logSecurityRevocationCascade(
+        userId: string,
+        // "revoke_all_sessions" (Ticket SEC-051) and "admin_suspend" (Ticket SEC-049, retrofitted
+        // to use the same shared primitive per SEC-051's own consolidation suggestion) added
+        // alongside the original SEC-024 triggers.
+        trigger: "password_change" | "password_reset" | "revoke_all_sessions" | "admin_suspend",
+        counts: { sessionsRevoked: number; refreshTokensRevoked: number; accessTokensBlacklisted: number },
+        ip?: string,
+        userAgent?: string
+    ) {
+        return await this.log({
+            category: "ACCOUNT",
+            severity: "WARNING",
+            action: "SECURITY_REVOCATION_CASCADE",
+            status: "SUCCESS",
+            actorId: userId,
+            ip,
+            userAgent,
+            metadata: { trigger, ...counts },
+        });
+    },
+
     async logSigningKeyRotated(oauthClientId: string, kid: string, ip?: string, userAgent?: string) {
         return await this.log({
             category: "CONSOLE",
@@ -489,8 +598,8 @@ export const auditService = {
         });
     },
 
-    async logAccountLocked(userId: string, ip?: string, userAgent?: string) {
-        return await this.log({ category: "ACCOUNT", severity: "WARNING", action: "ACCOUNT_LOCKED", status: "FAILURE", actorId: userId, ip, userAgent });
+    async logAccountLocked(userId: string, ip?: string, userAgent?: string, metadata?: Record<string, unknown>) {
+        return await this.log({ category: "ACCOUNT", severity: "WARNING", action: "ACCOUNT_LOCKED", status: "FAILURE", actorId: userId, ip, userAgent, metadata });
     },
 
     async logAccountUnlocked(userId: string, ip?: string, userAgent?: string) {

@@ -42,12 +42,16 @@ export const internalAdminUsersController = {
 
     async suspend(req: Request, res: Response, next: NextFunction) {
         try {
-            const user = await internalAdminUsersService.suspend(req.params.id as string);
+            const ip = req.ip;
+            const userAgent = req.get("User-Agent");
+            const { user, sessionsRevoked, refreshTokensRevoked, accessTokensBlacklisted } =
+                await internalAdminUsersService.suspend(req.params.id as string, ip, userAgent);
             await adminAuditService.logAdminEvent({
                 event: "USER_SUSPENDED", actorId: req.user!.id, targetUserId: user.id,
-                ip: req.ip, userAgent: req.get("User-Agent"),
+                metadata: { sessionsRevoked, refreshTokensRevoked, accessTokensBlacklisted },
+                ip, userAgent,
             });
-            res.json({ message: "User suspended", user });
+            res.json({ message: "User suspended", user, sessionsRevoked, refreshTokensRevoked, accessTokensBlacklisted });
         } catch (err) {
             next(err);
         }

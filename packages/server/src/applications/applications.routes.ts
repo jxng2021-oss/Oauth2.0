@@ -1,9 +1,10 @@
 import { Router } from "express";
 import { applicationController } from "./application.controller.js";
 import { applicationAggregatesController } from "./application-aggregates.controller.js";
-import { authenticate, requireAdmin } from "../middleware/auth.middleware.js";
+import { authenticate } from "../middleware/auth.middleware.js";
 import { requireWorkspace } from "../middleware/workspace.middleware.js";
 import { requireApplication } from "../middleware/application.middleware.js";
+import { requireInternalAdmin } from "../middleware/admin-permission.middleware.js";
 import { rateLimitByUser } from "../middleware/rate-limit.middleware.js";
 import { applicationUsersRoutes } from "./application-users.routes.js";
 import { permissionRoutes } from "../identity/permission.routes.js";
@@ -34,12 +35,12 @@ applicationRoutes.delete("/:id", authenticate, applicationController.deactivate)
 applicationRoutes.delete("/:id/purge", authenticate, applicationController.permanentlyDelete);
 applicationRoutes.post("/:id/activate", authenticate, applicationController.activate);
 
-applicationRoutes.get("/:id/oauth-clients", authenticate, applicationController.listOAuthClients);
-applicationRoutes.post("/:id/oauth-clients", authenticate, rateLimitByUser("api"), applicationController.createOAuthClient);
+applicationRoutes.get("/:id/oauth-clients", authenticate, requireApplication, applicationController.listOAuthClients);
+applicationRoutes.post("/:id/oauth-clients", authenticate, requireApplication, rateLimitByUser("api"), applicationController.createOAuthClient);
 
-applicationRoutes.get("/:id/oauth-providers", authenticate, applicationController.listOAuthProviders);
-applicationRoutes.put("/:id/oauth-providers/:provider", authenticate, rateLimitByUser("api"), applicationController.upsertOAuthProvider);
-applicationRoutes.delete("/:id/oauth-providers/:provider", authenticate, applicationController.removeOAuthProvider);
+applicationRoutes.get("/:id/oauth-providers", authenticate, requireApplication, applicationController.listOAuthProviders);
+applicationRoutes.put("/:id/oauth-providers/:provider", authenticate, requireApplication, rateLimitByUser("api"), applicationController.upsertOAuthProvider);
+applicationRoutes.delete("/:id/oauth-providers/:provider", authenticate, requireApplication, applicationController.removeOAuthProvider);
 
 // Admin
-applicationRoutes.get("/", authenticate, requireAdmin, applicationController.listAll);
+applicationRoutes.get("/", authenticate, requireInternalAdmin, applicationController.listAll);

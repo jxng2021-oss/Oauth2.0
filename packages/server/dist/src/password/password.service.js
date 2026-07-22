@@ -66,14 +66,26 @@ export class PasswordValidator {
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 2000);
         try {
-            const res = await fetch(`https://pwnedpassword.com${prefix}`, { signal: controller.signal });
-            if (!res.ok)
+            // Correct HIBP k-anonymity range API (Finding AUTH-02, Ticket SEC-023) — the
+            // previous URL (`https://pwnedpassword.com${prefix}`) pointed at a nonexistent
+            // host, so every call failed, was caught below, and silently returned
+            // isPwned:false, meaning the breach check never actually ran.
+            const res = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`, { signal: controller.signal });
+            if (!res.ok) {
+                // Fail-open by design (a breach-check outage must never block signup/change/
+                // reset outright), but this must be visible, not silent, per the ticket's own
+                // observability requirement — a future regression here (HIBP API changes,
+                // sustained outage, or a URL typo like the one this ticket fixes) would
+                // otherwise silently degrade this control back to a no-op with no signal.
+                console.error(`HIBP breach check failed: unexpected status ${res.status} ${res.statusText}`);
                 return { isPwned: false, count: 0 };
+            }
             const text = await res.text();
             const match = text.split("\n").find(line => line.startsWith(suffix));
             return match ? { isPwned: true, count: parseInt(match.split(":")[1]) } : { isPwned: false, count: 0 };
         }
         catch (err) {
+            console.error("HIBP breach check failed:", err instanceof Error ? err.message : err);
             return { isPwned: false, count: 0 };
         }
         finally {

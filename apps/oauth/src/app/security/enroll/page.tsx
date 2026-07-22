@@ -41,7 +41,7 @@ function OAuthSecurityEnrollForm() {
     useEffect(() => {
         if (feature !== "mfa" || !sessionId) return;
 
-        axios.post(`${API_BASE_URL}/oauth/security/enroll/mfa/start`, { session_id: sessionId, user_id: userId })
+        axios.post(`${API_BASE_URL}/oauth/security/enroll/mfa/start`, { session_id: sessionId, user_id: userId }, { withCredentials: true })
             .then((res) => {
                 setQrCode(res.data.qrCode);
                 setSecret(res.data.secret);
@@ -94,7 +94,7 @@ function OAuthSecurityEnrollForm() {
 
             const res = await axios.post(`${API_BASE_URL}/oauth/security/enroll/mfa/confirm`, {
                 session_id: sessionId, user_id: userId, totpCode,
-            });
+            }, { withCredentials: true });
 
             setBackupCodes(res.data.backupCodes);
             setPendingRedirect(res.data.redirect);
@@ -125,13 +125,13 @@ function OAuthSecurityEnrollForm() {
 
             const { data: optionsJSON } = await axios.post(`${API_BASE_URL}/oauth/security/enroll/passkey/start`, {
                 session_id: sessionId, user_id: userId,
-            });
+            }, { withCredentials: true });
 
             const response = await startRegistration({ optionsJSON });
 
             const res = await axios.post(`${API_BASE_URL}/oauth/security/enroll/passkey/confirm`, {
                 session_id: sessionId, user_id: userId, response,
-            });
+            }, { withCredentials: true });
 
             router.push(res.data.redirect);
         } catch (err: unknown) {

@@ -1,2 +1,2 @@
-export { tokenService } from "./token.service";
-export { blacklistService } from "./blacklist.service";
+export { tokenService } from "./token.service.js";
+export { blacklistService } from "./blacklist.service.js";

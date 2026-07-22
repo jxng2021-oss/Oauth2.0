@@ -28,8 +28,8 @@ interface AuthContextValue {
     // Authenticated as a real AuthCore user, but holds zero internal admin roles.
     isAuthenticatedNonAdmin: boolean;
     hasPermission: (name: string) => boolean;
-    login: (email: string, password: string) => Promise<{ mfaRequired: boolean; userId?: string; hasPasskey?: boolean }>;
-    verifyMfa: (userId: string, totpCode: string) => Promise<void>;
+    login: (email: string, password: string) => Promise<{ mfaRequired: boolean; userId?: string; challengeToken?: string; hasPasskey?: boolean }>;
+    verifyMfa: (userId: string, totpCode: string, challengeToken: string) => Promise<void>;
     logout: () => void;
 }
 
@@ -53,7 +53,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         try {
-            const userRes = await api.get(`${API_BASE_URL}/users/me`);
+            // Finding SESSION-02 (part 2) / Ticket SEC-046 — the admin app's access/refresh
+            // cookies are now Path-scoped to /internal-admin, so this must call the
+            // /internal-admin/auth alias rather than the shared /users/me (which the browser
+            // would no longer attach the admin cookie to).
+            const userRes = await api.get(`${API_BASE_URL}/internal-admin/auth/me`);
             setUser(userRes.data);
 
             try {
@@ -84,24 +88,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, [fetchSession]);
 
     const login = async (email: string, password: string) => {
-        const res = await api.post(`${API_BASE_URL}/users/login`, { email, password });
+        const res = await api.post(`${API_BASE_URL}/internal-admin/auth/login`, { email, password });
 
         if (res.data.mfaRequired) {
-            return { mfaRequired: true, userId: res.data.userId as string, hasPasskey: !!res.data.hasPasskey };
+            return { mfaRequired: true, userId: res.data.userId as string, challengeToken: res.data.challengeToken as string, hasPasskey: !!res.data.hasPasskey };
         }
 
         await fetchSession(true);
         return { mfaRequired: false };
     };
 
-    const verifyMfa = async (userId: string, totpCode: string) => {
-        await api.post(`${API_BASE_URL}/users/verify-mfa`, { userId, totpCode });
+    const verifyMfa = async (userId: string, totpCode: string, challengeToken: string) => {
+        await api.post(`${API_BASE_URL}/internal-admin/auth/verify-mfa`, { userId, totpCode, challengeToken });
         await fetchSession(true);
     };
 
     const logout = useCallback(async () => {
         try {
-            await api.post(`${API_BASE_URL}/users/logout`, {});
+            await api.post(`${API_BASE_URL}/internal-admin/auth/logout`, {});
         } catch {
             // Ignore logout errors
         }

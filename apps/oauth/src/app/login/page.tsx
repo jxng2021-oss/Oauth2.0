@@ -74,7 +74,8 @@ function OAuthLoginForm() {
             // AuthCore account MFA step is skipped for this login.
             const loginRes = await axios.post(
                 `${API_BASE_URL}/users/login`,
-                { email, password, sessionId }
+                { email, password, sessionId },
+                { withCredentials: true } // required to receive the session/access-token cookies, and to send the csrf_token cookie back on this mutating request
             );
 
             // If MFA is required, redirect to MFA page. This is the user's own personal-account
@@ -82,17 +83,20 @@ function OAuthLoginForm() {
             // — a separate mechanism from the Application-level security policy steps under
             // /oauth/security/*, which resume a not-yet-authenticated OAuth session instead.
             if (loginRes.data.mfaRequired) {
-                router.push(`/mfa?session_id=${sessionId}&user_id=${loginRes.data.userId}&client_name=${encodeURIComponent(clientName)}&appearance=${appearance}&logo_uri=${encodeURIComponent(logoUri)}`);
+                router.push(`/mfa?session_id=${sessionId}&user_id=${loginRes.data.userId}&challenge_token=${encodeURIComponent(loginRes.data.challengeToken)}&client_name=${encodeURIComponent(clientName)}&appearance=${appearance}&logo_uri=${encodeURIComponent(logoUri)}`);
                 return;
             };
 
-            // Call OAuth callback with session + user
+            // Call OAuth callback now that the user is authenticated. The acting user is
+            // determined server-side from the session/access-token cookie /users/login just set
+            // (withCredentials) — this endpoint no longer trusts a client-supplied user identity
+            // (see docs/security/OAUTH-OIDC-SECURITY-REVIEW.md Finding OAUTH-01). Note there is no
+            // Bearer token to forward here: /users/login's no-MFA response never included one.
             const callbackRes = await axios.post(
                 `${API_BASE_URL}/oauth/callback`,
-                { session_id: sessionId, user_id: loginRes.data.user.id },
+                { session_id: sessionId },
                 {
-                    headers: { Authorization: `Bearer ${loginRes.data.accessToken }` },
-                    withCredentials: true, // required to receive the authcore_sso_session cookie cross-origin
+                    withCredentials: true, // required to send the just-set access-token cookie, and to receive the authcore_sso_session cookie cross-origin
                 }
             );
 

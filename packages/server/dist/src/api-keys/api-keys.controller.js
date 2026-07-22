@@ -1,7 +1,7 @@
 import crypto from "crypto";
-import { apiKeyRepository } from "./api-keys.repository";
-import { AppError } from "../middleware/error.middleware";
-import { auditService } from "../audit/audit.service";
+import { apiKeyRepository } from "./api-keys.repository.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { auditService } from "../audit/audit.service.js";
 const KEY_PREFIX = "ak_live_";
 const EXPIRY_DAYS = {
     "30d": 30,
@@ -15,14 +15,14 @@ function hash(value) {
 }
 // Status is derived, not stored — keeps the schema simple while DISABLED/etc.
 // can be added later as a real column without a migration for this v1.
-function statusOf(key) {
+export function statusOf(key) {
     if (key.revokedAt)
         return "REVOKED";
     if (key.expiresAt && key.expiresAt < new Date())
         return "EXPIRED";
     return "ACTIVE";
 }
-function serialize(key) {
+export function serialize(key) {
     return {
         id: key.id,
         name: key.name,

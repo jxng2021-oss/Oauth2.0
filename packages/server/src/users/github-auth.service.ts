@@ -12,6 +12,26 @@ import type { ConsoleApp } from "./google-auth.service.js"
 const STATE_PREFIX = "github_oauth_state:";
 const STATE_TTL_SECONDS = 5 * 60;
 
+interface StateData {
+    app: ConsoleApp;
+    codeVerifier: string;
+}
+
+// PKCE (Ticket SEC-039, matrix rows SOC-04/SOC-05) — defense-in-depth against authorization-code
+// interception on the outbound leg of first-party social login, on top of the existing
+// confidential client-secret-based exchange. Sent as a best-effort addition: GitHub's classic
+// OAuth Apps API does not document PKCE support the way an OIDC provider like Google's does, but
+// an unrecognized parameter is harmless to include and this keeps both provider integrations
+// structurally consistent. code_verifier per RFC 7636 (43-128 chars from the unreserved
+// URL-safe alphabet; base64url of 32 random bytes satisfies this).
+function generateCodeVerifier(): string {
+    return crypto.randomBytes(32).toString("base64url");
+}
+
+function codeChallengeFromVerifier(verifier: string): string {
+    return crypto.createHash("sha256").update(verifier).digest("base64url");
+}
+
 interface GitHubTokenResponse {
     access_token: string;
     token_type: string;
@@ -56,13 +76,18 @@ export const githubAuthService = {
      * pair. Used both for AuthCore's own shared dashboard app (via getAuthUrl below) and for a
      * developer's own GitHub OAuth app (via the federated identity service).
      */
-    buildAuthUrl(params: { clientId: string; redirectUri: string; state: string }): string {
+    buildAuthUrl(params: { clientId: string; redirectUri: string; state: string; codeChallenge?: string }): string {
 
         const url = new URL("https://github.com/login/oauth/authorize");
         url.searchParams.set("client_id", params.clientId);
         url.searchParams.set("redirect_uri", params.redirectUri);
         url.searchParams.set("scope", "read:user user:email");
         url.searchParams.set("state", params.state);
+
+        if (params.codeChallenge) {
+            url.searchParams.set("code_challenge", params.codeChallenge);
+            url.searchParams.set("code_challenge_method", "S256");
+        }
 
         return url.toString();
     },
@@ -78,23 +103,26 @@ export const githubAuthService = {
         const { clientId, redirectUri } = requireGitHubConfig();
 
         const state = crypto.randomBytes(24).toString("hex");
-        await redis.setex(`${STATE_PREFIX}${state}`, STATE_TTL_SECONDS, app);
+        const codeVerifier = generateCodeVerifier();
+        const stateData: StateData = { app, codeVerifier };
 
-        return this.buildAuthUrl({ clientId, redirectUri, state });
+        await redis.setex(`${STATE_PREFIX}${state}`, STATE_TTL_SECONDS, JSON.stringify(stateData));
+
+        return this.buildAuthUrl({ clientId, redirectUri, state, codeChallenge: codeChallengeFromVerifier(codeVerifier) });
     },
 
-    /** Recovers which frontend app initiated the flow, consuming the one-time state token. */
-    async consumeState(state: string): Promise<ConsoleApp> {
+    /** Recovers which frontend app initiated the flow and the PKCE verifier, consuming the one-time state token. */
+    async consumeState(state: string): Promise<StateData> {
 
         const key = `${STATE_PREFIX}${state}`;
-        const app = await redis.get(key);
+        const raw = await redis.get(key);
 
-        if (!app) {
+        if (!raw) {
             throw new AppError(400, "invalid_state", "GitHub sign-in session expired or invalid — please try again");
         }
 
         await redis.del(key);
-        return app as ConsoleApp;
+        return JSON.parse(raw) as StateData;
     },
 
     /**
@@ -107,6 +135,7 @@ export const githubAuthService = {
         clientSecret: string;
         redirectUri: string;
         code: string;
+        codeVerifier?: string;
     }): Promise<{ profile: GitHubUser; email: string }> {
 
         const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
@@ -120,6 +149,7 @@ export const githubAuthService = {
                 client_id: params.clientId,
                 client_secret: params.clientSecret,
                 redirect_uri: params.redirectUri,
+                ...(params.codeVerifier ? { code_verifier: params.codeVerifier } : {}),
             }),
         });
 
@@ -147,18 +177,18 @@ export const githubAuthService = {
 
         const profile = (await userRes.json()) as GitHubUser;
 
-        // GitHub only returns `email` on the profile if the user has made it public —
-        // fall back to the emails endpoint to find their verified primary address.
-        let email = profile.email;
+        // Finding SOCIAL-01 / Ticket SEC-038 — the linking email is always resolved exclusively
+        // via /user/emails' e.primary && e.verified filter, matching google-auth.service.ts's
+        // email_verified gate. profile.email (GitHub's public-profile field) is never trusted
+        // for account-matching, since GitHub does not guarantee it reflects a verified address —
+        // it remains available on the returned `profile` object for display purposes only.
+        let email: string | null = null;
 
-        if (!email) {
+        const emailsRes = await fetch("https://api.github.com/user/emails", { headers });
 
-            const emailsRes = await fetch("https://api.github.com/user/emails", { headers });
-
-            if (emailsRes.ok) {
-                const emails = (await emailsRes.json()) as GitHubEmail[];
-                email = emails.find((e) => e.primary && e.verified)?.email ?? null;
-            }
+        if (emailsRes.ok) {
+            const emails = (await emailsRes.json()) as GitHubEmail[];
+            email = emails.find((e) => e.primary && e.verified)?.email ?? null;
         }
 
         if (!email) {
@@ -169,9 +199,9 @@ export const githubAuthService = {
     },
 
     /** Exchanges a code for AuthCore's own shared dashboard GitHub app. */
-    async exchangeCode(code: string): Promise<{ profile: GitHubUser; email: string }> {
+    async exchangeCode(code: string, codeVerifier?: string): Promise<{ profile: GitHubUser; email: string }> {
         const { clientId, clientSecret, redirectUri } = requireGitHubConfig();
-        return this.exchangeCodeWithCredentials({ clientId, clientSecret, redirectUri, code });
+        return this.exchangeCodeWithCredentials({ clientId, clientSecret, redirectUri, code, codeVerifier });
     },
 
     /**

@@ -100,4 +100,27 @@ export const ssoService = {
 
         res.cookie(SSO_COOKIE_NAME, rawToken, cookieOptions());
     },
+
+    /**
+     * Removes just `userId`'s own entry from this browser's recognized-accounts list (Finding
+     * SESSION-01, Ticket SEC-044) — called on logout, so a logged-out account stops appearing in
+     * this browser's SSO account picker and can no longer be silently re-authenticated via it.
+     * Deliberately scoped to this one (browserToken, userId) row, not every account on the
+     * browser: the schema already tracks each account independently
+     * (`@@unique([browserToken, userId])`), so logging out of one account should not also sign
+     * other accounts on a shared browser out of their own still-valid sessions. A no-op if
+     * there's no SSO cookie or no matching row (e.g. this account was never added to the
+     * picker on this browser, or already expired).
+     */
+    async revokeAccount(req: Request, userId: string): Promise<boolean> {
+
+        const rawToken = this.getBrowserToken(req);
+        if (!rawToken) return false;
+
+        const deleted = await prisma.ssoSession.deleteMany({
+            where: { browserToken: hash(rawToken), userId },
+        });
+
+        return deleted.count > 0;
+    },
 };

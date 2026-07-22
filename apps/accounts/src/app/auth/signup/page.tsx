@@ -6,6 +6,7 @@ import Link from "next/link"
 import { Eye, EyeOff, Loader2, Check, X, Shield, AlertCircle } from "lucide-react"
 import { AuthCoreLogo } from "@/components/authcore-logo"
 import { useAuth } from "@/hooks/use-auth"
+import { useApi } from "@/hooks/use-api"
 import axios from "axios"
 import { API_BASE_URL } from "@/lib/api-url";
 
@@ -22,6 +23,10 @@ export default function SignupPage() {
 
     const router = useRouter();
     const { login } = useAuth();
+    // Unlike axios's bare default export, this instance already carries withCredentials and the
+    // CSRF double-submit header (see hooks/use-api.ts) — using the bare import here was silently
+    // sending requests with no x-csrf-token header at all, rejected as csrf_token_mismatch.
+    const api = useApi();
 
     const [form, setForm] = useState({
         email: "",
@@ -137,7 +142,7 @@ export default function SignupPage() {
         }
 
         try {
-            await axios.post(
+            await api.post(
                 `${API_BASE_URL}/users/signup/start`,
                 form
             );
@@ -161,7 +166,7 @@ export default function SignupPage() {
         setError("");
 
         try {
-            await axios.post(
+            await api.post(
                 `${API_BASE_URL}/users/signup/verify`,
                 { email: form.email, code }
             );
@@ -219,7 +224,7 @@ export default function SignupPage() {
         setError("");
 
         try {
-            await axios.post(
+            await api.post(
                 `${API_BASE_URL}/users/signup/resend`,
                 { email: form.email }
             );

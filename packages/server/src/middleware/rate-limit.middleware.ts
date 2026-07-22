@@ -65,10 +65,28 @@ export const rateLimitByIp = (type: "auth" | "api" | "sensitive") => {
     return createLimiterMiddleware(limiter, (req) => req.ip ?? "unknown");
 };
 
-// Rate limit by user ID (call after authenticate middleware)
+// Rate limit by user ID (call after authenticate middleware).
+//
+// Keyed by user + route + (for the shared /me/security-verification/* endpoints) the specific
+// `action` being verified — not by user id alone. A single per-user "sensitive" bucket shared
+// across every distinct self-service action meant that unrelated, entirely legitimate flows
+// cannibalized each other's budget: registering one passkey alone costs 4 requests (request ->
+// confirm -> register/options -> register/verify) against the old shared 5-per-15-min ceiling,
+// so removing that same passkey moments later — request -> confirm -> DELETE, 3 more requests
+// hitting the *same* bucket — would already be blocked, with zero retries or abuse involved.
+// Scoping the budget to the action being performed keeps the actual security property (bound
+// repeated guesses/attempts at any one sensitive action) while letting a normal user add then
+// remove a passkey, or set up MFA, in the same session without exhausting a shared pool.
 export const rateLimitByUser = (type: "auth" | "api" | "sensitive") => {
 
     const limiter = type === "auth" ? authLimiter : type === "sensitive" ? sensitiveActionLimiter : apiLimiter;
 
-    return createLimiterMiddleware(limiter, (req) => req.user?.id ?? req.ip ?? "unknown")
+    return createLimiterMiddleware(limiter, (req) => {
+
+        const base = req.user?.id ?? req.ip ?? "unknown";
+        const routePath = req.route?.path ?? req.path;
+        const action = (req.body as { action?: string } | undefined)?.action;
+
+        return action ? `${base}:${routePath}:${action}` : `${base}:${routePath}`;
+    });
 }

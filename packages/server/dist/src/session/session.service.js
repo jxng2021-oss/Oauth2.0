@@ -1,7 +1,7 @@
 import crypto from "crypto";
-import { sessionRepository } from "./session.repository";
-import { metricsService } from "../metrics/metrics.service";
-import { prisma } from "../lib/prisma";
+import { sessionRepository } from "./session.repository.js";
+import { metricsService } from "../metrics/metrics.service.js";
+import { prisma } from "../lib/prisma.js";
 import { UAParser } from "ua-parser-js";
 const SESSION_TTL = 7 * 24 * 60 * 60; // 7 days in seconds
 export const sessionService = {
@@ -28,9 +28,10 @@ export const sessionService = {
     async validateSession(sessionToken) {
         if (!sessionToken)
             return { userId: "", isValid: false };
-        const session = await prisma.userSession.findUnique({
-            where: { sessionToken },
-        });
+        // Finding SESSION-04 / Ticket SEC-050 — resolves via the shared hash-then-legacy-
+        // fallback lookup (session.repository.ts) rather than querying the raw cookie value
+        // directly, since the stored column now holds a SHA-256 hash for new sessions.
+        const session = await sessionRepository.resolveByRawToken(sessionToken);
         if (!session)
             return { userId: "", isValid: false };
         if (session.revokedAt)
@@ -49,13 +50,18 @@ export const sessionService = {
     },
     async getUserSessions(userId, currentToken) {
         const sessions = await sessionRepository.findAllByUser(userId);
+        // Finding SESSION-04 / Ticket SEC-050 — session.sessionToken is now a hash, so it can
+        // never be compared directly against the raw cookie value; resolve the current cookie
+        // to its own row once (same hash-then-legacy-fallback lookup as everywhere else) and
+        // compare by id instead.
+        const currentSession = currentToken ? await sessionRepository.resolveByRawToken(currentToken) : null;
         // Enrich device info
         return sessions.map(session => ({
             id: session.id,
             device: this.parseDeviceInfo(session.userAgent),
             ipAddress: session.ipAddress,
             lastActive: session.lastActiveAt || session.createdAt,
-            isCurrent: session.sessionToken === currentToken, // Compare with cookie
+            isCurrent: currentSession?.id === session.id,
             createdAt: session.createdAt,
         }));
     },
@@ -83,7 +89,7 @@ export const sessionService = {
         await sessionRepository.revokeByToken(sessionToken);
     },
     async revokeAllUserSessions(userId) {
-        await sessionRepository.revokeAllUserSessions(userId);
+        return sessionRepository.revokeAllUserSessions(userId);
     },
     async getActiveSessionCount() {
         const sessions = await prisma.userSession.findMany({

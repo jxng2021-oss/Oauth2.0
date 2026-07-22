@@ -1,5 +1,5 @@
-import { internalAdminUsersService, } from "./users.service";
-import { adminAuditService } from "../admin-rbac/admin-audit.service";
+import { internalAdminUsersService, } from "./users.service.js";
+import { adminAuditService } from "../admin-rbac/admin-audit.service.js";
 export const internalAdminUsersController = {
     async list(req, res, next) {
         try {
@@ -32,12 +32,15 @@ export const internalAdminUsersController = {
     },
     async suspend(req, res, next) {
         try {
-            const user = await internalAdminUsersService.suspend(req.params.id);
+            const ip = req.ip;
+            const userAgent = req.get("User-Agent");
+            const { user, sessionsRevoked, refreshTokensRevoked, accessTokensBlacklisted } = await internalAdminUsersService.suspend(req.params.id, ip, userAgent);
             await adminAuditService.logAdminEvent({
                 event: "USER_SUSPENDED", actorId: req.user.id, targetUserId: user.id,
-                ip: req.ip, userAgent: req.get("User-Agent"),
+                metadata: { sessionsRevoked, refreshTokensRevoked, accessTokensBlacklisted },
+                ip, userAgent,
             });
-            res.json({ message: "User suspended", user });
+            res.json({ message: "User suspended", user, sessionsRevoked, refreshTokensRevoked, accessTokensBlacklisted });
         }
         catch (err) {
             next(err);

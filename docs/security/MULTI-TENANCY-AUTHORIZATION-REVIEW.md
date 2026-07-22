@@ -77,8 +77,8 @@ All routes `authenticate`-gated with explicit ownership checks confirmed in Phas
 | POST | `/` | `authenticate` + `requireWorkspace` + rate limit | workspace-derived | VERIFIED |
 | GET | `/mine` | `authenticate` + `requireWorkspace` | workspace-derived | VERIFIED |
 | GET/PUT/DELETE/`/purge`/`/activate` | `/:id` | `authenticate` only (no route-level middleware) | **inline controller check** `isOwner \|\| isAdmin` for GET/DELETE/purge/activate; PUT's underlying service-layer ownership check was **not confirmed** (service not read) | VERIFIED for read/delete/activate; **PARTIAL for update** |
-| GET/POST | **`/:id/oauth-clients`** | `authenticate` only | **NONE — see Finding TENANT-01 (CRITICAL)** | **MISSING** |
-| GET/PUT/DELETE | **`/:id/oauth-providers/:provider`** | `authenticate` only | **NONE — see Finding TENANT-01 (CRITICAL)** | **MISSING** |
+| GET/POST | **`/:id/oauth-clients`** | `authenticate` + `requireApplication` | `application.ownerId === req.user!.id \|\| role==="ADMIN"` — **remediated, Ticket SEC-001 / Finding TENANT-01** | VERIFIED |
+| GET/PUT/DELETE | **`/:id/oauth-providers/:provider`** | `authenticate` + `requireApplication` | `application.ownerId === req.user!.id \|\| role==="ADMIN"` — **remediated, Ticket SEC-001 / Finding TENANT-01** | VERIFIED |
 | GET | `/` (listAll) | `authenticate` + legacy `requireAdmin` | global | WEAK (legacy flag, §1) |
 
 ### `applications/application-users.routes.ts` (mounted `/applications/:id/users`)
@@ -92,7 +92,7 @@ All three routers apply `authenticate, requireApplication` at the top; every sub
 |---|---|---|---|---|
 | GET | `/:id` | `authenticate` | inline `isOwner \|\| isAdmin` | VERIFIED |
 | PUT | `/:id` | `authenticate` + rate limit | `clientRepository.isOwner(...)`, no admin bypass here | VERIFIED |
-| POST | `/:id/rotate-secret` | `authenticate` + `rateLimitByIp("sensitive")` | **controller performs no ownership check; delegated to `clientService.rotateSecret`, which was not read in this pass — see Finding TENANT-04** | **PARTIAL / UNVERIFIED** |
+| POST | `/:id/rotate-secret` | `authenticate` + `rateLimitByUser("sensitive")` | Controller itself performs no ownership check, but `clientService.rotateSecret` calls `clientRepository.isOwner(clientId, userId)` and rejects with 403 before touching the secret — confirmed via Ticket SEC-002 (7/7 tests passing, see `client-service-rotate-secret.test.ts` and `rotate-secret-route.test.ts`) | **VERIFIED** |
 | DELETE | `/:id` | `authenticate` | `isOwner \|\| isAdmin` | VERIFIED |
 | GET | `/` (listAll) | `authenticate` + legacy `requireAdmin` | global | WEAK (legacy flag) |
 
@@ -117,9 +117,9 @@ Router-level `authenticate, requireInternalAdmin`; every one of ~40 sub-routes a
 | Scenario | Verdict | Evidence |
 |---|---|---|
 | Cross-workspace access to Applications/OAuthClients/ApiKeys/Webhooks/SigningKeys | **VERIFIED safe** | `requireWorkspace`/`requireApplication`/`requireClient` each independently re-derive and check ownership from the DB, not from client-supplied context. |
-| Cross-Application access to OAuth clients / provider config | **MISSING — Finding TENANT-01 (CRITICAL)** | See §2, `applications.routes.ts` lines for `/:id/oauth-clients` and `/:id/oauth-providers/:provider`. |
+| Cross-Application access to OAuth clients / provider config | **VERIFIED safe — remediated, Ticket SEC-001 / Finding TENANT-01** | `requireApplication` now applied to `/:id/oauth-clients` and `/:id/oauth-providers/:provider`; see §2 and `applications-tenant-isolation.test.ts`. |
 | Cross-client access to API keys / webhooks / signing keys | **VERIFIED safe** | Double-checked at both middleware and controller layers. |
-| User-controlled tenant identifiers trusted on writes | **VERIFIED absent** | `req.workspaceId`/`applicationId`/`clientId` are always re-derived from an already-verified relationship, not taken raw from body/query, except within the TENANT-01 gap itself. |
+| User-controlled tenant identifiers trusted on writes | **VERIFIED absent** | `req.workspaceId`/`applicationId`/`clientId` are always re-derived from an already-verified relationship, not taken raw from body/query. |
 | Mass assignment | **VERIFIED absent** | Every checked update endpoint (`applicationService.update`, `clientController.update`, `workspaceService.update`) is gated by an explicit zod schema restricting fields before reaching Prisma; no raw `...req.body` spread into an `update()` call was found anywhere. |
 | Role escalation (self-service) | **VERIFIED absent** | No endpoint lets an `ApplicationUser` or workspace actor assign themselves a role; all role-assignment paths are owner/admin-gated and cross-check `role.applicationId`. |
 | Owner removal / last-owner-of-workspace | **NOT_APPLICABLE — no membership model exists** | `Workspace` has a single `ownerId` field, not a membership/roles table; there is no "remove member" or "demote owner" operation to protect against. See Finding TENANT-02. |
@@ -153,6 +153,8 @@ Verification test: As user A (owning Application A), attempt to call each of the
 Related standards: OWASP ASVS 5 V4 (Access Control — broken object-level and function-level authorization); instructions.md Part 7 (cross-Application access, "search for unsafe patterns... when a tenant predicate or prior authorization check is required").
 ```
 
+**STATUS: REMEDIATED (Ticket SEC-001, `docs/security/SECURITY-REMEDIATION-BACKLOG.md`).** `requireApplication` middleware was added to all five routes in `packages/server/src/applications/applications.routes.ts`. Verified by: (1) direct code re-read confirming the middleware is now present and matches the pattern used by every sibling `:id` route; (2) a new integration test suite, `packages/server/src/applications/__tests__/applications-tenant-isolation.test.ts` (14 tests, all passing), exercising the real route wiring and the real `requireApplication` middleware against a mocked repository/service layer — covering non-owner rejection, owner success, admin bypass, unauthenticated rejection, and a nonexistent-application 404 for each of the five routes, plus a regression check on an already-protected sibling route. A minimal Vitest+Supertest test harness was bootstrapped for `packages/server` as part of this fix (the repository previously had zero test infrastructure). Not yet added as part of this ticket: a dedicated `CROSS_TENANT_ACCESS_DENIED` audit-log category (a `console.warn` was added to `requireApplication` as an interim measure); full audit-category work is tracked in the Phase 2 backlog per `SECURITY-HARDENING-ROADMAP.md`.
+
 ### Finding TENANT-02
 ```
 Finding ID: TENANT-02
@@ -173,6 +175,22 @@ Verification test: N/A until remediated — a regression test confirming no code
 Related standards: instructions.md Part 7 ("Verify these domains are structurally separated").
 ```
 
+STATUS: REMEDIATED (Ticket SEC-003, docs/security/SECURITY-REMEDIATION-BACKLOG.md).
+
+What changed: all 13 confirmed call sites (the original finding estimated nine; a complete grep-based sweep found four more: `clients.routes.ts:30`, plus the count above undercounted the four `application.controller.ts` sites and two `client.controller.ts` sites individually) were migrated off the legacy `User.role==="ADMIN"` field:
+- The 4 route-level full gates (`audit.routes.ts`, `applications.routes.ts` admin `listAll`, `clients.routes.ts` admin `listAll`, `metrics.routes.ts`) now use the existing `requireInternalAdmin` middleware (`admin-permission.middleware.ts`), which checks `permissionService.isInternalAdmin` (`AdminUserRole` grant table) — same "any admin" gate shape as before, sourced correctly.
+- The 9 inline `isOwner || isAdmin` ownership-bypass sites (`client.middleware.ts`, `application.middleware.ts`, `application.controller.ts` ×4, `client.controller.ts` ×2, `session.controller.ts`) now call `permissionService.isInternalAdmin(userId)` in place of the role check, short-circuited (`isOwner || (await ...)` / `&&`) so the common owner path never makes the extra lookup.
+- Both `requireAdmin` middleware definitions (`auth.middleware.ts`'s live one and `oauth-auth.middleware.ts`'s confirmed-dead duplicate) were deleted outright.
+
+This was implemented as a strict behavior-equivalence migration, not a policy change: every site keeps the exact same "any current admin bypasses this check" shape rather than being narrowed to per-action scoped permissions (e.g. `authcore.applications.update`) — introducing that granularity is a separate, deliberate policy decision explicitly out of this ticket's scope, and would be a reasonable follow-up given `instructions.md`'s stated preference for named per-action permissions.
+
+Migration script: `packages/server/scripts/migrate-admin-roles.ts` (new, idempotent, safe to run live) grants every `User` row with legacy `role==="ADMIN"` a `SUPER_ADMIN` `AdminUserRole` (the only role guaranteeing zero access loss, since the legacy flag was an unconditional bypass everywhere), logging each grant to `AdminAuditLog` via `adminAuditService.logAdminEvent`. Unlike Ticket SEC-017's dual-read migration, there is no code-level fallback here (the legacy checks were deleted outright, matching `instructions.md`'s explicit ban on the pattern), so any account that still only has `role==="ADMIN"` and no `AdminUserRole` grant **loses all admin access** until an operator runs this script in each environment. **Update (2026-07-20):** a local PostgreSQL dev instance became reachable this session; the script was run against it and confirmed the sole legacy-flagged account (`prisma/seed.ts`'s seeded admin) already held the equivalent `SUPER_ADMIN` grant. This verifies the script runs correctly and this specific dev database carries no sequencing risk today — it is not evidence any other environment has had the script run, and the same sequencing risk applies there until it has.
+
+Tests added: `packages/server/src/__tests__/no-legacy-admin-role-check.test.ts` (repo-wide grep-style regression asserting zero production `.ts` files reference the legacy check — satisfies this finding's own "Verification test" requirement and the ticket's acceptance criteria verbatim), `packages/server/src/middleware/__tests__/client-application-admin-migration.test.ts` (6 tests: `requireClient`/`requireApplication` owner/non-owner-admin/non-owner-non-admin, including short-circuit assertions), `packages/server/src/session/__tests__/session-admin-bypass.test.ts` (3 tests, same shape for `revokeSession`), plus additions to the existing `applications-tenant-isolation.test.ts` and `rotate-secret-route.test.ts` covering the `requireInternalAdmin`-gated `GET /applications` and `GET /clients` listAll routes and the `application.controller.ts::getOne` admin bypass. 14 new/extended tests, all passing (68/68 in the full suite).
+
+Status update (2026-07-20): the data migration has now been executed and verified against a real (local dev) database — see the migration-script note above. This finding can be considered closed for that environment; deploying to any other environment still requires running `scripts/migrate-admin-roles.ts` there first, or any account holding only the legacy flag loses admin access.
+```
+
 ### Finding TENANT-03
 ```
 Finding ID: TENANT-03
@@ -189,8 +207,20 @@ Why controls are insufficient: Having two independently-grantable paths to the s
 Impact: Low direct impact — this doesn't grant unauthorized access on its own, but it is a consistency/auditability gap for a sensitive data category.
 Likelihood: N/A (structural observation, not a probabilistic attack).
 Recommended remediation: Consolidate onto the `AdminRole`/`requirePermission` system exclusively, removing the legacy `requireAdmin`-gated `/audit/*` admin routes (or re-implement them as thin wrappers delegating to the same permission check as `/internal-admin/audit-logs`).
+
 Verification test: N/A until remediated.
 Related standards: instructions.md Part 7.
+```
+
+STATUS: REMEDIATED (Ticket SEC-004, docs/security/SECURITY-REMEDIATION-BACKLOG.md).
+
+What changed: `/audit/*`'s entire admin section — `GET /`, `/today`, `/stats`, `/user/:userId`, `/client/:clientId`, `/correlation/:correlationId`, and the `requireInternalAdmin` gate that had covered them since Ticket SEC-003 — was removed outright from `audit.routes.ts`, along with the six corresponding controller methods in `audit.controller.ts` (`getLogs`, `getToday`, `getStats`, `getByUser`, `getByClient`, `getByCorrelationId`). `/internal-admin/audit-logs` (`requirePermission("authcore.audit_logs.read")`) is now the single, exclusive code path for platform-wide cross-tenant audit-log access — the ticket's "Required target behavior" verbatim.
+
+Why removal, not a wrapper: the ticket allowed either approach conditional on confirming no first-party frontend depends on the old path. A full grep across every app in `apps/**` and `packages/authcore-sdk` found the admin section had zero consumers — the admin app (`apps/admin`) exclusively calls `/internal-admin/audit-logs` and `/internal-admin/admin-audit-logs`; console and accounts only call the workspace-scoped `/audit/mine`, `/audit/usage-summary`, and `/audit/mine/client/:clientId`, none of which were touched. Building a thin wrapper for a code path with no callers would have added unused code the ticket itself only listed as a fallback ("or re-implement them as thin wrappers"). The underlying `auditRepository` query/data layer (`findMany`, `findToday`, `countByAction`, `findByCorrelationId`) was left completely untouched, per the ticket's explicit "do not change the audit-log data model or query logic" boundary — `findMany` is still used by the surviving `/mine` route.
+
+Tests added: `packages/server/src/audit/__tests__/audit-routes-consolidation.test.ts` (9 tests) — confirms each of the 6 removed routes now 404s, and that `/mine`, `/usage-summary`, and `/mine/client/:clientId` are unaffected. Full suite: 77/77 passing.
+
+Residual risk: this is a breaking API change with no deprecation window for any consumer this engagement could not observe (e.g. a third party calling the endpoint directly, outside any codebase in this repository — the audit could only verify first-party frontends and the official SDK). No such consumer was found or is documented anywhere in this repo, and the endpoint was never part of any public API reference found in this codebase, so this risk is assessed as very low but not zero.
 ```
 
 ### Finding TENANT-04
@@ -213,6 +243,17 @@ Verification test: As a non-owning authenticated user, call POST /clients/:id/ro
 Related standards: instructions.md Part 7 ("client-secret rotation abuse").
 ```
 
+STATUS: VERIFIED SAFE — NOT A VULNERABILITY (Ticket SEC-002, docs/security/SECURITY-REMEDIATION-BACKLOG.md).
+
+The follow-up read of `client.service.ts::rotateSecret` (lines 96-123) that this finding called for has now been done: the service function calls `clientRepository.isOwner(clientId, userId)` as its very first step and throws `AppError(403, "forbidden", ...)` before the client lookup, the `PUBLIC`-client check, or secret generation ever run. `clientRepository.isOwner` correctly checks `application.ownerId === userId` (`client.repository.ts:122-128`). No production code change was needed — this finding's speculative concern ("the pattern elsewhere in this file suggests the developers are generally disciplined about this") turned out to be correct for this route too.
+
+What changed: no source change. Two new test files were added to convert this from "unverified" to "verified with evidence": `packages/server/src/clients/__tests__/client-service-rotate-secret.test.ts` (4 unit tests directly against `clientService.rotateSecret`, confirming a non-owner gets 403 before any repository read/write, an owner succeeds, ownership is checked before existence to avoid a non-owner probing for client-ID existence via a different error code, and the `PUBLIC`-client rejection still fires correctly after ownership is confirmed) and `packages/server/src/clients/__tests__/rotate-secret-route.test.ts` (3 integration tests against the real route wiring in `clients.routes.ts`, confirming unauthenticated → 401, non-owner → 403 with the secret never rotated and no audit log entry, and owner → 200 with `logOAuthClientSecretRotated` firing exactly once). All 7 tests pass.
+
+Also corrected in this pass: the route table row above previously stated the route uses `rateLimitByIp("sensitive")`; the actual code (`clients.routes.ts:26`) uses `rateLimitByUser("sensitive")` — a minor evidence correction, not a security-relevant finding on its own.
+
+Severity reassessment: this finding should be treated as CLOSED / non-issue rather than carried forward at MEDIUM severity, since the compensating control was confirmed present and is now under regression test coverage.
+```
+
 ### Finding TENANT-05
 ```
 Finding ID: TENANT-05
@@ -231,4 +272,19 @@ Likelihood: N/A.
 Recommended remediation: A follow-up pass should specifically grep the entire src/ tree (not just middleware/) for any code reading an API-key-style header/value and comparing it against ApiKey.keyHash, and confirm the scoping question once that code is located.
 Verification test: N/A until the enforcement path is located.
 Related standards: instructions.md Part 7 ("management API keys with excessive scope").
+```
+
+STATUS: RESOLVED — CONFIRMED MANAGEMENT-ONLY, NOT YET WIRED TO ANY AUTHENTICATION PATH (Ticket SEC-005, docs/security/SECURITY-REMEDIATION-BACKLOG.md).
+
+Investigation performed: a complete re-sweep of `packages/server/src/**` (not just `middleware/*`, per this finding's own recommended remediation), specifically for: (1) any code reading an `ApiKey`-style presented value (header, query param, or Authorization scheme) and comparing it against `ApiKey.keyHash`; (2) any call to a "find API key by hash" repository method; (3) any consumer of the `ApiKey.lastUsedAt` column (which would only ever be written by a verification path, since nothing else in the schema touches it).
+
+Findings:
+- `packages/server/src/middleware/*` — zero references to `ApiKey`, `keyHash`, `x-api-key`, or any bearer-style header parsing beyond the existing `Authorization: Bearer <access-token>` (JWT) and cookie-session paths in `auth.middleware.ts`/`oauth-auth.middleware.ts`. Confirmed by direct grep with zero matches.
+- `packages/server/src/api-keys/api-keys.repository.ts` — exposes exactly four methods: `create`, `findByClient`, `findById`, `revoke`. **There is no `findByKeyHash` (or equivalent) method anywhere in the codebase** — meaning no code path exists anywhere that is even capable of looking up an `ApiKey` row from a presented raw key. This is definitive: verification requires a hash lookup, and that lookup does not exist.
+- `ApiKey.lastUsedAt` (schema.prisma) is written nowhere in the codebase — the column is populated as `null` at creation and never updated. A real verification path would need to update this field on every authenticated request; its complete absence corroborates the repository-method finding.
+- `apps/authcore-console`'s API-key creation UI (`applications/[id]/api-keys/new/page.tsx`) shows the raw key once, matching the "management" flow, but contains no usage instructions, no example request, no target endpoint — nothing suggesting to a developer what the key is *for*, consistent with the feature being incomplete/unused rather than a hidden but real authentication path this audit's search terms simply missed.
+
+Conclusion: **option (a) from the ticket's required target behavior is confirmed** — API keys are a management-only feature (create/list/revoke, all correctly owner-and-client-scoped) with no consuming authentication path anywhere in this codebase today. This is not a security vulnerability: an unused feature has no attack surface, and the original TENANT-05 concern ("is scoping to the issuing OAuthClient/environment enforced correctly") is moot until a verification path is built, since there is currently nothing to scope.
+
+No follow-up ticket filed per the ticket's "Definition of done" — a follow-up is only required "if a gap is found," and no gap was found; there is no enforcement code to have a gap in. If/when API-key bearer authentication is built as a real feature, it should be treated as new security-sensitive functionality requiring its own review (correct hash comparison, per-Application/per-environment scoping, `lastUsedAt` tracking for anomaly detection, and rate limiting), not an extension of this finding.
 ```

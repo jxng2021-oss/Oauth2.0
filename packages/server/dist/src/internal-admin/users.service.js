@@ -1,9 +1,10 @@
 import crypto from "crypto";
-import { prisma } from "../lib/prisma";
-import { AppError } from "../middleware/error.middleware";
-import { userServices } from "../users/user.service";
-import { emailService } from "../email/email.service";
-import { sessionService } from "../session/session.service";
+import { prisma } from "../lib/prisma.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { userServices } from "../users/user.service.js";
+import { emailService } from "../email/email.service.js";
+import { sessionService } from "../session/session.service.js";
+import { securityRevocationService } from "../security/security-revocation.service.js";
 // Highest to lowest — a user holding multiple internal admin roles shows only the top one in
 // the Users table (the filter still matches on ANY held role, not just this displayed one).
 const ROLE_PRECEDENCE = ["SUPER_ADMIN", "PLATFORM_ADMIN", "SECURITY_ADMIN", "SUPPORT_ADMIN", "READ_ONLY_ADMIN"];
@@ -153,7 +154,7 @@ export const internalAdminUsersService = {
                 workspaces: { select: { id: true, name: true, slug: true, createdAt: true } },
                 consents: {
                     where: { isActive: true },
-                    include: { oauthClient: { select: { id: true, name: true, application: { select: { name: true } } } } },
+                    include: { application: { select: { id: true, name: true } } },
                 },
             },
         });
@@ -182,9 +183,8 @@ export const internalAdminUsersService = {
             applications: {
                 owned: user.applications,
                 consents: user.consents.map((c) => ({
-                    oauthClientId: c.oauthClientId,
-                    applicationName: c.oauthClient.application.name,
-                    clientName: c.oauthClient.name,
+                    applicationId: c.applicationId,
+                    applicationName: c.application.name,
                     scopes: c.scopes,
                     grantedAt: c.createdAt,
                 })),
@@ -193,8 +193,18 @@ export const internalAdminUsersService = {
             raw: safeUser,
         };
     },
-    async suspend(userId) {
-        return prisma.user.update({ where: { id: userId }, data: { isActive: false } });
+    // Finding SESSION-03 / Ticket SEC-049 — previously only flipped isActive:false; an operator
+    // had to remember to separately invoke revokeSessions to actually cut off a suspended user's
+    // existing access, a strong candidate for being missed during an actual incident (exactly
+    // when this containment matters most, per the finding's own reasoning). Now uses the shared
+    // securityRevocationService primitive (Finding SESSION-05, Ticket SEC-051), which also
+    // revokes refresh/access tokens — closing the residual token-revocation gap this ticket's
+    // own status note originally flagged as deliberately out of scope, once SEC-051 established
+    // the shared primitive and explicitly suggested retrofitting this call site.
+    async suspend(userId, ip, userAgent) {
+        const user = await prisma.user.update({ where: { id: userId }, data: { isActive: false } });
+        const revoked = await securityRevocationService.revokeAllForUser(userId, "admin_suspend", ip, userAgent);
+        return { user, ...revoked };
     },
     async unsuspend(userId) {
         return prisma.user.update({ where: { id: userId }, data: { isActive: true, failedLoginAttempts: 0, lockedUntil: null } });

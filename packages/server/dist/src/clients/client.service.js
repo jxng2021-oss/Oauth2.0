@@ -1,9 +1,9 @@
 import bcrypt from "bcrypt";
 import crypto from "crypto";
-import { clientRepository } from "./client.repository";
-import { AppError } from "../middleware/error.middleware";
+import { clientRepository } from "./client.repository.js";
+import { AppError } from "../middleware/error.middleware.js";
 const SECRET_ROUNDS = 12;
-const ALLOWED_SCOPES = [
+export const ALLOWED_SCOPES = [
     "openid",
     "profile",
     "email",
@@ -13,63 +13,61 @@ const ALLOWED_SCOPES = [
     "read",
     "write",
 ];
-const ALLOWED_SIGN_IN_METHODS = ["email", "phone", "username", "google", "github"];
-function validateSignInMethods(signInMethods) {
-    const methods = signInMethods.split(" ").filter(Boolean);
-    if (methods.length === 0) {
-        throw new AppError(400, "invalid_sign_in_methods", "At least one sign-in method is required");
+export const ALLOWED_PLATFORMS = ["web", "ios", "android", "desktop", "other"];
+export function validateScopes(allowedScopes) {
+    const requestedScopes = allowedScopes.split(" ").filter(Boolean);
+    const invalidScopes = requestedScopes.filter((s) => !ALLOWED_SCOPES.includes(s));
+    if (invalidScopes.length > 0) {
+        throw new AppError(400, "invalid_scope", `Invalid scopes: ${invalidScopes.join(", ")}`);
     }
-    const invalid = methods.filter((m) => !ALLOWED_SIGN_IN_METHODS.includes(m));
-    if (invalid.length > 0) {
-        throw new AppError(400, "invalid_sign_in_methods", `Invalid sign-in methods: ${invalid.join(", ")}`);
+}
+export function validateRedirectUris(redirectUris) {
+    for (const uri of redirectUris) {
+        try {
+            new URL(uri);
+        }
+        catch {
+            throw new AppError(400, "invalid_redirect_uri", `Invalid redirect URI: ${uri}`);
+        }
     }
-    return methods.join(" ");
+    if (redirectUris.length === 0) {
+        throw new AppError(400, "invalid_redirect_uri", "At least one redirect URI is required");
+    }
+}
+export function validatePlatform(platform) {
+    if (!ALLOWED_PLATFORMS.includes(platform)) {
+        throw new AppError(400, "invalid_platform", `Invalid platform: ${platform}`);
+    }
+}
+// Builds the clientSecretHash (CONFIDENTIAL only) + returns the raw secret to show once.
+// Shared by application.service.ts (the app's default client) and this module's own
+// createForApplication (additional OAuth clients).
+export async function buildSecret(clientType) {
+    if (clientType !== "CONFIDENTIAL")
+        return {};
+    const rawSecret = crypto.randomBytes(32).toString("hex");
+    const clientSecretHash = await bcrypt.hash(rawSecret, SECRET_ROUNDS);
+    return { rawSecret, clientSecretHash };
 }
 export const clientService = {
-    // Register new client
-    async register(ownerId, workspaceId, data) {
-        // Validate scopes
-        const requestedScopes = data.allowedScopes.split(" ").filter(Boolean);
-        const invalidScopes = requestedScopes.filter((s) => !ALLOWED_SCOPES.includes(s));
-        if (invalidScopes.length > 0) {
-            throw new AppError(400, "invalid_scope", `Invalid scopes: ${invalidScopes.join(", ")}`);
-        }
-        // Validate redirect URIs
-        for (const uri of data.redirectUris) {
-            try {
-                new URL(uri);
-            }
-            catch (err) {
-                throw new AppError(400, "invalid_redirect_uri", `Invalid redirect URI: ${uri}`);
-            }
-        }
-        if (data.redirectUris.length === 0) {
-            throw new AppError(400, "invalid_redirect_uri", "At least one redirect URI is required");
-        }
-        const signInMethods = validateSignInMethods(data.signInMethods ?? "email");
-        let rawSecret;
-        let clientSecretHash;
-        if (data.clientType === "CONFIDENTIAL") {
-            rawSecret = crypto.randomBytes(32).toString("hex");
-            clientSecretHash = await bcrypt.hash(rawSecret, SECRET_ROUNDS);
-        }
+    // Add an additional OAuth Client (e.g. iOS, after the app already has a default Web
+    // client) under an existing Application — the "+ Create OAuth Client" action.
+    async createForApplication(applicationId, data) {
+        validateScopes(data.allowedScopes);
+        validateRedirectUris(data.redirectUris);
+        validatePlatform(data.platform);
+        const { rawSecret, clientSecretHash } = await buildSecret(data.clientType);
         const client = await clientRepository.create({
+            applicationId,
             name: data.name,
-            description: data.description,
-            logoUri: data.logoUri,
-            websiteUri: data.websiteUri,
+            platform: data.platform,
             clientType: data.clientType,
             allowedScopes: data.allowedScopes,
-            signInMethods,
-            appearance: data.appearance ?? "light",
-            ownerId,
-            workspaceId,
             clientSecretHash,
             redirectUris: data.redirectUris,
         });
         return { client, rawSecret };
     },
-    validateSignInMethods,
     // Rotate client secret
     async rotateSecret(clientId, userId) {
         const isOwner = await clientRepository.isOwner(clientId, userId);
@@ -89,10 +87,13 @@ export const clientService = {
         return { rawSecret, client };
     },
     // Validate client credentials (used during token exchange). clientId here is the wire
-    // protocol's public OAuth client_id, not our internal row id.
+    // protocol's public OAuth client_id, not our internal row id. A client is usable only if
+    // it's individually enabled AND its owning Application hasn't been deactivated — a
+    // deactivated Application blocks every one of its clients even if a given client's own
+    // `enabled` flag is still true.
     async validateCredentials(clientId, clientSecret) {
         const client = await clientRepository.findByPublicClientId(clientId);
-        if (!client || !client.isActive) {
+        if (!client || !client.enabled || !client.application.isActive) {
             throw new AppError(401, "invalid_client", "Client not found or inactive");
         }
         if (client.clientType === "CONFIDENTIAL") {

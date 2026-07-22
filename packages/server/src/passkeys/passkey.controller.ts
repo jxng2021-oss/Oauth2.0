@@ -9,7 +9,7 @@ import { systemClientService } from "../clients/system-client.service.js";
 import { userServices } from "../users/user.service.js";
 import { passkeyService } from "./passkey.service.js";
 import { passkeyRepository } from "./passkey.repository.js";
-import { resolveAppType, appCookieNames } from "../lib/app-type.js";
+import { resolveAppType, appCookieNames, appCookiePath } from "../lib/app-type.js";
 import { securityVerificationService } from "../security/security-verification.service.js";
 import { authorizationCodeService } from "../oauth/services/authorization-code.service.js";
 import { consentFlowService } from "../oauth/services/consent-flow.service.js";
@@ -72,11 +72,17 @@ export const passkeyController = {
                 throw new AppError(400, "validation_error", body.error.issues[0].message);
             }
 
-            const passkey = await passkeyService.verifyRegistration(
-                req.user!.id,
-                body.data.response as never,
-                body.data.name?.trim() || "Passkey"
-            );
+            let passkey;
+            try {
+                passkey = await passkeyService.verifyRegistration(
+                    req.user!.id,
+                    body.data.response as never,
+                    body.data.name?.trim() || "Passkey"
+                );
+            } catch (err) {
+                await auditService.logPasskeyFailed(req.user!.id, req.ip, req.get("User-Agent"));
+                throw err;
+            }
 
             await auditService.logPasskeyRegistered(req.user!.id, req.ip, req.get("User-Agent"));
 
@@ -95,6 +101,12 @@ export const passkeyController = {
     async remove(req: Request, res: Response, next: NextFunction) {
         try {
             const { id } = req.params;
+
+            // Finding PASSKEY-03 / Ticket SEC-035 — same step-up email-OTP requirement as
+            // registration (registerOptions above), so an attacker with a merely stolen (not
+            // otherwise-compromised) session can't strip a victim's passkey-based
+            // authentication without also proving access to their inbox.
+            await securityVerificationService.consumeVerification(req.user!.id, "passkey_remove");
 
             const passkey = await passkeyRepository.findById(id as string);
 
@@ -177,19 +189,26 @@ export const passkeyController = {
             });
 
             const isProd = process.env.NODE_ENV === "production";
-            const { accessTokenName, refreshTokenName } = appCookieNames(resolveAppType(req));
+            const loginAppType = resolveAppType(req);
+            const { accessTokenName, refreshTokenName } = appCookieNames(loginAppType);
+            // Finding SESSION-02 (part 2) / Ticket SEC-046 — see the matching comment in
+            // auth.controller.ts's login().
+            const cookiePath = appCookiePath(loginAppType);
 
             res.cookie("session_token", sessionToken, {
                 httpOnly: true,
                 secure: isProd,
                 sameSite: isProd ? "none" : "lax",
-                maxAge: 30 * 24 * 60 * 60 * 1000,
+                // Finding SESSION-08, Ticket SEC-053 — matches session.service.ts's SESSION_TTL,
+                // the actual server-side expiry backing this cookie's value.
+                maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
             });
 
             res.cookie(accessTokenName, tokens.accessToken, {
                 httpOnly: true,
                 secure: isProd,
                 sameSite: isProd ? "none" : "lax",
+                path: cookiePath,
                 maxAge: 15 * 60 * 1000,
             });
 
@@ -197,6 +216,7 @@ export const passkeyController = {
                 httpOnly: true,
                 secure: isProd,
                 sameSite: isProd ? "none" : "lax",
+                path: cookiePath,
                 maxAge: 7 * 24 * 60 * 60 * 1000,
             });
 

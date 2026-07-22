@@ -61,16 +61,16 @@ See Finding SESSION-04 for the `UserSession.sessionToken` plaintext-storage gap.
 |---|---|---|
 | Separate from ordinary auth session | **VERIFIED** | `SsoSession` is a distinct table/cookie from `UserSession`/`session_token`; never referenced by `authenticate`/`oauth-auth.middleware.ts`. Its sole purpose is powering the hosted authorize flow's "recently signed in on this browser" account picker. |
 | Account-selection binding | **VERIFIED — correctly constrained** | `sso.controller.ts` `selectAccount()`: `ssoService.isRecognized(req, user_id)` looks up `SsoSession.findUnique({ where: { browserToken_userId: { browserToken: hash(cookie), userId } } })` and requires `expiresAt > now`. A client-supplied `user_id` **cannot** be arbitrary — it must correspond to an actual prior `recordLogin()` for that specific hashed browser cookie. This is a genuinely sound control and stands in direct contrast to the `/oauth/consent` gap in `OAUTH-01`. |
-| Revoked on logout | **MISSING — see Finding SESSION-01** | `sso.service.ts` exposes exactly four methods: `getBrowserToken`, `listAccounts`, `isRecognized`, `recordLogin` — **no revoke/remove/logout-equivalent function exists**. `authController.logout()` never references `ssoService` at all. |
+| Revoked on logout | **VERIFIED (SEC-044) — see Finding SESSION-01** | `sso.service.ts` gained `revokeAccount(req, userId)`, deleting the caller's own `(browserToken, userId)` row; `authController.logout()` now calls it and logs a distinct `SSO_SESSION_REVOKED` audit event. |
 
 ## 6. Cross-Application Session Boundaries (Accounts / Console / Admin / OAuth)
 
 | Control | Status | Evidence |
 |---|---|---|
-| Cookie namespacing mechanism | **WEAK — see Finding SESSION-02** | Access/refresh cookies are namespaced by app *name* (`{app}_access_token`), where `app` is resolved by `resolveAppType()` (`lib/app-type.ts`) primarily from the **client-controlled** `x-app-type` request header, falling back to Origin-port inference, defaulting to `"accounts"`. |
-| Browser-enforced isolation (Domain/Path/partitioning) between apps | **MISSING** | No cookie sets `Domain` or `Path` (§2). All four frontends call one shared API origin, so the browser's cookie jar for that single host holds every app's cookies simultaneously, distinguished only by name. |
-| `SameSite` in production | `"none"` | Required for the current cross-origin frontend↔API architecture (each Next.js app is a different origin/port from the API), but combined with the missing Domain/Path scoping and the spoofable `x-app-type` header, this maximizes the reach of any single script that can make a credentialed request to the API origin. |
-| Practical implication | Any script capable of issuing `fetch(apiOrigin, { credentials: "include", headers: { "x-app-type": "admin" } })` — e.g. from an XSS on *any* of the four AuthCore-operated CORS-allowlisted frontends — causes the browser to attach whatever `admin_access_token`/`admin_refresh_token` cookies already exist in that browser's jar for the API host, regardless of which frontend actually served the malicious script, **as long as the victim is separately logged into the admin app in the same browser.** `httpOnly: true` prevents the script from *reading* the cookie value directly, but does not prevent the browser from *sending* it on a request the script initiates. See Finding SESSION-02. |
+| Cookie namespacing mechanism | **VERIFIED for admin, PARTIAL for console/accounts (SEC-045 + SEC-046) — see Finding SESSION-02** | Access/refresh cookies are namespaced by app *name* (`{app}_access_token`), where `app` is resolved by `resolveAppType()` (`lib/app-type.ts`) strictly from the server-verified Origin/Referer against the CORS-allowlisted app URLs (`x-app-type` demoted to a non-authoritative, logged-only hint, SEC-045); the admin cookie pair is additionally `Path=/internal-admin`-scoped (SEC-046), giving it real browser-enforced isolation. console/accounts cookies remain `Path=/`, the ticket's accepted partial-mitigation scope. |
+| Browser-enforced isolation (Domain/Path/partitioning) between apps | **PARTIAL (SEC-046) — admin only** | The admin app's cookies now carry `Path=/internal-admin`, so the browser only ever attaches them to `/internal-admin/*` requests — real isolation for the highest-privilege app. console/accounts cookies still carry no `Domain`/`Path` and remain in the one shared, host-scoped jar between just those two (lower-severity residual gap, not this ticket's primary target). |
+| `SameSite` in production | `"none"` | Required for the current cross-origin frontend↔API architecture (each Next.js app is a different origin/port from the API); the admin cookie's new `Path` scoping (SEC-046) now meaningfully bounds which requests a script on another origin's page can even reach it on, on top of `x-app-type` no longer being a server-side selector (SEC-045). console/accounts still share the same practical exposure to each other. |
+| Practical implication | **MITIGATED for the admin-escalation path (SEC-045 + SEC-046).** Before the fix: any script issuing `fetch(apiOrigin, { credentials: "include", headers: { "x-app-type": "admin" } })` — e.g. from an XSS on *any* of the four AuthCore-operated CORS-allowlisted frontends — caused the browser to attach the admin cookie (no Path scoping existed) and the server to specifically validate and honor it, regardless of which frontend actually served the malicious script, as long as the victim was separately logged into the admin app in the same browser. Now: `resolveAppType()` derives app context strictly from Origin (SEC-045), *and* the admin cookie's `Path=/internal-admin` (SEC-046) means the browser itself will not even attach it to a request outside that prefix in the first place — the exact scenario this finding describes (an XSS on the lowest-privilege surface reaching admin-level actions) is closed. `httpOnly: true` still prevents the script from *reading* any cookie value directly. console↔accounts cross-contamination remains (both still `Path=/`) — lower severity, not the finding's primary stated concern, and not addressed by either ticket. See Finding SESSION-02's status note. |
 
 ## 7. Pending MFA / Passkey / Email-Verification State
 
@@ -106,7 +106,7 @@ Practical consequence: disabling an Application or OAuth Client, or suspending a
 | Control | Status | Evidence |
 |---|---|---|
 | Server-side session revocation on logout | **VERIFIED** | `auth.controller.ts` `logout()`: calls `tokenService.revokeToken(refresh_token, "REFRESH")` and `sessionService.revokeSessionByToken(session_token)` (sets `revokedAt` on the `UserSession` row), then clears all three app-scoped cookies. |
-| Global SSO revocation on logout | **MISSING — see Finding SESSION-01** | As noted in §5, `logout()` never touches `SsoSession`; the `authcore_sso_session` cookie and its DB row are untouched. A user who "logs out" of one app remains SSO-recognized by `ssoService.isRecognized`/`listAccounts` and can be silently re-authenticated into a fresh `/oauth/authorize` flow without re-entering credentials. |
+| Global SSO revocation on logout | **VERIFIED (SEC-044) — see Finding SESSION-01** | `logout()` now calls `ssoService.revokeAccount()`, deleting the caller's own `SsoSession` row for this browser; the account no longer appears in `ssoService.listAccounts()`/passes `isRecognized()` on that browser without re-authenticating. |
 | `post_logout_redirect_uri` / OIDC RP-initiated logout | **NOT IMPLEMENTED** | Repo-wide grep for `post_logout_redirect_uri`/`end_session` in `packages/server/src` returns no matches. `logout()` returns a plain JSON response and never redirects, so there is no open-redirect surface via this mechanism — but there is also no standards-based RP-initiated logout endpoint at all, meaning a relying party cannot request AuthCore terminate the user's broader session as part of its own logout flow. |
 
 ## 11. Internal Admin Session
@@ -139,6 +139,36 @@ Likelihood: High — this triggers on ordinary use (any shared device, any devic
 Recommended remediation: Add an SsoSession revocation call to logout() (and to any account-level "sign out everywhere" action), and consider whether the picker's "is recognized" check should also degrade the SSO session's remaining trust level after any explicit logout event on that browser.
 Verification test: Log in, record the authcore_sso_session cookie value, call logout, then attempt /oauth/authorize -> account picker with the same cookie; assert the account is no longer listed/selectable without re-authentication.
 Related standards: OpenID Connect Session Management / RP-Initiated Logout (single-logout expectations); OWASP ASVS 5 V3 (Session Termination).
+
+Status: RESOLVED (2026-07-19, Ticket SEC-044). New `ssoService.revokeAccount(req, userId)` in
+`packages/server/src/sso/sso.service.ts` deletes the specific `(browserToken, userId)`
+`SsoSession` row for the caller, using `prisma.ssoSession.deleteMany`. Granularity was resolved
+directly from the schema, not a fresh product decision: `SsoSession` already carries
+`@@unique([browserToken, userId])` — one row per account added to a browser, not one row per
+browser — so removing only the logging-out user's own row (leaving any other account sharing
+that same browser's picker untouched) is the behavior the data model was already designed for,
+not an arbitrary choice between "revoke everything" and "revoke one." Wired into
+`auth.controller.ts`'s `logout()`, after the existing per-app session/refresh-token revocation.
+A distinct `SSO_SESSION_REVOKED` audit event (new `AuditAction` enum value, hand-authored
+migration, applied against a local dev database 2026-07-20 and confirmed present via direct
+query) is logged only when a row was actually removed, via a new
+`auditService.logSsoSessionRevoked`.
+
+Tests: `packages/server/src/sso/__tests__/sso-session-revoke-on-logout.test.ts` (4 tests,
+against a real in-memory `prisma.ssoSession` simulation) — confirms only the caller's own row is
+removed while another account sharing the same browser is untouched, no-op behavior when there's
+no cookie or no matching row, and the ticket's own required end-to-end scenario (record a login,
+revoke, confirm `listAccounts` on that same cookie no longer includes the account).
+`packages/server/src/users/__tests__/logout-sso-revocation.test.ts` (2 tests) — confirms `POST
+/users/logout` calls `ssoService.revokeAccount` with the authenticated user's id and logs
+`SSO_SESSION_REVOKED` only when a row was actually removed.
+
+Unresolved: The finding's own "Recommended remediation" also floats two broader considerations
+beyond this ticket's literal scope — (1) wiring the same revocation into any future "sign out
+everywhere" account-level action (no such action currently exists in this codebase to wire it
+into), and (2) whether the picker's `isRecognized` check should degrade SSO trust level after
+any explicit logout even for accounts *not* revoked. Neither was implemented here; the ticket's
+own "Affected packages/files" scoped this strictly to `sso.service.ts` + `logout()`.
 ```
 
 ### Finding SESSION-02
@@ -159,6 +189,86 @@ Likelihood: Medium — contingent on an XSS existing somewhere in the four apps 
 Recommended remediation: Give each app its own distinct API-facing origin/subdomain and use Domain-scoped, per-subdomain host-only cookies so the browser itself enforces separation (the real fix — this addresses the root cause, cookie-jar sharing, not just the header-selection symptom); alternatively or additionally, stop trusting the client-supplied x-app-type header for cookie selection and derive app context from a server-verified source.
 Verification test: From an authenticated accounts-app session, issue a fetch to the API with x-app-type: admin and confirm whether an admin-cookie-bearing request succeeds against an /internal-admin/* route despite the request having originated from the accounts app's script context.
 Related standards: OWASP ASVS 5 V3 (Session Management — cookie scoping); instructions.md Part 5 (cross-application cookie collision, subdomain takeover implications).
+
+Status: PARTIALLY MITIGATED (2026-07-19, Ticket SEC-045 — "part 1 of 2" per the ticket's own
+framing; SEC-046, per-app subdomain separation with Domain-scoped cookies, is the real root-cause
+fix and remains open). `resolveAppType()` in `packages/server/src/lib/app-type.ts` no longer
+trusts `x-app-type` for cookie/session selection at all — app context is now derived strictly
+from the request's `Origin` (falling back to `Referer`) cross-checked via exact match against
+`env.ACCOUNTS_URL`/`CONSOLE_URL`/`ADMIN_URL` (the same URLs the CORS middleware in `index.ts`
+already validates the Origin header against, so this reuses an existing trust boundary rather
+than introducing a new one), defaulting to `"accounts"` for any unrecognized origin. The
+`x-app-type` header is still read, but purely for transition-period observability — a mismatch
+between the header and origin-based resolution is logged via `console.warn`, satisfying the
+ticket's own required monitoring, without ever letting the header override the outcome.
+
+Compatibility audit: grepped the whole codebase for `x-app-type` — it is read only by
+`app-type.ts` itself, and sent by all three cookie-based dashboard frontends
+(`apps/accounts`, `apps/authcore-console`, `apps/admin`, each in `src/hooks/use-api.ts`) as a
+header on ordinary credentialed `axios` requests to the API. Every such request is a
+cross-origin, `withCredentials: true` fetch (the frontends run on different ports than the API),
+which forces the browser to always attach a genuine, unspoofable `Origin` header — so no
+legitimate caller depends on the header overriding origin-based inference; the header was purely
+redundant with (and, per this finding, dangerously overriding) what Origin already provided.
+
+Tests: `packages/server/src/lib/__tests__/app-type-origin-authoritative.test.ts` (8 tests) —
+the ticket's own required test (an accounts-origin request carrying `x-app-type: admin` resolves
+as `"accounts"`, not `"admin"`), the header also unable to *downgrade* a higher-context origin,
+correct origin-based resolution for all three apps, Referer fallback, safe default for an
+unrecognized/attacker-controlled origin (header still ignored), and the mismatch-warning
+observability requirement (fires on disagreement, silent on agreement).
+
+Unresolved (as of SEC-045): This finding's own root cause — every app's cookies sharing one
+browser-level cookie jar with no `Domain`/`Path` scoping (§2's cookie table, `index.ts` CORS
+config) — was unchanged by SEC-045 alone; SEC-045 closed only the *header-spoofing* symptom, not
+the underlying shared-jar architecture. See the update immediately below.
+
+Update (2026-07-19, Ticket SEC-046, "part 2 of 2"): Per the ticket's own explicit gate ("do not
+begin code changes until [a design] is reviewed and approved"), the architecture choice was
+confirmed with the user before any code changed: option (b), Path-scoped cookies on the single
+shared API origin, rather than option (a) full per-app subdomain separation (which needs real
+DNS/deployment provisioning this sandboxed engagement has no access to, and which the ticket
+itself frames as requiring its own dedicated design/RFC and rollout project). `admin_access_token`/
+`admin_refresh_token` (the highest-privilege pair, and the specific escalation path this finding's
+own "Impact" describes) now carry an explicit `Path=/internal-admin` — the browser will only ever
+attach them to requests under that path prefix, closing the practical exploit even though the
+underlying shared cookie jar still technically exists. `console`/`accounts` cookies remain
+`Path=/`, unchanged — the ticket's own accepted "at minimum" partial-mitigation scope, not full
+pairwise isolation between every app.
+
+Getting this right (without breaking the admin app's own login/session-check/logout, which — like
+every app — calls the shared `/users/login`, `/users/me`, `/users/logout`,`/users/verify-mfa`
+endpoints, not something already admin-exclusive) required more than a pure backend change: new
+route aliases `/internal-admin/auth/{login,verify-mfa,logout,me}`
+(`packages/server/src/internal-admin/admin-auth.routes.ts`, delegating to the identical
+`authController`/`profileController` handlers, no logic duplication) mounted *before*
+`internalAdminRoutes` in `index.ts` so `/login`/`/verify-mfa` are reachable without first
+satisfying that router's blanket `authenticate + requireInternalAdmin` gate — and a corresponding
+update to `apps/admin/src/context/auth-context.tsx` to call these new paths instead of the shared
+`/users/*` ones. This was confirmed with the user as in-scope before making it, since it touches a
+frontend file, not purely `packages/server`. Every `res.cookie`/`res.clearCookie` call site
+setting the per-app access/refresh cookies (`auth.controller.ts`'s `login`/`verifyMfa`/`logout`,
+`auth.middleware.ts`'s token-refresh path, `passkey.controller.ts`'s `loginVerify`) now derives
+its `path` from a new `appCookiePath(appType)` helper in `lib/app-type.ts`, so the Set and Clear
+paths always agree. `session_token` (the shared dashboard/SSO session cookie, deliberately common
+across every app by design) is untouched — stays `Path=/`.
+
+Tests: `packages/server/src/lib/__tests__/app-cookie-path.test.ts` (3 tests, the mapping itself),
+`packages/server/src/users/__tests__/login-cookie-path-scoping.test.ts` (4 tests, inspecting real
+`Set-Cookie` response headers — admin login gets `Path=/internal-admin`, console/accounts logins
+keep `Path=/`, logout clears using the matching path), and
+`packages/server/src/internal-admin/__tests__/admin-auth-routes.test.ts` (4 tests, confirming the
+new alias routes delegate correctly and that `/login`/`/verify-mfa` are reachable without the
+admin-gate middleware running first).
+
+Unresolved: Finding SESSION-02's absolute root cause (one shared cookie jar, zero `Domain`
+scoping) is still architecturally present — this is deliberately the "at minimum" partial
+mitigation the ticket itself accepted as sufficient given real subdomain separation needs
+DNS/deployment work outside this session's reach; console↔accounts isolation was not addressed
+(lower severity, not the finding's primary stated concern). Full closure would still require
+option (a) (or path-scoping console/accounts too, if that's ever judged worthwhile) as a
+follow-up. This finding can now be considered adequately mitigated for its highest-severity
+concern (the admin escalation path), not fully architecturally closed.
 ```
 
 ### Finding SESSION-03
@@ -179,6 +289,108 @@ Likelihood: High in the sense that this gap is present in every disablement/susp
 Recommended remediation: Couple Application deactivation, OAuth Client disablement, and User suspension to automatic cascading revocation of all associated UserSession, AccessToken (blacklist), and RefreshToken records, and/or add real-time isActive/enabled/lockedUntil checks to authenticate and oauth-auth.middleware.ts (accepting the added DB lookup cost) so already-issued credentials stop working immediately regardless of whether cascading revocation ran.
 Verification test: Issue a session/token, then disable the Application/Client or suspend the user via the admin API, then immediately attempt to use the previously-issued session/token; assert rejection.
 Related standards: instructions.md Part 4/7 (token issuance cannot occur after disablement — this finding extends that requirement to already-issued credentials); OWASP ASVS 5 V3 (session invalidation on account state change).
+
+Status: PARTIALLY RESOLVED (2026-07-19). This finding covers three separate entities
+(Application, OAuth Client, User), split per the backlog into three independently reviewable
+tickets: SEC-047 (Application — this update), SEC-048 (OAuth Client), SEC-049 (User). Only the
+Application piece is addressed here; OAuth Client and User suspension remain exactly as
+described above until their own tickets land.
+
+Investigation first found this finding's premise was only partially accurate: the
+**developer-initiated** deactivation path (`applications/application.controller.ts::deactivate`)
+already correctly cascades into `tokenService.revokeAllTokensForClient` per `OAuthClient` — this
+was apparently fixed earlier in this remediation effort (predating this specific ticket) and was
+not itself broken. The actual gap was narrower and specific to the **internal-admin-initiated**
+path: `internal-admin/applications.controller.ts`'s `disable()` action only ever called
+`setActive(false)`, with no revocation at all — exactly matching this finding's description, just
+for that one entry point rather than every Application-deactivation path.
+
+Fix: `tokenService.revokeAllTokensForClient` now returns revocation counts (a small additive
+change to an existing primitive, not new revocation logic, per the ticket's own boundary); a new
+`tokenService.revokeAllTokensForApplication(applicationId)` aggregates it across every
+`OAuthClient` under an Application. `internal-admin/applications.controller.ts`'s `disable()` now
+calls this before logging, so the existing `APPLICATION_DISABLED` audit event's metadata always
+reflects the actual counts revoked (no new audit-event type needed — this is enrichment of the
+existing "what happened when this Application was disabled" event, not a conceptually distinct
+action).
+
+`UserSession`/`session_token` was investigated and confirmed **not applicable** to
+Application-scoped revocation — it is the AuthCore dashboard-login session (accounts/console/
+admin), never created as part of a third-party Application's OAuth flow
+(`sessionService.createSession` is only ever called from `auth.controller.ts`'s dashboard-login
+paths and `passkey.controller.ts`'s dashboard passkey login — confirmed via a full grep of every
+call site). There is nothing Application-scoped in `UserSession` to revoke; the finding's
+inclusion of `session.service.ts` in its affected-components list does not apply to the
+Application entity specifically (it may be relevant to the User-suspension variant, SEC-049).
+
+Tests: `packages/server/src/token/__tests__/application-deactivation-revocation.test.ts` (3
+tests, against a real in-memory Redis + Prisma simulation) — the ticket's own required test
+(issue an access token, confirm it verifies, revoke via the Application-level cascade, confirm
+immediate rejection), count aggregation across multiple clients, and confirmation a different
+Application's tokens are unaffected.
+`packages/server/src/internal-admin/__tests__/application-disable-cascade.test.ts` (3 tests) —
+confirms the admin route wiring and that revocation counts land in both the audit-log metadata
+and the response body.
+
+Update (2026-07-19, Ticket SEC-048, OAuth Client variant): Unlike SEC-047's Application-level
+finding, both existing paths that disable an `OAuthClient` had the gap — the developer-facing
+generic `PUT /clients/:id` (`enabled: false` is just one optional field on a general update
+endpoint, with no cascading revocation regardless) and the admin-facing
+`internal-admin/applications.controller.ts::disableOAuthClient` (which additionally had **no
+audit logging of any kind** before this fix). Both now cascade via
+`tokenService.revokeAllTokensForClient` (already return revocation counts as of SEC-047).
+
+The developer path detects a genuine `enabled: true → false` transition (using the client's
+pre-update state, fetched before the write) so an ordinary update that happens to include
+`enabled: true`, or a resubmission against an already-disabled client, never spuriously
+re-triggers revocation; counts are folded into the existing `APPLICATION_UPDATED` audit event's
+metadata (now accepting an optional `metadata` param) and the response body. The admin path now
+logs a new, distinct `OAUTH_CLIENT_DISABLED` `AdminAuditEvent` (hand-authored migration, not
+applied — no live DB) with the counts, closing the pre-existing "no audit trail at all" gap on
+that specific action as a side effect of this ticket.
+
+Tests: `packages/server/src/clients/__tests__/client-disable-revocation.test.ts` (4 tests) — the
+true→false transition triggering revocation, an ordinary `enabled: true` update not triggering
+it, an already-disabled client not re-triggering it, and an update with no `enabled` field at
+all not triggering it. `packages/server/src/internal-admin/__tests__/oauth-client-disable-cascade.test.ts`
+(3 tests) — the admin route's revocation call, audit-log metadata, and permission gating.
+
+Update (2026-07-19, Ticket SEC-049, User-suspension variant): `internal-admin/users.service.ts`'s
+`suspend()` now automatically calls `sessionService.revokeAllUserSessions(userId)` — the exact
+same logic the pre-existing, manual-only `revokeSessions` admin action already used — so an
+operator suspending a user no longer has to remember a separate step to actually cut off that
+user's existing sessions. `suspend()`'s return shape changed from a bare `User` row to `{ user,
+sessionsRevoked }`; the controller folds `sessionsRevoked` into the `USER_SUSPENDED` audit
+event's metadata and the response body, satisfying the ticket's own "audit log entry confirming
+the automatic revocation occurred" requirement. The separate manual `revokeSessions` action
+remains available unchanged, per the ticket's own note that it can stay useful independent of a
+full suspension.
+
+Scope note (original, SEC-049 only): per this ticket's own "Implementation boundaries" ("call the
+existing revokeSessions-equivalent logic... rather than requiring the admin to separately invoke
+it"), the automatic revocation initially matched exactly what the pre-existing manual action
+already did — **UserSession only**, with access/refresh tokens flagged as a deliberate residual
+gap for a follow-up decision.
+
+**Update (2026-07-19, Ticket SEC-051): that residual gap is now closed.** SEC-051 established a
+shared `securityRevocationService.revokeAllForUser` primitive and explicitly suggested
+retrofitting this call site; `suspend()` now uses it, so a suspended user's access/refresh tokens
+are revoked immediately alongside their sessions, matching SEC-047/SEC-048's Application/
+OAuthClient variants and this finding's own original attack-scenario text. See Finding
+SESSION-05's status note for the shared-primitive detail.
+
+Tests: `packages/server/src/internal-admin/__tests__/user-suspend-revocation.test.ts` (4 tests,
+against a real in-memory Prisma + Redis simulation, updated for SEC-051) — the ticket's own
+required test (suspend a user with an active session, confirm it's immediately rejected via
+`sessionService.validateSession`), the returned session **and token** revocation counts, a
+suspension with no active sessions, and isolation from another user's sessions.
+`packages/server/src/internal-admin/__tests__/user-suspend-route.test.ts` (2 tests, updated) —
+the route wiring and audit-log/response metadata now including token counts.
+
+Unresolved: none for the User-suspension variant. The finding's own alternative/additional
+suggestion of real-time `isActive`/`enabled`/`lockedUntil` re-checks in
+`authenticate`/`oauth-auth.middleware.ts` was not pursued for any of the three SEC-047/048/049
+tickets — cascading revocation was the chosen remediation path throughout.
 ```
 
 ### Finding SESSION-04
@@ -199,6 +411,52 @@ Likelihood: Tied to the broader "database read attacker" likelihood assessed in 
 Recommended remediation: Hash sessionToken at rest (e.g. SHA-256, matching the SsoSession pattern) and look up by hash; requires a migration and a corresponding change to session-lookup code paths.
 Verification test: Confirm via direct DB query after remediation that the session_token column no longer contains values equal to any live cookie value.
 Related standards: OWASP ASVS 5 V3 (Session Management — session token storage); instructions.md Part 6 (session-token hashing explicitly listed as an inspection item).
+
+Status: RESOLVED (2026-07-19, Ticket SEC-050) — code-complete; the transition-window aging-out
+itself is an operational timeline that cannot complete within this session. `session.repository.ts`
+now hashes (SHA-256) every new session's token before writing it, directly mirroring
+`sso.service.ts`'s already-correct `SsoSession.browserToken` pattern exactly, per the ticket's own
+implementation boundary. A new `resolveByRawToken` helper centralizes lookup: hash the incoming
+raw cookie value first (the fast path for every session created after this ships); on a miss,
+fall back to a direct raw-value lookup so a **legacy** session (issued before this change, still
+holding its raw value in the DB) keeps authenticating correctly until its own unrelated 7-day
+expiry ages it out naturally. Every call site that previously queried the `sessionToken` column
+directly with a raw value now goes through this same resolver:
+`session.service.ts`'s `validateSession` (the hot path, every authenticated request) and
+`getUserSessions`'s `isCurrent` comparison (previously a direct `===` against the raw cookie,
+which would silently and permanently break — always `false` — the moment the column started
+holding hashes instead of raw values; caught and fixed as part of this same change), plus
+`session.repository.ts`'s `updateLastActive`/`revokeAllExcept`/`revokeByToken`. `findByToken` and
+`revoke` were deliberately left untouched — both look up by the row's own `id` (a UUID never
+exposed as a secret, used by the "revoke one session from the sessions-list UI" flow), not by the
+`session_token` column, so hashing doesn't apply to them. **Deliberately no backfill migration**
+— per the ticket's own explicit "Migration requirements" reasoning, existing rows are left in
+their current raw form and age out naturally via their own 7-day expiry, avoiding a synchronized
+big-bang migration.
+
+Observability: new `metricsService` counters `sessionTokenLookupsHashed`/`sessionTokenLookupsLegacy`,
+incremented inside `resolveByRawToken` on every lookup, satisfying the ticket's own "metric on
+the proportion of legacy vs. new session rows during the transition window" requirement — once
+`sessionTokenLookupsLegacy` reaches (and stays at) zero in production, that's the operational
+signal the raw-value fallback can eventually be removed.
+
+Tests: `packages/server/src/session/__tests__/session-token-hashing.test.ts` (6 tests, against a
+real in-memory Prisma simulation) — a new session is stored hashed, never the raw value; a newly-
+created session authenticates via the hash-fast-path and increments the "hashed" metric; the
+ticket's own required test (a legacy raw-value row continues to authenticate correctly, hitting
+the fallback and incrementing the "legacy" metric); a direct-query check that hashed rows never
+contain a raw token value (a SHA-256 hex digest shape, not a 64-hex-char raw token — verified
+distinctly from the raw inputs); `revokeByToken`/logout correctly resolving a legacy row; and the
+`isCurrent` fix.
+
+Unresolved: This ticket's own "Definition of done" explicitly spans a multi-day operational
+timeline this session cannot complete — "dual-lookup code deployed; **transition period
+completed with zero user-facing disruption**; raw-value fallback removed; verified via direct DB
+query." Only the first item (dual-lookup code) is done here. The transition period itself
+(existing sessions naturally aging out over ~7 days), removing the fallback once confirmed clear,
+and the final direct-DB verification are operational steps requiring a real production deployment
+and the passage of real time — genuinely impossible in this sandboxed, no-live-DB engagement.
+Do not consider this finding fully closed until that operational rollout completes.
 ```
 
 ### Finding SESSION-05
@@ -219,6 +477,33 @@ Likelihood: High relevance whenever this feature is actually needed (i.e., exact
 Recommended remediation: Extend revokeAllUserSessions (or add a combined action) to also revoke all of the user's RefreshToken rows and blacklist their outstanding AccessTokens, mirroring the logic already correctly implemented in the refresh-token-reuse-detection path (OAUTH-OIDC-SECURITY-REVIEW.md §6, item 69).
 Verification test: Issue a session and a refresh token, call revoke-all-sessions, then attempt a silent token refresh using the pre-existing refresh token; assert rejection.
 Related standards: OWASP ASVS 5 V3 (comprehensive session/credential termination); OWASP Forgot Password/Account-Recovery cheat sheet (revocation completeness).
+
+Status: RESOLVED (2026-07-19, Ticket SEC-051). Per the ticket's own strong suggestion, a new
+shared primitive — `packages/server/src/security/security-revocation.service.ts`'s
+`securityRevocationService.revokeAllForUser(userId, trigger, ip?, userAgent?)` — consolidates
+what were three independent implementations of the same session+token revocation logic into one:
+`user.service.ts`'s `changePassword`/`resetPassword` cascade (SEC-024, now a thin delegating
+wrapper), `internal-admin/users.service.ts`'s `suspend()` (SEC-049, retrofitted here — this also
+closes that ticket's own previously-flagged residual gap where suspension revoked sessions but
+not tokens), and `session.controller.ts`'s self-service `revokeAllSessions` action (this
+finding's own direct target, previously the only one of the three that revoked sessions but not
+tokens at all). All three now call the same primitive with a distinct `trigger` value
+(`"password_change"`, `"password_reset"`, `"admin_suspend"`, `"revoke_all_sessions"`) feeding one
+shared `SECURITY_REVOCATION_CASCADE` audit event — no new `AuditAction` enum value needed, the
+existing one already fits.
+
+Tests: `packages/server/src/security/__tests__/revoke-all-sessions-tokens.test.ts` (2 tests,
+against a real in-memory Redis + Prisma simulation) — the ticket's own required test (issue a
+session and a refresh token, revoke all, confirm the pre-existing refresh token is rejected on
+its next use, via `tokenService.rotateRefreshToken`'s genuine reuse-detection path) and the
+unified audit event firing with accurate counts.
+`packages/server/src/session/__tests__/revoke-all-sessions-route.test.ts` (1 test) — confirms the
+self-service route now calls the shared primitive, not the old session-only call directly. Two
+pre-existing SEC-049 test files were updated to reflect `suspend()` now also revoking tokens
+(`packages/server/src/internal-admin/__tests__/user-suspend-revocation.test.ts` and
+`user-suspend-route.test.ts`).
+
+Unresolved: none.
 ```
 
 ### Finding SESSION-06
@@ -259,6 +544,7 @@ Likelihood: Low-Medium given the multiple narrowing preconditions (password must
 Recommended remediation: Replace the bare-userId Redis key with a server-issued opaque challenge token returned from step 1 and required as an additional parameter in step 2, and confirm/strengthen rate limiting specifically on /verify-mfa.
 Verification test: Complete step 1 as user A, then attempt step 2 for user A's userId from a different, unrelated client context supplying only a valid TOTP code with no challenge-token continuity; if this succeeds, the binding gap is confirmed exploitable in the current design (it does by inspection; a runtime test would confirm the practical rate-limit picture).
 Related standards: NIST SP 800-63B-4 (multi-factor authenticator binding); OWASP ASVS 5 V2 (Authentication — MFA state binding).
+Status: RESOLVED (SEC-052, pending deployment). login() now returns a server-issued, single-use, unguessable challengeToken (crypto.randomBytes(32)) and stores mfa:pending:{challengeToken} -> {userId} instead of the bare-userId-keyed entry. verifyMfa() requires challengeToken and cross-checks its stored userId against the client-supplied one, rejecting both "no such token" and "token belongs to a different user" with the same generic 401 invalid_state (to avoid leaking which case occurred), while logging the two cases distinctly server-side via a new auditService.logMfaChallengeInvalid(). Regression coverage: mfa-challenge-token-continuity.test.ts (5 tests, including this finding's own verification-test scenario). Frontend updated across apps/accounts, apps/authcore-console, apps/oauth, and apps/admin to capture and pass the token through — not yet deployed; backend and all four frontends must ship together since old frontend builds omitting challengeToken will be hard-rejected (400) once the backend change is live.
 ```
 
 ### Finding SESSION-08
@@ -279,6 +565,7 @@ Likelihood: N/A.
 Recommended remediation: Align the cookie maxAge with the actual UserSession.expiresAt window (7 days), or intentionally document why they differ if the mismatch is deliberate (e.g. planned idle-timeout work).
 Verification test: N/A — configuration review only.
 Related standards: N/A (hygiene, not a named standard requirement).
+Status: RESOLVED (SEC-053, pending deployment). No intentional-difference rationale was found, so the cookie's maxAge was aligned to 7 days (SESSION_TTL) at all session_token-setting call sites, including passkey.controller.ts's passkey-login handler which carried the same mismatch. session-token-cookie-maxage.test.ts asserts Max-Age=604800 on the Set-Cookie header for both the plain-login and MFA-verified-login paths.
 ```
 
 ---
@@ -288,12 +575,12 @@ Related standards: N/A (hygiene, not a named standard requirement).
 **Tests run:** None — same repo-wide absence of test infrastructure documented in `OAUTH-OIDC-SECURITY-REVIEW.md`.
 
 **Test gaps specific to this domain:**
-- Logout completeness across all session artifacts (per-app session, SSO session, refresh token) — no test exists; SESSION-01 makes this the highest-value test to add.
-- Cross-app cookie/header trust boundary (SESSION-02) — needs an integration test simulating a request with a spoofed `x-app-type` header against a session established under a different app context.
+- Logout completeness across all session artifacts (per-app session, SSO session, refresh token) — RESOLVED (SEC-044) for the SSO-session artifact. sso-session-revoke-on-logout.test.ts and logout-sso-revocation.test.ts cover it; the per-app session/refresh-token revocation was already covered prior to this ticket.
+- Cross-app cookie/header trust boundary (SESSION-02) — RESOLVED for the admin-escalation path (SEC-045 + SEC-046). app-type-origin-authoritative.test.ts covers the spoofed-header scenario; app-cookie-path.test.ts, login-cookie-path-scoping.test.ts, and admin-auth-routes.test.ts cover the Path-scoping fix and its route-alias dependency. console↔accounts isolation remains untested/unfixed (lower severity, not addressed by either ticket) — a true end-to-end test against genuine per-app origins is still recommended if/when full subdomain separation (option (a)) ever lands.
 - Disablement/suspension cascading revocation (SESSION-03) — no test exists for any of the three entities (Application, OAuthClient, User).
 - `session_token` plaintext-vs-hash regression test (SESSION-04) — trivial to add once remediated, useful to prevent regression.
 - "Revoke all sessions" completeness (SESSION-05) — no test exists.
-- MFA-pending challenge binding (SESSION-07) — needs a dedicated race/binding test; flagged as a race-condition-adjacent test needing careful design since it's a logic-binding gap rather than a pure concurrency race.
+- MFA-pending challenge binding (SESSION-07) — RESOLVED (SEC-052, pending deployment). mfa-challenge-token-continuity.test.ts covers the finding's required test scenario plus foreign-token reuse, missing-token rejection, and single-use enforcement.
 
 **Race conditions needing dedicated tests (session domain):** none independent of the OAuth-domain races already listed in `OAUTH-OIDC-SECURITY-REVIEW.md` — the session domain's issues in this phase are primarily binding/scope gaps rather than concurrency races, with the possible exception of concurrent `revoke-all-sessions` vs. an in-flight silent-refresh request, which was not separately traced and is flagged as an open question for Phase 4.
 
@@ -316,24 +603,24 @@ Primary files: `packages/server/src/users/user.service.ts`, `src/password/passwo
 | 2 | Unique salts | **VERIFIED** | bcrypt generates a random salt per call automatically. |
 | 3 | Pepper | **MISSING** | No server-side secret concatenated/HMAC'd before hashing anywhere in `user.service.ts`. |
 | 4 | Rehash-on-login upgrade strategy | **MISSING** | `validateCredentials` only calls `bcrypt.compare`; no cost-factor check or re-hash path exists. |
-| 5 | Constant-behavior account lookup / enumeration resistance | **WEAK — see Finding AUTH-06** | "User not found" skips `bcrypt.compare` entirely while "wrong password" runs it — a measurable timing difference despite identical response bodies/codes (`invalid_credentials` in both cases). |
-| 6 | Breached-password screening | **PARTIAL — see Finding AUTH-01 and AUTH-02** | Wired into signup (`passwordValidator.validate` called from `startSignup`) but **not** called from `changePassword` or `resetPassword`. The HIBP check itself also has a malformed endpoint URL (`pwnedpassword.com` instead of `api.pwnedpasswords.com/range/`) and fails open silently on error. |
+| 5 | Constant-behavior account lookup / enumeration resistance | **VERIFIED — Finding AUTH-06 remediated via Ticket SEC-026** | "User not found" now runs a dummy `bcrypt.compare` against a fixed placeholder hash before throwing, matching the "wrong password" branch's latency profile. 2 tests passing (statistical timing methodology). |
+| 6 | Breached-password screening | **VERIFIED — Finding AUTH-01 remediated via Ticket SEC-022, Finding AUTH-02 remediated via Ticket SEC-023** | `passwordValidator.validate` is called from `startSignup`, `changePassword`, and `resetPassword` (5 tests). `checkPwned` now fetches the correct `api.pwnedpasswords.com/range/{prefix}` endpoint and actually functions, with both fail-open paths now logged (5 tests). Breach screening is genuinely active for the first time across all three password-setting flows. |
 | 7 | Minimum length | **VERIFIED, inconsistently duplicated** | zod schemas enforce `min(8)`; `PasswordValidator.checkPatterns` separately enforces `minLength = 10` — the effective minimum is 10, redundant but not a bug. |
 | 8 | Maximum length / bcrypt truncation handling | **MISSING** | No `.max()` on any password zod schema; bcrypt silently truncates at 72 bytes with no documentation or handling of this in the codebase — also a latent DoS vector (hashing very large inputs is not blocked before reaching `bcrypt.hash`). |
 | 9 | Composition rules | **MISSING (intentionally — a length/entropy/banned-word model is used instead)** | `PasswordValidator` checks length, banned-word/user-info substring matches, sequence/repeat patterns, and a Shannon-entropy estimate — not a mandatory-character-class rule. This is a defensible design choice per NIST 800-63B guidance against composition rules, not a gap. |
 | 10 | Unicode normalization | **MISSING** | No `.normalize()` call anywhere in the password path. |
 | 11 | Password-change reauthentication | **VERIFIED** | `changePassword` requires and verifies `currentPassword` via `bcrypt.compare` before proceeding. |
-| 12 | Password-change session revocation | **MISSING — see Finding AUTH-03** | `changePassword` ends at the hash update; no session/refresh-token revocation call exists. |
+| 12 | Password-change session revocation | **VERIFIED — Finding AUTH-03 remediated via Ticket SEC-024** | `changePassword`/`resetPassword` both now call `revokeAllSecurityContext`, cascading into `sessionService.revokeAllUserSessions` + `tokenService.revokeAllUserTokens`, audit-logged with counts. 3 tests passing; enum migration not yet applied to a live database. |
 | 13 | Reset-token generation/entropy | **VERIFIED** | `crypto.randomBytes(32)` — 256 bits. |
 | 14 | Reset-token hashed storage | **VERIFIED** | SHA-256 hash only; raw token never persisted. |
 | 15 | Reset-token expiry | **VERIFIED** | 1-hour TTL, checked at redemption. |
-| 16 | Reset single-use / atomic consumption | **WEAK — see Finding AUTH-04** | Read-then-write pattern identical to the authorization-code TOCTOU already flagged in Phase 2 (`OAUTH-02`): `findUnique` → checks → separate `used: true` update with no conditional guard or transaction. |
+| 16 | Reset single-use / atomic consumption | **VERIFIED (SEC-030) — see Finding AUTH-04** | `resetPassword` now consumes the token via a conditional `updateMany({ where: { tokenHash, used: false } })`, checked for affected-row count before the password hash is ever written. |
 | 17 | Reset bound to the correct user | **VERIFIED** | The token is looked up purely by its own hash and always redeemed against `reset.userId`; no email parameter is accepted at redemption to cross-check or confuse. |
 | 18 | Reset email enumeration resistance | **VERIFIED (response uniform); timing not fully verified** | `requestPasswordReset` returns an identical generic message for both existing and non-existent emails in production, and always emits an audit-log call regardless — but the non-existent-email branch does no `PasswordReset` row creation or email send, so it necessarily completes faster, a residual timing tell similar to item 5. |
 | 19 | Open-redirect risk in reset flow | **UNVERIFIED** | No redirect-with-user-supplied-URL logic found in the reset code paths reviewed in `packages/server`; the frontend reset-confirmation page (`apps/accounts`) was not re-examined in this pass — flagged UNVERIFIED, not cleared. |
 | 20 | Rate limiting on forgot-password/reset-password | **VERIFIED** | `"sensitive"` tier (5 req/15min per IP, 15-min block) on both `/forgot-password` and `/reset-password`. |
 | 21 | Suspicious reset/change alerting (audit logging) | **VERIFIED** | `logPasswordResetRequested` (unconditional, even for unknown emails), `logPasswordResetCompleted`, and `logPasswordChanged` are all called at the appropriate points. |
-| 22 | Account lockout — threshold, duration, abuse resistance | **VERIFIED mechanism; WEAK as an abuse vector — see Finding AUTH-05** | 5 failed attempts → 30-minute lock, keyed purely by account (email/`user.id`), not by requesting IP — combined with only IP-based rate limiting on `/login` (10 req/60s), any party who knows a victim's email can repeatedly trigger lockout as a denial-of-service against that specific account. |
+| 22 | Account lockout — threshold, duration, abuse resistance | **PARTIALLY REMEDIATED — Finding AUTH-05, Ticket SEC-025 (device/IP-consistency signal); CAPTCHA deliberately deferred per the ticket's own decision** | 5 failed attempts from a single source IP still lock at the normal threshold; a distributed pattern (2+ distinct IPs) now requires 15 (3×) before locking, materially raising the bar for an attacker spraying guesses across sources. 4 tests passing; migration not yet applied to a live database. |
 
 ## 13. Email Verification
 
@@ -345,7 +632,7 @@ Primary file: `packages/server/src/email/verification.controller.ts`.
 | 2 | Hashed storage | **VERIFIED** | SHA-256 hash stored in `VerificationToken.token`; raw value only ever leaves via the sent email. |
 | 3 | Expiration | **VERIFIED** | 1-hour TTL. |
 | 4 | Resend behavior | **VERIFIED — old tokens invalidated, not left coexisting** | `deleteMany({ where: { userId, used: false } })` runs before issuing a new token; only one valid token exists per user at a time. |
-| 5 | Attempt limits on the verify endpoint | **MISSING — see Finding EMAIL-01** | `GET /verify-email` and `POST /me/send-verification` carry no rate-limit middleware at all, unlike nearly every other sensitive route in the file. Practically mitigated by 256-bit token entropy (not brute-forceable), but resend itself is also unthrottled, allowing unlimited-volume email sending to a target address by an authenticated caller. |
+| 5 | Attempt limits on the verify endpoint | **VERIFIED — Finding EMAIL-01 remediated via Ticket SEC-027** | `GET /verify-email` and `POST /me/send-verification` now both carry `"sensitive"`-tier rate limiting, matching the rest of this file's pattern. 4 tests passing. |
 | 6 | User/email binding | **PARTIAL** | `VerificationToken` is bound to `userId` only, not to a specific email string (no `email` column). This gap is currently unreachable in practice because no self-service email-change endpoint exists anywhere in `packages/server` (confirmed by a full-directory search) — the only email mutations found are two admin-only actions, one of which (`requireEmailVerification`) explicitly resets `emailVerified: false` and issues a fresh token, which would render this binding gap moot even if a change flow existed. |
 | 7 | Invalidation after email change | **N/A** | No email-change feature exists to invalidate against (see item 6). |
 | 8 | Replay protection | **VERIFIED** | `used` flag checked and set atomically within a transaction alongside the `emailVerified` update. |
@@ -364,14 +651,14 @@ Primary file: `packages/server/src/users/mfa.service.ts`; step-up binding in `se
 | 4 | One-time secret exposure (not re-fetchable post-enrollment) | **VERIFIED for enabled accounts; WEAK for re-triggered setup** | `getMfaStatus` never returns the secret once enrolled. However, `setupMfa` can be called repeatedly by an already-authenticated caller (gated only by the separate email-OTP step-up, not by "is MFA already enabled") — each call overwrites `mfaSecret` and returns a fresh raw secret+QR, though this doesn't expose an *already-enabled* secret, just allows re-initiating setup. |
 | 5 | Enrollment not complete until possession proven | **VERIFIED** | Two-phase `setupMfa`/`enableMfa` split; `mfaEnabled` is only set `true` inside `enableMfa` after a valid `speakeasy.totp.verify` call succeeds. |
 | 6 | Clock-drift window | **VERIFIED, documented value** | `window: 1` (±1 step = ±30s) applied consistently at enable, disable, and login-verify call sites — roughly a 90-second total acceptance window. |
-| 7 | Same-timestep replay protection | **MISSING — see Finding MFA-02** | No tracking of a last-used timestep/nonce exists anywhere in the TOTP verification code; a captured valid code can be replayed multiple times within its acceptance window. |
-| 8 | Rate limiting on MFA endpoints | **PARTIAL — see Finding MFA-06** | `/verify-mfa` (login-time): `"auth"` tier, 10/60s. `/me/mfa/disable`: `"sensitive"` tier, 5/15min. `/me/mfa/setup`, `/me/mfa/enable`, and `/me/mfa/verify-backup`: **no rate limiting at all**, only `authenticate`. |
+| 7 | Same-timestep replay protection | **IMPLEMENTED (SEC-028) — see Finding MFA-02** | Redis-backed short-TTL used-code cache (`isFreshTotpCode`, 90s TTL) rejects an exact-repeat code within the window at all three call sites; fails open on Redis errors specifically (user-confirmed decision), not on the underlying TOTP check. |
+| 8 | Rate limiting on MFA endpoints | **VERIFIED (SEC-032) — see Finding MFA-06** | `/verify-mfa` (login-time): `"auth"` tier, 10/60s. `/me/mfa/disable`, `/me/mfa/setup`, `/me/mfa/enable`, `/me/mfa/verify-backup`: all `"sensitive"` tier, 5/15min. |
 | 9 | Recovery-code entropy | **WEAK** | `crypto.randomBytes(5)` — 40 bits per code, considerably lower than the 256-bit entropy used for other secrets in the platform, though still large enough to resist online brute-forcing given `BACKUP_CODE_COUNT = 10` total codes and no bulk-guessing endpoint exposing many attempts per unit time (subject to item 8's rate-limiting gap on `/me/mfa/verify-backup`, which does compound this weakness somewhat). |
 | 10 | Recovery-code hashed storage | **VERIFIED, stronger than schema documents** | `bcrypt.hash(code, 10)` — the schema comment incorrectly claims "SHA256 of backup code," a documentation defect only (the actual implementation, bcrypt, is the stronger choice). |
 | 11 | Single-use recovery codes / atomicity | **WEAK — see Finding MFA-03** | `verifyBackupCode` fetches all unused codes, `bcrypt.compare`s in a loop, then performs a separate `used: true` update with no conditional guard — the same check-then-write TOCTOU pattern found elsewhere in this codebase. |
 | 12 | Regeneration invalidates previous codes | **VERIFIED** | `deleteMany({ where: { userId } })` runs before creating a new set. |
 | 13 | Removal requires reauthentication | **PARTIAL** | `disableMfa` requires a valid current TOTP code (proof of second-factor possession) but not a fresh password re-entry — a defensible alternative to password re-auth, though it means a session hijacked *after* TOTP was last entered but before this action could still disable MFA without the attacker ever having seen the password. |
-| 14 | Required-policy final-method removal protection | **MISSING — see Finding MFA-04** | `disableMfa` does not consult `Application.mfaPolicy`/`security-policy.service.ts` before allowing removal — a user can freely disable their only MFA method even while under a `REQUIRED` policy for some Application; the practical consequence is a re-prompt to enroll again on next login to that Application (not permanent lockout), but there is no proactive server-side block. |
+| 14 | Required-policy final-method removal protection | **IMPLEMENTED (SEC-031) — see Finding MFA-04** | `disableMfa` now consults `securityPolicyService.hasActiveRequiredMfaDependency` before allowing removal — blocked with `409 mfa_required_by_policy` if the user has an active, unexpired consent with an Application whose `mfaPolicy` is `REQUIRED`, unless an enrolled passkey already covers it. |
 | 15 | MFA reset security (admin/support-initiated) | **VERIFIED absent — no such feature exists** | A full search of every file under `src/internal-admin` found no MFA-reset action of any kind — only unrelated `forcePasswordReset` and `requireEmailVerification` admin actions exist. There is nothing to audit for reset-specific security since the capability doesn't exist. |
 | 16 | Support-admin bypass risk | **VERIFIED absent** | No impersonation or "disable MFA for user" admin capability was found anywhere in `internal-admin`. |
 | 17 | Global-credential vs. Application-level policy separation | **VERIFIED** | `User.mfaEnabled` tracks individual TOTP enrollment (global, one per user); whether MFA is *required* is decided per-Application via `Application.mfaEnabled`/`Application.mfaPolicy`, evaluated in `security-policy.service.ts`. |
@@ -390,26 +677,26 @@ Primary files: `packages/server/src/passkeys/passkey.service.ts`, `passkey.contr
 | 3 | Environment separation / no dev origins in production | **PARTIAL — code has no guard, purely an operational/config responsibility** | The env schema defaults `ACCOUNTS_URL`/`CONSOLE_URL`/`OAUTH_URL` to `localhost` values with no code-level check rejecting localhost/dev values when `NODE_ENV==="production"`. Whether production configuration actually overrides these is UNVERIFIED (outside repo scope), but there is no defensive guard in the code itself either way. |
 | 4 | Challenge randomness | **VERIFIED** | Via `@simplewebauthn/server`'s `generateRegistrationOptions`/`generateAuthenticationOptions`. |
 | 5 | Challenge expiration | **VERIFIED** | 5-minute Redis TTL for both registration and login challenges. |
-| 6 | Challenge single-use / atomic consumption | **VERIFIED for login; PARTIAL for registration — see Finding PASSKEY-02** | Login deletes the Redis challenge immediately upon retrieval, before verification — strictly single-use regardless of outcome. Registration deletes the challenge only *after* a successful `verifyRegistrationResponse` call, not in a `finally` block — a thrown verification error leaves the challenge live and retryable until its TTL expires. |
+| 6 | Challenge single-use / atomic consumption | **VERIFIED (SEC-034) — see Finding PASSKEY-02** | Both login and registration now delete the Redis challenge immediately upon retrieval, before verification — strictly single-use regardless of outcome for both flows. |
 | 7 | User binding at registration (no cross-user attachment) | **VERIFIED** | `req.user!.id` (from `authenticate` middleware) is the sole source of the owning user ID at every step — the registration-verify zod schema accepts no `userId` field from the client at all, and the challenge itself is Redis-keyed by `userId`, preventing cross-user collision. |
 | 8 | Authorization-session binding at authentication | **VERIFIED** | Login resolves the user strictly via `passkeyRepository.findByCredentialId(response.id)` — a server-side lookup driven by the credential the authenticator actually signed with, never a client-supplied user/email field. |
-| 9 | User-verification requirement | **WEAK — see Finding PASSKEY-01** | `userVerification: "preferred"` at both registration and login, not `"required"` — meaningful because passkey login is explicitly treated as satisfying a full MFA-equivalent bypass (item 20 below), so a ceremony that completes with only user *presence* (not verification) would still grant that MFA-equivalent trust level. |
+| 9 | User-verification requirement | **VERIFIED (SEC-033) — see Finding PASSKEY-01** | `userVerification: "required"` now set at both registration and login, consistent with passkey login being treated as a full MFA-equivalent bypass (item 20 below). Compatibility-monitoring period per the ticket's own definition-of-done is still outstanding operational work. |
 | 10 | Discoverable/resident credential behavior | **VERIFIED, deliberate** | `residentKey: "required"`, consistent with the implemented usernameless login flow (no `allowCredentials` passed). |
 | 11 | Credential-ID uniqueness | **VERIFIED at the schema level; WEAK error handling** | `credentialId String @unique`. A duplicate-registration attempt would hit this DB constraint, but the create call is not wrapped in try/catch anywhere in the passkey module — a Prisma unique-constraint violation would propagate to the generic error middleware as an undifferentiated 500 rather than a clean "already registered" 4xx. |
 | 12 | Public-key-only storage | **VERIFIED** | `publicKey` field stores only the authenticator's public COSE key; no private key material is ever received or stored, consistent with WebAuthn's design. |
-| 13 | Supported algorithm allowlist | **MISSING (implicit only) — see Finding PASSKEY-04** | No `supportedAlgorithmIDs` parameter is passed to `generateRegistrationOptions` — the code relies entirely on `@simplewebauthn/server`'s library default rather than declaring an explicit, auditable allowlist in AuthCore's own code. |
+| 13 | Supported algorithm allowlist | **VERIFIED (SEC-036) — see Finding PASSKEY-04** | `supportedAlgorithmIDs: [-8, -7, -257]` (EdDSA, ES256, RS256) now declared explicitly, matching the library's own prior default exactly. |
 | 14 | Attestation policy | **VERIFIED** | `attestationType: "none"` — standard for consumer passkey flows; no attestation trust-chain validation exists, which is expected and consistent with this setting. |
 | 15 | Signature verification / sign-counter handling | **VERIFIED — delegated correctly to the library, multi-device-safe** | Signature verification and counter-regression checking are both handled internally by `@simplewebauthn/server`, called with the stored public key and stored counter as the baseline; the counter is always updated post-verification to whatever `newCounter` the library reports. No custom counter logic was added by AuthCore that might hard-fail legitimate multi-device passkeys (which commonly report a static counter of 0) — reliance on library-internal handling for this is standard practice, not a gap. |
 | 16 | Backup-eligibility / backup-state flags | **VERIFIED — stored and surfaced, not used as a trust decision** | `deviceType`/`backedUp` are persisted and shown in the passkey-list UI response but never gate any authorization logic — correct treatment per WebAuthn guidance (informational, not a security control). |
 | 17 | Transport handling | **VERIFIED — hint only** | `transports` stored as metadata and passed back into the verification call purely as a client/authenticator hint, never used for a trust decision. |
 | 18 | Registration requires reauthentication | **VERIFIED** | A separate email-OTP step-up (`securityVerificationService.consumeVerification(userId, "passkey_register")`) is required before registration options are even generated — a plain valid session is insufficient. |
-| 19 | Removal requires reauthentication | **MISSING — see Finding PASSKEY-03** | Passkey deletion is gated only by `authenticate` + rate limiting; no equivalent step-up verification is required, unlike registration. Ownership (IDOR) is correctly checked (`passkey.userId !== req.user!.id` → 404) but that is a distinct control from reauthentication. |
+| 19 | Removal requires reauthentication | **VERIFIED — see Finding PASSKEY-03** | Passkey deletion requires `securityVerificationService.consumeVerification(userId, "passkey_remove")`, the same step-up pattern as registration. `apps/accounts` and `apps/authcore-console` both now trigger the request/confirm email-OTP flow before calling delete, mirroring their existing `passkey_register` UX. |
 | 20 | Passkey satisfies MFA requirement | **VERIFIED — explicit design decision** | An in-code comment and the surrounding logic confirm passkey login is deliberately treated as a full two-factor-equivalent (device possession + biometric/PIN), skipping any separate password+TOTP step entirely. This composes directly with item 9's `"preferred"` (not `"required"`) user-verification setting — see Finding PASSKEY-01. |
 | 21 | Social login followed by passkey step-up | **UNVERIFIED** | No specific code path combining a social-login result with a subsequent mandatory passkey step-up was located in the passkey module; whether this composition is handled elsewhere (e.g. at the Application security-policy layer alongside MFA) was not directly traced in this pass. |
 | 22 | Race-condition resistance | **VERIFIED for registration collision (challenge keyed per-user); WEAK for the registration-challenge-retry window** | See item 6 — the retry-on-failure window is the primary race-adjacent gap identified. |
 | 23 | Cross-user credential attachment prevention | **VERIFIED** | See item 7 — no client-supplied user identifier is ever accepted for registration. |
 | 24 | Safe error handling (no internal detail leakage) | **VERIFIED** | `AppError` responses return only generic developer-authored messages; non-`AppError` exceptions return a generic "Something went wrong" in production, with full detail only server-side logged (`console.error`), never sent to the client outside development mode. |
-| 25 | Audit events | **PARTIAL — see Finding PASSKEY-05** | Registration success, removal, login success (both branches), and login failure are all audit-logged. Registration *failure* is the one asymmetric gap — no audit call exists on that path, unlike the login-failure path which does log via `logPasskeyFailed`. |
+| 25 | Audit events | **VERIFIED (SEC-037) — see Finding PASSKEY-05** | Registration success, registration failure, removal, login success (both branches), and login failure are all audit-logged, symmetric with the login path's coverage. |
 
 ## 16. Social Login and Identity Brokering
 
@@ -429,7 +716,7 @@ Primary files: `packages/server/src/users/google-auth.service.ts`, `github-auth.
 | 10 | Provider-token logging | **VERIFIED — not logged**, with a minor caveat | No log call references the actual token value in either provider-service file; the one related log line (`console.error("Google token exchange failed:", tokenRes.status, await tokenRes.text())`) logs the **error response body** on failure only, not a successful token — low-severity residual exposure if Google's error body ever echoes request data. |
 | 11 | Claim normalization | **VERIFIED** | `email`, `given_name`/`family_name`, `picture` mapped straightforwardly from provider responses onto the local `User` model with no unsafe transformation logic identified. |
 | 12 | Email-verification semantics — Google | **VERIFIED** | `if (!profile.email_verified) throw 403 email_not_verified` — a hard gate that runs before any account lookup/linking occurs. |
-| 13 | Email-verification semantics — GitHub / **unverified-email account-linking risk** | **WEAK — see Finding SOCIAL-01, the standout finding in this section** | GitHub's `findOrCreateUser` performs the identical automatic email-match-and-link behavior as Google's but with **no equivalent verification gate**. The caller (`exchangeCodeWithCredentials`) sources the email from `profile.email` (GitHub's public-profile field, whose verification status is not confirmed by this code) whenever it's non-null, only falling back to the explicitly-`verified`-filtered `/user/emails` list when the public field is empty. The Google file's exact conditional (`if (!profile.email_verified) throw ...`) has no counterpart anywhere in the GitHub file for this branch. |
+| 13 | Email-verification semantics — GitHub / **unverified-email account-linking risk** | **VERIFIED (SEC-038) — see Finding SOCIAL-01** | `exchangeCodeWithCredentials` now resolves the linking email exclusively via `/user/emails`' `e.primary && e.verified` filter — `profile.email` (GitHub's public-profile field) is never used for account-matching, matching the Google path's `email_verified` gate. |
 | 14 | Automatic account-linking cannot produce takeover | **PARTIAL — sound for Google, gap for GitHub per item 13** | |
 | 15 | Explicit link/unlink actions with reauthentication | **N/A — feature does not exist** | A full-repository search found no self-service link/unlink endpoint; `googleId`/`githubId` are only ever set during sign-in's automatic matching, never cleared by any code path. Account linking is therefore always implicit (during login), never an explicit user-initiated action with its own consent screen. |
 | 16 | Unlinking cannot leave an account unrecoverable | **N/A, same reasoning as item 15** | No unlink path exists to strand an account; new social-only accounts are provisioned with an unusable random `passwordHash` and rely entirely on the linked identity, but there is no way to remove that identity via this codebase's current feature set. |
@@ -460,6 +747,17 @@ Verification test: Attempt to change/reset a password to a known-banned-pattern 
 Related standards: NIST SP 800-63B-4 §5.1.1.2 (compromised-password screening); instructions.md Part 4 (breached-password screening strategy).
 ```
 
+STATUS: REMEDIATED (Ticket SEC-022, docs/security/SECURITY-REMEDIATION-BACKLOG.md).
+
+What changed: both `changePassword` and `resetPassword` (`user.service.ts`) now call `passwordValidator.validate(newPassword, [user.email, user.username ?? ""])` — identical to `startSignup`'s existing call — before hashing the new password, rejecting with the same `400 weak_password` error shape used at signup. `resetPassword` previously had no full `User` row in scope at all (only `reset.userId`); it now fetches the user via `userRepository.findById` to build the same `[email, username]` context array `startSignup`/`changePassword` use for the banned-user-info substring check. `username` is nullable on `User`, handled with `?? ""` (the validator's own `hasUserInfo` check already treats falsy context entries as a no-op, so this is a type-safety formality, not a behavior change).
+
+Explicitly out of scope, per the ticket's own instruction: the validator's internal logic (`checkPatterns`/`hasSequences`/entropy/`checkPwned`) was not touched — in particular, `checkPwned`'s malformed HIBP endpoint URL (`https://pwnedpassword.com${prefix}`, missing `/range/` and the `api.` subdomain) is a separate, already-documented bug tracked by Finding AUTH-02 / Ticket SEC-023, left untouched here.
+
+Tests added: `packages/server/src/users/__tests__/password-strength-change-reset.test.ts` (5 tests) — the ticket's own required scenario (a known-banned-pattern password, e.g. containing "password", is rejected by both `changePassword` and `resetPassword`, and no `userRepository.update`/`passwordReset.update` call happens as a side effect of the rejected attempt); a genuinely strong password is still accepted by both flows (with the HIBP network call mocked to fail closed, keeping the test hermetic and independent of Finding AUTH-02's separate bug); and a user with a `null` username is still handled correctly. Full suite: 138/138 passing.
+
+No schema change, no data migration, no live-database dependency. This finding can be closed in full.
+```
+
 ### Finding AUTH-02
 ```
 Finding ID: AUTH-02
@@ -478,6 +776,19 @@ Likelihood: N/A (this is a deterministic bug affecting 100% of calls, not a prob
 Recommended remediation: Fix the endpoint URL to the correct HIBP k-anonymity range API (https://api.pwnedpasswords.com/range/{prefix}), and consider alerting/logging when the fail-open catch path is hit so a future regression is visible rather than silent.
 Verification test: Call checkPwned with a password known to appear in the HIBP corpus (e.g. "password123") and confirm isPwned:true is returned once the URL is fixed (currently always returns false).
 Related standards: NIST SP 800-63B-4 §5.1.1.2.
+```
+
+STATUS: REMEDIATED (Ticket SEC-023, docs/security/SECURITY-REMEDIATION-BACKLOG.md).
+
+What changed: `checkPwned` (`password.service.ts`) now fetches `https://api.pwnedpasswords.com/range/${prefix}` — the correct HIBP k-anonymity range API — instead of the previous nonexistent `https://pwnedpassword.com${prefix}` host. No other logic changed: the k-anonymity request pattern (5-char SHA-1 prefix sent, full suffix compared locally against the response) was already correctly structured, per the ticket's own note that this was purely a URL bug, not a design flaw. The breach-screening control is now genuinely functional for the first time — every password that reaches this check (signup via `startSignup`, and change/reset via Ticket SEC-022) is actually compared against the real HIBP corpus, not silently accepted regardless of breach status.
+
+Observability added (per the ticket's explicit requirement): both fail-open paths — a non-2xx HIBP response and a caught `fetch` exception (network failure, timeout/abort) — now call `console.error` before returning `{isPwned:false, count:0}`, so a future regression (an HIBP API change, a sustained outage, or another URL typo) is visible in logs rather than silently degrading this control back to a no-op, exactly the failure mode this finding itself describes. The fail-open behavior itself is intentionally unchanged — a breach-check outage must never block signup/change/reset outright — only its visibility changed.
+
+Tests added: `packages/server/src/password/__tests__/hibp-endpoint.test.ts` (5 tests) — asserts the corrected URL is what `fetch` is actually called with; the ticket's own required scenario, correctly identifying a breached password (`isPwned:true`, with the right occurrence count) from a HIBP-shaped mocked response, without depending on a live corpus entry or real network access in CI; confirms the fail-open behavior is preserved and now logged for both a non-2xx HIBP response and a network failure; and confirms a genuinely non-breached password's absent suffix is correctly reported as not breached. Full suite: 143/143 passing.
+
+Backward-compatibility note (per the ticket's own explicit callout): this is now a real, user-visible behavior change, not merely a latent fix — previously-accepted breached passwords at signup (and, since Ticket SEC-022 shipped in the same batch, at change/reset) will now be correctly rejected. This is the intended and appropriate outcome, not a regression.
+
+No schema change, no data migration, no live-database dependency. This finding can be closed in full.
 ```
 
 ### Finding AUTH-03
@@ -500,6 +811,21 @@ Verification test: Establish a session/refresh token, change or reset the passwo
 Related standards: NIST SP 800-63B-4 (credential-change session invalidation); OWASP Forgot Password Cheat Sheet; instructions.md Part 4 ("password changes revoke appropriate sessions").
 ```
 
+STATUS: REMEDIATED (Ticket SEC-024, docs/security/SECURITY-REMEDIATION-BACKLOG.md).
+
+What changed: both `changePassword` and `resetPassword` (`user.service.ts`) now call a new shared helper, `revokeAllSecurityContext(userId, trigger, ip?, userAgent?)`, immediately after the password hash update succeeds. It reuses the existing bulk revocation primitives exactly as the ticket required — `sessionService.revokeAllUserSessions(userId)` and `tokenService.revokeAllUserTokens(userId)` — rather than writing new revocation logic. `changePassword` gained new optional `ip`/`userAgent` parameters (it previously had none) to thread request context through to the new audit event; `profile.controller.ts` was updated to pass `req.ip`/`req.get("User-Agent")`.
+
+Scope decision — every session/token is revoked unconditionally, including the one making the request: the ticket's own backward-compatibility note says "other active sessions/devices," but building an "except the current session/token" variant would have meant writing new partial-revocation logic that neither `sessionService.revokeAllUserSessions` nor `tokenService.revokeAllUserTokens` support today — directly conflicting with the ticket's explicit "reuse whatever revocation primitives already exist... rather than writing new revocation logic from scratch." Revoking everything unconditionally is the more conservative, more secure reading of "actually terminate any attacker-held session/token," at the cost of also logging out the device that just performed the change/reset — the caller is expected to establish a fresh session afterward, the same as after any other forced logout. This is flagged here explicitly as a deliberate scope decision, not an oversight, in case product wants to later refine it into a "preserve current session" UX improvement.
+
+`SsoSession` revocation (referenced in this finding's own "Related standards" and the ticket's optional broader scope) was **not** included — no revocation primitive exists for `SsoSession` today (confirmed: `sso.service.ts` only has `findMany`/`findUnique`/`upsert`), and building one from scratch would again conflict with the ticket's "reuse existing primitives" boundary. This is coordinated separately with Ticket SEC-042, exactly as the ticket's own text anticipates ("each can ship independently if needed"). Similarly, the **separate**, still-open Finding SESSION-05 (`DELETE /sessions/revoke-all-sessions`, the dedicated self-service endpoint, only revoking `UserSession` rows and not tokens) was **not** touched by this ticket — its affected file (`session.controller.ts`) is outside SEC-024's explicit file scope (`user.service.ts`, `session.service.ts`, `token.service.ts`), even though it shares the same underlying fix pattern and would be a natural, cheap follow-up.
+
+Observability added (per the ticket's explicit requirement): a new `logSecurityRevocationCascade` audit event (`SECURITY_REVOCATION_CASCADE` action, new `AuditAction` enum value) records the actual counts — sessions revoked, refresh tokens revoked, access tokens blacklisted — for every cascade, distinguishing the `password_change` vs `password_reset` trigger. `sessionService.revokeAllUserSessions` and `tokenService.revokeAllUserTokens` were both changed to return their affected-row counts instead of `void` (additive; confirmed via repo-wide grep that every existing caller of both already discarded the return value, so this is non-breaking — `revokeAllUserTokens` in particular had zero callers anywhere before this ticket).
+
+Tests added: `packages/server/src/users/__tests__/password-revocation-cascade.test.ts` (3 tests) — wiring tests confirming both flows call both revocation primitives with the correct `userId` and log the cascade with accurate counts, and — the ticket's own required scenario — an end-to-end test establishing a real session (via a genuine in-memory `prisma.userSession` simulation, not a bare mocked return value), changing the password, and confirming the pre-existing session is rejected by the real, unmocked `sessionService.validateSession`. The existing `password-strength-change-reset.test.ts` (Ticket SEC-022) was updated to mock the new revocation dependencies it now transitively exercises. Full suite: 146/146 passing, stable across repeated runs.
+
+Update (2026-07-20): the migration adding the `SECURITY_REVOCATION_CASCADE` audit-action enum value has now been applied against a real (local dev) database and confirmed present via direct query. This finding can be considered closed for that environment; the same migration should be applied and verified against any other real deployment target.
+```
+
 ### Finding AUTH-04
 ```
 Finding ID: AUTH-04
@@ -518,6 +844,26 @@ Likelihood: Medium — mechanical race, not probabilistic; trivially reproducibl
 Recommended remediation: Make consumption atomic — a single conditional UPDATE ... WHERE tokenHash = ? AND used = false, treating zero affected rows as "already used," or wrap the sequence in a Prisma transaction.
 Verification test: Fire two concurrent POST /reset-password requests with the same valid token; assert exactly one succeeds.
 Related standards: instructions.md Part 4 ("reset-token consumption is atomic").
+
+Status: RESOLVED (2026-07-19, Ticket SEC-030). `resetPassword` now performs the used-flip via
+`prisma.passwordReset.updateMany({ where: { tokenHash, used: false }, data: { used: true } })`
+and checks `consumed.count === 0` (throwing the same `invalid_token` error as an already-used or
+expired token) before writing the new password hash — the password hash is only written once
+this request is confirmed the sole winner, closing both the "token redeemed twice" gap and the
+subtler "two different concurrent passwords both silently succeed" gap the original Promise.all
+had. This is the codebase's third and final instance of this TOCTOU class, mirroring SEC-007
+(authorization codes) and SEC-029 (MFA backup codes) exactly. No API/schema change, no migration.
+
+Tests: packages/server/src/users/__tests__/password-reset-token-atomic-consumption.test.ts
+(3 tests) — drives an in-memory prisma.passwordReset mock whose updateMany genuinely evaluates
+the `used: false` conditional against mutable stored state, covering: the ticket's own required
+concurrent-request test (exactly one of two simultaneous resets with the same token succeeds,
+the loser rejects with invalid_token), that the write is conditional rather than unconditional,
+and a token already consumed before the call starts being rejected up front. The pre-existing
+password-strength-change-reset.test.ts (SEC-022) and password-revocation-cascade.test.ts
+(SEC-024) suites were updated to mock the new `passwordReset.updateMany` call.
+
+Unresolved: none.
 ```
 
 ### Finding AUTH-05
@@ -540,6 +886,21 @@ Verification test: From a source with no prior relationship to a test account, s
 Related standards: instructions.md Part 4 ("account lockout cannot be abused for denial of service"); OWASP ASVS 5 V2 (Authentication — lockout policy).
 ```
 
+STATUS: PARTIALLY REMEDIATED (Ticket SEC-025, docs/security/SECURITY-REMEDIATION-BACKLOG.md) — device/IP-consistency signal implemented, per the ticket's own explicit product decision to defer CAPTCHA to a separate follow-up ticket rather than implement it here.
+
+What changed: `User` gained a new `failedLoginIps String[]` column, tracking the source IP of each failed login attempt. `validateCredentials` (`user.service.ts`) now computes the number of *distinct* IPs behind the current run of failures and uses that to pick the effective lockout threshold: `MAX_FAILED_ATTEMPTS` (5, unchanged) when all failures share a single IP — matching a legitimate user mistyping their own password from their usual device — versus `DISTRIBUTED_ATTEMPT_THRESHOLD` (15, 3×) once two or more distinct IPs are involved, which is the signature of an attacker spraying guesses across sources specifically to stay under the per-IP rate limiter while still reaching the account-level lockout. `userRepository.incrementFailedLogins` now accepts and records the source IP; `resetFailedLogin`/`lockAccount` both clear `failedLoginIps` alongside the existing fields they already reset.
+
+Why this counts as raising the bar materially, not just changing a number: a distributed attacker who previously needed exactly 5 requests (trivially achievable, one per IP, well under any single IP's rate limit) now needs 15 — three times the volume, and needs to sustain that across enough distinct IPs to keep triggering the "distributed" classification, a meaningfully higher operational cost. A legitimate user's forgetful-password attempts are essentially unaffected, since they almost never span multiple IPs within a short window.
+
+CAPTCHA (the ticket's option (a)) was deliberately **not** implemented — the ticket itself resolves this ambiguity explicitly ("implement the device/IP-consistency signal (b) first as a code-only change with no new dependency, and treat CAPTCHA (a) as a separate follow-up ticket contingent on product sign-off"), so this is not an open question left by this implementation, it is the ticket's own stated scope.
+
+Observability added (per the ticket's explicit requirement): `logAccountLocked` (`audit.service.ts`) now accepts optional `metadata`, and every lockout logs `{pattern, distinctIpCount, failedAttempts}`, letting an operator distinguish legitimate-user lockouts from suspected-attack ones directly in the audit trail. Two new live counters on `metricsService` — `accountLockoutsSingleSource`/`accountLockoutsDistributed` — give the same distinction as a real-time metric (exposed via the existing `/metrics`/`/metrics/prometheus` endpoints), so a rising distributed-lockout rate is visible without querying the audit log.
+
+Tests added: `packages/server/src/users/__tests__/lockout-ip-consistency.test.ts` (4 tests) — the ticket's own required scenario (repeated wrong passwords from multiple simulated IPs materially raise the bar versus the single-source baseline): a single-IP baseline still locks at attempt 5 (unchanged); the same 5 attempts spread across 5 distinct IPs do **not** lock the account; the distributed pattern does eventually lock once the 3× threshold (15) is reached; and a mixed pattern (mostly one IP, one stray different IP) is still correctly classified as distributed once a second distinct IP appears at all — not requiring a majority. Full suite: 150/150 passing.
+
+Update (2026-07-20): the `failed_login_ips` column migration has now been applied against a real (local dev) database and confirmed present via direct query. This finding's migration-blocker component can be considered closed for that environment. Why it's still not marked fully closed operationally: the CAPTCHA follow-up ticket remains, by design, not yet created/scoped — a future ticket, contingent on product sign-off, per the original ticket's own text.
+```
+
 ### Finding AUTH-06
 ```
 Finding ID: AUTH-06
@@ -558,6 +919,17 @@ Likelihood: Low-Medium — requires a timing-attack-capable adversary and is a l
 Recommended remediation: Perform a dummy bcrypt.compare against a fixed placeholder hash on the not-found path so both branches incur comparable latency.
 Verification test: Measure and statistically compare response latency for "known non-existent email" vs. "known email, wrong password" over many trials; confirm the gap narrows once remediated.
 Related standards: OWASP ASVS 5 V2 (Authentication — timing-attack resistance); instructions.md Part 4 ("constant-behavior account lookup where practical").
+```
+
+STATUS: REMEDIATED (Ticket SEC-026, docs/security/SECURITY-REMEDIATION-BACKLOG.md).
+
+What changed: `validateCredentials`'s "user not found" branch (`user.service.ts`) now runs `bcrypt.compare(password, DUMMY_PASSWORD_HASH)` — a fixed, precomputed placeholder hash (cost factor 12, matching `SALT_ROUNDS`, never a hash of any real credential) — before throwing the same `invalid_credentials` error it already threw. This makes the not-found branch incur genuinely comparable bcrypt cost to the wrong-password branch, rather than returning near-instantly. Single, small addition exactly as scoped — no broader refactor of the login flow, no response-shape change.
+
+Scope note: this ticket covers only `validateCredentials` (the login path), exactly as scoped. The **separate, still-open** residual timing tell noted in this document's item #18 (`requestPasswordReset`'s non-existent-email branch completing faster since it skips `PasswordReset` row creation and email send) is a **different function** and was **not** touched by this ticket — it remains open.
+
+Tests added: `packages/server/src/users/__tests__/login-timing-side-channel.test.ts` (2 tests) — explicitly flagged in its own header comment as using a different methodology than the rest of this repo's tests (a genuine statistical timing measurement over real, unmocked bcrypt operations, not a pure functional assertion), per the ticket's own explicit call-out. Confirms the not-found branch's mean latency is (a) definitively non-trivial (>20ms, ruling out the pre-fix near-instant-return regression) and (b) within a generous ratio bound of the wrong-password branch's mean latency, chosen to stay robust against machine-load noise while still reliably failing on the pre-fix ~100-1000× gap. A second test confirms the dummy comparison never uses a real user's password hash. Full suite: 152/152 passing, stable across repeated runs.
+
+No schema change, no data migration, no live-database dependency. This finding can be closed in full.
 ```
 
 ### Finding EMAIL-01
@@ -580,6 +952,15 @@ Verification test: Call /me/send-verification in a tight loop and confirm thrott
 Related standards: instructions.md Part 9 (abuse resistance — signup/verification abuse).
 ```
 
+STATUS: REMEDIATED (Ticket SEC-027, docs/security/SECURITY-REMEDIATION-BACKLOG.md).
+
+What changed: both `GET /verify-email` and `POST /me/send-verification` (`users.routes.ts`) now carry `rateLimitByIp("sensitive")`/`rateLimitByUser("sensitive")` respectively — the same tier already used by this file's other token-consuming/email-sending routes (`/signup/verify`, `/forgot-password`, `/reset-password`), for consistency. Mechanical middleware addition only, no new tier, no controller/logic changes.
+
+Tests added: `packages/server/src/users/__tests__/email-verification-rate-limit.test.ts` (4 tests) — exercises the real route wiring for both endpoints, confirming a request within the limit reaches the controller and a request the limiter rejects returns `429` without ever reaching it. Full suite: 156/156 passing.
+
+No schema change, no data migration, no live-database dependency. This finding can be closed in full.
+```
+
 ### Finding MFA-01
 ```
 Finding ID: MFA-01
@@ -598,6 +979,18 @@ Likelihood: Tied to the broader database-read-attacker likelihood assessed in TH
 Recommended remediation: Encrypt User.mfaSecret at rest using the existing encryptionService, matching the pattern already used for ApplicationOAuthProvider.providerClientSecretEnc and SigningKey.privateKey; this should be treated as a priority item given the severity and the fact that the fix pattern already exists elsewhere in the codebase.
 Verification test: Confirm via direct DB query after remediation that User.mfaSecret no longer contains a plain base32 value usable directly by a TOTP generator; add a regression test asserting the stored value fails to produce valid codes without going through the decryption path.
 Related standards: instructions.md Part 4 ("secrets are encrypted at rest", "encryption provides authenticity, not only confidentiality"); NIST SP 800-63B-4 (authenticator secret protection); OWASP ASVS 5 V6 (Cryptography at Rest).
+
+STATUS: CODE-LEVEL REMEDIATION COMPLETE, NOT YET FULLY CLOSED (Ticket SEC-017, docs/security/SECURITY-REMEDIATION-BACKLOG.md).
+
+What changed: packages/server/src/users/mfa.service.ts now encrypts User.mfaSecret at rest using the existing encryptionService (AES-256-GCM), matching the pattern already used for ApplicationOAuthProvider.providerClientSecretEnc and SigningKey.privateKey. Two new helpers, packMfaSecret and unpackMfaSecret, implement the same `iv:authTag:ciphertext` colon-joined storage convention as client-oauth-provider.service.ts. setupMfa now calls packMfaSecret before persisting; enableMfa, disableMfa, and verifyTotp all call unpackMfaSecret before passing the secret to speakeasy.totp.verify. The prisma/schema.prisma comment on mfaSecret was corrected to describe the actual encrypted format instead of the previously-false claim.
+
+Migration strategy (dual-read, not a hard cutover): unpackMfaSecret accepts both the new encrypted format (exactly two colons) and a legacy plaintext base32 value (never contains a colon), returning the legacy value as-is. This is deliberate: a hard cutover would have broken TOTP verification for every user who enrolled before the fix shipped, since no live migration has been run against this environment's data (no production/staging database is reachable from this engagement). A standalone, idempotent backfill script, packages/server/scripts/migrate-mfa-secrets.ts, was added to perform that migration — it queries every User row with a non-null mfaSecret, classifies each as already-encrypted or legacy via isEncryptedMfaSecret, re-encrypts the legacy rows via packMfaSecret, logs progress without ever logging a raw secret value, and is safe to re-run (already-encrypted rows are skipped) and safe to run against a live system (unpackMfaSecret's dual-read means a row is verifiable correctly regardless of which format it's in at read time).
+
+Tests added: packages/server/src/users/__tests__/mfa-secret-encryption.test.ts (13 tests, 13/13 passing) — pure pack/unpack round-trip correctness (fresh IV per call, tamper detection via GCM auth-tag failure), confirmation that setupMfa never persists the raw secret, full enableMfa/verifyTotp/disableMfa round-trips against freshly-encrypted secrets using real speakeasy-generated TOTP codes, and — the specific regression this ticket must not break — migration-correctness tests proving enableMfa/verifyTotp/disableMfa all still succeed against a user row holding a legacy plaintext secret (simulating a pre-migration row).
+
+Update (2026-07-20): scripts/migrate-mfa-secrets.ts has now been run against a real (local dev) PostgreSQL database — it found zero User rows with a non-null mfaSecret at all (no user has ever enrolled MFA in this dev/seed database), so it correctly reported "nothing to do" and exited cleanly. While running it, an unrelated real bug was found and fixed: the script never terminated on its own, because mfa.service.ts imports the shared Redis client at module scope (for its SEC-028 TOTP-replay cache) and the script's finally block only disconnected Prisma, not Redis, leaving the Node event loop open indefinitely — fixed by adding an explicit redis.disconnect() call.
+
+Why this finding is still NOT marked fully REMEDIATED: the code fix, at-rest format, and test coverage are complete and verified, and the backfill script itself is now confirmed to run correctly against a real database — but because this specific database had no legacy plaintext row to migrate, this run does not demonstrate the script's actual encrypt-and-write path against real data, nor does it say anything about whether any *other* environment (with real MFA-enrolled users) has been migrated. Until an operator runs it to completion in every environment that actually has legacy rows and confirms zero remain, (a) any already-compromised database dump taken before migration in such an environment still contains plaintext secrets for not-yet-migrated users, and (b) the plaintext-fallback branch in unpackMfaSecret must remain in the code, which is itself a residual (much smaller) exposure surface compared to a hard cutover. This finding should be re-verified and only then marked fully REMEDIATED once the backfill has been run and confirmed in each real environment that has MFA-enrolled users.
 ```
 
 ### Finding MFA-02
@@ -618,6 +1011,40 @@ Likelihood: Medium — requires code interception, which is a real but not trivi
 Recommended remediation: Track the last successfully-verified timestep (or a short-TTL used-code cache) per user and reject exact repeats within the window.
 Verification test: Successfully verify a TOTP code, then immediately resubmit the identical code; assert rejection once remediated (currently succeeds).
 Related standards: RFC 6238 §5.2 (replay-attack guidance); NIST SP 800-63B-4 (OTP replay resistance).
+
+Status: PARTIALLY IMPLEMENTED (2026-07-19). Ticket SEC-028 added a Redis-backed short-TTL
+(90s) used-code cache in packages/server/src/users/mfa.service.ts, checked via an atomic
+`SET key value NX EX ttl` (isFreshTotpCode) immediately after speakeasy.totp.verify() succeeds,
+at all three call sites (enableMfa, disableMfa, verifyTotp). A code that is exactly repeated for
+the same user within the window is now rejected — enableMfa/disableMfa throw the same generic
+`invalid_totp` error as a wrong code (no distinguishing response, so an attacker cannot tell
+"wrong code" from "right code, already used"); verifyTotp returns false. Same-timestep-replay
+rejections are logged distinctly via `console.warn("[totp-replay-rejected] ...")` per the
+ticket's explicit request, separately from a Redis-availability failure logged via
+`console.error("[totp-replay-check-failed] ...")` — this is a `console.*` log, not a persisted
+AuditAction/AdminAuditEvent row, since the ticket scoped this change to mfa.service.ts only and
+neither `enableMfa`/`disableMfa`/`verifyTotp`'s callers currently thread `ip`/`userAgent` through
+to this layer.
+
+Fail-mode is an explicit, user-confirmed product decision for this ticket specifically: a Redis
+error while checking/recording the replay cache is caught and logged, but does not block
+verification — the underlying TOTP secret check has already passed by that point, so a Redis
+outage degrades this one defense-in-depth layer rather than locking out every MFA-enabled
+account. This is the *opposite* default from `rate-limit.middleware.ts` (Finding RESIL-01, fails
+CLOSED on any Redis error) — a deliberate, ticket-specific tradeoff, not a codebase-wide policy
+change.
+
+Tests: packages/server/src/users/__tests__/totp-replay-prevention.test.ts (5 tests) — covers the
+ticket's own required test (verify a code, then immediately resubmit the identical code, assert
+rejection) across all three call sites, a distinct code in the same window being unaffected, and
+the fail-open-on-Redis-error behavior (including that an *invalid* code is still rejected during
+a Redis outage). The pre-existing packages/server/src/users/__tests__/mfa-secret-encryption.test.ts
+(SEC-017) was updated to mock `../../lib/redis.js` (a bare "always fresh" stub) since mfa.service.ts
+now imports it.
+
+Unresolved: none for this finding's own scope. The pre-existing inconsistency where `disableMfa`
+omits `.toUpperCase()`/an explicit `algorithm` param (unlike `enableMfa`/`verifyTotp`) remains
+untouched — out of scope for SEC-028.
 ```
 
 ### Finding MFA-03
@@ -638,6 +1065,21 @@ Likelihood: Medium — mechanical race, reproducible with two parallel requests.
 Recommended remediation: Use a conditional atomic update (updateMany with a used:false guard, checking the affected-row count) instead of read-then-write.
 Verification test: Fire two concurrent backup-code-verification requests with the same valid code; assert exactly one succeeds.
 Related standards: instructions.md Part 4 ("each recovery code is single-use").
+
+Status: RESOLVED (2026-07-19, Ticket SEC-029). `verifyBackupCode` now performs the match's write
+via `prisma.mfaBackupCode.updateMany({ where: { id: stored.id, used: false }, data: { used: true
+} })` and checks `result.count === 0` to detect a concurrent winner, mirroring SEC-007's
+authorization-code fix and the SEC-024-family password-reset-token fix exactly — the codebase's
+third and final instance of this TOCTOU class is now closed. No API/schema change, no migration.
+
+Tests: packages/server/src/users/__tests__/backup-code-atomic-consumption.test.ts (4 tests) —
+drives an in-memory prisma.mfaBackupCode mock whose updateMany genuinely evaluates the `used:
+false` conditional against mutable stored state (not a bare stubbed return), covering: the
+ticket's own required concurrent-request test (exactly one of two simultaneous verifications of
+the same code succeeds), that the write is conditional rather than unconditional, a code already
+consumed before the call starts, and a non-matching code never attempting a write.
+
+Unresolved: none.
 ```
 
 ### Finding MFA-04
@@ -658,6 +1100,32 @@ Likelihood: Low-Medium, depends on how many Applications actually set mfaPolicy:
 Recommended remediation: Have disableMfa check whether the user has any active OAuth relationship with an Application requiring MFA and block removal (or require an alternative compliant method first) if so.
 Verification test: Enable MFA, establish a relationship with an Application configured mfaPolicy: REQUIRED, then attempt to disable MFA; assert rejection once remediated (currently succeeds).
 Related standards: instructions.md Part 4 ("required-policy users cannot remove their final compliant method without replacement").
+
+Status: RESOLVED (2026-07-19, Ticket SEC-031). Added
+`securityPolicyService.hasActiveRequiredMfaDependency(userId)` (a new, purely additive export in
+`packages/server/src/oauth/services/security-policy.service.ts` — `evaluate()`'s own logic was
+not touched, per the ticket's implementation boundary) which queries for an active, unexpired
+`UserConsent` joined to an `Application` with `mfaEnabled: true` and `mfaPolicy: "REQUIRED"`,
+short-circuiting to `false` if the user already has an enrolled passkey (mirroring `evaluate()`'s
+own `passkeySatisfiesMfa` rule — a passkey is an accepted alternative compliant method).
+`mfa.service.ts`'s `disableMfa` calls this only *after* the existing TOTP-possession and
+same-timestep-replay checks succeed, so it can only add a new rejection reason on top of the
+existing possession requirement, never weaken it — a rejection returns `409 mfa_required_by_policy`
+with a message pointing at enrolling an alternative method first.
+
+Tests: `packages/server/src/oauth/services/__tests__/security-policy-mfa-dependency.test.ts`
+(3 tests, unit coverage for the new helper — required-policy dependency blocks, an existing
+passkey short-circuits it, no matching consent doesn't block) and
+`packages/server/src/users/__tests__/mfa-disable-policy-gate.test.ts` (5 tests, end-to-end
+through `disableMfa` against a `prisma.userConsent.findFirst` mock that genuinely evaluates the
+where-clause) — including the ticket's own required test (enable MFA, establish a REQUIRED-mfa
+Application relationship, attempt to disable, assert rejection), a passkey permitting removal
+despite the dependency, an expired consent not counting, and confirming an invalid TOTP code is
+still rejected as `invalid_totp` without ever reaching the policy check.
+
+Unresolved: none. Per the ticket's own backward-compatibility note, a user who previously could
+disable MFA despite a required policy (relying on the next-login re-prompt) is now blocked
+outright — an intentional UX tightening, not a regression.
 ```
 
 ### Finding MFA-05
@@ -677,6 +1145,7 @@ Impact: See SESSION-07.
 Likelihood: See SESSION-07.
 Recommended remediation: Unify the legacy dashboard-login MFA-pending mechanism with the session-scoped pattern already correctly implemented for the OAuth-flow surface, rather than maintaining two different binding strengths for the same control.
 Verification test: See SESSION-07's verification test.
+Status: RESOLVED (SEC-052, pending deployment). See SESSION-07 for the full remediation description — a single shared challenge-token mechanism now covers both the legacy dashboard-login and OAuth-flow MFA surfaces' continuity requirement.
 Related standards: NIST SP 800-63B-4; OWASP ASVS 5 V2.
 ```
 
@@ -698,6 +1167,17 @@ Likelihood: Low-Medium.
 Recommended remediation: Add rateLimitByUser("sensitive") (or an equivalent tier) to all three routes, consistent with the pattern already used for the closely related MFA routes in the same file.
 Verification test: Attempt repeated rapid TOTP/backup-code submissions against these three routes; confirm throttling kicks in once remediated.
 Related standards: instructions.md Part 9 (MFA-code guessing, recovery-code guessing).
+
+Status: RESOLVED (2026-07-19, Ticket SEC-032). All three routes now carry
+`rateLimitByUser("sensitive")` in `packages/server/src/users/users.routes.ts`, the same tier
+already used for `/me/mfa/disable`, closing the throttling gap for the full MFA setup/enable/
+verify-backup surface.
+
+Tests: packages/server/src/users/__tests__/mfa-routes-rate-limit.test.ts (6 tests) — for each of
+the three routes, confirms a request within the limit reaches the controller and a request the
+limiter rejects returns 429 without the controller ever being invoked.
+
+Unresolved: none.
 ```
 
 ### Finding PASSKEY-01
@@ -718,6 +1198,41 @@ Likelihood: Low-Medium, heavily dependent on the specific authenticator hardware
 Recommended remediation: Set userVerification: "required" for both registration and authentication, consistent with treating passkey login as an MFA-equivalent bypass.
 Verification test: Attempt a passkey authentication ceremony with an authenticator/configuration that only satisfies user presence, not verification; confirm rejection once remediated.
 Related standards: WebAuthn Level 3 §5.4.3 (userVerification); NIST SP 800-63B-4 (authenticator assurance — user verification requirement for AAL2/AAL3-equivalent claims).
+
+Status: RESOLVED (2026-07-19, Ticket SEC-033). Both call sites in
+`packages/server/src/passkeys/passkey.service.ts` now request `userVerification: "required"` —
+`generateRegistrationOptionsFor`'s `authenticatorSelection` and `generateLoginOptions`'s top-level
+option. Pure configuration change, no ceremony-handling logic touched, matching the ticket's
+stated implementation boundary.
+
+Note on server-side enforcement: while reading `@simplewebauthn/server` (v13.3.2, the version
+installed in this repo) to build the required test, both `verifyRegistrationResponse` and
+`verifyAuthenticationResponse` default their own `requireUserVerification` option to `true`, and
+neither of AuthCore's calls override it — meaning the server was already rejecting any ceremony
+lacking the UV flag, independent of the `"preferred"`/`"required"` advisory hint this ticket
+changes. The gap this finding actually closes is client-side: `"preferred"` let the browser/
+authenticator skip proactively prompting for PIN/biometric (relying on device-default behavior
+per the original finding's "Current controls" note), where an unverified attempt would still
+reach the server and only then be rejected; `"required"` makes the client itself refuse to
+proceed without verification, a more predictable and defense-in-depth-correct posture consistent
+with treating passkey login as an MFA-equivalent bypass. This does not change the severity
+assessment or the fact that the fix was necessary — it's additional context on what was and
+wasn't already enforced at the server layer.
+
+Tests: packages/server/src/passkeys/__tests__/passkey-user-verification.test.ts (4 tests) —
+confirms both options-generation call sites now request `userVerification: "required"`, and
+covers the ticket's own required test (a ceremony that only satisfies presence, not
+verification, is rejected) by driving `@simplewebauthn/server`'s mocked verify functions to the
+same `verified: false` outcome they produce for a `uv: false` response, exercising
+`passkeyService`'s own error-handling path (`verification_failed`) — constructing a genuine
+signed WebAuthn assertion was judged out of scope for a unit test.
+
+Unresolved: Per the ticket's own compatibility-risk note, any authenticator/browser combination
+that cannot satisfy `"required"` user verification will now fail ceremonies that previously
+succeeded under `"preferred"` — a real compatibility risk for a small subset of older or unusual
+authenticators. The ticket's own definition of done calls for "a compatibility-monitoring period
+completed with no unacceptable regression" before this can be considered fully deployed; that
+monitoring is operational work outside this session's scope and has not occurred.
 ```
 
 ### Finding PASSKEY-02
@@ -738,6 +1253,22 @@ Likelihood: Low.
 Recommended remediation: Move the redis.del(...) call into a finally block (or delete the challenge immediately upon retrieval, mirroring the login path's already-correct pattern) so it is invalidated regardless of verification outcome.
 Verification test: Trigger a failed registration-verification attempt, then confirm the same challenge can no longer be reused for a second attempt once remediated (currently it can, within the TTL).
 Related standards: WebAuthn Level 3 §13.4.1 (challenge single-use guidance); instructions.md Part 4 ("challenges are single-use and short-lived").
+
+Status: RESOLVED (2026-07-19, Ticket SEC-034). `verifyRegistration` now deletes the Redis
+registration challenge immediately upon retrieval, before calling `verifyRegistrationResponse` —
+matching `verifyLogin`'s already-correct pattern exactly, per the ticket's own recommended
+approach. The challenge is now invalidated regardless of outcome (a thrown error, an explicit
+`verified: false`, or a genuine success all delete it exactly once).
+
+Tests: packages/server/src/passkeys/__tests__/passkey-registration-challenge-single-use.test.ts
+(3 tests, against a real in-memory Redis simulation whose get/setex/del actually mutate a shared
+store, not bare stubbed return values) — covers the ticket's own required test (a failed
+verification invalidates the challenge; a second attempt with the same challenge is rejected as
+`invalid_state`), that a thrown verification error also invalidates it (not just an explicit
+`verified: false`), and that the happy path still deletes the challenge exactly once with no
+regression.
+
+Unresolved: none.
 ```
 
 ### Finding PASSKEY-03
@@ -758,6 +1289,34 @@ Likelihood: Medium, contingent on session theft (a realistic and already-modeled
 Recommended remediation: Require the same securityVerificationService.consumeVerification step-up for passkey removal that is already required for registration.
 Verification test: With a valid session but without completing the email-OTP step-up, attempt to remove a passkey; assert rejection once remediated (currently succeeds).
 Related standards: instructions.md Part 4 ("removal requires recent authentication"); OWASP ASVS 5 V2 (Authentication — sensitive-action reauthentication).
+
+Status: RESOLVED (2026-07-20, Ticket SEC-035). `passkeyController.remove` now calls
+`securityVerificationService.consumeVerification(req.user!.id, "passkey_remove")` before
+performing the ownership check/delete, exactly mirroring `registerOptions`'s existing pattern
+with a distinct action name (a new `"passkey_remove"` value added to the `SecurityAction` union
+in `security-verification.service.ts`, its `ACTION_LABELS` map, and the `actionSchema` zod enum
+in `security-verification.controller.ts` — the existing `/me/security-verification/request` and
+`/me/security-verification/confirm` endpoints work for this new action with no further backend
+changes, since they're already parameterized by `action`).
+
+Tests: packages/server/src/passkeys/__tests__/passkey-remove-step-up.test.ts (4 tests) — run
+against the real `DELETE /users/me/passkeys/:id` route with only `securityVerificationService`'s
+Redis dependency mocked (its own `consumeVerification` logic runs for real), covering the
+ticket's own required test (a valid session without a completed step-up is rejected with `403
+verification_required`), a successful removal once verified, single-use consumption (a second
+attempt needs to verify again), and that a `passkey_register` step-up does not also satisfy
+`passkey_remove` (the two actions are independent).
+
+Frontend (2026-07-20): `apps/accounts/src/components/dashboard/settings/security-tab.tsx` and
+`apps/authcore-console/src/components/console-settings-modal.tsx` both now trigger
+`/me/security-verification/request` + `/confirm` with `action: "passkey_remove"` before calling
+delete, mirroring each file's existing `passkey_register` step-up UI exactly (a new
+inline OTP-entry panel replacing the passkey list on remove-button click). `tsc --noEmit` clean
+on both apps.
+
+Unresolved: None within this finding's scope — code-complete on both backend and the two
+required frontends. Standard "not yet deployed" caveat applies (this sandboxed engagement cannot
+perform a production deploy), but there is no remaining implementation gap.
 ```
 
 ### Finding PASSKEY-04
@@ -778,6 +1337,20 @@ Likelihood: N/A.
 Recommended remediation: Explicitly declare supportedAlgorithmIDs in code to make the accepted algorithm set an auditable, intentional choice rather than an inherited library default.
 Verification test: N/A.
 Related standards: instructions.md Part 4 ("algorithm allowlist is explicit", "unsupported algorithms are rejected").
+
+Status: RESOLVED (2026-07-19, Ticket SEC-036). `generateRegistrationOptionsFor` now passes an
+explicit `supportedAlgorithmIDs: [-8, -7, -257]` (EdDSA, ES256, RS256), matching
+`@simplewebauthn/server`'s own current default exactly (confirmed by reading
+`defaultSupportedAlgorithmIDs` in the installed v13.3.2 source) — a code-explicitness change
+only, no behavior change, per the ticket's own implementation boundary. A future library upgrade
+that changes its own default will no longer silently change AuthCore's effective policy.
+
+Tests: packages/server/src/passkeys/__tests__/passkey-algorithm-allowlist.test.ts (1 test) —
+confirms the declared allowlist is passed through to the library call, beyond what the ticket
+itself required ("no tests required beyond confirming existing passkey registration still
+succeeds," which the unchanged full suite also covers).
+
+Unresolved: none.
 ```
 
 ### Finding PASSKEY-05
@@ -798,6 +1371,20 @@ Likelihood: N/A.
 Recommended remediation: Add a catch block to registerVerify logging a failed-registration audit event, mirroring loginVerify's pattern.
 Verification test: Trigger a failed passkey registration; confirm an audit event is recorded once remediated.
 Related standards: instructions.md Part 10 (audit events for passkey registration/use/removal).
+
+Status: RESOLVED (2026-07-19, Ticket SEC-037). `registerVerify` now wraps only the
+`passkeyService.verifyRegistration` call in its own `try/catch` — mirroring `loginVerify`'s exact
+scoping, so a thrown verification error logs `logPasskeyFailed(userId, ip, userAgent)` before
+rethrowing, while a request-validation error (malformed body, never reaching verification) does
+not spuriously emit a failure event.
+
+Tests: packages/server/src/passkeys/__tests__/passkey-registration-failure-audit.test.ts
+(3 tests, run against the real `POST /users/me/passkeys/register/verify` route) — the ticket's
+own required test (a failed registration records a failure audit event), a successful
+registration logging only the success event, and a validation error not reaching
+`verifyRegistration` at all logging neither.
+
+Unresolved: none.
 ```
 
 ### Finding SOCIAL-01
@@ -819,6 +1406,28 @@ Likelihood: Low-Medium, contingent on the GitHub-platform-behavior assumption di
 Recommended remediation: Add the identical if (!profile.email_verified)-style gate to the GitHub path — specifically, never use profile.email for account-matching purposes; always resolve the linking email exclusively through the /user/emails endpoint's e.primary && e.verified filter, discarding the public-profile email field entirely for this purpose (it can remain useful for display, just not for identity/linking decisions). Independently, consider whether "dangling verified email" reuse (affecting both providers) warrants a re-verification step on account linking regardless of this specific fix.
 Verification test: Using a test GitHub account, attempt to set its public profile email to an address matching an existing AuthCore account not otherwise associated with that GitHub account, then attempt GitHub sign-in; confirm the accounts do not link (or that a confirmation/verification gate is enforced) once remediated.
 Related standards: instructions.md Part 4 ("unverified matching email does not link accounts"), Part 2 (attacker model — "malicious upstream identity provider response"); OWASP OAuth 2.0 security cheat sheet (account-linking guidance).
+
+Status: RESOLVED (2026-07-19, Ticket SEC-038). `exchangeCodeWithCredentials` no longer reads
+`profile.email` for linking purposes at all — the linking email is now resolved exclusively via
+`/user/emails`' `e.primary && e.verified` filter, matching `google-auth.service.ts`'s
+`email_verified` gate exactly. `profile.email` is discarded for account-matching (the `profile`
+object is still returned, so it remains available for display purposes if ever needed, per the
+ticket's own implementation boundary — no other display usage of it currently exists in this
+codebase). The `findOrCreateUser` unconditional-link behavior itself was not touched — the fix is
+entirely in *which* email reaches it.
+
+Tests: packages/server/src/users/__tests__/github-linking-email-verified.test.ts (4 tests) —
+covers the ticket's own required scenario (a spoofed/unconfirmed `profile.email` matching an
+existing unrelated AuthCore account, while the genuinely verified `/user/emails` address is
+different, resolves to the verified email and never touches the unrelated account), that
+`findOrCreateUser` given the resolved email never looks up or links the spoofed address, that no
+verified email at all still fails closed, and that the ordinary case (`profile.email` happens to
+equal the genuinely verified address) still succeeds.
+
+Unresolved: Per the ticket's own "Migration requirements" note, whether any existing account was
+linked via the now-closed gap (i.e., linked using an unconfirmed `profile.email` rather than a
+verified `/user/emails` address) was flagged as a lower-priority follow-up, not a blocker for
+this ticket — that audit was not performed in this session.
 ```
 
 ---
@@ -829,14 +1438,14 @@ Related standards: instructions.md Part 4 ("unverified matching email does not l
 
 **Test gaps specific to this addendum, matching the categories requested in `instructions.md`:**
 - **Password-reset replay** (AUTH-04) — no test exists; needs a concurrent-request integration test.
-- **TOTP timestep replay** (MFA-02) — no test exists; needs a test that verifies the same code twice in immediate succession and asserts the second attempt fails once remediated.
+- **TOTP timestep replay** (MFA-02) — RESOLVED (SEC-028). packages/server/src/users/__tests__/totp-replay-prevention.test.ts verifies the same code twice in immediate succession and asserts the second attempt is rejected, across all three call sites (enable/disable/login-verify).
 - **Recovery-code reuse** (MFA-03) — no test exists; needs a concurrent-request integration test, structurally identical in design to the password-reset-replay test.
 - **Encryption ciphertext swapping** (`CRYPTOGRAPHY-KEY-MANAGEMENT-REVIEW.md` CRYPTO-01) — no test exists; cross-referenced here since it affects `SigningKey`/`ApplicationOAuthProvider`, both touched by this addendum's scope.
 - **Old-key decryption** (`CRYPTOGRAPHY-KEY-MANAGEMENT-REVIEW.md` CRYPTO-02) — no test exists.
 - **Passkey challenge replay** (PASSKEY-02) — no test exists; needs a test asserting a failed registration attempt invalidates its challenge.
 - **Cross-user passkey registration** — no test exists, though the code-level control (§15 item 7) was verified sound by inspection; a regression test is still recommended to guard against future changes.
 - **Social-login transaction swapping** — no test exists, though the code-level control (§16 item 6) was verified sound by inspection; same recommendation as above.
-- **Account-linking takeover** (SOCIAL-01) — no test exists; this is the single highest-priority test to add from this entire addendum, given the finding's severity.
+- **Account-linking takeover** (SOCIAL-01) — RESOLVED (SEC-038). packages/server/src/users/__tests__/github-linking-email-verified.test.ts covers the ticket's required scenario plus the fail-closed and ordinary-case paths.
 - **Signing-key rollover** — already flagged as a test gap in `OAUTH-OIDC-SECURITY-REVIEW.md` and `CRYPTOGRAPHY-KEY-MANAGEMENT-REVIEW.md`; not re-derived here.
 
 **Additional test gaps surfaced by this addendum, beyond the explicitly-requested list above:**

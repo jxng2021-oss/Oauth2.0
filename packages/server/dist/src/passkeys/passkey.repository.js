@@ -1,4 +1,4 @@
-import { prisma } from "../lib/prisma";
+import { prisma } from "../lib/prisma.js";
 export const passkeyRepository = {
     async findByUserId(userId) {
         return prisma.passkeyCredential.findMany({

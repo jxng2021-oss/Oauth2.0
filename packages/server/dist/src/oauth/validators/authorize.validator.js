@@ -1,6 +1,6 @@
-import { AppError } from "../../middleware/error.middleware";
-import { clientRepository } from "../../clients/client.repository";
-import { clientService } from "../../clients/client.service";
+import { AppError } from "../../middleware/error.middleware.js";
+import { clientRepository } from "../../clients/client.repository.js";
+import { clientService } from "../../clients/client.service.js";
 const SUPPORTED_SCOPES = [
     "openid",
     "profile",
@@ -14,7 +14,6 @@ const SUPPORTED_SCOPES = [
 export const authorizeValidator = {
     async validate(query) {
         const { client_id, redirect_uri, response_type, state, code_challenge, code_challenge_method, scope, nonce, } = query;
-        console.log(query);
         // Required params
         if (!client_id || !redirect_uri || !response_type || !state || !code_challenge || !code_challenge_method || !scope || !nonce) {
             throw new AppError(400, "invalid_request", "Missing required authorization parameters");
@@ -34,7 +33,10 @@ export const authorizeValidator = {
         // Validate client exists and is active — client_id here is the public OAuth
         // client_id a developer embeds in their app, not our internal row id.
         const client = await clientRepository.findByPublicClientId(client_id);
-        if (!client || !client.isActive) {
+        // A client is usable only if it's individually enabled AND its owning Application
+        // hasn't been deactivated — a deactivated Application blocks every one of its clients
+        // even if a given client's own `enabled` flag is still true.
+        if (!client || !client.enabled || !client.application.isActive) {
             throw new AppError(401, "invalid_client", "Client not found or inactive");
         }
         // Validate redirect URI

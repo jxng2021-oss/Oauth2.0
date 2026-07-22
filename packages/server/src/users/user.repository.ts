@@ -31,24 +31,30 @@ export const userRepository = {
         return prisma.user.update({ where: { id }, data });
     },
 
-    async incrementFailedLogins(id: string): Promise<User> {
+    // ip is optional and, when provided, appended to failedLoginIps (Finding AUTH-05, Ticket
+    // SEC-025) — lets validateCredentials distinguish a single-device legitimate user from a
+    // distributed attacker spraying guesses across many source IPs.
+    async incrementFailedLogins(id: string, ip?: string): Promise<User> {
         return prisma.user.update({
             where: { id },
-            data: { failedLoginAttempts: { increment: 1 }},
+            data: {
+                failedLoginAttempts: { increment: 1 },
+                ...(ip ? { failedLoginIps: { push: ip } } : {}),
+            },
         });
     },
 
     async resetFailedLogin(id: string): Promise<void> {
         await prisma.user.update({
             where: { id },
-            data: { failedLoginAttempts: 0, lockedUntil: null },
+            data: { failedLoginAttempts: 0, lockedUntil: null, failedLoginIps: [] },
         });
     },
 
     async lockAccount(id: string, until: Date): Promise<void> {
         await prisma.user.update({
             where: { id },
-            data: { lockedUntil: until, failedLoginAttempts: 0 },
+            data: { lockedUntil: until, failedLoginAttempts: 0, failedLoginIps: [] },
         });
     },
 

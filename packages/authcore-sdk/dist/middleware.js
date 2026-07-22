@@ -1,6 +1,5 @@
 import { buildSessionCookieOptions, extractBearerToken } from "./session.js";
 import { verifyWebhookSignature } from "./webhooks.js";
-import { createAuthenticatedMfaApi } from "./application-mfa.js";
 import { AuthCoreError, ConfigurationError, DiscoveryError, InsufficientScopeError, InvalidTokenError, JWKSDownloadError, TokenExchangeError, UnauthorizedError, WebhookVerificationError, } from "./errors.js";
 function sessionCookieMaxAgeMs(authcore) {
     return authcore.config.sessionMaxAgeSeconds * 1000;
@@ -38,7 +37,7 @@ async function resolveAuth(authcore, req, res) {
     const bearerToken = extractBearerToken({ authorization: req.headers.authorization }, req.cookies);
     if (bearerToken) {
         try {
-            return { claims: await authcore.verifyAccessToken(bearerToken), accessToken: bearerToken };
+            return { claims: await authcore.verifyAccessToken(bearerToken) };
         }
         catch {
             // Falls through to the session cookie — a stale/garbage Authorization header
@@ -56,7 +55,7 @@ async function resolveAuth(authcore, req, res) {
     if (result.refreshed) {
         setSessionCookie(authcore, res, result.cookieValue);
     }
-    return { claims: result.payload.claims, accessToken: result.payload.accessToken, session: result.payload };
+    return { claims: result.payload.claims, session: result.payload };
 }
 /**
  * Verifies the request — bearer header/cookie or the `authcore_session` cookie, whichever is
@@ -68,9 +67,7 @@ export function optionalAuth(authcore) {
     return async (req, res, next) => {
         try {
             const resolved = await resolveAuth(authcore, req, res);
-            req.authcore = resolved
-                ? { ...resolved.claims, mfa: createAuthenticatedMfaApi(authcore, resolved.accessToken) }
-                : undefined;
+            req.authcore = resolved?.claims;
             req.authcoreSession = resolved?.session;
             next();
         }
@@ -96,7 +93,7 @@ export function requireAuth(authcore) {
             if (!resolved) {
                 throw new UnauthorizedError("Not authenticated — no bearer token or valid session cookie found");
             }
-            req.authcore = { ...resolved.claims, mfa: createAuthenticatedMfaApi(authcore, resolved.accessToken) };
+            req.authcore = resolved.claims;
             req.authcoreSession = resolved.session;
             next();
         }

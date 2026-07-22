@@ -1,4 +1,4 @@
-import { prisma } from "../lib/prisma";
+import { prisma } from "../lib/prisma.js";
 // Audit trail for the internal Admin application only (instructions.md Phase 1) — deliberately
 // separate from the developer/account-facing auditService, since this is a completely separate
 // authorization domain.

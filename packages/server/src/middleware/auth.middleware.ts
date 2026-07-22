@@ -3,7 +3,7 @@ import { tokenService } from "../token/index.js"
 import { AppError } from "./error.middleware.js"
 import { prisma } from "../lib/prisma.js";
 import { sessionService } from "../session/session.service.js"
-import { resolveAppType, appCookieNames } from "../lib/app-type.js";
+import { resolveAppType, appCookieNames, appCookiePath } from "../lib/app-type.js";
 
 export const authenticate = async (
     req: Request,
@@ -47,7 +47,12 @@ export const authenticate = async (
         }
         
 
-        const { accessTokenName, refreshTokenName } = appCookieNames(resolveAppType(req));
+        const appType = resolveAppType(req);
+        const { accessTokenName, refreshTokenName } = appCookieNames(appType);
+        // Finding SESSION-02 (part 2) / Ticket SEC-046 — the admin app's cookies are Path-scoped
+        // to /internal-admin, so the browser only ever attaches them there; console/accounts stay
+        // Path=/ unchanged.
+        const cookiePath = appCookiePath(appType);
 
         const token = req.cookies[accessTokenName];
 
@@ -68,6 +73,7 @@ export const authenticate = async (
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',
                 sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+                path: cookiePath,
                 maxAge: 15 * 60 * 1000,
             });
 
@@ -75,6 +81,7 @@ export const authenticate = async (
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',
                 sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+                path: cookiePath,
                 maxAge: 7 * 24 * 60 * 60 * 1000,
             });
 
@@ -115,22 +122,11 @@ export const authenticate = async (
     }
 };
 
-export const requireAdmin = (
-    req: Request,
-    _res: Response,
-    next: NextFunction
-): void => {
-
-    if (!req.user) {
-        return next(new AppError(401, "unauthorized", "Authentication required"));
-    }
-
-    if (req.user.role !== "ADMIN") {
-        return next(new AppError(403, "forbidden", "Admin access required"));
-    }
-
-    next();
-};
+// requireAdmin (legacy `req.user.role === "ADMIN"` gate) was removed by Ticket SEC-003
+// (docs/security/SECURITY-REMEDIATION-BACKLOG.md, Finding TENANT-02) — every former call site
+// now uses requireInternalAdmin / permissionService.isInternalAdmin from
+// middleware/admin-permission.middleware.js and admin-rbac/permission.service.js, which check
+// the AdminUserRole grant table instead of this unaudited field.
 
 export const requireScope = (...scopes: string[]) => {
 

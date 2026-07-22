@@ -10,6 +10,7 @@ import { webhookService } from "../webhooks/webhooks.service.js"
 import { tokenService } from "../token/index.js"
 import { CLIENT_RETENTION_DAYS } from "../clients/client.constants.js"
 import { clientOAuthProviderService, SUPPORTED_OAUTH_PROVIDERS } from "../clients/client-oauth-provider.service.js"
+import { permissionService } from "../admin-rbac/permission.service.js"
 
 const registerApplicationSchema = z.object({
     name: z.string().min(1).max(100),
@@ -18,11 +19,14 @@ const registerApplicationSchema = z.object({
     websiteUri: z.string().url().optional(),
     signInMethods: z.string().min(1).optional(),
     appearance: z.enum(["light", "dark"]).optional(),
-    // The default "Web" OAuth client, created in the same call — see decision #5 in the
+    // The default OAuth client, created in the same call — see decision #5 in the
     // Application <-> OAuthClient split plan. Both scopes and redirect URIs are optional here
     // (unlike createOAuthClientSchema below) — a dev can finish them later from the OAuth
     // Clients page; the client just can't complete a real login until they're added.
     clientType: z.enum(["PUBLIC", "CONFIDENTIAL"]),
+    // Optional — defaults to "web" downstream (application.service.ts::register) if the
+    // developer skips this and just wants to get started quickly.
+    platform: z.enum(["web", "ios", "android", "desktop", "other"]).optional(),
     allowedScopes: z.string().optional(),
     redirectUris: z.array(z.string()).optional(),
     oauthProviders: z.array(z.object({
@@ -124,7 +128,7 @@ export const applicationController = {
             }
 
             const isOwner = application.ownerId === req.user!.id;
-            const isAdmin = req.user!.role === "ADMIN";
+            const isAdmin = isOwner || (await permissionService.isInternalAdmin(req.user!.id));
 
             if (!isOwner && !isAdmin) {
                 throw new AppError(403, "forbidden", "Access denied");
@@ -186,7 +190,7 @@ export const applicationController = {
             }
 
             const isOwner = application.ownerId === req.user!.id;
-            const isAdmin = req.user!.role === "ADMIN";
+            const isAdmin = isOwner || (await permissionService.isInternalAdmin(req.user!.id));
 
             if (!isOwner && !isAdmin) {
                 throw new AppError(403, "forbidden", "Access denied");
@@ -221,7 +225,7 @@ export const applicationController = {
             }
 
             const isOwner = application.ownerId === req.user!.id;
-            const isAdmin = req.user!.role === "ADMIN";
+            const isAdmin = isOwner || (await permissionService.isInternalAdmin(req.user!.id));
 
             if (!isOwner && !isAdmin) {
                 throw new AppError(403, "forbidden", "Access denied");
@@ -254,7 +258,7 @@ export const applicationController = {
             }
 
             const isOwner = application.ownerId === req.user!.id;
-            const isAdmin = req.user!.role === "ADMIN";
+            const isAdmin = isOwner || (await permissionService.isInternalAdmin(req.user!.id));
 
             if (!isOwner && !isAdmin) {
                 throw new AppError(403, "forbidden", "Access denied");

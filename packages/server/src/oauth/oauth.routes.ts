@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, urlencoded } from "express";
 import { authorizeController } from "./controllers/authorize.controller.js";
 import { tokenController } from "./controllers/token.controller.js";
 import { userinfoController } from "./controllers/userinfo.controller.js";
@@ -15,29 +15,44 @@ import { securityVerificationController } from "../security/security-verificatio
 
 export const oauthRoutes = Router();
 
+// application/x-www-form-urlencoded parsing is intentionally NOT mounted globally (see
+// docs/security/INFRASTRUCTURE-OPERATIONS-REVIEW.md Finding API-01 / SECURITY-REMEDIATION-BACKLOG.md
+// Ticket SEC-021) — a global urlencoded parser is what let a bare cross-site HTML form submit
+// to any state-changing endpoint with no CORS preflight involved at all. These two routes are
+// the sole confirmed legitimate consumers: RFC 6749/RFC 7009 both specify
+// application/x-www-form-urlencoded for the token and revocation endpoints, and
+// packages/authcore-sdk actually sends that content-type here. Neither route relies on ambient
+// browser cookies for authentication (client credentials/PKCE, or a Bearer token), so scoping
+// the parser to just these two doesn't reopen the CSRF surface this ticket closes elsewhere.
+const oauthFormBody = urlencoded({ extended: false });
+
 // Authorization Flow
 
 // Client app initiates OAuth flow
 oauthRoutes.get("/authorize", rateLimitByIp("api"), authorizeController.authorize);
 
-// Accounts app calls this after user authenticates
-oauthRoutes.post("/callback", rateLimitByIp("api"), authorizeController.callback);
+// Accounts app calls this after user authenticates. Requires the caller's own authenticated
+// session/access token — the acting user is always req.user.id, never a client-supplied value
+// (see docs/security/OAUTH-OIDC-SECURITY-REVIEW.md Finding OAUTH-01).
+oauthRoutes.post("/callback", rateLimitByIp("api"), authenticate, authorizeController.callback);
 
-// Accounts app calls this after user approves consent
-oauthRoutes.post("/consent", rateLimitByIp("api"), authorizeController.consent);
+// Accounts app calls this after user approves consent. Same authentication requirement as
+// /callback above.
+oauthRoutes.post("/consent", rateLimitByIp("api"), authenticate, authorizeController.consent);
 
 // Token endpoints
-oauthRoutes.post("/token", rateLimitByIp("auth"), tokenController.issueToken);
+oauthRoutes.post("/token", rateLimitByIp("auth"), oauthFormBody, tokenController.issueToken);
 
 // Resource endpoints
 oauthRoutes.get("/userinfo", authenticate, userinfoController.getUserInfo);
 oauthRoutes.get("/effective-access", authenticate, effectiveAccessController.getEffectiveAccess);
 
-// Revocation 
-oauthRoutes.post("/revoke", authenticate, revokeController.revoke);
+// Revocation
+oauthRoutes.post("/revoke", authenticate, oauthFormBody, revokeController.revoke);
 
-// Consent denied
-oauthRoutes.post("/deny", rateLimitByIp("api"), authorizeController.deny);
+// Consent denied. Authenticated for consistency with /callback and /consent above, even though
+// this handler doesn't act on a specific user identity.
+oauthRoutes.post("/deny", rateLimitByIp("api"), authenticate, authorizeController.deny);
 
 // SSO account picker (browser recognized on multiple accounts within the last 30 days)
 oauthRoutes.get("/sso/accounts", rateLimitByIp("api"), ssoController.listAccounts);

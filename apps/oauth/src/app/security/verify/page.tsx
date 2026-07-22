@@ -81,7 +81,7 @@ function OAuthSecurityVerifyForm() {
 
             const res = await axios.post(`${API_BASE_URL}/oauth/security/verify/mfa`, {
                 session_id: sessionId, user_id: userId, totpCode,
-            });
+            }, { withCredentials: true });
 
             router.push(res.data.redirect);
         } catch (err: unknown) {
@@ -103,7 +103,7 @@ function OAuthSecurityVerifyForm() {
 
             const res = await axios.post(`${API_BASE_URL}/oauth/security/verify/mfa`, {
                 session_id: sessionId, user_id: userId, backupCode,
-            });
+            }, { withCredentials: true });
 
             router.push(res.data.redirect);
         } catch (err: unknown) {
@@ -123,13 +123,13 @@ function OAuthSecurityVerifyForm() {
 
             const { data } = await axios.post(`${API_BASE_URL}/oauth/security/verify/passkey/start`, {
                 session_id: sessionId, user_id: userId,
-            });
+            }, { withCredentials: true });
 
             const response = await startAuthentication({ optionsJSON: data.options });
 
             const res = await axios.post(`${API_BASE_URL}/oauth/security/verify/passkey/confirm`, {
                 session_id: sessionId, user_id: userId, stateId: data.stateId, response,
-            });
+            }, { withCredentials: true });
 
             router.push(res.data.redirect);
         } catch (err: unknown) {

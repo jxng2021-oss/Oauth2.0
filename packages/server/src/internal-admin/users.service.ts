@@ -4,7 +4,8 @@ import { AppError } from "../middleware/error.middleware.js";
 import { userServices } from "../users/user.service.js";
 import { emailService } from "../email/email.service.js";
 import { sessionService } from "../session/session.service.js";
-import type { Prisma } from "../generated/prisma/client.js";
+import { securityRevocationService } from "../security/security-revocation.service.js";
+import type { Prisma, User } from "../generated/prisma/client.js";
 
 export type UserStatusFilter = "active" | "suspended" | "locked" | "pending_verification";
 export type UserRoleFilter = "DEVELOPER" | "SUPER_ADMIN" | "PLATFORM_ADMIN" | "SECURITY_ADMIN" | "SUPPORT_ADMIN" | "READ_ONLY_ADMIN";
@@ -233,8 +234,22 @@ export const internalAdminUsersService = {
         };
     },
 
-    async suspend(userId: string) {
-        return prisma.user.update({ where: { id: userId }, data: { isActive: false } });
+    // Finding SESSION-03 / Ticket SEC-049 — previously only flipped isActive:false; an operator
+    // had to remember to separately invoke revokeSessions to actually cut off a suspended user's
+    // existing access, a strong candidate for being missed during an actual incident (exactly
+    // when this containment matters most, per the finding's own reasoning). Now uses the shared
+    // securityRevocationService primitive (Finding SESSION-05, Ticket SEC-051), which also
+    // revokes refresh/access tokens — closing the residual token-revocation gap this ticket's
+    // own status note originally flagged as deliberately out of scope, once SEC-051 established
+    // the shared primitive and explicitly suggested retrofitting this call site.
+    async suspend(
+        userId: string,
+        ip?: string,
+        userAgent?: string
+    ): Promise<{ user: User; sessionsRevoked: number; refreshTokensRevoked: number; accessTokensBlacklisted: number }> {
+        const user = await prisma.user.update({ where: { id: userId }, data: { isActive: false } });
+        const revoked = await securityRevocationService.revokeAllForUser(userId, "admin_suspend", ip, userAgent);
+        return { user, ...revoked };
     },
 
     async unsuspend(userId: string) {

@@ -22,7 +22,7 @@
 | 10 | `ApplicationOAuthProvider.providerClientSecretEnc` | AES-256-GCM | GCM | 256-bit | `node:crypto` via `encryption.service.ts` | `KEY_ENCRYPTION_KEY` env var, used directly as key material | `iv:authTag:ciphertext` string | **None** | Random 16 bytes (`crypto.randomBytes(16)`) | **None — see Finding CRYPTO-01** | **None — see Finding CRYPTO-02** | Decrypt throws on tag mismatch (fail closed) | Not found in any log call |
 | 11 | `User.mfaSecret` (TOTP secret) | **None — plaintext, contradicting an explicit schema comment claiming "Encrypted TOTP secret"** | — | — | — | — | Plaintext base32 string | — | — | — | — | — | Not directly logged, but plaintext at rest regardless (see `AUTHENTICATION-SESSION-REVIEW.md` Finding MFA-01) |
 | 12 | `SigningKey.privateKey` | RSA-2048 keypair, encrypted at rest with AES-256-GCM | GCM | RSA 2048 / AES 256 | `node:crypto` `generateKeyPairSync` + `encryption.service.ts` | `KEY_ENCRYPTION_KEY` direct | IV+authTag in `encryptionIv`, ciphertext in `privateKey` | Rollover tracked via `activeUntil`/`expiresAt` (10-day active / 20-day total per Phase 2), **no encryption-key version tag** | Random 16 bytes | **None — see Finding CRYPTO-01** | 10-day active / 20-day total lifespan (Phase 2) | Decrypt throws on tag mismatch | `key.service.ts` logs only a deletion *count*, never key material |
-| 13 | `WebhookSubscription.secret` | HMAC-SHA256 for signing; **secret itself stored fully plaintext at rest** | — | 32-byte random | `node:crypto` | `crypto.randomBytes(32)` | **Plaintext DB column — see Finding CRYPTO-04** | N/A | N/A | N/A | **None — no rotation endpoint found, see Finding CRYPTO-06** | Signature mismatch → delivery rejected (receiver-side) | Not found in any log call |
+| 13 | `WebhookSubscription.secret` | HMAC-SHA256 for signing; **now encrypted at rest — Finding CRYPTO-04 code-complete via Ticket SEC-018, migration not yet applied** | AES-256-GCM (`encryptionService`) | 32-byte random | `node:crypto` | `crypto.randomBytes(32)` | **Encrypted (`iv:authTag:ciphertext`) for new/migrated rows; dual-read accepts legacy plaintext until `scripts/migrate-webhook-secrets.ts` runs** | N/A | N/A | N/A | **None — no rotation endpoint found, see Finding CRYPTO-06** | Signature mismatch → delivery rejected (receiver-side) | Not found in any log call |
 | 14 | Any other `encryptionService` use | None found beyond rows 10 and 12 | — | — | — | — | — | — | — | — | — | — | — |
 | 15 | Service-to-service authentication | **NOT_APPLICABLE** | — | — | — | — | — | — | — | — | — | — | — |
 
@@ -30,7 +30,7 @@
 
 ## 2. `encryption.service.ts` — Detailed Verification
 
-The single shared encryption utility (`packages/server/src/lib/encryption.service.ts`) backs rows 10 and 12 above (`ApplicationOAuthProvider.providerClientSecretEnc`, `SigningKey.privateKey`). It is **not** used for `User.mfaSecret` (row 11) or `WebhookSubscription.secret` (row 13) despite both being reasonable candidates — see the corresponding findings in this document and in `AUTHENTICATION-SESSION-REVIEW.md`.
+The single shared encryption utility (`packages/server/src/lib/encryption.service.ts`) backs rows 10 and 12 above (`ApplicationOAuthProvider.providerClientSecretEnc`, `SigningKey.privateKey`). ~~It is **not** used for `User.mfaSecret` (row 11) or `WebhookSubscription.secret` (row 13) despite both being reasonable candidates~~ — **both gaps are now remediated at the code level** via Tickets SEC-017 and SEC-018 respectively (production data migration for both still pending — see the corresponding findings in this document and in `AUTHENTICATION-SESSION-REVIEW.md`).
 
 | # | Control | Status | Evidence |
 |---|---|---|---|
@@ -68,7 +68,7 @@ This section extends Phase 2's JWKS/rotation findings (`OAUTH-OIDC-SECURITY-REVI
 | Persistence | **VERIFIED** | Public key stored in plaintext (`SigningKey.publicKey`, PEM/SPKI, expected — it's public); private key stored AES-256-GCM-encrypted (`SigningKey.privateKey` + `encryptionIv`). |
 | Encryption vs. external custody | **Encryption only, no external custody** | The private key is encrypted at the application layer with a key sourced from an environment variable — there is no KMS/HSM external-custody option (§2, item 14). |
 | Activation | **VERIFIED** | New keys are marked active and begin being used for signing; prior key(s) are deactivated (`isActive: false`) but retained per the rollover design. |
-| Token signing | **PARTIAL — see Finding CRYPTO-08** | Standard path correctly scopes key selection to the requesting `oauthClientId`; the explicit-`kid` administrative path does not re-verify client ownership. |
+| Token signing | **VERIFIED — Finding CRYPTO-08 remediated via Ticket SEC-020** | Standard path correctly scopes key selection to the requesting `oauthClientId`; the explicit-`kid` administrative path (`getKeyForSigning`) now also re-verifies client ownership, rejecting a mismatch identically to an unknown `kid`. 3 tests passing. |
 | JWKS publication | **VERIFIED** (Phase 2) | Public keys only, `kid`-unique, correct `use`/`alg`. |
 | Rotation | **VERIFIED** (Phase 2) | `rotateKeys()` deactivates old, generates new. |
 | Overlap | **VERIFIED** (Phase 2) | 10-day active-verification grace period after rotation. |
@@ -77,7 +77,7 @@ This section extends Phase 2's JWKS/rotation findings (`OAUTH-OIDC-SECURITY-REVI
 | Deletion | **VERIFIED** | Handled by `deleteExpiredKeys()`, time-based only (no manual/emergency delete path found). |
 | Audit events | **UNVERIFIED** | Whether key generation/activation/rotation/retirement are logged via `auditService` was not directly confirmed in this pass (Phase 2 flagged this as UNVERIFIED and it remains so). |
 | Failure recovery | **UNVERIFIED** | No code path was found handling a failure mid-rotation (e.g., new key generation succeeding but the DB write failing) — not confirmed as either safe or unsafe from the files read. |
-| Per-OAuth-Client isolation, consistently enforced | **PARTIAL — see Finding CRYPTO-08** | Enforced on the primary signing path; not enforced on the secondary explicit-`kid` administrative path. |
+| Per-OAuth-Client isolation, consistently enforced | **VERIFIED — Finding CRYPTO-08 remediated via Ticket SEC-020** | Enforced on both the primary signing path and the secondary explicit-`kid` administrative path. |
 
 ## 5. Webhook Signatures
 
@@ -97,7 +97,7 @@ return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
 | # | Control | Status | Evidence |
 |---|---|---|---|
 | 1 | Secret entropy | **VERIFIED** | `crypto.randomBytes(32)` (per Phase 1/3 cross-referenced evidence) — 256 bits. |
-| 2 | Secret storage | **MISSING (plaintext) — see Finding CRYPTO-04** | `webhookRepository.create` persists `WebhookSubscription.secret` as received, with no `encryptionService` call anywhere in the webhooks module. |
+| 2 | Secret storage | **VERIFIED (code-complete, migration pending) — Finding CRYPTO-04 remediated via Ticket SEC-018** | `webhooks.controller.ts::createSubscription` now calls `packWebhookSecret` (AES-256-GCM via `encryptionService`) before persisting; `webhooks.service.ts` decrypts transiently at signing time via `unpackWebhookSecret`. 8 tests passing (`webhook-secret-encryption.test.ts` + `webhook-create-secret-encrypted.test.ts`); production data migration not yet run. |
 | 3 | Standard HMAC construction | **VERIFIED** | HMAC-SHA256 over the exact JSON string that is also sent as the request body — a correct sign-what-you-send pattern that requires no canonicalization/reconstruction on the receiver's side. |
 | 4 | Timestamp signed | **VERIFIED** | `timestamp` is a field inside the signed JSON payload itself (not merely an unsigned header), so it is covered by the HMAC. |
 | 5 | Event ID signed | **VERIFIED** | `id: crypto.randomUUID()` is likewise inside the signed payload. |
@@ -194,6 +194,19 @@ Verification test: Confirm via direct DB query after remediation that the webhoo
 Related standards: instructions.md Part 6 ("webhook secrets" explicitly listed as an item requiring hashing/encryption assessment); OWASP ASVS 5 V6 (Cryptography at Rest).
 ```
 
+STATUS: CODE-LEVEL REMEDIATION COMPLETE, NOT YET FULLY CLOSED (Ticket SEC-018, docs/security/SECURITY-REMEDIATION-BACKLOG.md) — identical shape to Ticket SEC-017's MFA-secret remediation.
+
+What changed: `packages/server/src/webhooks/webhooks.service.ts` now encrypts `WebhookSubscription.secret` at rest using the existing `encryptionService` (AES-256-GCM), matching the pattern already used for `ApplicationOAuthProvider.providerClientSecretEnc` and (as of Ticket SEC-017) `User.mfaSecret`. Three new helpers — `packWebhookSecret`, `isEncryptedWebhookSecret`, `unpackWebhookSecret` — implement the identical `iv:authTag:ciphertext` storage convention used elsewhere. `webhooks.controller.ts::createSubscription` now calls `packWebhookSecret` before persisting, while still returning the raw plaintext secret once in the response body (the caller genuinely needs it to configure their receiver — only the database copy is encrypted). `webhooks.service.ts::deliverEventForClient` now calls `unpackWebhookSecret(sub.secret)` before computing the outbound HMAC signature, so decryption happens only transiently at signing time. The `prisma/schema.prisma` comment on `WebhookSubscription.secret` was corrected to describe the actual encrypted format.
+
+Migration strategy (dual-read, not a hard cutover — same reasoning as SEC-017): `unpackWebhookSecret` accepts both the new encrypted format (exactly two colons) and a legacy plaintext hex value (`crypto.randomBytes(32).toString('hex')`, never contains a colon), returning the legacy value as-is. A hard cutover would have broken HMAC signature generation for every webhook subscription created before this fix shipped — an incorrectly-decrypted secret produces an invalid signature the receiver silently rejects, exactly the failure mode the ticket calls "equally sensitive as the MFA migration in SEC-017." A standalone, idempotent backfill script, `packages/server/scripts/migrate-webhook-secrets.ts` (identical shape to `migrate-mfa-secrets.ts`), was added to perform the actual migration — safe to re-run and safe to run live, since `unpackWebhookSecret`'s dual-read means a subscription is signable correctly regardless of which format its row is in at delivery time.
+
+Tests added: `packages/server/src/webhooks/__tests__/webhook-secret-encryption.test.ts` (7 tests) — pure pack/unpack round-trip correctness (fresh IV per call, GCM tamper detection), and — the specific migration-correctness proof this ticket requires — `webhookService.sendToWebhook` producing a byte-identical, receiver-verifiable HMAC signature whether the subscription's stored secret is freshly-encrypted or still a legacy plaintext row. `packages/server/src/webhooks/__tests__/webhook-create-secret-encrypted.test.ts` (1 test) — confirms `createSubscription` persists an encrypted value while still returning the correct raw secret to the caller. While implementing this, a latent 1-in-256 flakiness bug was found and fixed in both this new test suite and the sibling SEC-017 `mfa-secret-encryption.test.ts`'s tamper-detection test (the original tamper method could coincidentally reproduce the untampered ciphertext if the original random byte happened to already equal the replacement value). Full suite: 123/123 passing, stable across repeated runs.
+
+Update (2026-07-20): `scripts/migrate-webhook-secrets.ts` has now been run against a real (local dev) PostgreSQL database — it found zero `WebhookSubscription` rows at all (no webhook has ever been created in this dev/seed database), so it correctly reported "nothing to do" and exited cleanly on its own (unlike SEC-017's sibling script, this one's import chain doesn't pull in the Redis client, so no equivalent hang-on-exit bug applies here).
+
+Why this finding is still NOT marked fully REMEDIATED: identical reasoning to SEC-017 — the code fix, at-rest format, and test coverage are complete and verified, and the backfill script is now confirmed to run correctly against a real database, but because this specific database has no webhook subscription at all, this run does not demonstrate the script's actual encrypt-and-write path against real data, nor does it say anything about any other environment. Until an operator runs it to completion in every environment that actually has webhook subscriptions and confirms zero legacy rows remain, (a) any already-compromised database dump taken before migration in such an environment still contains plaintext webhook secrets, and (b) the plaintext-fallback branch in `unpackWebhookSecret` must remain in the code as a smaller residual exposure surface compared to a hard cutover.
+```
+
 ### Finding CRYPTO-05
 ```
 Finding ID: CRYPTO-05
@@ -272,6 +285,17 @@ Likelihood: Low, contingent on an as-yet-unlocated caller.
 Recommended remediation: Add an explicit oauthClientId match check inside findByKidWithDecryptedKey/getKeyForSigning regardless of caller trust assumptions, as defense in depth.
 Verification test: Call getKeyForSigning(clientA_id, clientB_kid) directly and confirm it currently returns Client B's key (demonstrating the gap) or rejects it (once remediated).
 Related standards: instructions.md Part 6 ("signing operations have strict authorization boundaries").
+```
+
+STATUS: REMEDIATED (Ticket SEC-020, docs/security/SECURITY-REMEDIATION-BACKLOG.md).
+
+What changed: `key.service.ts::getKeyForSigning`'s explicit-`kid` branch now verifies `key.oauthClientId === oauthClientId` after resolving the key via `findByKidWithDecryptedKey`, before returning it. A mismatch throws the identical `404 key_not_found` error used for a genuinely unknown `kid` — deliberately not a distinct error code or message, so this check can never be used to confirm a given `kid` exists under a different client. `findByKidWithDecryptedKey` itself was left unchanged (the check lives in the service layer, matching the pattern of other ownership checks already added throughout this engagement, e.g. SEC-013's `revokeToken`).
+
+Confirmed during implementation: a repo-wide grep found `getKeyForSigning` still has **zero callers anywhere in the codebase** — the exploitability gap this finding described remains theoretical, matching its own "no exploitable caller located" confidence note. The fix was still implemented exactly as the ticket required, as defense-in-depth regardless of current caller-trust assumptions.
+
+Tests added: `packages/server/src/keys/__tests__/get-key-for-signing-ownership.test.ts` (3 tests) — the ticket's own required scenario (`getKeyForSigning(clientA_id, clientB_kid)` rejected), confirmation that a cross-client `kid` and a genuinely-unknown `kid` produce identical error shape (no ownership leak via a different error code), and that a `kid` genuinely belonging to the requested client still succeeds. Full suite: 133/133 passing.
+
+No schema change, no data migration, no live-database dependency. This finding can be closed in full.
 ```
 
 ### Finding CRYPTO-09

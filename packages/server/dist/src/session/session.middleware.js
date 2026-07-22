@@ -1,4 +1,4 @@
-import { sessionService } from "./session.service";
+import { sessionService } from "./session.service.js";
 export const sessionMiddleware = async (req, res, next) => {
     const sessionToken = req.cookies?.session_token;
     if (sessionToken) {

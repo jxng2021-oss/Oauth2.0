@@ -3,10 +3,19 @@ import crypto from "crypto";
 import { redis } from "../lib/redis.js";
 import { prisma } from "../lib/prisma.js";
 import { keyRepository, type KeyWithPrivateKey } from "./key.repository.js";
+import type { SigningKey } from "../generated/prisma/client.js";
 import { AppError } from "../middleware/error.middleware.js";
+import { metricsService } from "../metrics/metrics.service.js";
 
 const REDIS_KEY_PREFIX = "keys:kid:v2:";
 const CACHE_TTL = 60 * 60; // 1 hour
+// Negative caching (Finding OAUTH-13/ABUSE-01, Ticket SEC-015): an unknown kid previously missed
+// the cache on every single lookup and fell through to Postgres every time, so a flood of
+// verification attempts bearing random kid values produced a proportional flood of DB queries.
+// A short TTL — much shorter than CACHE_TTL — absorbs a burst of repeated lookups for the same
+// unknown kid while still letting a newly-rotated-in kid become discoverable quickly.
+const NEGATIVE_CACHE_TTL = 30;
+const NEGATIVE_CACHE_SENTINEL = "__NOT_FOUND__";
 
 // Pure status label for a key, given its current isActive flag and window dates.
 // Same rules as keyService.getKeyStatus, factored out so callers that just need
@@ -77,6 +86,11 @@ export const keyService = {
 
         const cached = await redis.get(`${REDIS_KEY_PREFIX}${kid}`);
 
+        if (cached === NEGATIVE_CACHE_SENTINEL) {
+            metricsService.incrementJwksUnknownKidCacheHit();
+            throw new AppError(404, "key_not_found", `No key found for kid ${kid}`);
+        }
+
         if (cached) {
             return JSON.parse(cached);
         }
@@ -84,7 +98,9 @@ export const keyService = {
         // Fallback to database (only need public key)
         const key = await keyRepository.findValidForVerification(kid);
         if (!key) {
-        throw new AppError(404, "key_not_found", `No key found for kid ${kid}`);
+            metricsService.incrementJwksUnknownKidCacheMiss();
+            await redis.setex(`${REDIS_KEY_PREFIX}${kid}`, NEGATIVE_CACHE_TTL, NEGATIVE_CACHE_SENTINEL);
+            throw new AppError(404, "key_not_found", `No key found for kid ${kid}`);
         }
 
         // clientId here is the *public* OAuthClient.clientId — that's what's compared against
@@ -106,6 +122,16 @@ export const keyService = {
         if (kid) {
         const key = await keyRepository.findByKidWithDecryptedKey(kid);
         if (!key) {
+            throw new AppError(404, "key_not_found", `No key found for kid ${kid}`);
+        }
+        // Defense-in-depth (Finding CRYPTO-08, Ticket SEC-020): findByKidWithDecryptedKey looks
+        // up by kid alone with no oauthClientId filter, unlike the standard
+        // getActiveKey/findActiveWithDecryptedKey selection path below. Without this check, a
+        // caller passing an explicit kid belonging to a different client would receive that
+        // other client's decrypted private signing key — treated identically to "not found"
+        // rather than a distinct error, so no caller can use this to confirm a kid exists under
+        // another client.
+        if (key.oauthClientId !== oauthClientId) {
             throw new AppError(404, "key_not_found", `No key found for kid ${kid}`);
         }
         return key;
@@ -136,6 +162,37 @@ export const keyService = {
         }
 
         return newKey;
+    },
+
+    // Emergency hard-revocation of one specific signing key (Finding OAUTH-09, Ticket SEC-019)
+    // — deliberately independent of rotateKeys above. Rotation deactivates ALL of a client's
+    // current keys and preserves the routine 10/20-day verification grace period; this instead
+    // targets exactly one kid (which may or may not still be the active key) and takes effect
+    // immediately, with no grace period, by construction. Never call this from rotateKeys or
+    // any routine path — it exists only for the explicitly-audited internal-admin action.
+    async revokeKey(kid: string): Promise<SigningKey> {
+
+        const existing = await keyRepository.findByKid(kid);
+
+        if (!existing) {
+            throw new AppError(404, "key_not_found", `No key found for kid ${kid}`);
+        }
+
+        if (existing.isRevoked) {
+            throw new AppError(400, "already_revoked", "This key has already been revoked");
+        }
+
+        const revoked = await keyRepository.revokeByKid(kid);
+
+        // Immediately invalidate any cached verification result for this kid — without this, a
+        // previously-cached positive lookup (up to CACHE_TTL, 1 hour) would keep verifying
+        // tokens signed by the now-revoked key, defeating the entire point of "immediate"
+        // revocation. Safe to call even if nothing was cached (redis.del on a missing key is a
+        // no-op), and correct regardless of whether the cached entry was positive or the
+        // negative-cache sentinel from Ticket SEC-015.
+        await redis.del(`${REDIS_KEY_PREFIX}${kid}`);
+
+        return revoked!;
     },
 
     // List keys for one OAuth client (console-facing) — kid, status, and timing only, never

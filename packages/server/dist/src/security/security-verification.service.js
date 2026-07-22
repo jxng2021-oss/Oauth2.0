@@ -1,17 +1,22 @@
 import crypto from "crypto";
-import { redis } from "../lib/redis";
-import { AppError } from "../middleware/error.middleware";
-import { emailService } from "../email/email.service";
+import { redis } from "../lib/redis.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { emailService } from "../email/email.service.js";
 const CODE_PREFIX = "security-otp:";
 const CODE_TTL_SECONDS = 10 * 60;
 const VERIFIED_PREFIX = "security-otp-verified:";
 // Window to actually finish the gated action (scan the QR / complete the passkey ceremony)
-// after the code is confirmed, before having to verify again.
-const VERIFIED_TTL_SECONDS = 5 * 60;
+// after the code is confirmed, before having to verify again. Generous because the passkey
+// ceremony itself (native OS prompt, security key insertion, cross-device QR) can take a while.
+const VERIFIED_TTL_SECONDS = 15 * 60;
 const MAX_ATTEMPTS = 5;
 const ACTION_LABELS = {
     mfa_enable: "enabling two-factor authentication",
     passkey_register: "adding a passkey",
+    // Finding PASSKEY-03 / Ticket SEC-035 — removal gated by the same step-up flow as
+    // registration, so a stolen (but not otherwise-compromised) session alone can't strip a
+    // victim's passkey-based authentication.
+    passkey_remove: "removing a passkey",
 };
 function codeKey(userId, action) {
     return `${CODE_PREFIX}${action}:${userId}`;

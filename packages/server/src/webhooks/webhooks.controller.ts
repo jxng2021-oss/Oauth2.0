@@ -3,6 +3,7 @@ import { webhookRepository } from "./webhooks.repository.js";
 import { AppError } from "../middleware/error.middleware.js";
 import { auditService } from "../audit/audit.service.js";
 import type { WebhookEvent } from "./webhooks.types.js";
+import { packWebhookSecret } from "./webhooks.service.js";
 import crypto from "crypto"
 
 const VALID_EVENTS: WebhookEvent[] = [
@@ -36,7 +37,7 @@ export const webhookController = {
                 description,
                 url,
                 events,
-                secret,
+                secret: packWebhookSecret(secret),
                 ownerId: req.user!.id,
                 oauthClientId,
             });
@@ -45,7 +46,7 @@ export const webhookController = {
 
             res.status(201).json({
                 ...subscription,
-                secret, // only shown once
+                secret, // only shown once — the raw value, not the encrypted one just persisted
             })
         } catch (err) {
             next(err);

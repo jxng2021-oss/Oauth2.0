@@ -1,13 +1,13 @@
-import { userServices } from "./user.service";
-import { mfaService } from "./mfa.service";
-import { userRepository } from "./user.repository";
-import { AppError } from "../middleware/error.middleware";
+import { userServices } from "./user.service.js";
+import { mfaService } from "./mfa.service.js";
+import { userRepository } from "./user.repository.js";
+import { AppError } from "../middleware/error.middleware.js";
 import { z } from "zod";
-import { prisma } from "../lib/prisma";
-import { tokenService } from "../token";
-import { auditService } from "../audit/audit.service";
-import { webhookService } from "../webhooks/webhooks.service";
-import { securityVerificationService } from "../security/security-verification.service";
+import { prisma } from "../lib/prisma.js";
+import { tokenService } from "../token/index.js";
+import { auditService } from "../audit/audit.service.js";
+import { webhookService } from "../webhooks/webhooks.service.js";
+import { securityVerificationService } from "../security/security-verification.service.js";
 const updateProfileSchema = z.object({
     givenName: z.string().optional(),
     familyName: z.string().optional(),
@@ -52,7 +52,7 @@ export const profileController = {
             if (!body.success) {
                 throw new AppError(400, "validation_error", body.error.issues[0].message);
             }
-            await userServices.changePassword(req.user.id, body.data.currentPassword, body.data.newPassword);
+            await userServices.changePassword(req.user.id, body.data.currentPassword, body.data.newPassword, req.ip, req.get("User-Agent"));
             await auditService.logPasswordChanged(req.user.id, req.ip, req.get("User-Agent"));
             res.json({ message: "Password changed successfully" });
         }
@@ -200,16 +200,16 @@ export const profileController = {
                     id: true,
                     scopes: true,
                     createdAt: true,
-                    oauthClientId: true,
-                    oauthClient: { select: { application: { select: { id: true, name: true, websiteUri: true } } } },
+                    applicationId: true,
+                    application: { select: { id: true, name: true, websiteUri: true } },
                 },
             });
             res.json(consents.map((c) => ({
                 id: c.id,
                 scopes: c.scopes,
                 createdAt: c.createdAt,
-                clientId: c.oauthClientId,
-                client: c.oauthClient.application,
+                clientId: c.applicationId,
+                client: c.application,
             })));
         }
         catch (err) {
@@ -218,18 +218,21 @@ export const profileController = {
     },
     async revokeConsent(req, res, next) {
         try {
-            const oauthClientId = req.params.clientId;
+            // Route param is still named :clientId for wire-compatibility with the accounts
+            // app's existing DELETE /users/me/consents/:clientId call, but consent (and thus
+            // this revoke) is Application-scoped — see prisma/schema.prisma's UserConsent.
+            const applicationId = req.params.clientId;
             await prisma.userConsent.updateMany({
                 where: {
                     userId: req.user.id,
-                    oauthClientId,
+                    applicationId,
                 },
                 data: { isActive: false },
             });
-            // Also revoke all tokens for this client + user combination
-            await tokenService.revokeAllUserTokensForClient(req.user.id, oauthClientId);
-            await auditService.logConsentRevoked(req.user.id, oauthClientId, req.ip, req.get("User-Agent"));
-            webhookService.deliverEventForClient("consent.revoked", oauthClientId, { clientId: oauthClientId, userId: req.user.id });
+            // Revoke tokens across every OAuth client belonging to this application.
+            await tokenService.revokeAllUserTokensForApplication(req.user.id, applicationId);
+            await auditService.logConsentRevoked(req.user.id, applicationId, req.ip, req.get("User-Agent"));
+            webhookService.deliverEventForApplication("consent.revoked", applicationId, { applicationId, userId: req.user.id });
             res.json({ message: "Access revoked successfully" });
         }
         catch (err) {

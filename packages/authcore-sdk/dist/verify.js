@@ -13,11 +13,15 @@ function getKid(token) {
     }
     return header.kid;
 }
-export async function verifyAccessToken(token, jwks) {
+export async function verifyAccessToken(token, jwks, options) {
     const kid = getKid(token);
     const key = await jwks.getKey(kid);
     try {
-        const { payload } = await jwtVerify(token, key, { algorithms: ["RS256"] });
+        const { payload } = await jwtVerify(token, key, {
+            algorithms: ["RS256"],
+            issuer: options.issuer,
+            audience: options.audience,
+        });
         return payload;
     }
     catch (err) {

@@ -7,7 +7,7 @@ import { emailService } from "../email/email.service.js";
 // a 6-digit code emailed to the account owner — proves whoever clicked "+" actually has access
 // to the account's inbox, not just an active dashboard session. Mirrors the signup verification
 // code pattern in user.service.ts (Redis, SHA-256 hash, attempt limit, single use).
-export type SecurityAction = "mfa_enable" | "passkey_register";
+export type SecurityAction = "mfa_enable" | "passkey_register" | "passkey_remove";
 
 const CODE_PREFIX = "security-otp:";
 const CODE_TTL_SECONDS = 10 * 60;
@@ -21,6 +21,10 @@ const MAX_ATTEMPTS = 5;
 const ACTION_LABELS: Record<SecurityAction, string> = {
     mfa_enable: "enabling two-factor authentication",
     passkey_register: "adding a passkey",
+    // Finding PASSKEY-03 / Ticket SEC-035 — removal gated by the same step-up flow as
+    // registration, so a stolen (but not otherwise-compromised) session alone can't strip a
+    // victim's passkey-based authentication.
+    passkey_remove: "removing a passkey",
 };
 
 interface PendingCode {

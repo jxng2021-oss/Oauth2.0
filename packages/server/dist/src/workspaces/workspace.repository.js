@@ -1,4 +1,4 @@
-import { prisma } from "../lib/prisma";
+import { prisma } from "../lib/prisma.js";
 export const workspaceRepository = {
     async create(data) {
         return prisma.workspace.create({

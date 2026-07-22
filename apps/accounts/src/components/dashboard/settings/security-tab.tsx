@@ -51,6 +51,14 @@ export function SecurityTab() {
     const [passkeyVerifying, setPasskeyVerifying] = useState(false);
     const [passkeyOtpCode, setPasskeyOtpCode] = useState("");
 
+    // Passkey removal step-up (Finding PASSKEY-03 / Ticket SEC-035) — removal requires the
+    // same email-OTP step-up as registration, since it's an MFA-equivalent-stripping action.
+    const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
+    const [removeVerifying, setRemoveVerifying] = useState(false);
+    const [removeOtpCode, setRemoveOtpCode] = useState("");
+    const [removeBusy, setRemoveBusy] = useState(false);
+    const [removeError, setRemoveError] = useState("");
+
     const loadPasskeys = useCallback(async () => {
         try {
             const data = await listPasskeys(api);
@@ -90,7 +98,7 @@ export function SecurityTab() {
     // Emails a 6-digit code and shows the entry step — shared shape for both the MFA and
     // passkey "+" buttons, just targeting a different action/error-state pair.
     const requestSecurityCode = async (
-        action: "mfa_enable" | "passkey_register",
+        action: "mfa_enable" | "passkey_register" | "passkey_remove",
         onSent: () => void,
         setBusy: (v: boolean) => void,
         setError: (v: string) => void
@@ -136,15 +144,33 @@ export function SecurityTab() {
         }
     };
 
-    const handleRemovePasskey = async (id: string) => {
-        setRemovingId(id);
+    // Starts the step-up flow instead of removing directly — the backend now requires a
+    // consumed "passkey_remove" verification before it will accept the delete (SEC-035).
+    const startRemovePasskey = (id: string) => {
+        setPendingRemoveId(id);
+        setRemoveError("");
+        requestSecurityCode("passkey_remove", () => setRemoveVerifying(true), setRemoveBusy, setRemoveError);
+    };
+
+    const confirmRemoveOtp = async () => {
+        if (!pendingRemoveId) return;
+        setRemoveBusy(true);
+        setRemoveError("");
         try {
-            await removePasskey(api, id);
-            setPasskeys((prev) => prev.filter((p) => p.id !== id));
-        } catch {
-            // no-op
+            await api.post("/users/me/security-verification/confirm", { action: "passkey_remove", code: removeOtpCode });
+            setRemovingId(pendingRemoveId);
+            await removePasskey(api, pendingRemoveId);
+            setPasskeys((prev) => prev.filter((p) => p.id !== pendingRemoveId));
+            setRemoveVerifying(false);
+            setRemoveOtpCode("");
+            setPendingRemoveId(null);
+        } catch (err: unknown) {
+            if (axios.isAxiosError(err)) {
+                setRemoveError(err.response?.data?.message ?? "Invalid code");
+            }
         } finally {
             setRemovingId(null);
+            setRemoveBusy(false);
         }
     };
 
@@ -637,8 +663,8 @@ export function SecurityTab() {
                                             </div>
                                         </div>
                                         <button
-                                            onClick={() => handleRemovePasskey(pk.id)}
-                                            disabled={removingId === pk.id}
+                                            onClick={() => startRemovePasskey(pk.id)}
+                                            disabled={removingId === pk.id || removeBusy}
                                             className="shrink-0 p-1.5 rounded-md"
                                             style={{ color: "var(--text-tertiary)" }}
                                             title="Remove passkey"
@@ -650,7 +676,54 @@ export function SecurityTab() {
                             </div>
                         )}
 
-                        {confirmingOverride ? (
+                        {removeVerifying ? (
+                            <div className="space-y-3">
+                                <div className="flex items-center gap-3 mb-1">
+                                    <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: "var(--color-surface-card)" }}>
+                                        <Mail size={16} style={{ color: "var(--accent)" }} />
+                                    </div>
+                                    <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                                        We&apos;ve emailed a 6-digit code to {user.email} to confirm removing this passkey. Enter it below — it expires in 10 minutes.
+                                    </p>
+                                </div>
+                                {removeError && <div className="error-msg">{removeError}</div>}
+                                <input
+                                    type="text"
+                                    className="input-base"
+                                    placeholder="000000"
+                                    value={removeOtpCode}
+                                    onChange={(e) => setRemoveOtpCode(e.target.value)}
+                                    maxLength={6}
+                                    autoFocus
+                                />
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        onClick={confirmRemoveOtp}
+                                        disabled={removeBusy || removeOtpCode.length !== 6}
+                                        className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm transition-colors"
+                                        style={{ background: "var(--color-error-bg)", border: "1px solid #fecaca", color: "var(--color-error)" }}
+                                    >
+                                        {removeBusy && <Loader2 size={13} className="animate-spin" />}
+                                        Remove passkey
+                                    </button>
+                                    <button
+                                        onClick={() => pendingRemoveId && startRemovePasskey(pendingRemoveId)}
+                                        disabled={removeBusy}
+                                        className="px-3 py-2 rounded-lg text-xs"
+                                        style={{ color: "var(--text-tertiary)" }}
+                                    >
+                                        Resend code
+                                    </button>
+                                    <button
+                                        onClick={() => { setRemoveVerifying(false); setRemoveOtpCode(""); setRemoveError(""); setPendingRemoveId(null); }}
+                                        className="px-2 py-2 rounded-lg text-sm"
+                                        style={{ color: "var(--text-secondary)" }}
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
+                            </div>
+                        ) : confirmingOverride ? (
                             <div className="rounded-xl p-4" style={{ background: "var(--color-error-bg)", border: "1px solid var(--color-error)" }}>
                                 <p className="text-sm font-medium mb-1" style={{ color: "var(--color-error)" }}>
                                     This will override your authenticator app

@@ -1,14 +1,10 @@
 import type { RequestHandler, Response, ErrorRequestHandler } from "express";
 import type { AuthCore } from "./client.js";
 import { AuthCoreError, ConfigurationError, DiscoveryError, InsufficientScopeError, InvalidTokenError, JWKSDownloadError, TokenExchangeError, UnauthorizedError, WebhookVerificationError } from "./errors.js";
-import type { AccessTokenClaims, AuthenticatedMfaApi, EffectiveAccess, SessionPayload, TokenSet } from "./types.js";
-/** `req.authcore`, plus the request-bound Application-scoped MFA API. */
-export type AuthenticatedClaims = AccessTokenClaims & {
-    mfa: AuthenticatedMfaApi;
-};
+import type { AccessTokenClaims, EffectiveAccess, SessionPayload, TokenSet } from "./types.js";
 declare module "express-serve-static-core" {
     interface Request {
-        authcore?: AuthenticatedClaims;
+        authcore?: AccessTokenClaims;
         authcoreSession?: SessionPayload;
         authcoreEffectiveAccess?: EffectiveAccess;
     }

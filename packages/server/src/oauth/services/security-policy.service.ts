@@ -77,6 +77,29 @@ export const securityPolicyService = {
         });
         return !!application?.passkeysEnabled;
     },
+
+    // Read-only consultation for mfa.service.ts's disableMfa (Finding MFA-04, Ticket SEC-031) —
+    // does not change evaluate()'s own logic, just answers a narrower question: would removing
+    // the user's TOTP credential leave them non-compliant with some Application's mfaPolicy:
+    // REQUIRED that they have an active OAuth relationship with (an active, unexpired
+    // UserConsent)? A passkey is treated as an alternative compliant method here too, mirroring
+    // evaluate()'s own passkeySatisfiesMfa rule — a user who already has one is never blocked.
+    async hasActiveRequiredMfaDependency(userId: string): Promise<boolean> {
+        const hasPasskey = (await passkeyRepository.countByUserId(userId)) > 0;
+        if (hasPasskey) return false;
+
+        const dependency = await prisma.userConsent.findFirst({
+            where: {
+                userId,
+                isActive: true,
+                OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+                application: { mfaEnabled: true, mfaPolicy: "REQUIRED" },
+            },
+            select: { id: true },
+        });
+
+        return dependency !== null;
+    },
 };
 
 function wrap(feature: SecurityFeature, type: SecurityStepType | null): SecurityStep | null {

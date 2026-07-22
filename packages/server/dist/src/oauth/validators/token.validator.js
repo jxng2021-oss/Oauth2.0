@@ -1,4 +1,4 @@
-import { AppError } from "../../middleware/error.middleware";
+import { AppError } from "../../middleware/error.middleware.js";
 ;
 ;
 export const tokenValidator = {

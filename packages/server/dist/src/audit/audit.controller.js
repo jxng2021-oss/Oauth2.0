@@ -1,81 +1,11 @@
-import { auditRepository } from "./audit.repository";
+import { auditRepository } from "./audit.repository.js";
 export const auditController = {
-    async getLogs(req, res, next) {
-        try {
-            const { userId, clientId, action, status, category, severity, resourceType, correlationId, from, to, limit, offset } = req.query;
-            const logs = await auditRepository.findMany(userId, {
-                clientId: clientId,
-                action: action,
-                status: status,
-                category: category,
-                severity: severity,
-                resourceType: resourceType,
-                correlationId: correlationId,
-                from: from ? new Date(from) : undefined,
-                to: to ? new Date(to) : undefined,
-                limit: limit ? parseInt(limit) : 50,
-                offset: offset ? parseInt(offset) : 0,
-            });
-            res.json(logs);
-        }
-        catch (err) {
-            next(err);
-        }
-    },
-    async getToday(req, res, next) {
-        try {
-            const logs = await auditRepository.findToday();
-            res.json(logs);
-        }
-        catch (err) {
-            next(err);
-        }
-    },
-    async getStats(req, res, next) {
-        try {
-            const stats = await auditRepository.countByAction();
-            res.json(stats);
-        }
-        catch (err) {
-            next(err);
-        }
-    },
-    async getByUser(req, res, next) {
-        try {
-            const logs = await auditRepository.findMany(req.params.userId, {
-                limit: 100,
-            });
-            res.json(logs);
-        }
-        catch (err) {
-            next(err);
-        }
-    },
-    async getByClient(req, res, next) {
-        try {
-            const logs = await auditRepository.findMany(req.params.clientId, {
-                limit: 100,
-            });
-            res.json(logs);
-        }
-        catch (err) {
-            next(err);
-        }
-    },
-    async getByCorrelationId(req, res, next) {
-        try {
-            const logs = await auditRepository.findByCorrelationId(req.params.correlationId);
-            res.json(logs);
-        }
-        catch (err) {
-            next(err);
-        }
-    },
     async getMyLog(req, res, next) {
         try {
-            const { limit, offset, action, status, category, severity, resourceType, correlationId, from, to, search, clientId } = req.query;
+            const { limit, offset, action, status, category, severity, resourceType, correlationId, from, to, search, clientId, applicationId } = req.query;
             const logs = await auditRepository.findMany(req.user.id, {
                 clientId: clientId,
+                applicationId: applicationId,
                 action: action,
                 status: status,
                 category: category,
@@ -97,7 +27,8 @@ export const auditController = {
     async getUsageSummary(req, res, next) {
         try {
             const clientId = typeof req.query.clientId === "string" ? req.query.clientId : undefined;
-            const summary = await auditRepository.getUsageSummary(req.user.id, req.workspaceId, clientId);
+            const applicationId = typeof req.query.applicationId === "string" ? req.query.applicationId : undefined;
+            const summary = await auditRepository.getUsageSummary(req.user.id, req.workspaceId, clientId, applicationId);
             res.json(summary);
         }
         catch (err) {

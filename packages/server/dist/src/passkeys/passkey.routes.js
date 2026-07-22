@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { passkeyController } from "./passkey.controller";
-import { authenticate } from "../middleware/auth.middleware";
-import { rateLimitByIp, rateLimitByUser } from "../middleware/rate-limit.middleware";
+import { passkeyController } from "./passkey.controller.js";
+import { authenticate } from "../middleware/auth.middleware.js";
+import { rateLimitByIp, rateLimitByUser } from "../middleware/rate-limit.middleware.js";
 export const passkeyRoutes = Router();
 // Authenticated management (AuthCore dashboard account, not per-application)
 passkeyRoutes.get("/me/passkeys", authenticate, passkeyController.list);

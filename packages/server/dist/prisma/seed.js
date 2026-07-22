@@ -1,10 +1,10 @@
 import "dotenv/config";
-import { PrismaClient } from "../src/generated/prisma/client";
+import { PrismaClient } from "../src/generated/prisma/client.js";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import bcrypt from "bcrypt";
 import crypto from "crypto";
-import { ADMIN_PERMISSIONS, DEFAULT_ADMIN_ROLES } from "../src/admin-rbac/permissions.catalog";
+import { ADMIN_PERMISSIONS, DEFAULT_ADMIN_ROLES } from "../src/admin-rbac/permissions.catalog.js";
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
@@ -35,7 +35,11 @@ async function ensureSystemClient(ownerId, workspaceId) {
             allowedScopes: "openid profile email",
             grantTypes: ["AUTHORIZATION_CODE", "REFRESH_TOKEN"],
             responseTypes: ["CODE"],
-            tokenEndpointAuthMethod: "CLIENT_SECRET_BASIC",
+            // CLIENT_SECRET_POST, not CLIENT_SECRET_BASIC — matches client.repository.ts's
+            // create() default (Ticket SEC-008 data-correctness check): the token endpoint only
+            // ever reads client_secret from the request body, never an Authorization: Basic
+            // header.
+            tokenEndpointAuthMethod: "CLIENT_SECRET_POST",
             pkceRequired: false,
             enabled: true,
         },
@@ -74,6 +78,177 @@ async function seedAdminRbac() {
     console.log(`Admin RBAC: ${ADMIN_PERMISSIONS.length} permissions, ${DEFAULT_ADMIN_ROLES.length} default roles`);
     const roles = await prisma.adminRole.findMany({ where: { name: { in: DEFAULT_ADMIN_ROLES.map((r) => r.name) } } });
     return new Map(roles.map((r) => [r.name, r.id]));
+}
+const PLAN_SEED = [
+    {
+        key: "free",
+        priceMonthly: 0,
+        priceAnnual: 0,
+        sortOrder: 0,
+        features: {
+            "limits.oauthClients": "5",
+            "limits.monthlyTokenIssuances": "5,000",
+            "limits.auditLogRetention": "7 days",
+            "limits.activeSigningKeys": "1",
+            "limits.apiKeys": "2",
+            "core.oauthOidc": "true",
+            "core.authCodePkce": "true",
+            "core.clientCredentials": "true",
+            "core.refreshTokens": "true",
+            "core.tokenRevocationIntrospection": "true",
+            "core.jwksDiscovery": "true",
+            "core.mfaSupport": "true",
+            "integrations.webhooks": "false",
+            "integrations.authAnalytics": "false",
+            "integrations.auditLogExport": "false",
+            "teams.orgsTeams": "false",
+            "teams.membersPerOrg": "—",
+            "teams.customBranding": "false",
+            "teams.environments": "false",
+            "teams.clientSecretRotation": "false",
+            "enterprise.customDomains": "false",
+            "enterprise.ssoSaml": "false",
+            "enterprise.scimProvisioning": "false",
+            "enterprise.threatDetection": "false",
+            "enterprise.autoKeyRotation": "false",
+            "enterprise.siemIntegrations": "false",
+            "enterprise.dedicatedSupport": "false",
+        },
+    },
+    {
+        key: "pro",
+        priceMonthly: 19,
+        priceAnnual: 15,
+        sortOrder: 1,
+        features: {
+            "limits.oauthClients": "25",
+            "limits.monthlyTokenIssuances": "100,000",
+            "limits.auditLogRetention": "30 days",
+            "limits.activeSigningKeys": "5",
+            "limits.apiKeys": "20",
+            "core.oauthOidc": "true",
+            "core.authCodePkce": "true",
+            "core.clientCredentials": "true",
+            "core.refreshTokens": "true",
+            "core.tokenRevocationIntrospection": "true",
+            "core.jwksDiscovery": "true",
+            "core.mfaSupport": "true",
+            "integrations.webhooks": "true",
+            "integrations.authAnalytics": "true",
+            "integrations.auditLogExport": "false",
+            "teams.orgsTeams": "false",
+            "teams.membersPerOrg": "—",
+            "teams.customBranding": "false",
+            "teams.environments": "false",
+            "teams.clientSecretRotation": "false",
+            "enterprise.customDomains": "false",
+            "enterprise.ssoSaml": "false",
+            "enterprise.scimProvisioning": "false",
+            "enterprise.threatDetection": "false",
+            "enterprise.autoKeyRotation": "false",
+            "enterprise.siemIntegrations": "false",
+            "enterprise.dedicatedSupport": "false",
+        },
+    },
+    {
+        key: "business",
+        priceMonthly: 59,
+        priceAnnual: 47,
+        sortOrder: 2,
+        features: {
+            "limits.oauthClients": "Unlimited",
+            "limits.monthlyTokenIssuances": "500,000",
+            "limits.auditLogRetention": "180 days",
+            "limits.activeSigningKeys": "Unlimited",
+            "limits.apiKeys": "Unlimited",
+            "core.oauthOidc": "true",
+            "core.authCodePkce": "true",
+            "core.clientCredentials": "true",
+            "core.refreshTokens": "true",
+            "core.tokenRevocationIntrospection": "true",
+            "core.jwksDiscovery": "true",
+            "core.mfaSupport": "true",
+            "integrations.webhooks": "true",
+            "integrations.authAnalytics": "true",
+            "integrations.auditLogExport": "CSV",
+            "teams.orgsTeams": "true",
+            "teams.membersPerOrg": "25",
+            "teams.customBranding": "true",
+            "teams.environments": "true",
+            "teams.clientSecretRotation": "true",
+            "enterprise.customDomains": "false",
+            "enterprise.ssoSaml": "false",
+            "enterprise.scimProvisioning": "false",
+            "enterprise.threatDetection": "false",
+            "enterprise.autoKeyRotation": "false",
+            "enterprise.siemIntegrations": "false",
+            "enterprise.dedicatedSupport": "false",
+        },
+    },
+    {
+        key: "enterprise",
+        priceMonthly: null,
+        priceAnnual: null,
+        sortOrder: 3,
+        features: {
+            "limits.oauthClients": "Unlimited",
+            "limits.monthlyTokenIssuances": "Custom",
+            "limits.auditLogRetention": "1 year (custom)",
+            "limits.activeSigningKeys": "Unlimited",
+            "limits.apiKeys": "Unlimited",
+            "core.oauthOidc": "true",
+            "core.authCodePkce": "true",
+            "core.clientCredentials": "true",
+            "core.refreshTokens": "true",
+            "core.tokenRevocationIntrospection": "true",
+            "core.jwksDiscovery": "true",
+            "core.mfaSupport": "true",
+            "integrations.webhooks": "true",
+            "integrations.authAnalytics": "true",
+            "integrations.auditLogExport": "Full",
+            "teams.orgsTeams": "Unlimited",
+            "teams.membersPerOrg": "Unlimited",
+            "teams.customBranding": "true",
+            "teams.environments": "true",
+            "teams.clientSecretRotation": "Automatic",
+            "enterprise.customDomains": "true",
+            "enterprise.ssoSaml": "true",
+            "enterprise.scimProvisioning": "true",
+            "enterprise.threatDetection": "true",
+            "enterprise.autoKeyRotation": "true",
+            "enterprise.siemIntegrations": "true",
+            "enterprise.dedicatedSupport": "true",
+        },
+    },
+];
+// Idempotent — safe to re-run against an already-seeded database, and re-running after
+// editing PLAN_SEED above is the intended way to update pricing/limits without a manual
+// DB edit (the admin UI at /internal-admin/plans is the other way).
+async function seedPlans() {
+    for (const planSeed of PLAN_SEED) {
+        const plan = await prisma.plan.upsert({
+            where: { key: planSeed.key },
+            update: {
+                priceMonthly: planSeed.priceMonthly,
+                priceAnnual: planSeed.priceAnnual,
+                sortOrder: planSeed.sortOrder,
+            },
+            create: {
+                key: planSeed.key,
+                priceMonthly: planSeed.priceMonthly,
+                priceAnnual: planSeed.priceAnnual,
+                sortOrder: planSeed.sortOrder,
+            },
+        });
+        for (const [featureKey, value] of Object.entries(planSeed.features)) {
+            await prisma.planFeatureValue.upsert({
+                where: { planId_featureKey: { planId: plan.id, featureKey } },
+                update: { value },
+                create: { planId: plan.id, featureKey, value },
+            });
+        }
+    }
+    console.log(`Plans: seeded ${PLAN_SEED.length} plans with feature values`);
 }
 async function main() {
     console.log("Seeding database...");
@@ -166,7 +341,11 @@ async function main() {
                 allowedScopes: "openid profile email offline_access",
                 grantTypes: ["AUTHORIZATION_CODE", "REFRESH_TOKEN"],
                 responseTypes: ["CODE"],
-                tokenEndpointAuthMethod: "CLIENT_SECRET_BASIC",
+                // CLIENT_SECRET_POST, not CLIENT_SECRET_BASIC — matches client.repository.ts's
+                // create() default (Ticket SEC-008 data-correctness check): the token endpoint only
+                // ever reads client_secret from the request body, never an Authorization: Basic
+                // header.
+                tokenEndpointAuthMethod: "CLIENT_SECRET_POST",
                 pkceRequired: true,
                 enabled: true,
                 redirectUris: {
@@ -178,6 +357,7 @@ async function main() {
     console.log("Demo application:", demoApplication.id);
     console.log("Demo OAuth client_id:", demoOAuthClient.clientId);
     console.log("Redirect URIs added for demo client");
+    await seedPlans();
     console.log("Seeding complete");
 }
 main()

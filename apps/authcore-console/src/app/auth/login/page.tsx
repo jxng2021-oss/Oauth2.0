@@ -8,6 +8,7 @@ import { ConsoleLogo } from "@/components/console-logo"
 import { GoogleIcon } from "@/components/google-icon"
 import { GitHubIcon } from "@/components/github-icon"
 import { useAuth } from "@/hooks/use-auth"
+import { useApi } from "@/hooks/use-api"
 import axios from "axios"
 import { API_BASE_URL } from "@/lib/api-url";
 
@@ -15,6 +16,10 @@ export default function ConsoleLoginPage() {
 
     const router = useRouter();
     const { login, loginWithPasskey, refreshUser } = useAuth();
+    // Unlike axios's bare default export, this instance already carries withCredentials and the
+    // CSRF double-submit header (see hooks/use-api.ts) — using the bare import here was silently
+    // sending requests with no x-csrf-token header at all, rejected as csrf_token_mismatch.
+    const api = useApi();
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -28,7 +33,12 @@ export default function ConsoleLoginPage() {
     const [mfaHasPasskey, setMfaHasPasskey] = useState(false);
     const [useTotpFallback, setUseTotpFallback] = useState(false);
     const [userId, setUserId] = useState("");
+    const [challengeToken, setChallengeToken] = useState("");
     const [digits, setDigits] = useState(["", "", "", "", "", ""]);
+    // Lets someone who's lost their authenticator device complete login with one of the
+    // one-time backup codes shown when MFA was first enabled, instead of a TOTP code.
+    const [useBackupCode, setUseBackupCode] = useState(false);
+    const [backupCode, setBackupCode] = useState("");
     const inputRefs = Array.from({ length: 6 }, () => 
         // es-lint-disable-next-line react-hooks/rules-of-hooks
         useState<HTMLInputElement | null>(null)
@@ -48,6 +58,7 @@ export default function ConsoleLoginPage() {
                 setMfaRequired(true);
                 setMfaHasPasskey(!!result.hasPasskey);
                 setUserId(result.userId ?? "");
+                setChallengeToken(result.challengeToken ?? "");
             } else {
                 router.push(result.user?.onboardingCompletedAt ? "/overview" : "/onboarding");
             }
@@ -116,21 +127,20 @@ export default function ConsoleLoginPage() {
 
         if (value && index === 5) {
             const code = [...newDigits.slice(0, 5), value.slice(-1)].join("");
-            if (code.length === 6) submitMfa(code);
+            if (code.length === 6) submitMfa({ totpCode: code });
         }
     };
 
-    const submitMfa = async (code: string) => {
+    const submitMfa = async (credential: { totpCode?: string; backupCode?: string }) => {
 
         setLoading(true);
         setError("");
 
         try {
 
-            await axios.post(
+            await api.post(
                 `${API_BASE_URL}/users/verify-mfa`,
-                { userId, totpCode: code },
-                { withCredentials: true }
+                { userId, ...credential, challengeToken }
             );
 
             const refreshed = await refreshUser(true);
@@ -140,6 +150,7 @@ export default function ConsoleLoginPage() {
                 setError(err.response?.data?.message ?? "Invalid code.");
             }
             setDigits(["", "", "", "", "", ""]);
+            setBackupCode("");
         } finally {
             setLoading(false);
         }
@@ -208,10 +219,27 @@ export default function ConsoleLoginPage() {
                     Two-factor authentication
                 </h1>
                 <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                    Enter the code from your authenticator app
+                    {useBackupCode
+                        ? "Enter one of the backup codes you saved when you enabled two-factor authentication"
+                        : "Enter the code from your authenticator app"}
                 </p>
                 </div>
                 {error && <div className="error-msg mb-4">{error}</div>}
+                {useBackupCode ? (
+                <div className="mb-6">
+                    <input
+                    type="text"
+                    autoFocus
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    placeholder="Backup code"
+                    value={backupCode}
+                    onChange={(e) => setBackupCode(e.target.value.trim())}
+                    disabled={loading}
+                    className="input-base text-center text-lg font-semibold tracking-widest"
+                    />
+                </div>
+                ) : (
                 <div className="flex gap-2 justify-center mb-6">
                 {digits.map((digit, i) => (
                     <input
@@ -233,13 +261,27 @@ export default function ConsoleLoginPage() {
                     />
                 ))}
                 </div>
+                )}
                 <button
-                onClick={() => submitMfa(digits.join(""))}
+                onClick={() => useBackupCode ? submitMfa({ backupCode }) : submitMfa({ totpCode: digits.join("") })}
                 className="btn-primary flex items-center justify-center gap-2"
-                disabled={loading || digits.join("").length !== 6}
+                disabled={loading || (useBackupCode ? backupCode.length === 0 : digits.join("").length !== 6)}
                 >
                 {loading && <Loader2 size={14} className="animate-spin" />}
                 Verify
+                </button>
+                <button
+                type="button"
+                onClick={() => {
+                    setUseBackupCode(!useBackupCode);
+                    setError("");
+                    setDigits(["", "", "", "", "", ""]);
+                    setBackupCode("");
+                }}
+                className="w-full text-center text-xs mt-4"
+                style={{ color: "var(--text-tertiary)" }}
+                >
+                {useBackupCode ? "Use your authenticator app instead" : "Use a backup code instead"}
                 </button>
             </div>
             </div>

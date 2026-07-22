@@ -1,4 +1,4 @@
-import { metricsService } from "./metrics.service";
+import { metricsService } from "./metrics.service.js";
 export const metricsMiddleware = (req, res, next) => {
     const start = Date.now();
     // Track request count 

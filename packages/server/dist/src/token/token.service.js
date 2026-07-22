@@ -1,12 +1,13 @@
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
-import { prisma } from "../lib/prisma";
-import { redis } from "../lib/redis";
-import { keyService } from "../keys/key.service";
-import { AppError } from "../middleware/error.middleware";
-import { env } from "../lib/env";
-import { blacklistService } from "./blacklist.service";
-import { auditService } from "../audit/audit.service";
+import { prisma } from "../lib/prisma.js";
+import { redis } from "../lib/redis.js";
+import { keyService } from "../keys/key.service.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { env } from "../lib/env.js";
+import { blacklistService } from "./blacklist.service.js";
+import { auditService } from "../audit/audit.service.js";
+import { metricsService } from "../metrics/metrics.service.js";
 const BLACKLIST_PREFIX = "blacklist:";
 const BLACKLIST_TTL = 60 * 60 * 24; // 24 hrs
 // Grace-period handling for the cookie refresh-token rotation race: two authenticated
@@ -20,6 +21,11 @@ const REFRESH_LOCK_PREFIX = "refresh_lock:";
 const REFRESH_LOCK_TTL_MS = 5000;
 const REFRESH_LOCK_POLL_INTERVAL_MS = 100;
 const REFRESH_LOCK_POLL_ATTEMPTS = 20;
+// Finding RTOK-08 / Ticket SEC-042 — absolute-lifetime ceiling for refresh tokens, independent
+// of how often they're rotated. Confirmed with the team as 30 days. Set once at initial
+// issuance and carried forward unchanged by every subsequent rotation (see the
+// `absoluteExpiresAt: stored.absoluteExpiresAt` — never recomputed — at each rotation site).
+const ABSOLUTE_REFRESH_LIFETIME_SECONDS = 30 * 24 * 60 * 60;
 export const tokenService = {
     // Issue a full token set
     async IssueTokenSet(params) {
@@ -33,41 +39,68 @@ export const tokenService = {
         catch (err) {
             console.log('Failed to convert to KeyObject, using PEM string');
         }
-        const expiresIn = this.parseExpiry(env.JWT_ACCESS_TOKEN_EXPIRY);
+        const expiresIn = params.accessTokenLifetimeSeconds ?? this.parseExpiry(env.JWT_ACCESS_TOKEN_EXPIRY);
+        const refreshExpiresIn = params.refreshTokenLifetimeSeconds ?? this.parseExpiry(env.JWT_REFRESH_TOKEN_EXPIRY);
         // Access token
         const accessPayload = {
             sub: params.userId,
             clientId: params.publicClientId,
+            aud: params.publicClientId,
+            iss: env.AUTH_SERVER_URL,
             scope: params.scope,
             role: params.role,
+            jti: crypto.randomUUID(),
         };
         const accessToken = jwt.sign(accessPayload, privateKey, {
             algorithm: "RS256",
-            expiresIn: env.JWT_ACCESS_TOKEN_EXPIRY,
+            expiresIn,
             keyid: activeKey.kid,
         });
-        // ID Token
-        const IdPayload = {
-            sub: params.userId,
-            email: params.email,
-            name: params.name,
-            given_name: params.givenName,
-            family_name: params.familyName,
-            picture: params.picture,
-            email_verified: params.emailVerified,
-            nonce: params.nonce,
-            aud: params.publicClientId,
-            iss: env.AUTH_SERVER_URL,
-        };
-        const idToken = jwt.sign(IdPayload, privateKey, {
-            algorithm: "RS256",
-            expiresIn: env.JWT_ACCESS_TOKEN_EXPIRY,
-            keyid: activeKey.kid,
-        });
-        // Refresh token (opaque) 
-        const rawRefreshToken = crypto.randomBytes(64).toString("hex");
-        const refreshTokenHash = this.hash(rawRefreshToken);
-        const refreshExpiresAt = new Date(Date.now() + this.parseExpiry(env.JWT_REFRESH_TOKEN_EXPIRY) * 1000);
+        // ID Token — only for requests that actually asked for identity claims (Finding
+        // OAUTH-07, Ticket SEC-011). Over-issuing an id_token to a scope like "read write" that
+        // never requested "openid" hands out identity claims (email, name, picture) to a
+        // resource-only integration that has no protocol reason to receive them.
+        const requestedOpenid = params.scope.split(" ").includes("openid");
+        let idToken;
+        if (requestedOpenid) {
+            const IdPayload = {
+                sub: params.userId,
+                email: params.email,
+                name: params.name,
+                given_name: params.givenName,
+                family_name: params.familyName,
+                picture: params.picture,
+                email_verified: params.emailVerified,
+                nonce: params.nonce,
+                aud: params.publicClientId,
+                iss: env.AUTH_SERVER_URL,
+                jti: crypto.randomUUID(),
+            };
+            idToken = jwt.sign(IdPayload, privateKey, {
+                algorithm: "RS256",
+                expiresIn,
+                keyid: activeKey.kid,
+            });
+        }
+        else {
+            // Transition-period observability (per the ticket's own requirement): surfaces any
+            // integration that would newly stop receiving an id_token, so real usage can be
+            // confirmed absent before/after this ships. No client in this codebase is currently
+            // configured without "openid" in its allowedScopes (verified during implementation),
+            // so this is not expected to fire in practice — a lightweight console.warn, matching
+            // the existing precedent for transition-visibility logging (see
+            // application.middleware.ts's cross-tenant-access-denied warning), is proportionate
+            // rather than a new permanent audit-log event for what should be a rare/legacy case.
+            console.warn(`[id-token-withheld] scope="${params.scope}" does not include "openid" — no id_token issued for client=${params.publicClientId} user=${params.userId}`);
+        }
+        // Refresh token (opaque) — only minted when the client either doesn't require
+        // "offline_access" for a refresh token (default, today's only behavior) or the granted
+        // scope actually includes it (Finding OAUTH-12, Ticket SEC-014). If reuseRefreshToken is
+        // set (refreshRotationEnabled:false on this client — see rotateRefreshToken), we hand
+        // back the SAME raw value the caller already has instead of minting + storing a new
+        // one: there's nothing to rotate.
+        const grantsOfflineAccess = !params.offlineAccessRequired || params.scope.split(" ").includes("offline_access");
+        let rawRefreshToken;
         // Store hashes in Postgres
         const accessTokenHash = this.hash(accessToken);
         const accessExpiresAt = new Date(Date.now() + expiresIn * 1000);
@@ -80,17 +113,31 @@ export const tokenService = {
                 expiresAt: accessExpiresAt,
             },
         });
-        await prisma.refreshToken.create({
-            data: {
-                tokenHash: refreshTokenHash,
-                oauthClientId: params.oauthClientId,
-                userId: params.userId,
-                family: crypto.randomUUID(),
-                expiresAt: refreshExpiresAt,
-                ipAddress: params.ip,
-                userAgent: params.userAgent,
-            },
-        });
+        if (grantsOfflineAccess) {
+            rawRefreshToken = params.reuseRefreshToken ?? crypto.randomBytes(64).toString("hex");
+            const refreshTokenHash = this.hash(rawRefreshToken);
+            const refreshExpiresAt = new Date(Date.now() + refreshExpiresIn * 1000);
+            if (!params.reuseRefreshToken) {
+                await prisma.refreshToken.create({
+                    data: {
+                        tokenHash: refreshTokenHash,
+                        oauthClientId: params.oauthClientId,
+                        userId: params.userId,
+                        family: crypto.randomUUID(),
+                        expiresAt: refreshExpiresAt,
+                        absoluteExpiresAt: new Date(Date.now() + ABSOLUTE_REFRESH_LIFETIME_SECONDS * 1000),
+                        ipAddress: params.ip,
+                        userAgent: params.userAgent,
+                    },
+                });
+            }
+        }
+        else {
+            // Transition-period observability, same pattern as the id_token-withholding warning
+            // above — no client in this codebase has offlineAccessRequired set today (the field
+            // defaults to false for every existing/new client), so this is not expected to fire.
+            console.warn(`[refresh-token-withheld] scope="${params.scope}" does not include "offline_access" for a client requiring it — no refresh_token issued for client=${params.publicClientId} user=${params.userId}`);
+        }
         return {
             accessToken,
             idToken,
@@ -116,8 +163,11 @@ export const tokenService = {
         const accessPayload = {
             sub: params.userId,
             clientId: params.publicClientId,
+            aud: params.publicClientId,
+            iss: env.AUTH_SERVER_URL,
             scope: "openid profile email", // Default scope for dashboard
             role: params.role,
+            jti: crypto.randomUUID(),
         };
         const accessToken = jwt.sign(accessPayload, privateKey, {
             algorithm: "RS256",
@@ -147,6 +197,7 @@ export const tokenService = {
                 userId: params.userId,
                 family: crypto.randomUUID(),
                 expiresAt: refreshExpiresAt,
+                absoluteExpiresAt: new Date(Date.now() + ABSOLUTE_REFRESH_LIFETIME_SECONDS * 1000),
             },
         });
         return {
@@ -197,45 +248,225 @@ export const tokenService = {
     // Refresh token rotation
     async rotateRefreshToken(rawRefreshToken) {
         const incomingHash = this.hash(rawRefreshToken);
-        const stored = await prisma.refreshToken.findUnique({
+        // A cheap, non-transactional read solely to decide which branch applies (the
+        // refreshRotationEnabled:false branch below needs no locking — it never revokes or
+        // creates a row, so there is nothing to race) and to give a fast not-found error without
+        // acquiring a lock for a token that doesn't exist at all.
+        const preCheck = await prisma.refreshToken.findUnique({
             where: { tokenHash: incomingHash },
             include: { user: true, oauthClient: true },
         });
-        if (!stored) {
+        if (!preCheck) {
             throw new AppError(401, "invalid_grant", "Refresh token not found");
         }
-        if (stored.revokedAt) {
-            // Token reuse detected — revoke entire family
-            await this.revokeFamilyTokens(stored.family);
-            throw new AppError(401, "invalid_grant", "Refresh token reuse detected — all sessions revoked");
+        // refreshRotationEnabled:false trades away reuse-detection for this client — reusing
+        // the same refresh token means there's no "old, now-revoked" token left to compare a
+        // stolen copy against, so there's no revoke-old/issue-new race to protect against here.
+        // Default (true) is today's only behavior: single-use rotation, handled below.
+        if (!preCheck.oauthClient.refreshRotationEnabled) {
+            if (preCheck.revokedAt) {
+                await this.revokeFamilyTokens(preCheck.family);
+                throw new AppError(401, "invalid_grant", "Refresh token reuse detected — all sessions revoked");
+            }
+            if (preCheck.expiresAt < new Date()) {
+                throw new AppError(401, "invalid_grant", "Refresh token has expired");
+            }
+            return this.IssueTokenSet({
+                userId: preCheck.userId,
+                oauthClientId: preCheck.oauthClient.id,
+                publicClientId: preCheck.oauthClient.clientId,
+                scope: preCheck.oauthClient.allowedScopes,
+                role: preCheck.user.role,
+                email: preCheck.user.email,
+                name: preCheck.user.givenName && preCheck.user.familyName ? `${preCheck.user.givenName} ${preCheck.user.familyName}` : undefined,
+                givenName: preCheck.user.givenName ?? undefined,
+                familyName: preCheck.user.familyName ?? undefined,
+                picture: preCheck.user.picture ?? undefined,
+                emailVerified: preCheck.user.emailVerified,
+                ip: preCheck.ipAddress ?? undefined,
+                userAgent: preCheck.userAgent ?? undefined,
+                accessTokenLifetimeSeconds: preCheck.oauthClient.accessTokenLifetimeSeconds,
+                refreshTokenLifetimeSeconds: preCheck.oauthClient.refreshTokenLifetimeSeconds,
+                reuseRefreshToken: rawRefreshToken,
+                offlineAccessRequired: preCheck.oauthClient.offlineAccessRequired,
+            });
         }
-        if (stored.expiresAt < new Date()) {
-            throw new AppError(401, "invalid_grant", "Refresh token has expired");
+        // Finding OAUTH-04 / Ticket SEC-041 — same $transaction + Redis-lock + grace-cache
+        // pattern already proven in rotateCookieRefreshToken, ported here to close the JSON/API
+        // path's concurrent-request race: revoke-old and issue-new used to be two separate,
+        // non-transactional Prisma calls, so two concurrent requests could both read the token
+        // as still-valid before either write landed, each minting its own new token/family fork.
+        // Porting this also fixes a latent correctness bug: the old code minted the new refresh
+        // token via IssueTokenSet, which always assigns a brand-new random family — silently
+        // breaking family-based reuse-revocation on every JSON-path rotation. The inline token
+        // issuance below correctly carries the family forward instead, as rotateCookieRefreshToken
+        // already does.
+        const graceKey = `${REFRESH_GRACE_PREFIX}${incomingHash}`;
+        const cached = await redis.get(graceKey);
+        if (cached)
+            return JSON.parse(cached);
+        const lockKey = `${REFRESH_LOCK_PREFIX}${incomingHash}`;
+        const gotLock = (await redis.set(lockKey, "1", "PX", REFRESH_LOCK_TTL_MS, "NX")) === "OK";
+        if (!gotLock) {
+            for (let attempt = 0; attempt < REFRESH_LOCK_POLL_ATTEMPTS; attempt++) {
+                await new Promise((resolve) => setTimeout(resolve, REFRESH_LOCK_POLL_INTERVAL_MS));
+                const polled = await redis.get(graceKey);
+                if (polled)
+                    return JSON.parse(polled);
+            }
+            // Lock holder never finished / crashed before caching a result — fall through
+            // to the normal path below, which will correctly detect genuine reuse.
         }
-        // Revoke old refresh token
-        await prisma.refreshToken.update({
-            where: { tokenHash: incomingHash },
-            data: { revokedAt: new Date() },
-        });
-        // Issue new token set
-        return this.IssueTokenSet({
-            userId: stored.userId,
-            oauthClientId: stored.oauthClient.id,
-            publicClientId: stored.oauthClient.clientId,
-            scope: stored.oauthClient.allowedScopes,
-            role: stored.user.role,
-            email: stored.user.email,
-            name: stored.user.givenName && stored.user.familyName ? `${stored.user.givenName} ${stored.user.familyName}` : undefined,
-            givenName: stored.user.givenName ?? undefined,
-            familyName: stored.user.familyName ?? undefined,
-            picture: stored.user.picture ?? undefined,
-            emailVerified: stored.user.emailVerified,
-            // The /oauth/token refresh call is normally made server-to-server too, so its own
-            // req.ip/UA wouldn't be the real device — carry forward the info captured back when
-            // this chain's very first token was issued from a genuine browser request instead.
-            ip: stored.ipAddress ?? undefined,
-            userAgent: stored.userAgent ?? undefined,
-        });
+        try {
+            const result = await prisma.$transaction(async (tx) => {
+                const stored = await tx.refreshToken.findUnique({
+                    where: { tokenHash: incomingHash },
+                    include: { user: true, oauthClient: true },
+                });
+                if (!stored) {
+                    throw new AppError(401, "invalid_grant", "Refresh token not found");
+                }
+                if (stored.revokedAt) {
+                    // The rotation that revoked this token may have completed (and cached its
+                    // result) between our initial cache read and acquiring the lock.
+                    const raceWinner = await redis.get(graceKey);
+                    if (raceWinner) {
+                        return JSON.parse(raceWinner);
+                    }
+                    // Token reuse detected — revoke entire family.
+                    await tx.refreshToken.updateMany({
+                        where: { family: stored.family, revokedAt: null },
+                        data: { revokedAt: new Date() },
+                    });
+                    const pipeline = redis.pipeline();
+                    const familyTokens = await tx.refreshToken.findMany({ where: { family: stored.family } });
+                    for (const t of familyTokens) {
+                        pipeline.setex(`${BLACKLIST_PREFIX}${t.tokenHash}`, BLACKLIST_TTL, "1");
+                    }
+                    await pipeline.exec();
+                    throw new AppError(401, "invalid_grant", "Refresh token reuse detected — all sessions revoked");
+                }
+                if (stored.expiresAt < new Date()) {
+                    throw new AppError(401, "invalid_grant", "Refresh token has expired");
+                }
+                // Finding RTOK-08 / Ticket SEC-042 — absolute ceiling, independent of rotation
+                // frequency. Checked here, not just at initial issuance, since a continuously-
+                // rotated token would otherwise never hit a natural cutoff at all (expiresAt
+                // resets on every rotation; absoluteExpiresAt never does).
+                if (stored.absoluteExpiresAt < new Date()) {
+                    metricsService.incrementRefreshTokenAbsoluteCeilingHit();
+                    throw new AppError(401, "invalid_grant", "Refresh token has reached its absolute lifetime limit — please sign in again");
+                }
+                // Revoke the old token
+                await tx.refreshToken.update({
+                    where: { tokenHash: incomingHash },
+                    data: { revokedAt: new Date() },
+                });
+                await redis.setex(`${BLACKLIST_PREFIX}${incomingHash}`, BLACKLIST_TTL, "1");
+                const activeKey = await keyService.getActiveKey(stored.oauthClient.id);
+                let privateKey = activeKey.decryptedPrivateKey;
+                try {
+                    privateKey = crypto.createPrivateKey(activeKey.decryptedPrivateKey);
+                }
+                catch (err) {
+                    // fall back to PEM string
+                }
+                const expiresIn = stored.oauthClient.accessTokenLifetimeSeconds ?? this.parseExpiry(env.JWT_ACCESS_TOKEN_EXPIRY);
+                const refreshExpiresIn = stored.oauthClient.refreshTokenLifetimeSeconds ?? this.parseExpiry(env.JWT_REFRESH_TOKEN_EXPIRY);
+                const scope = stored.oauthClient.allowedScopes;
+                const accessPayload = {
+                    sub: stored.userId,
+                    clientId: stored.oauthClient.clientId,
+                    aud: stored.oauthClient.clientId,
+                    iss: env.AUTH_SERVER_URL,
+                    scope,
+                    role: stored.user.role,
+                    jti: crypto.randomUUID(),
+                };
+                const newAccessToken = jwt.sign(accessPayload, privateKey, {
+                    algorithm: "RS256",
+                    expiresIn,
+                    keyid: activeKey.kid,
+                });
+                // Same "only issue an id_token when openid was actually requested" rule as
+                // IssueTokenSet (Finding OAUTH-07, Ticket SEC-011).
+                let newIdToken;
+                if (scope.split(" ").includes("openid")) {
+                    const idPayload = {
+                        sub: stored.userId,
+                        email: stored.user.email,
+                        name: stored.user.givenName && stored.user.familyName ? `${stored.user.givenName} ${stored.user.familyName}` : undefined,
+                        given_name: stored.user.givenName ?? undefined,
+                        family_name: stored.user.familyName ?? undefined,
+                        picture: stored.user.picture ?? undefined,
+                        email_verified: stored.user.emailVerified,
+                        aud: stored.oauthClient.clientId,
+                        iss: env.AUTH_SERVER_URL,
+                        jti: crypto.randomUUID(),
+                    };
+                    newIdToken = jwt.sign(idPayload, privateKey, {
+                        algorithm: "RS256",
+                        expiresIn,
+                        keyid: activeKey.kid,
+                    });
+                }
+                const newAccessTokenHash = this.hash(newAccessToken);
+                await tx.accessToken.create({
+                    data: {
+                        tokenHash: newAccessTokenHash,
+                        oauthClientId: stored.oauthClient.id,
+                        userId: stored.userId,
+                        scope,
+                        expiresAt: new Date(Date.now() + expiresIn * 1000),
+                    },
+                });
+                // Same "only mint a refresh token when offline_access is actually granted" rule
+                // as IssueTokenSet (Finding OAUTH-12, Ticket SEC-014).
+                let newRawRefreshToken;
+                const grantsOfflineAccess = !stored.oauthClient.offlineAccessRequired || scope.split(" ").includes("offline_access");
+                if (grantsOfflineAccess) {
+                    newRawRefreshToken = crypto.randomBytes(64).toString("hex");
+                    const newRefreshTokenHash = this.hash(newRawRefreshToken);
+                    const newRefreshExpiresAt = new Date(Date.now() + refreshExpiresIn * 1000);
+                    await tx.refreshToken.create({
+                        data: {
+                            tokenHash: newRefreshTokenHash,
+                            oauthClientId: stored.oauthClient.id,
+                            userId: stored.userId,
+                            family: stored.family, // Keep the same family!
+                            expiresAt: newRefreshExpiresAt,
+                            absoluteExpiresAt: stored.absoluteExpiresAt, // Never extended by rotation
+                            // The /oauth/token refresh call is normally made server-to-server too,
+                            // so its own req.ip/UA wouldn't be the real device — carry forward the
+                            // info captured back when this chain's very first token was issued
+                            // from a genuine browser request instead.
+                            ipAddress: stored.ipAddress,
+                            userAgent: stored.userAgent,
+                        },
+                    });
+                }
+                else {
+                    console.warn(`[refresh-token-withheld] scope="${scope}" does not include "offline_access" for a client requiring it — no refresh_token issued for client=${stored.oauthClient.clientId} user=${stored.userId}`);
+                }
+                return {
+                    accessToken: newAccessToken,
+                    idToken: newIdToken,
+                    refreshToken: newRawRefreshToken,
+                    expiresIn,
+                    tokenType: "Bearer",
+                    scope,
+                };
+            });
+            // Cache the result under the *old* token's hash so a request that arrives just
+            // after this one (with the same now-rotated token) reuses it instead of racing
+            // into false reuse detection.
+            await redis.setex(graceKey, REFRESH_GRACE_TTL_SECONDS, JSON.stringify(result));
+            return result;
+        }
+        finally {
+            if (gotLock)
+                await redis.del(lockKey);
+        }
     },
     // Rotate a first-party (cookie-based) refresh token, used transparently by the auth middleware
     async rotateCookieRefreshToken(rawRefreshToken, ip, userAgent) {
@@ -312,6 +543,12 @@ export const tokenService = {
                 if (storedToken.expiresAt < new Date()) {
                     throw new AppError(401, "invalid_grant", "Refresh token expired");
                 }
+                // Finding RTOK-08 / Ticket SEC-042 — absolute ceiling, independent of rotation
+                // frequency. See the matching check/comment in rotateRefreshToken above.
+                if (storedToken.absoluteExpiresAt < new Date()) {
+                    metricsService.incrementRefreshTokenAbsoluteCeilingHit();
+                    throw new AppError(401, "invalid_grant", "Refresh token has reached its absolute lifetime limit — please sign in again");
+                }
                 // Revoke the old token
                 await tx.refreshToken.update({
                     where: { tokenHash },
@@ -331,8 +568,11 @@ export const tokenService = {
                 const accessPayload = {
                     sub: storedToken.userId,
                     clientId: storedToken.oauthClient.clientId,
+                    aud: storedToken.oauthClient.clientId,
+                    iss: env.AUTH_SERVER_URL,
                     scope,
                     role: storedToken.user.role,
+                    jti: crypto.randomUUID(),
                 };
                 const newAccessToken = jwt.sign(accessPayload, privateKey, {
                     algorithm: "RS256",
@@ -349,6 +589,7 @@ export const tokenService = {
                         userId: storedToken.userId,
                         family: storedToken.family, // Keep the same family!
                         expiresAt: newRefreshExpiresAt,
+                        absoluteExpiresAt: storedToken.absoluteExpiresAt, // Never extended by rotation
                     },
                 });
                 const newAccessTokenHash = this.hash(newAccessToken);
@@ -384,7 +625,16 @@ export const tokenService = {
         }
     },
     // Revoke a single token
-    async revokeToken(token, tokenType) {
+    // requestingUserId, when passed, enforces that the token being revoked belongs to the
+    // caller (Finding OAUTH-11, Ticket SEC-013) — under this endpoint's session-based auth
+    // model, an authenticated user has no business revoking a token they don't own. A
+    // non-owned token is treated identically to an unknown one (returns null, same as the
+    // !existing branch below) rather than a distinct "forbidden" outcome, so the response never
+    // leaks whether a given token exists or who it belongs to, consistent with RFC 7009's own
+    // "revoking an unknown token is not an error" no-op semantic. Left undefined by callers that
+    // source the token from the caller's own cookie jar (e.g. auth.controller.ts's logout),
+    // where possession already guarantees ownership and no separate check is needed.
+    async revokeToken(token, tokenType, requestingUserId) {
         const tokenHash = this.hash(token);
         const existing = tokenType === "REFRESH"
             ? await prisma.refreshToken.findUnique({ where: { tokenHash } })
@@ -392,6 +642,9 @@ export const tokenService = {
         // RFC 7009 — revoking an unknown/already-revoked token is not an error, just a no-op
         if (!existing)
             return null;
+        if (requestingUserId !== undefined && existing.userId !== requestingUserId) {
+            return null;
+        }
         // Add to Redis blacklist for fast lookup
         await redis.setex(`${BLACKLIST_PREFIX}${tokenHash}`, BLACKLIST_TTL, "1");
         // Mark in Postgres
@@ -428,10 +681,11 @@ export const tokenService = {
             pipeline.setex(`${BLACKLIST_PREFIX}${t.tokenHash}`, BLACKLIST_TTL, "1");
         }
         await pipeline.exec();
-        await prisma.refreshToken.updateMany({
+        const result = await prisma.refreshToken.updateMany({
             where: { userId, revokedAt: null },
             data: { revokedAt: new Date() },
         });
+        return { refreshTokensRevoked: result.count, accessTokensBlacklisted: accessToken.length };
     },
     // Revoke an entire refresh token family 
     async revokeFamilyTokens(family) {
@@ -500,6 +754,15 @@ export const tokenService = {
             data: { revokedAt: new Date() },
         });
     },
+    // Revoke every access/refresh token for a user across EVERY OAuth client belonging to an
+    // Application — consent is granted per-Application now, so revoking/suspending a user's
+    // access to "Apple" must kill their tokens on Web, iOS, and Android at once, not just one.
+    async revokeAllUserTokensForApplication(userId, applicationId) {
+        const clients = await prisma.oAuthClient.findMany({ where: { applicationId }, select: { id: true } });
+        for (const { id: oauthClientId } of clients) {
+            await this.revokeAllUserTokensForClient(userId, oauthClientId);
+        }
+    },
     // Revoke every access/refresh token ever issued to an OAuth client (all users) -
     // used when a client is deactivated, so in-flight tokens stop working
     // immediately instead of trailing off as they naturally expire.
@@ -523,7 +786,7 @@ export const tokenService = {
             ],
             skipDuplicates: true,
         });
-        await Promise.all([
+        const [, refreshResult] = await Promise.all([
             prisma.accessToken.updateMany({
                 where: { oauthClientId, revokedAt: null },
                 data: { revokedAt: new Date() },
@@ -533,5 +796,27 @@ export const tokenService = {
                 data: { revokedAt: new Date() },
             }),
         ]);
+        return { accessTokensBlacklisted: accessTokens.length, refreshTokensRevoked: refreshResult.count };
+    },
+    // Revoke every access/refresh token issued under ANY OAuth client belonging to an
+    // Application, for every user — used when an Application itself is deactivated (Finding
+    // SESSION-03, Ticket SEC-047), so deactivation immediately invalidates already-issued
+    // credentials instead of merely blocking new issuance. Reuses revokeAllTokensForClient
+    // (the existing per-client primitive) across every client under the Application, per the
+    // ticket's own "wiring, not new revocation logic" scope. Note: UserSession/session_token
+    // (the AuthCore dashboard login session for accounts/console/admin) is deliberately not
+    // touched here — it is never created as part of a third-party Application's OAuth flow
+    // (confirmed: sessionService.createSession is only ever called from the dashboard
+    // login/passkey-login paths), so there is nothing Application-scoped to revoke there.
+    async revokeAllTokensForApplication(applicationId) {
+        const clients = await prisma.oAuthClient.findMany({ where: { applicationId }, select: { id: true } });
+        let accessTokensBlacklisted = 0;
+        let refreshTokensRevoked = 0;
+        for (const { id: oauthClientId } of clients) {
+            const result = await this.revokeAllTokensForClient(oauthClientId);
+            accessTokensBlacklisted += result.accessTokensBlacklisted;
+            refreshTokensRevoked += result.refreshTokensRevoked;
+        }
+        return { accessTokensBlacklisted, refreshTokensRevoked, clientsAffected: clients.length };
     },
 };

@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { AppError } from "./error.middleware.js";
 import { clientRepository } from "../clients/client.repository.js";
+import { permissionService } from "../admin-rbac/permission.service.js";
 
 /** Every per-application route (signing keys, api-keys, webhooks) is nested under
  * /clients/:id/... — this validates the :id param refers to a real client the
@@ -23,7 +24,7 @@ export const requireClient = async (req: Request, res: Response, next: NextFunct
         }
 
         const isOwner = client.application.ownerId === req.user!.id;
-        const isAdmin = req.user!.role === "ADMIN";
+        const isAdmin = isOwner || (await permissionService.isInternalAdmin(req.user!.id));
 
         if (!isOwner && !isAdmin) {
             throw new AppError(403, "forbidden", "Access denied");

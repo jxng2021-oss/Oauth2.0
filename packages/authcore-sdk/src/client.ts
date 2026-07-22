@@ -161,7 +161,12 @@ export class AuthCore {
 
     async verifyAccessToken(token: string): Promise<AccessTokenClaims> {
         const jwks = await this.getJwksClient();
-        return verifyAccessToken(token, jwks);
+        const endpoints = await this.getDiscoveryDocument();
+
+        return verifyAccessToken(token, jwks, {
+            issuer: endpoints.issuer,
+            audience: this.config.clientId,
+        });
     }
 
     async verifyIdToken(token: string, options: { nonce?: string } = {}): Promise<IdTokenClaims> {

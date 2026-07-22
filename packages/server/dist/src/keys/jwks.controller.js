@@ -1,8 +1,8 @@
 import { keyService } from "./key.service.js";
 import { keyRepository } from "./key.repository.js";
-import { auditService } from "../audit/audit.service";
-import { AppError } from "../middleware/error.middleware";
-import { clientRepository } from "../clients/client.repository";
+import { auditService } from "../audit/audit.service.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { clientRepository } from "../clients/client.repository.js";
 export const jwksController = {
     async getJwks(req, res, next) {
         try {

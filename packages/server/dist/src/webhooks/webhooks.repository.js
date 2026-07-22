@@ -1,4 +1,4 @@
-import { prisma } from "../lib/prisma";
+import { prisma } from "../lib/prisma.js";
 export const webhookRepository = {
     async create(data) {
         return prisma.webhookSubscription.create({

@@ -43,7 +43,8 @@ function OAuthSecurityPromptForm() {
 
             const res = await axios.post(
                 `${API_BASE_URL}/oauth/security/skip`,
-                { session_id: sessionId, user_id: userId, feature }
+                { session_id: sessionId, user_id: userId, feature },
+                { withCredentials: true }
             );
 
             router.push(res.data.redirect);

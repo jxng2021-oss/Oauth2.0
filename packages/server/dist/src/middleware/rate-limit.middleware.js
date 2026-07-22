@@ -1,7 +1,7 @@
 import { RateLimiterRedis } from "rate-limiter-flexible";
-import { redis } from "../lib/redis";
-import { AppError } from "./error.middleware";
-import { auditService } from "../audit/audit.service";
+import { redis } from "../lib/redis.js";
+import { AppError } from "./error.middleware.js";
+import { auditService } from "../audit/audit.service.js";
 // Limiters
 // Strict, for auth endpoints (login, token exchange)
 const authLimiter = new RateLimiterRedis({

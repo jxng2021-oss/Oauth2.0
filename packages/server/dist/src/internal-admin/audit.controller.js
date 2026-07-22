@@ -1,4 +1,4 @@
-import { internalAdminAuditService } from "./audit.service";
+import { internalAdminAuditService } from "./audit.service.js";
 export const internalAdminAuditController = {
     async listAuditLogs(req, res, next) {
         try {

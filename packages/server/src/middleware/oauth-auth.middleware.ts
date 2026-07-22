@@ -45,22 +45,9 @@ export const authenticate = async (
     }
 };
 
-export const requireAdmin = (
-    req: Request,
-    _res: Response,
-    next: NextFunction
-): void => {
-
-    if (!req.user) {
-        return next(new AppError(401, "unauthorized", "Authentication required"));
-    }
-
-    if (req.user.role !== "ADMIN") {
-        return next(new AppError(403, "forbidden", "Admin access required"));
-    }
-
-    next();
-};
+// requireAdmin was removed by Ticket SEC-003 (docs/security/SECURITY-REMEDIATION-BACKLOG.md,
+// Finding TENANT-02) — this export had zero importers anywhere in the codebase (it was a dead
+// duplicate of auth.middleware.ts's own requireAdmin, also removed by the same ticket).
 
 export const requireScope = (...scopes: string[]) => {
 

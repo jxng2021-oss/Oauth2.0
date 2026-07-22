@@ -3,7 +3,9 @@
 import { useState, useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Plus, Link2 } from "lucide-react"
+import axios from "axios"
 import { AuthGuard } from "@/components/auth-guard"
+import { ForbiddenPage } from "@/components/forbidden-page"
 import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
 import { platformLabel } from "@/lib/oauth-client-options"
@@ -30,6 +32,7 @@ export default function OAuthClientsPage() {
 
     const [clients, setClients] = useState<OAuthClientSummary[]>([]);
     const [loading, setLoading] = useState(true);
+    const [forbidden, setForbidden] = useState(false);
 
     useEffect(() => {
 
@@ -37,8 +40,21 @@ export default function OAuthClientsPage() {
 
         api.get<OAuthClientSummary[]>(`/applications/${applicationId}/oauth-clients`)
             .then((res) => setClients(res.data))
+            .catch((err: unknown) => {
+                if (axios.isAxiosError(err) && err.response?.status === 403) {
+                    setForbidden(true);
+                }
+            })
             .finally(() => setLoading(false));
     }, [user, applicationId]);
+
+    if (forbidden) {
+        return (
+            <AuthGuard>
+                <ForbiddenPage message="You don't have permission to view this application's OAuth clients." />
+            </AuthGuard>
+        );
+    }
 
     return (
         <AuthGuard>

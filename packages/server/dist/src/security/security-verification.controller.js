@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { AppError } from "../middleware/error.middleware";
-import { prisma } from "../lib/prisma";
-import { securityVerificationService } from "./security-verification.service";
-const actionSchema = z.enum(["mfa_enable", "passkey_register"]);
+import { AppError } from "../middleware/error.middleware.js";
+import { prisma } from "../lib/prisma.js";
+import { securityVerificationService } from "./security-verification.service.js";
+const actionSchema = z.enum(["mfa_enable", "passkey_register", "passkey_remove"]);
 const requestSchema = z.object({ action: actionSchema });
 const confirmSchema = z.object({ action: actionSchema, code: z.string().length(6) });
 export const securityVerificationController = {

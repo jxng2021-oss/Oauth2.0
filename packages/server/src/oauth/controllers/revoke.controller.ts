@@ -22,7 +22,11 @@ export const revokeController = {
 
             const tokenType = token_type_hint === "refresh_token" ? "REFRESH" : "ACCESS";
 
-            const revoked = await tokenService.revokeToken(token, tokenType);
+            // Ownership check (Finding OAUTH-11, Ticket SEC-013): only the token's own owner
+            // (the authenticated caller, via the `authenticate` middleware on this route) can
+            // revoke it — see revokeToken's own comment for why a non-owned token is treated
+            // identically to an unknown one rather than a distinct rejection.
+            const revoked = await tokenService.revokeToken(token, tokenType, req.user!.id);
 
             if (revoked) {
                 await auditService.logTokenRevoked(revoked.userId, revoked.oauthClientId, req.ip, req.get("User-Agent"));

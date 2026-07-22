@@ -16,7 +16,7 @@ import {
     APPEARANCE_OPTIONS,
     toggleSignInOption as toggleSignInOptionInSet,
 } from "@/lib/signin-options"
-import { SCOPES } from "@/lib/oauth-client-options"
+import { SCOPES, PLATFORMS, platformLabel, type Platform } from "@/lib/oauth-client-options"
 import Link from "next/link"
 import axios from "axios"
 
@@ -86,9 +86,10 @@ export default function NewApplicationPage() {
     );
 
     // Step 3 — the fields that actually get sent to the API. These configure the default
-    // "Web" OAuth client created alongside the Application in one step — additional
-    // platforms (iOS, Android, ...) are added afterward from the OAuth Clients page.
-    const [form, setForm] = useState({ name: "My Application", description: "", clientType: "CONFIDENTIAL" as "CONFIDENTIAL" | "PUBLIC", websiteUri: "", logoUri: "" });
+    // OAuth client created alongside the Application in one step — additional platforms are
+    // added afterward from the OAuth Clients page. Platform defaults to "web" and is skippable
+    // (the wizard works exactly as before if it's never touched).
+    const [form, setForm] = useState({ name: "My Application", description: "", clientType: "CONFIDENTIAL" as "CONFIDENTIAL" | "PUBLIC", platform: "web" as Platform, websiteUri: "", logoUri: "" });
     const [selectedScopes, setSelectedScopes] = useState<Set<string>>(new Set(["openid", "profile", "email"]));
     const [redirectUris, setRedirectUris] = useState(["http://localhost:3000/callback"]);
     const [loading, setLoading] = useState(false);
@@ -96,6 +97,7 @@ export default function NewApplicationPage() {
     const [created, setCreated] = useState<{
         applicationId: string;
         clientId: string;
+        clientName: string;
         clientSecret?: string;
         oauthProviders: { provider: string; providerClientId: string; callbackUrl: string }[];
         missingOAuthProviders: string[];
@@ -141,7 +143,7 @@ export default function NewApplicationPage() {
 
             const res = await api.post<{
                 application: { id: string; name: string; signInMethods: string };
-                defaultClient: { id: string; clientId: string; name: string };
+                defaultClient: { id: string; clientId: string; name: string; platform: string };
                 clientSecret?: string;
                 oauthProviders: { provider: string; providerClientId: string; callbackUrl: string }[];
                 missingOAuthProviders: string[];
@@ -149,6 +151,7 @@ export default function NewApplicationPage() {
                 name: form.name,
                 description: form.description || undefined,
                 clientType: form.clientType,
+                platform: form.platform,
                 websiteUri: form.websiteUri || undefined,
                 logoUri: form.logoUri.trim() || undefined,
                 allowedScopes: Array.from(selectedScopes).join(" ") || undefined,
@@ -170,6 +173,7 @@ export default function NewApplicationPage() {
             setCreated({
                 applicationId: res.data.application.id,
                 clientId: res.data.defaultClient.clientId,
+                clientName: res.data.defaultClient.name,
                 clientSecret: res.data.clientSecret,
                 oauthProviders: res.data.oauthProviders ?? [],
                 missingOAuthProviders: res.data.missingOAuthProviders ?? [],
@@ -211,8 +215,8 @@ export default function NewApplicationPage() {
                     </div>
 
                     <p className="text-xs mb-4" style={{ color: "var(--text-secondary)" }}>
-                        A default <strong>Web</strong> OAuth client was created for this application — add more
-                        platforms (iOS, Android, ...) anytime from the OAuth Clients page.
+                        A default <strong>{created.clientName}</strong> OAuth client was created for this application —
+                        add more platforms anytime from the OAuth Clients page.
                     </p>
 
                     {created.clientSecret && (
@@ -238,7 +242,7 @@ export default function NewApplicationPage() {
                     <div className="space-y-3">
                     <div>
                         <p className="text-xs mb-1.5" style={{ color: "var(--text-tertiary)" }}>
-                        Client ID (Web)
+                        Client ID ({created.clientName})
                         </p>
                         <div
                         className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg"
@@ -816,7 +820,7 @@ export default function NewApplicationPage() {
                 New Application
                 </h1>
                 <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                Register a new application to use AuthCore OAuth. This configures its default &quot;Web&quot; OAuth client.
+                Register a new application to use AuthCore OAuth. This configures its default &quot;{platformLabel(form.platform)}&quot; OAuth client.
                 </p>
             </div>
             </div>
@@ -884,14 +888,49 @@ export default function NewApplicationPage() {
                     </div>
                 </div>
 
-                {/* Client type */}
+                {/* Client details */}
                 <div className="card p-5">
                     <h2
-                    className="text-xs font-medium mb-4"
+                    className="text-xs font-medium mb-1"
                     style={{ color: "var(--text-secondary)" }}
                     >
-                    Client type (Web)
+                    Client details
                     </h2>
+                    <p className="text-xs mb-4" style={{ color: "var(--text-tertiary)" }}>
+                    Configures the default OAuth client created alongside this application.
+                    </p>
+
+                    <p className="text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                    Platform
+                    </p>
+                    <p className="text-xs mb-2" style={{ color: "var(--text-tertiary)" }}>
+                    Optional — defaults to Web if you skip this.
+                    </p>
+                    <div className="grid grid-cols-3 gap-2 mb-5">
+                    {PLATFORMS.map(({ value, label }) => (
+                        <button
+                        key={value}
+                        type="button"
+                        onClick={() => setForm((p) => ({ ...p, platform: value }))}
+                        className="p-2.5 rounded-lg text-center transition-all"
+                        style={{
+                            background: form.platform === value ? "var(--color-surface-card)" : "var(--color-canvas)",
+                            border: `1px solid ${form.platform === value ? "var(--color-ink)" : "var(--border)"}`,
+                        }}
+                        >
+                        <p
+                            className="text-xs font-medium"
+                            style={{ color: form.platform === value ? "var(--text-primary)" : "var(--text-secondary)" }}
+                        >
+                            {label}
+                        </p>
+                        </button>
+                    ))}
+                    </div>
+
+                    <p className="text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                    Client type
+                    </p>
                     <div className="grid grid-cols-2 gap-2">
                     {(["CONFIDENTIAL", "PUBLIC"] as const).map((type) => (
                         <button
@@ -941,7 +980,7 @@ export default function NewApplicationPage() {
                     className="text-xs font-medium mb-4"
                     style={{ color: "var(--text-secondary)" }}
                     >
-                    Allowed scopes (Web)
+                    Allowed scopes ({platformLabel(form.platform)})
                     </h2>
                     <div className="grid grid-cols-2 gap-2">
                     {SCOPES.map(({ value, label, desc }) => {
@@ -996,7 +1035,7 @@ export default function NewApplicationPage() {
                         className="text-xs font-medium"
                         style={{ color: "var(--text-secondary)" }}
                     >
-                        Redirect URIs (Web)
+                        Redirect URIs ({platformLabel(form.platform)})
                     </h2>
                     <button
                         type="button"

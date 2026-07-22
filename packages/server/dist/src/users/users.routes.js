@@ -1,10 +1,10 @@
 import { Router } from "express";
-import { authController } from "./auth.controller";
-import { profileController } from "./profile.controller";
-import { authenticate } from "../middleware/auth.middleware";
-import { rateLimitByIp, rateLimitByUser } from "../middleware/rate-limit.middleware";
-import { verficationController } from "../email/verification.controller";
-import { securityVerificationController } from "../security/security-verification.controller";
+import { authController } from "./auth.controller.js";
+import { profileController } from "./profile.controller.js";
+import { authenticate } from "../middleware/auth.middleware.js";
+import { rateLimitByIp, rateLimitByUser } from "../middleware/rate-limit.middleware.js";
+import { verficationController } from "../email/verification.controller.js";
+import { securityVerificationController } from "../security/security-verification.controller.js";
 export const userRoutes = Router();
 // Public
 // Signup is two steps: /signup/start emails a 6-digit code; /signup/verify confirms it and
@@ -27,9 +27,17 @@ userRoutes.post("/logout", authenticate, authController.logout);
 userRoutes.get("/me", authenticate, profileController.getMe);
 userRoutes.put("/me", authenticate, rateLimitByUser("api"), profileController.updateMe);
 userRoutes.post("/me/change-password", authenticate, rateLimitByUser("sensitive"), profileController.changePassword);
-userRoutes.post("/me/send-verification", authenticate, verficationController.sendVerification);
+// Rate limited (Finding EMAIL-01, Ticket SEC-027) — previously carried no throttle at all,
+// unlike every other sensitive/email-sending route in this file. Both use "sensitive" (5
+// req/15min), matching this file's existing pattern for the other token-consuming/email-
+// triggering routes (/signup/verify, /forgot-password, /reset-password): /me/send-verification
+// is authenticated and triggers an external email send on every call (unbounded resend volume
+// otherwise); /verify-email's token isn't brute-forceable (256-bit entropy, per
+// AUTHENTICATION-SESSION-REVIEW.md §13), but the route should still follow the same
+// never-leave-a-public-auth-adjacent-endpoint-unthrottled pattern as its siblings.
+userRoutes.post("/me/send-verification", authenticate, rateLimitByUser("sensitive"), verficationController.sendVerification);
 userRoutes.post("/me/onboarding-complete", authenticate, profileController.completeOnboarding);
-userRoutes.get("/verify-email", verficationController.verifyEmail);
+userRoutes.get("/verify-email", rateLimitByIp("sensitive"), verficationController.verifyEmail);
 // Gates enabling MFA / registering a passkey behind a 6-digit code emailed to the account
 // owner — request sends the code, confirm verifies it and unlocks the actual setup endpoint
 // (mfa/setup or passkeys/register/options) for a short window.
@@ -37,10 +45,10 @@ userRoutes.post("/me/security-verification/request", authenticate, rateLimitByUs
 userRoutes.post("/me/security-verification/confirm", authenticate, rateLimitByUser("sensitive"), securityVerificationController.confirm);
 // MFA
 userRoutes.get("/me/mfa/status", authenticate, profileController.getMfaStatus);
-userRoutes.post("/me/mfa/setup", authenticate, profileController.setupMfa);
-userRoutes.post("/me/mfa/enable", authenticate, profileController.enableMfa);
+userRoutes.post("/me/mfa/setup", authenticate, rateLimitByUser("sensitive"), profileController.setupMfa);
+userRoutes.post("/me/mfa/enable", authenticate, rateLimitByUser("sensitive"), profileController.enableMfa);
 userRoutes.post("/me/mfa/disable", authenticate, rateLimitByUser("sensitive"), profileController.disableMfa);
-userRoutes.post("/me/mfa/verify-backup", authenticate, profileController.verifyBackupCode);
+userRoutes.post("/me/mfa/verify-backup", authenticate, rateLimitByUser("sensitive"), profileController.verifyBackupCode);
 // Get consents for current user (used by dashboard home)
 userRoutes.get("/me/consents", authenticate, profileController.getConsents);
 // Revoke a specific consent (used by third-party apps page)

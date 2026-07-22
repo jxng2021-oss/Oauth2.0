@@ -6,6 +6,7 @@ import Link from "next/link"
 import { Eye, EyeOff, Loader2, CheckCircle, XCircle } from "lucide-react"
 import { AuthCoreLogo } from "@/components/authcore-logo"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useApi } from "@/hooks/use-api"
 import axios from "axios"
 import { API_BASE_URL } from "@/lib/api-url";
 
@@ -14,6 +15,10 @@ function ResetPasswordForm() {
     const searchParams = useSearchParams();
     const router = useRouter();
     const token = searchParams.get("token");
+    // Unlike axios's bare default export, this instance already carries withCredentials and the
+    // CSRF double-submit header (see hooks/use-api.ts) — using the bare import here was silently
+    // sending requests with no x-csrf-token header at all, rejected as csrf_token_mismatch.
+    const api = useApi();
 
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
@@ -47,7 +52,7 @@ function ResetPasswordForm() {
 
         try {
 
-            await axios.post(
+            await api.post(
                 `${API_BASE_URL}/users/reset-password`,
                 { token, newPassword: password }
             );

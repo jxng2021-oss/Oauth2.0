@@ -1,4 +1,4 @@
-import { env } from "../lib/env";
+import { env } from "../lib/env.js";
 export class AppError extends Error {
     statusCode;
     code;

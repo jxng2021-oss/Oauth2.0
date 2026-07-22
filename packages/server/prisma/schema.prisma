@@ -128,6 +128,14 @@ enum AuditAction {
   GROUP_ROLE_REMOVED
   USER_ROLE_ASSIGNED
   USER_ROLE_REMOVED
+  AUTH_CODE_REPLAY
+  CLIENT_AUTH_METHOD_MISMATCH
+  SECURITY_REVOCATION_CASCADE
+  // Finding SESSION-01 / Ticket SEC-044 — logout now also revokes the caller's SsoSession row,
+  // distinct from SESSION_REVOKED (the dashboard session_token) since it's a different resource
+  // with a different consequence: this account no longer appears in this browser's SSO
+  // account-picker until the user signs in again.
+  SSO_SESSION_REVOKED
 }
 
 enum AuditCategory {
@@ -197,11 +205,18 @@ enum AdminAuditEvent {
   APPLICATION_DISABLED
   APPLICATION_ENABLED
   SIGNING_KEY_ROTATED
+  SIGNING_KEY_REVOKED
   SYSTEM_SETTING_UPDATED
   EMAIL_SENT
   ADMIN_CREATED
   ADMIN_REMOVED
   PLAN_UPDATED
+  // Finding OAUTH-03 / Ticket SEC-040 — disabling (or re-enabling) refresh-token rotation for a
+  // client used to be a self-service, unaudited action; it is now admin-only and always logged.
+  OAUTH_CLIENT_REFRESH_ROTATION_UPDATED
+  // Finding SESSION-03 / Ticket SEC-048 — admin-initiated OAuth Client disablement previously had
+  // no audit trail at all; now always logged, including cascading-revocation counts.
+  OAUTH_CLIENT_DISABLED
 }
 
 enum AdminAuditOutcome {
@@ -233,11 +248,22 @@ model User {
 
   // MFA Fields
   mfaEnabled      Boolean   @default(false)
-  mfaSecret       String?   // Encrypted TOTP secret
+  // Encrypted TOTP secret — AES-256-GCM, "iv:authTag:ciphertext" (see
+  // src/users/mfa.service.ts packMfaSecret/unpackMfaSecret). Rows written before Ticket SEC-017
+  // shipped may still hold a legacy plaintext base32 value until scripts/migrate-mfa-secrets.ts
+  // has been run to completion in this environment — unpackMfaSecret handles both formats.
+  mfaSecret       String?
 
   // Account lockout
   failedLoginAttempts Int    @default(0)
   lockedUntil      DateTime?
+  // Source IPs of recent failed login attempts, in order (Finding AUTH-05, Ticket SEC-025) —
+  // used to distinguish a legitimate user repeatedly mistyping their own password from the
+  // same device (few/one distinct IP) from a distributed attacker spraying guesses across many
+  // IPs specifically to stay under the per-IP rate limiter while still reaching the account
+  // lockout threshold. Cleared on both successful login and lockout (self-bounds in size well
+  // before it could grow large, since the distributed threshold itself is a small constant).
+  failedLoginIps   String[] @default([]) @map("failed_login_ips")
 
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
@@ -400,6 +426,14 @@ model OAuthClient {
   // matches today's only (rotating) behavior.
   refreshRotationEnabled      Boolean  @default(true) @map("refresh_rotation_enabled")
 
+  // When true, a refresh token is only issued if the granted scope includes "offline_access"
+  // (Finding OAUTH-12, Ticket SEC-014). Default false preserves today's only
+  // behavior (always issue a refresh token regardless of scope) for every existing and newly
+  // created client — this is a per-Application opt-in policy toggle, not a global rule, per the
+  // ticket's own required product decision. No console UI exposes this yet (coordinated
+  // separately); it can only be set directly against the database today.
+  offlineAccessRequired       Boolean  @default(false) @map("offline_access_required")
+
   enabled                 Boolean  @default(true)
 
   createdAt               DateTime @default(now())
@@ -535,6 +569,12 @@ model RefreshToken {
   ipAddress     String?   @map("ip_address")
   userAgent     String?   @map("user_agent")
   expiresAt     DateTime  @map("expires_at")
+  // Finding RTOK-08 / Ticket SEC-042 — a true absolute-lifetime ceiling, set once at initial
+  // issuance and carried forward unchanged by every subsequent rotation (unlike expiresAt,
+  // which resets to now + refreshExpiresIn on every rotation). Without this, a continuously-
+  // rotated token — legitimate or a persistently-reused stolen one an attacker keeps rotating
+  // to evade the natural expiresAt-driven cutoff — can extend a session indefinitely.
+  absoluteExpiresAt DateTime @map("absolute_expires_at")
   revokedAt     DateTime? @map("revoked_at")
   createdAt     DateTime  @default(now())
 
@@ -784,12 +824,23 @@ model SigningKey {
   rotatedAt     DateTime? @map("rotated_at")
   expiresAt     DateTime? @map("expires_at")
 
+  // Emergency hard-revocation (Finding OAUTH-09, Ticket SEC-019) — deliberately separate from
+  // isActive/activeUntil/expiresAt, which govern routine rotation's intentional grace period.
+  // isRevoked is checked independently by findValidForVerification and, unlike routine
+  // rotation, takes effect immediately (the Redis verification cache for this kid is cleared
+  // the moment this is set). Set ONLY via the explicitly-audited internal-admin emergency
+  // revocation action (POST /internal-admin/signing-keys/:kid/revoke) — never by routine
+  // rotation, which must keep using isActive/rotatedAt exactly as before.
+  isRevoked     Boolean   @default(false) @map("is_revoked")
+  revokedAt     DateTime? @map("revoked_at")
+
   encryptionIv String? @db.Text
 
   @@index([oauthClientId, isActive])
   @@index([isActive])
   @@index([activeUntil])
   @@index([rotatedAt])
+  @@index([isRevoked])
   @@map("signing_keys")
 }
 
@@ -976,6 +1027,11 @@ model WebhookSubscription {
   description        String?
   url                String      @db.Text
   events             String[] // Array of event types
+  // Encrypted at rest — AES-256-GCM, "iv:authTag:ciphertext" (see
+  // src/webhooks/webhooks.service.ts packWebhookSecret/unpackWebhookSecret). Rows written before
+  // Ticket SEC-018 shipped may still hold a legacy plaintext hex value until
+  // scripts/migrate-webhook-secrets.ts has been run to completion in this environment —
+  // unpackWebhookSecret handles both formats.
   secret             String      @db.Text
   ownerId            String      @map("owner_id") @db.Uuid
   owner              User        @relation(fields: [ownerId], references: [id])

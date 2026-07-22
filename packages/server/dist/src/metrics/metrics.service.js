@@ -8,6 +8,14 @@ class MetricsService {
         tokensRefreshed: 0,
         failedLogins: 0,
         clientsRegistered: 0,
+        jwksUnknownKidCacheHits: 0,
+        jwksUnknownKidCacheMisses: 0,
+        accountLockoutsSingleSource: 0,
+        accountLockoutsDistributed: 0,
+        refreshTokenAbsoluteCeilingHits: 0,
+        publicClientRefreshTokenSuppressed: 0,
+        sessionTokenLookupsHashed: 0,
+        sessionTokenLookupsLegacy: 0,
     };
     responseTimes = [];
     requestCounts = new Map(); // per endpoint
@@ -39,6 +47,34 @@ class MetricsService {
     incrementClientRegistered() {
         this.metrics.clientsRegistered++;
     }
+    incrementJwksUnknownKidCacheHit() {
+        this.metrics.jwksUnknownKidCacheHits++;
+    }
+    incrementJwksUnknownKidCacheMiss() {
+        this.metrics.jwksUnknownKidCacheMisses++;
+    }
+    incrementAccountLockout(pattern) {
+        if (pattern === "distributed") {
+            this.metrics.accountLockoutsDistributed++;
+        }
+        else {
+            this.metrics.accountLockoutsSingleSource++;
+        }
+    }
+    incrementRefreshTokenAbsoluteCeilingHit() {
+        this.metrics.refreshTokenAbsoluteCeilingHits++;
+    }
+    incrementPublicClientRefreshTokenSuppressed() {
+        this.metrics.publicClientRefreshTokenSuppressed++;
+    }
+    incrementSessionTokenLookup(kind) {
+        if (kind === "legacy") {
+            this.metrics.sessionTokenLookupsLegacy++;
+        }
+        else {
+            this.metrics.sessionTokenLookupsHashed++;
+        }
+    }
     setActiveUsers(count) {
         this.metrics.activeUsers = count;
     }
@@ -61,6 +97,14 @@ class MetricsService {
             tokensRefreshed: 0,
             failedLogins: 0,
             clientsRegistered: 0,
+            jwksUnknownKidCacheHits: 0,
+            jwksUnknownKidCacheMisses: 0,
+            accountLockoutsSingleSource: 0,
+            accountLockoutsDistributed: 0,
+            refreshTokenAbsoluteCeilingHits: 0,
+            publicClientRefreshTokenSuppressed: 0,
+            sessionTokenLookupsHashed: 0,
+            sessionTokenLookupsLegacy: 0,
         };
         this.requestCounts.clear();
         this.errorCounts.clear();

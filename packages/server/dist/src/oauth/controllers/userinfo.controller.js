@@ -1,6 +1,6 @@
-import { prisma } from "../../lib/prisma";
-import { scopeService } from "../services/scope.service";
-import { AppError } from "../../middleware/error.middleware";
+import { prisma } from "../../lib/prisma.js";
+import { scopeService } from "../services/scope.service.js";
+import { AppError } from "../../middleware/error.middleware.js";
 export const userinfoController = {
     async getUserInfo(req, res, next) {
         try {

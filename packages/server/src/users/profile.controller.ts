@@ -73,7 +73,9 @@ export const profileController = {
             await userServices.changePassword(
                 req.user!.id,
                 body.data.currentPassword,
-                body.data.newPassword
+                body.data.newPassword,
+                req.ip,
+                req.get("User-Agent")
             );
 
             await auditService.logPasswordChanged(req.user!.id, req.ip, req.get("User-Agent"));

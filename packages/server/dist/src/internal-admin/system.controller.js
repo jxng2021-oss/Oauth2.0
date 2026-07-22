@@ -1,6 +1,6 @@
-import { prisma } from "../lib/prisma";
-import { redis } from "../lib/redis";
-import { metricsService } from "../metrics/metrics.service";
+import { prisma } from "../lib/prisma.js";
+import { redis } from "../lib/redis.js";
+import { metricsService } from "../metrics/metrics.service.js";
 const TREND_DAYS = 14;
 // Midnight-aligned day buckets for the last TREND_DAYS days, oldest first — shared by every
 // series below so they all bucket against the exact same day boundaries.

@@ -1,6 +1,6 @@
-import { prisma } from "../lib/prisma";
-import { keyService } from "../keys/key.service";
-import { adminAuditService } from "../admin-rbac/admin-audit.service";
+import { prisma } from "../lib/prisma.js";
+import { keyService } from "../keys/key.service.js";
+import { adminAuditService } from "../admin-rbac/admin-audit.service.js";
 export const internalAdminSigningKeysController = {
     async list(req, res, next) {
         try {
@@ -56,6 +56,29 @@ export const internalAdminSigningKeysController = {
                 });
             }
             res.json({ message: "Keys rotated", rotated });
+        }
+        catch (err) {
+            next(err);
+        }
+    },
+    // Emergency hard-revocation of one specific signing key (Finding OAUTH-09, Ticket SEC-019)
+    // — a distinct, more dangerous action than rotateOne/rotateAll above: it takes effect
+    // immediately (no grace period) and is a one-way door (no meaningful "undo" once tokens
+    // signed by this key have started being rejected). Gated behind its own dedicated
+    // permission (authcore.signing_keys.revoke), separate from authcore.signing_keys.rotate,
+    // and always logged to AdminAuditLog per the ticket's explicit requirement, regardless of
+    // outcome shape — this is not an afterthought addition.
+    async revokeOne(req, res, next) {
+        try {
+            const kid = req.params.kid;
+            const revoked = await keyService.revokeKey(kid);
+            await adminAuditService.logAdminEvent({
+                event: "SIGNING_KEY_REVOKED", actorId: req.user.id,
+                targetResourceType: "OAUTH_CLIENT", targetResourceId: revoked.oauthClientId,
+                metadata: { kid: revoked.kid, reason: req.body?.reason ?? undefined },
+                ip: req.ip, userAgent: req.get("User-Agent"),
+            });
+            res.json({ message: "Key revoked", kid: revoked.kid, revokedAt: revoked.revokedAt });
         }
         catch (err) {
             next(err);

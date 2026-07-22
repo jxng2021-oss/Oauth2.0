@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import crypto from "crypto";
 import { userServices } from "./user.service.js";
 import { mfaService } from "./mfa.service.js";
 import { tokenService } from "../token/index.js";
@@ -14,8 +15,9 @@ import { passkeyRepository } from "../passkeys/passkey.repository.js";
 import { authorizationCodeService } from "../oauth/services/authorization-code.service.js";
 import { markSecurityFeatureSatisfied } from "../oauth/services/consent-flow.service.js";
 import { clientRepository } from "../clients/client.repository.js";
-import { resolveAppType, appCookieNames } from "../lib/app-type.js";
+import { resolveAppType, appCookieNames, appCookiePath } from "../lib/app-type.js";
 import { env } from "../lib/env.js";
+import { ssoService } from "../sso/sso.service.js";
 import type { User } from "../generated/prisma/client.js";
 
 const socialAppUrl = (app: ConsoleApp) => (app === "console" ? env.CONSOLE_URL : env.ACCOUNTS_URL);
@@ -48,7 +50,9 @@ async function establishSocialLoginSession(req: Request, res: Response, user: Us
         httpOnly: true,
         secure: isProd,
         sameSite: isProd ? "none" : "lax",
-        maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+        // Finding SESSION-08, Ticket SEC-053 — matches session.service.ts's SESSION_TTL, the
+        // actual server-side expiry backing this cookie's value.
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 
     res.cookie(accessTokenName, tokens.accessToken, {
@@ -209,9 +213,16 @@ export const authController = {
             // If MFA enabled, return partial auth, frontend redirects to MFA page
             if (enforceMfa) {
 
-                // Store pending auth in Redis, 5 mins window
+                // Finding SESSION-07/MFA-05, Ticket SEC-052 — previously this pending-MFA state
+                // was keyed by bare userId alone, with no proof that whoever completes step 2 is
+                // continuing the SAME login attempt that completed step 1 (unlike the OAuth-flow
+                // security-step surface's sessionId:userId-scoped binding). A server-issued,
+                // single-use, unguessable challengeToken now stands in as the actual lookup key
+                // — verifyMfa requires it back and derives the pending userId from the token's
+                // own stored value, not from whatever userId the client separately asserts.
                 const { redis } = await import("../lib/redis.js");
-                const pendingKey = `mfa:pending:${user.id}`;
+                const challengeToken = crypto.randomBytes(32).toString("hex");
+                const pendingKey = `mfa:pending:${challengeToken}`;
                 await redis.setex(pendingKey, 300, JSON.stringify({ userId: user.id }));
 
                 // A registered passkey overrides the TOTP step entirely — the frontend prompts
@@ -221,6 +232,7 @@ export const authController = {
                 res.json({
                     mfaRequired: true,
                     userId: user.id,
+                    challengeToken,
                     hasPasskey,
                 });
 
@@ -248,15 +260,23 @@ export const authController = {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === "production",
                 sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-                maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+                // Finding SESSION-08, Ticket SEC-053 — matches session.service.ts's SESSION_TTL,
+                // the actual server-side expiry backing this cookie's value.
+                maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
             })
 
-            const { accessTokenName, refreshTokenName } = appCookieNames(resolveAppType(req));
+            const loginAppType = resolveAppType(req);
+            const { accessTokenName, refreshTokenName } = appCookieNames(loginAppType);
+            // Finding SESSION-02 (part 2) / Ticket SEC-046 — Path-scoped so the admin app's
+            // access/refresh cookies are only ever attached by the browser to /internal-admin/*
+            // requests, never /users/* or any other app's requests.
+            const cookiePath = appCookiePath(loginAppType);
 
             res.cookie(accessTokenName, tokens.accessToken, {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',
                 sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+                path: cookiePath,
                 maxAge: 15 * 60 * 1000, // 15 mins
             });
 
@@ -264,6 +284,7 @@ export const authController = {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',
                 sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+                path: cookiePath,
                 maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
             })
 
@@ -279,32 +300,67 @@ export const authController = {
 
         try {
 
-            const { userId, totpCode, sessionId } = req.body as {
+            const { userId, totpCode, backupCode, sessionId, challengeToken } = req.body as {
                 userId: string;
-                totpCode: string;
+                // Exactly one of these two is required — a user who's lost their authenticator
+                // device can complete this step with a backup code instead of a TOTP code. This
+                // was previously TOTP-only, with no recovery path back into the account at all
+                // once the authenticator was unavailable (backup codes existed and were shown at
+                // enrollment, but nothing on the login path ever accepted one).
+                totpCode?: string;
+                backupCode?: string;
                 // Present when this verification is completing a hosted /oauth/authorize login
                 // rather than a plain dashboard sign-in — see the sessionId branch below.
                 sessionId?: string;
+                // Finding SESSION-07/MFA-05, Ticket SEC-052 — the server-issued, single-use
+                // token login()'s response returned for this specific attempt; required so step
+                // 2 can only be completed by whoever actually received step 1's response, not by
+                // anyone who merely knows a valid userId + TOTP/backup code.
+                challengeToken: string;
             };
 
-            if (!userId || !totpCode) {
-                throw new AppError(400, "validation_error", "userId and totpCode required");
+            if (!userId || !challengeToken || (!totpCode && !backupCode) || (totpCode && backupCode)) {
+                throw new AppError(400, "validation_error", "userId, challengeToken, and exactly one of totpCode or backupCode are required");
             }
 
-            // Check pending MFA state in Redis
+            // Check pending MFA state in Redis — looked up by the challenge token, not by
+            // userId, so completing step 2 requires continuity with the specific step-1 attempt
+            // that issued this exact token.
             const { redis } = await import("../lib/redis.js");
-            const pendingKey = `mfa:pending:${userId}`;
-            const pending = await redis.get(pendingKey);
+            const pendingKey = `mfa:pending:${challengeToken}`;
+            const pendingRaw = await redis.get(pendingKey);
 
-            if (!pending) {
+            // Same generic error for "no such pending state" and "token belongs to a different
+            // user" below — deliberately not distinguished in the response, so a caller can't
+            // use this endpoint to probe which is true; the distinct audit log is where this
+            // gets flagged as a potential attack signal instead (per the ticket's own
+            // observability requirement).
+            if (!pendingRaw) {
+                await auditService.logMfaChallengeInvalid(userId, req.ip, req.get("User-Agent"));
                 throw new AppError(401, "invalid_state", "MFA session expired or invalid");
             }
 
-            const valid = await mfaService.verifyTotp(userId, totpCode);
+            const pending = JSON.parse(pendingRaw) as { userId: string };
+
+            if (pending.userId !== userId) {
+                await auditService.logMfaChallengeInvalid(userId, req.ip, req.get("User-Agent"));
+                throw new AppError(401, "invalid_state", "MFA session expired or invalid");
+            }
+
+            // mfaService.verifyBackupCode atomically consumes the code on a match (Finding
+            // MFA-03, Ticket SEC-029) — single-use is enforced there regardless of which entry
+            // point calls it.
+            const valid = backupCode
+                ? await mfaService.verifyBackupCode(userId, backupCode)
+                : await mfaService.verifyTotp(userId, totpCode!);
 
             if (!valid) {
                 await auditService.logMfaEvent(userId, "MFA_FAILED", req.ip, req.get("User-Agent"));
-                throw new AppError(401, "invalid_totp", "Invalid TOTP code");
+                throw new AppError(
+                    401,
+                    backupCode ? "invalid_backup_code" : "invalid_totp",
+                    backupCode ? "Invalid or already-used backup code" : "Invalid TOTP code"
+                );
             }
 
             await auditService.logMfaEvent(userId, "MFA_VERIFIED", req.ip, req.get("User-Agent"));
@@ -342,15 +398,20 @@ export const authController = {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === "production",
                 sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-                maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+                // Finding SESSION-08, Ticket SEC-053 — matches session.service.ts's SESSION_TTL,
+                // the actual server-side expiry backing this cookie's value.
+                maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
             });
 
-            const { accessTokenName, refreshTokenName } = appCookieNames(resolveAppType(req));
+            const mfaAppType = resolveAppType(req);
+            const { accessTokenName, refreshTokenName } = appCookieNames(mfaAppType);
+            const cookiePath = appCookiePath(mfaAppType);
 
             res.cookie(accessTokenName, tokens.accessToken, {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',
                 sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+                path: cookiePath,
                 maxAge: 15 * 60 * 1000, // 15 mins
             });
 
@@ -358,6 +419,7 @@ export const authController = {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',
                 sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+                path: cookiePath,
                 maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
             })
 
@@ -371,7 +433,8 @@ export const authController = {
 
         try {
 
-            const { accessTokenName, refreshTokenName } = appCookieNames(resolveAppType(req));
+            const logoutAppType = resolveAppType(req);
+            const { accessTokenName, refreshTokenName } = appCookieNames(logoutAppType);
 
             const refresh_token = req.cookies[refreshTokenName];
 
@@ -389,6 +452,15 @@ export const authController = {
                 await auditService.logSessionRevoked(req.user!.id, "logout", req.ip, req.get("User-Agent"));
             }
 
+            // Finding SESSION-01 / Ticket SEC-044 — without this, "logout" only ended this one
+            // app's session/refresh-token, while the browser's SSO account-picker entry stayed
+            // live, letting the account be silently re-authenticated via /oauth/authorize's
+            // account picker with no further credential check.
+            const ssoRevoked = await ssoService.revokeAccount(req, req.user!.id);
+            if (ssoRevoked) {
+                await auditService.logSsoSessionRevoked(req.user!.id, req.ip, req.get("User-Agent"));
+            }
+
             const isProd = process.env.NODE_ENV === 'production';
 
             const clearOptions = {
@@ -398,8 +470,12 @@ export const authController = {
                 path: '/',
             };
 
-            res.clearCookie(accessTokenName, clearOptions);
-            res.clearCookie(refreshTokenName, clearOptions);
+            // Finding SESSION-02 (part 2) / Ticket SEC-046 — must clear the app-scoped cookie
+            // using the SAME path it was set with (path is part of a cookie's identity for the
+            // browser); session_token is deliberately unscoped (shared across every app by
+            // design, the SSO/dashboard session) and keeps path=/.
+            res.clearCookie(accessTokenName, { ...clearOptions, path: appCookiePath(logoutAppType) });
+            res.clearCookie(refreshTokenName, { ...clearOptions, path: appCookiePath(logoutAppType) });
             res.clearCookie("session_token", clearOptions);
 
             res.json({ message: "Logged out successfully"});
@@ -434,14 +510,20 @@ export const authController = {
 
             const { code, state, error } = req.query as { code?: string; state?: string; error?: string };
 
-            if (state) app = await googleAuthService.consumeState(state);
+            let codeVerifier: string | undefined;
+
+            if (state) {
+                const consumed = await googleAuthService.consumeState(state);
+                app = consumed.app;
+                codeVerifier = consumed.codeVerifier;
+            }
 
             if (error || !code) {
                 res.redirect(`${socialAppUrl(app)}/auth/login?error=google_auth_cancelled`);
                 return;
             }
 
-            const profile = await googleAuthService.exchangeCode(code);
+            const profile = await googleAuthService.exchangeCode(code, codeVerifier);
             const user = await googleAuthService.findOrCreateUser(profile);
 
             if (!user.isActive) {
@@ -484,14 +566,20 @@ export const authController = {
 
             const { code, state, error } = req.query as { code?: string; state?: string; error?: string };
 
-            if (state) app = await githubAuthService.consumeState(state);
+            let codeVerifier: string | undefined;
+
+            if (state) {
+                const consumed = await githubAuthService.consumeState(state);
+                app = consumed.app;
+                codeVerifier = consumed.codeVerifier;
+            }
 
             if (error || !code) {
                 res.redirect(`${socialAppUrl(app)}/auth/login?error=github_auth_cancelled`);
                 return;
             }
 
-            const { profile, email } = await githubAuthService.exchangeCode(code);
+            const { profile, email } = await githubAuthService.exchangeCode(code, codeVerifier);
             const user = await githubAuthService.findOrCreateUser(profile, email);
 
             if (!user.isActive) {

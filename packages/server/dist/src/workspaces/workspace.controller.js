@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { workspaceService } from "./workspace.service";
-import { AppError } from "../middleware/error.middleware";
+import { workspaceService } from "./workspace.service.js";
+import { AppError } from "../middleware/error.middleware.js";
 const createWorkspaceSchema = z.object({
     name: z.string().min(1).max(100),
     slug: z.string().min(1).max(50).optional(),
