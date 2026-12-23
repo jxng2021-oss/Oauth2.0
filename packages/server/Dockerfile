@@ -17,8 +17,10 @@ RUN cd packages/server && npx prisma generate
 # Copy everything else
 COPY . .
 
-# Build the server
-RUN cd packages/server && npm run build
+# Build the server. prisma.config.ts requires DATABASE_URL even though generating the client
+# never connects; pass a placeholder for this step only, so the image does not carry it and the
+# real value must come from the runtime environment.
+RUN cd packages/server && DATABASE_URL="postgresql://build:build@localhost:5432/build" npm run build
 
 EXPOSE 4000
 
