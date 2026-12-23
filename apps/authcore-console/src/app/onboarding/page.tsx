@@ -69,7 +69,7 @@ function StepDots({ current }: { current: OnboardingStep }) {
                     style={{
                         width: i === n ? 18 : 6,
                         height: 6,
-                        background: i <= n ? "var(--accent)" : "var(--border)",
+                        background: i <= n ? "var(--accent)" : "var(--color-hairline)",
                     }}
                 />
             ))}
@@ -84,28 +84,28 @@ function RadioCard({ selected, onClick, icon, label, desc }: { selected: boolean
             onClick={onClick}
             className="w-full flex items-center gap-3 p-3.5 rounded-lg text-left transition-all"
             style={{
-                background: selected ? "var(--color-surface-card)" : "var(--color-canvas)",
-                border: `1px solid ${selected ? "var(--color-ink)" : "var(--border)"}`,
+                background: selected ? "var(--brand-soft)" : "var(--color-panel)",
+                border: `1px solid ${selected ? "var(--brand-border)" : "var(--color-hairline)"}`,
             }}
         >
             <div
                 className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-                style={{ background: "var(--color-surface-soft)", color: selected ? "var(--accent)" : "var(--text-tertiary)" }}
+                style={{ background: "var(--color-surface-soft)", color: selected ? "var(--accent)" : "var(--color-muted)" }}
             >
                 {icon}
             </div>
             <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium" style={{ color: selected ? "var(--text-primary)" : "var(--text-secondary)" }}>{label}</p>
-                <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>{desc}</p>
+                <p className="text-xs font-medium" style={{ color: selected ? "var(--color-ink)" : "var(--color-body)" }}>{label}</p>
+                <p className="text-xs" style={{ color: "var(--color-muted)" }}>{desc}</p>
             </div>
             <div
                 className="w-4 h-4 rounded-full flex items-center justify-center shrink-0"
                 style={{
                     background: selected ? "var(--accent)" : "transparent",
-                    border: `1.5px solid ${selected ? "var(--accent)" : "var(--border-strong)"}`,
+                    border: `1.5px solid ${selected ? "var(--accent)" : "var(--color-surface-strong)"}`,
                 }}
             >
-                {selected && <Check size={10} color="white" strokeWidth={3} />}
+                {selected && <Check size={10} color="var(--brand-ink)" strokeWidth={3} />}
             </div>
         </button>
     );
@@ -150,7 +150,7 @@ export default function OnboardingPage() {
     }, [user, router]);
 
     useEffect(() => {
-        setThemeState((localStorage.getItem("authcore-theme") as Theme | null) ?? "system");
+        setThemeState((localStorage.getItem("authcore-theme") as Theme | null) ?? "dark");
     }, []);
 
     const applyTheme = (t: Theme) => {
@@ -230,10 +230,10 @@ export default function OnboardingPage() {
 
                     {step === "welcome" && (
                         <>
-                            <h1 className="text-base font-semibold mb-1 text-center" style={{ color: "var(--text-primary)" }}>
+                            <h1 className="text-[22px] font-medium tracking-tight mb-1 text-center" style={{ color: "var(--color-ink)" }}>
                                 Welcome to AuthCore!
                             </h1>
-                            <p className="text-xs mb-5 text-center" style={{ color: "var(--text-secondary)" }}>
+                            <p className="text-xs mb-5 text-center" style={{ color: "var(--color-body)" }}>
                                 What are you using AuthCore for?
                             </p>
                             <div className="space-y-2 mb-6">
@@ -260,14 +260,14 @@ export default function OnboardingPage() {
 
                     {step === "preferences" && (
                         <>
-                            <h1 className="text-base font-semibold mb-1 text-center" style={{ color: "var(--text-primary)" }}>
+                            <h1 className="text-[22px] font-medium tracking-tight mb-1 text-center" style={{ color: "var(--color-ink)" }}>
                                 Make it yours
                             </h1>
-                            <p className="text-xs mb-5 text-center" style={{ color: "var(--text-secondary)" }}>
+                            <p className="text-xs mb-5 text-center" style={{ color: "var(--color-body)" }}>
                                 Set your appearance and language — you can change these anytime.
                             </p>
 
-                            <p className="text-xs font-medium mb-2" style={{ color: "var(--text-secondary)" }}>Appearance</p>
+                            <p className="text-xs font-medium mb-2" style={{ color: "var(--color-body)" }}>Appearance</p>
                             <div className="grid grid-cols-3 gap-2 mb-5">
                                 {THEME_OPTIONS.map(({ value, label, icon: Icon }) => {
                                     const selected = theme === value;
@@ -277,18 +277,18 @@ export default function OnboardingPage() {
                                             onClick={() => selectTheme(value)}
                                             className="flex flex-col items-center gap-1.5 p-3 rounded-lg transition-all"
                                             style={{
-                                                background: selected ? "var(--color-surface-card)" : "var(--color-canvas)",
-                                                border: `1px solid ${selected ? "var(--color-ink)" : "var(--border)"}`,
+                                                background: selected ? "var(--brand-soft)" : "var(--color-panel)",
+                                                border: `1px solid ${selected ? "var(--brand-border)" : "var(--color-hairline)"}`,
                                             }}
                                         >
-                                            <Icon size={16} style={{ color: selected ? "var(--text-primary)" : "var(--text-tertiary)" }} />
-                                            <span className="text-xs font-medium" style={{ color: selected ? "var(--text-primary)" : "var(--text-secondary)" }}>{label}</span>
+                                            <Icon size={16} style={{ color: selected ? "var(--color-ink)" : "var(--color-muted)" }} />
+                                            <span className="text-xs font-medium" style={{ color: selected ? "var(--color-ink)" : "var(--color-body)" }}>{label}</span>
                                         </button>
                                     );
                                 })}
                             </div>
 
-                            <label className="block text-xs font-medium mb-2" style={{ color: "var(--text-secondary)" }}>
+                            <label className="block text-xs font-medium mb-2" style={{ color: "var(--color-body)" }}>
                                 Preferred language
                             </label>
                             <select
@@ -300,12 +300,12 @@ export default function OnboardingPage() {
                                     <option key={l.value} value={l.value}>{l.label}</option>
                                 ))}
                             </select>
-                            <p className="text-xs mb-6" style={{ color: "var(--text-tertiary)" }}>
+                            <p className="text-xs mb-6" style={{ color: "var(--color-muted)" }}>
                                 More languages are coming soon — the console will stay in English until then.
                             </p>
 
                             <div className="flex items-center justify-between">
-                                <button onClick={() => setStep("welcome")} className="text-xs flex items-center gap-1" style={{ color: "var(--text-tertiary)" }}>
+                                <button onClick={() => setStep("welcome")} className="text-xs flex items-center gap-1" style={{ color: "var(--color-muted)" }}>
                                     <ArrowLeft size={12} /> Back
                                 </button>
                                 <button onClick={() => setStep("application")} className="btn-primary flex items-center gap-1.5">
@@ -317,10 +317,10 @@ export default function OnboardingPage() {
 
                     {step === "application" && (
                         <>
-                            <h1 className="text-base font-semibold mb-1 text-center" style={{ color: "var(--text-primary)" }}>
+                            <h1 className="text-[22px] font-medium tracking-tight mb-1 text-center" style={{ color: "var(--color-ink)" }}>
                                 Name your first application
                             </h1>
-                            <p className="text-xs mb-5 text-center" style={{ color: "var(--text-secondary)" }}>
+                            <p className="text-xs mb-5 text-center" style={{ color: "var(--color-body)" }}>
                                 That&apos;s all we need to get started — sign-in methods, OAuth providers, and
                                 everything else can be added anytime from the Applications tab.
                             </p>
@@ -346,10 +346,10 @@ export default function OnboardingPage() {
                             </button>
 
                             <div className="flex items-center justify-between">
-                                <button onClick={() => setStep("preferences")} className="text-xs flex items-center gap-1" style={{ color: "var(--text-tertiary)" }}>
+                                <button onClick={() => setStep("preferences")} className="text-xs flex items-center gap-1" style={{ color: "var(--color-muted)" }}>
                                     <ArrowLeft size={12} /> Back
                                 </button>
-                                <button onClick={skipApplication} className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+                                <button onClick={skipApplication} className="text-xs font-medium" style={{ color: "var(--color-body)" }}>
                                     Skip for now
                                 </button>
                             </div>
@@ -358,10 +358,10 @@ export default function OnboardingPage() {
 
                     {step === "stack" && (
                         <>
-                            <h1 className="text-base font-semibold mb-1 text-center" style={{ color: "var(--text-primary)" }}>
+                            <h1 className="text-[22px] font-medium tracking-tight mb-1 text-center" style={{ color: "var(--color-ink)" }}>
                                 What&apos;s your application&apos;s stack?
                             </h1>
-                            <p className="text-xs mb-5 text-center" style={{ color: "var(--text-secondary)" }}>
+                            <p className="text-xs mb-5 text-center" style={{ color: "var(--color-body)" }}>
                                 We&apos;ll take you to the right SDK docs for {createdClient?.name ?? "your application"}.
                             </p>
                             <div className="space-y-2 mb-6">
@@ -377,7 +377,7 @@ export default function OnboardingPage() {
                                 ))}
                             </div>
                             <div className="flex items-center justify-between">
-                                <button onClick={() => setStep("application")} className="text-xs flex items-center gap-1" style={{ color: "var(--text-tertiary)" }}>
+                                <button onClick={() => setStep("application")} className="text-xs flex items-center gap-1" style={{ color: "var(--color-muted)" }}>
                                     <ArrowLeft size={12} /> Back
                                 </button>
                                 <button
@@ -393,21 +393,21 @@ export default function OnboardingPage() {
 
                     {step === "finish" && (
                         <>
-                            <h1 className="text-base font-semibold mb-1 text-center" style={{ color: "var(--text-primary)" }}>
+                            <h1 className="text-[22px] font-medium tracking-tight mb-1 text-center" style={{ color: "var(--color-ink)" }}>
                                 You&apos;re all set!
                             </h1>
-                            <p className="text-xs mb-5 text-center" style={{ color: "var(--text-secondary)" }}>
+                            <p className="text-xs mb-5 text-center" style={{ color: "var(--color-body)" }}>
                                 {createdClient
                                     ? <>{createdClient.name} is ready to go.</>
                                     : "You can create your first application anytime from the Applications tab."}
                             </p>
 
                             {usageIntent === "personal" ? (
-                                <div className="rounded-lg p-4 mb-6" style={{ background: "var(--color-surface-card)", border: "1px solid var(--border)" }}>
-                                    <p className="text-xs font-medium mb-1.5" style={{ color: "var(--text-primary)" }}>
+                                <div className="rounded-lg p-4 mb-6" style={{ background: "var(--color-surface-card)", border: "1px solid var(--color-hairline)" }}>
+                                    <p className="text-xs font-medium mb-1.5" style={{ color: "var(--color-ink)" }}>
                                         Workspaces keep things organized
                                     </p>
-                                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                                    <p className="text-xs" style={{ color: "var(--color-body)" }}>
                                         You already have a Personal workspace — every application, API key, and audit log
                                         lives inside one. As your projects grow, AuthCore Pro adds more workspaces, higher
                                         rate limits, and priority support. You can switch or create workspaces anytime
@@ -415,11 +415,11 @@ export default function OnboardingPage() {
                                     </p>
                                 </div>
                             ) : (
-                                <div className="rounded-lg p-4 mb-6" style={{ background: "var(--color-surface-card)", border: "1px solid var(--border)" }}>
-                                    <p className="text-xs font-medium mb-1.5" style={{ color: "var(--text-primary)" }}>
+                                <div className="rounded-lg p-4 mb-6" style={{ background: "var(--color-surface-card)", border: "1px solid var(--color-hairline)" }}>
+                                    <p className="text-xs font-medium mb-1.5" style={{ color: "var(--color-ink)" }}>
                                         Organisations for your users
                                     </p>
-                                    <p className="text-xs mb-3" style={{ color: "var(--text-secondary)" }}>
+                                    <p className="text-xs mb-3" style={{ color: "var(--color-body)" }}>
                                         Organisations let the people using your app collaborate under a shared account —
                                         invite teammates, assign roles, and manage access as a group instead of one user
                                         at a time. For dedicated support, custom SLAs, and enterprise-grade compliance,

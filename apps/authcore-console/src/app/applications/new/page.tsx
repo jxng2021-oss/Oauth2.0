@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { ArrowLeft, ArrowRight, Plus, Trash2, Loader2, Copy, Check, Eye, EyeOff, Sparkles, AlertTriangle } from "lucide-react"
+import { ArrowLeft, ArrowRight, Plus, Trash2, Loader2, Copy, Check, Eye, EyeOff, Sparkles, AlertTriangle, X } from "lucide-react"
 import { AuthGuard } from "@/components/auth-guard"
 import { useApi } from "@/hooks/use-api"
 import { ConsoleLogo } from "@/components/console-logo"
@@ -27,22 +27,65 @@ const PREVIEW_THEMES: Record<AppearanceKey, { canvas: string; card: string; bord
     dark: { canvas: "#101010", card: "#1e1e21", border: "#2a2a2e", ink: "#f5f5f5", muted: "#a1a1aa", primaryBtn: "#f5f5f5", primaryText: "#101010" },
 };
 
-function StepPill({ index, label, active, done }: { index: number; label: string; active: boolean; done: boolean }) {
+const STEPS = ["Sign-in preview", "Connect providers", "App configuration"];
+
+function Steps({ current }: { current: 1 | 2 | 3 }) {
     return (
-        <div className="flex items-center gap-2">
-            <div
-                className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-semibold shrink-0"
-                style={{
-                    background: active || done ? "var(--accent)" : "var(--color-surface-card)",
-                    color: active || done ? "white" : "var(--text-tertiary)",
-                    border: active || done ? "none" : "1px solid var(--border)",
-                }}
+        <ol className="flex items-center gap-2 mb-7 flex-wrap">
+            {STEPS.map((label, i) => {
+                const index = i + 1;
+                const done = index < current;
+                const active = index === current;
+                return (
+                    <li key={label} className="flex items-center gap-2">
+                        {i > 0 && <span aria-hidden style={{ width: 24, height: 1, background: done || active ? "var(--brand-border)" : "var(--color-hairline)" }} />}
+                        <span
+                            className="w-6 h-6 rounded-full flex items-center justify-center mono shrink-0"
+                            style={{
+                                fontSize: 11,
+                                background: done ? "var(--brand)" : active ? "var(--brand-soft)" : "transparent",
+                                color: done ? "var(--brand-ink)" : active ? "var(--accent)" : "var(--color-muted)",
+                                border: `1px solid ${done || active ? "var(--brand-border)" : "var(--color-hairline)"}`,
+                            }}
+                        >
+                            {done ? <Check size={12} strokeWidth={3} /> : index}
+                        </span>
+                        <span className="text-xs" style={{ color: active ? "var(--color-ink)" : "var(--color-muted)", fontWeight: active ? 500 : 400 }}>{label}</span>
+                    </li>
+                );
+            })}
+        </ol>
+    );
+}
+
+/** Full-screen frame shared by every step: brand bar, exit link, constrained content. */
+function WizardShell({ children, width = 1120 }: { children: React.ReactNode; width?: number }) {
+    return (
+        <div className="min-h-screen" style={{ background: "var(--color-canvas)" }}>
+            <header
+                className="sticky top-0 z-10 flex items-center justify-between px-5 md:px-8"
+                style={{ height: "var(--topbar-h)", borderBottom: "1px solid var(--color-hairline)", background: "color-mix(in srgb, var(--color-canvas) 85%, transparent)", backdropFilter: "blur(12px)" }}
             >
-                {done ? <Check size={11} strokeWidth={3} /> : index}
+                <Link href="/overview" aria-label="Console home"><ConsoleLogo size="sm" /></Link>
+                <Link href="/applications" className="btn-ghost btn-sm"><X size={14} /> Exit setup</Link>
+            </header>
+            <div className="mx-auto px-5 md:px-8 py-8 md:py-10 fade-up" style={{ maxWidth: width }}>{children}</div>
+        </div>
+    );
+}
+
+function WizardTitle({ title, description, onBack }: { title: React.ReactNode; description?: React.ReactNode; onBack?: () => void }) {
+    return (
+        <div className="flex items-start gap-3 mb-6">
+            {onBack && (
+                <button type="button" onClick={onBack} className="btn-secondary shrink-0" style={{ width: 36, padding: 0 }} aria-label="Previous step">
+                    <ArrowLeft size={14} />
+                </button>
+            )}
+            <div className="min-w-0">
+                <h1 style={{ fontSize: 26, fontWeight: 500, letterSpacing: "-0.03em", color: "var(--color-ink)", lineHeight: 1.15 }}>{title}</h1>
+                {description && <p className="text-sm mt-2 max-w-2xl" style={{ color: "var(--color-muted)", lineHeight: 1.6 }}>{description}</p>}
             </div>
-            <span className="text-xs font-medium" style={{ color: active ? "var(--text-primary)" : "var(--text-tertiary)" }}>
-                {label}
-            </span>
         </div>
     );
 }
@@ -190,31 +233,31 @@ export default function NewApplicationPage() {
     if (created) {
         return (
             <AuthGuard>
-                <div className="min-h-screen p-7 fade-up" style={{ background: "var(--color-canvas)" }}>
-                <div className="max-w-xl mx-auto">
+                <WizardShell width={620}>
+                <div>
                 <div
                     className="card p-6"
                     style={{
-                    borderColor: "var(--success)",
-                    background: "var(--success-bg)",
+                    borderColor: "var(--color-success)",
+                    background: "var(--color-success-bg)",
                     }}
                 >
                     <div className="flex items-center gap-2 mb-4">
                     <div
                         className="w-7 h-7 rounded-full flex items-center justify-center"
-                        style={{ background: "var(--success-bg)" }}
+                        style={{ background: "var(--color-success-bg)" }}
                     >
-                        <Check size={14} style={{ color: "var(--success)" }} />
+                        <Check size={14} style={{ color: "var(--color-success)" }} />
                     </div>
                     <h2
                         className="text-sm font-semibold"
-                        style={{ color: "var(--text-primary)" }}
+                        style={{ color: "var(--color-ink)" }}
                     >
                         Application created successfully
                     </h2>
                     </div>
 
-                    <p className="text-xs mb-4" style={{ color: "var(--text-secondary)" }}>
+                    <p className="text-xs mb-4" style={{ color: "var(--color-body)" }}>
                         A default <strong>{created.clientName}</strong> OAuth client was created for this application —
                         add more platforms anytime from the OAuth Clients page.
                     </p>
@@ -223,17 +266,17 @@ export default function NewApplicationPage() {
                     <div
                         className="rounded-lg p-3 mb-4"
                         style={{
-                        background: "var(--warning-bg)",
-                        border: "1px solid var(--warning)",
+                        background: "var(--color-warning-bg)",
+                        border: "1px solid var(--color-warning-text)",
                         }}
                     >
                         <p
                         className="text-xs font-medium mb-1"
-                        style={{ color: "var(--warning)" }}
+                        style={{ color: "var(--color-warning-text)" }}
                         >
                         Save your client secret — it won&apos;t be shown again
                         </p>
-                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                        <p className="text-xs" style={{ color: "var(--color-body)" }}>
                         Store this somewhere secure like a password manager or environment variable.
                         </p>
                     </div>
@@ -241,51 +284,51 @@ export default function NewApplicationPage() {
 
                     <div className="space-y-3">
                     <div>
-                        <p className="text-xs mb-1.5" style={{ color: "var(--text-tertiary)" }}>
+                        <p className="text-xs mb-1.5" style={{ color: "var(--color-muted)" }}>
                         Client ID ({created.clientName})
                         </p>
                         <div
                         className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg"
-                        style={{ background: "var(--color-surface-soft)", border: "1px solid var(--border)" }}
+                        style={{ background: "var(--color-surface-soft)", border: "1px solid var(--color-hairline)" }}
                         >
-                        <code className="mono text-xs flex-1 min-w-0 overflow-x-auto whitespace-nowrap" style={{ color: "var(--text-primary)" }}>
+                        <code className="mono text-xs flex-1 min-w-0 overflow-x-auto whitespace-nowrap" style={{ color: "var(--color-ink)" }}>
                             {created.clientId}
                         </code>
                         <button
                             onClick={() => copyToClipboard(created.clientId, "id")}
                             className="shrink-0"
-                            style={{ color: "var(--text-tertiary)" }}
+                            style={{ color: "var(--color-muted)" }}
                         >
-                            {copied === "id" ? <Check size={13} style={{ color: "var(--success)" }} /> : <Copy size={13} />}
+                            {copied === "id" ? <Check size={13} style={{ color: "var(--color-success)" }} /> : <Copy size={13} />}
                         </button>
                         </div>
                     </div>
 
                     {created.clientSecret && (
                         <div>
-                        <p className="text-xs mb-1.5" style={{ color: "var(--text-tertiary)" }}>
+                        <p className="text-xs mb-1.5" style={{ color: "var(--color-muted)" }}>
                             Client Secret
                         </p>
                         <div
                             className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg"
-                            style={{ background: "var(--color-surface-soft)", border: "1px solid var(--border)" }}
+                            style={{ background: "var(--color-surface-soft)", border: "1px solid var(--color-hairline)" }}
                         >
-                            <code className="mono text-xs flex-1 min-w-0 overflow-x-auto whitespace-nowrap" style={{ color: "var(--text-primary)" }}>
+                            <code className="mono text-xs flex-1 min-w-0 overflow-x-auto whitespace-nowrap" style={{ color: "var(--color-ink)" }}>
                             {showSecret ? created.clientSecret : "•".repeat(32)}
                             </code>
                             <button
                             onClick={() => setShowSecret((s) => !s)}
                             className="shrink-0"
-                            style={{ color: "var(--text-tertiary)" }}
+                            style={{ color: "var(--color-muted)" }}
                             >
                             {showSecret ? <EyeOff size={13} /> : <Eye size={13} />}
                             </button>
                             <button
                             onClick={() => copyToClipboard(created.clientSecret!, "secret")}
                             className="shrink-0"
-                            style={{ color: "var(--text-tertiary)" }}
+                            style={{ color: "var(--color-muted)" }}
                             >
-                            {copied === "secret" ? <Check size={13} style={{ color: "var(--success)" }} /> : <Copy size={13} />}
+                            {copied === "secret" ? <Check size={13} style={{ color: "var(--color-success)" }} /> : <Copy size={13} />}
                             </button>
                         </div>
                         </div>
@@ -303,10 +346,10 @@ export default function NewApplicationPage() {
                 </div>
 
                 {created.missingOAuthProviders.length > 0 && (
-                    <div className="card p-4 mt-4 flex items-start gap-2.5" style={{ background: "var(--warning-bg)", borderColor: "var(--warning)" }}>
-                        <AlertTriangle size={15} style={{ color: "var(--warning)" }} className="shrink-0 mt-0.5" />
-                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                            <strong style={{ color: "var(--text-primary)" }}>Incomplete: </strong>
+                    <div className="card p-4 mt-4 flex items-start gap-2.5" style={{ background: "var(--color-warning-bg)", borderColor: "var(--color-warning-text)" }}>
+                        <AlertTriangle size={15} style={{ color: "var(--color-warning-text)" }} className="shrink-0 mt-0.5" />
+                        <p className="text-xs" style={{ color: "var(--color-body)" }}>
+                            <strong style={{ color: "var(--color-ink)" }}>Incomplete: </strong>
                             {created.missingOAuthProviders.map((p) => OAUTH_PROVIDER_META[p]?.label ?? p).join(" and ")}{" "}
                             {created.missingOAuthProviders.length > 1 ? "are" : "is"} enabled as a sign-in method, but{" "}
                             {created.missingOAuthProviders.length > 1 ? "have" : "has"} no provider credentials yet — the
@@ -318,10 +361,10 @@ export default function NewApplicationPage() {
 
                 {created.oauthProviders.length > 0 && (
                     <div className="card p-6 mt-4">
-                        <h2 className="text-sm font-semibold mb-1" style={{ color: "var(--text-primary)" }}>
+                        <h2 className="text-sm font-semibold mb-1" style={{ color: "var(--color-ink)" }}>
                             Finish connecting your OAuth apps
                         </h2>
-                        <p className="text-xs mb-4" style={{ color: "var(--text-secondary)" }}>
+                        <p className="text-xs mb-4" style={{ color: "var(--color-body)" }}>
                             For each provider below, add this callback URL to that provider&apos;s own console — that&apos;s
                             where they&apos;ll redirect users back to once they finish signing in.
                         </p>
@@ -331,22 +374,22 @@ export default function NewApplicationPage() {
                                 const copyKey = `callback-${provider}`;
                                 return (
                                     <div key={provider}>
-                                        <p className="text-xs font-medium mb-1.5 flex items-center gap-1.5" style={{ color: "var(--text-secondary)" }}>
+                                        <p className="text-xs font-medium mb-1.5 flex items-center gap-1.5" style={{ color: "var(--color-body)" }}>
                                             {meta?.icon} {meta?.label ?? provider} — add to {meta?.consoleName ?? "its OAuth app settings"}
                                         </p>
                                         <div
                                             className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg"
-                                            style={{ background: "var(--color-surface-soft)", border: "1px solid var(--border)" }}
+                                            style={{ background: "var(--color-surface-soft)", border: "1px solid var(--color-hairline)" }}
                                         >
-                                            <code className="mono text-xs flex-1 min-w-0 overflow-x-auto whitespace-nowrap" style={{ color: "var(--text-primary)" }}>
+                                            <code className="mono text-xs flex-1 min-w-0 overflow-x-auto whitespace-nowrap" style={{ color: "var(--color-ink)" }}>
                                                 {callbackUrl}
                                             </code>
                                             <button
                                                 onClick={() => copyToClipboard(callbackUrl, copyKey)}
                                                 className="shrink-0"
-                                                style={{ color: "var(--text-tertiary)" }}
+                                                style={{ color: "var(--color-muted)" }}
                                             >
-                                                {copied === copyKey ? <Check size={13} style={{ color: "var(--success)" }} /> : <Copy size={13} />}
+                                                {copied === copyKey ? <Check size={13} style={{ color: "var(--color-success)" }} /> : <Copy size={13} />}
                                             </button>
                                         </div>
                                     </div>
@@ -356,7 +399,7 @@ export default function NewApplicationPage() {
                     </div>
                 )}
                 </div>
-                </div>
+                </WizardShell>
             </AuthGuard>
         );
     }
@@ -374,39 +417,17 @@ export default function NewApplicationPage() {
 
         return (
             <AuthGuard>
-            <div className="min-h-screen" style={{ background: "var(--color-canvas)" }}>
-                <div className="max-w-6xl mx-auto px-6 py-8 fade-up">
-
-                    {/* Top bar */}
-                    <div className="flex items-center justify-between mb-8">
-                        <ConsoleLogo size="sm" />
-                        <Link
-                            href="/applications"
-                            className="flex items-center gap-1.5 text-xs font-medium"
-                            style={{ color: "var(--text-secondary)" }}
-                        >
-                            <ArrowLeft size={13} />
-                            Back to applications
-                        </Link>
-                    </div>
-
-                    {/* Step indicator */}
-                    <div className="flex items-center gap-3 mb-6">
-                        <StepPill index={1} label="Sign-in preview" active done={false} />
-                        <div style={{ width: 28, height: 1, background: "var(--border)" }} />
-                        <StepPill index={2} label="Connect providers" active={false} done={false} />
-                        <div style={{ width: 28, height: 1, background: "var(--border)" }} />
-                        <StepPill index={3} label="App configuration" active={false} done={false} />
-                    </div>
+            <WizardShell>
+                    <Steps current={1} />
 
                     <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
 
                         {/* Configure panel */}
                         <div className="lg:col-span-2 card p-6">
-                            <h1 className="text-base font-semibold mb-1" style={{ color: "var(--text-primary)" }}>
+                            <h1 className="mb-1" style={{ fontSize: 22, fontWeight: 500, letterSpacing: "-0.03em", color: "var(--color-ink)" }}>
                                 Name your application
                             </h1>
-                            <p className="text-xs mb-4" style={{ color: "var(--text-secondary)" }}>
+                            <p className="text-xs mb-4" style={{ color: "var(--color-body)" }}>
                                 This shows up on the sign-in screen your users see. You can rename it anytime.
                             </p>
                             <input
@@ -417,22 +438,22 @@ export default function NewApplicationPage() {
                                 autoFocus
                             />
 
-                            <h2 className="text-sm font-semibold mb-1" style={{ color: "var(--text-primary)" }}>
+                            <h2 className="text-sm font-semibold mb-1" style={{ color: "var(--color-ink)" }}>
                                 App logo
                             </h2>
-                            <p className="text-xs mb-2" style={{ color: "var(--text-secondary)" }}>
+                            <p className="text-xs mb-2" style={{ color: "var(--color-body)" }}>
                                 Optional, a image shown beside your app name on sign-in page.
                             </p>
                             <div className="flex items-center gap-3 mb-6">
                                 <div
                                     className="w-10 h-10 rounded-lg shrink-0 flex items-center justify-center overflow-hidden"
-                                    style={{ background: "var(--color-surface-card)", border: "1px solid var(--border)" }}
+                                    style={{ background: "var(--color-surface-card)", border: "1px solid var(--color-hairline)" }}
                                 >
                                     {form.logoUri.trim() ? (
                                         // eslint-disable-next-line @next/next/no-img-element
                                         <img src={form.logoUri.trim()} alt="" className="w-full h-full object-cover" />
                                     ) : (
-                                        <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>—</span>
+                                        <span className="text-xs" style={{ color: "var(--color-muted)" }}>—</span>
                                     )}
                                 </div>
                                 <input
@@ -444,10 +465,10 @@ export default function NewApplicationPage() {
                                 />
                             </div>
 
-                            <h2 className="text-sm font-semibold mb-1" style={{ color: "var(--text-primary)" }}>
+                            <h2 className="text-sm font-semibold mb-1" style={{ color: "var(--color-ink)" }}>
                                 Sign-in methods
                             </h2>
-                            <p className="text-xs mb-4" style={{ color: "var(--text-secondary)" }}>
+                            <p className="text-xs mb-4" style={{ color: "var(--color-body)" }}>
                                 Pick what you&apos;d like to offer. It drives the preview alongside.
                             </p>
 
@@ -461,32 +482,32 @@ export default function NewApplicationPage() {
                                             onClick={() => toggleSignInOption(key)}
                                             className="flex items-center gap-2.5 p-2.5 rounded-lg text-left transition-all"
                                             style={{
-                                                background: selected ? "var(--color-surface-card)" : "var(--color-canvas)",
-                                                border: `1px solid ${selected ? "var(--color-ink)" : "var(--border)"}`,
+                                                background: selected ? "var(--brand-soft)" : "var(--color-panel)",
+                                                border: `1px solid ${selected ? "var(--brand-border)" : "var(--color-hairline)"}`,
                                             }}
                                         >
                                             <div
                                                 className="w-3.5 h-3.5 rounded flex items-center justify-center shrink-0"
                                                 style={{
                                                     background: selected ? "var(--accent)" : "transparent",
-                                                    border: `1.5px solid ${selected ? "var(--accent)" : "var(--border-strong)"}`,
+                                                    border: `1.5px solid ${selected ? "var(--accent)" : "var(--color-surface-strong)"}`,
                                                 }}
                                             >
-                                                {selected && <Check size={9} color="white" strokeWidth={3} />}
+                                                {selected && <Check size={9} color="var(--brand-ink)" strokeWidth={3} />}
                                             </div>
-                                            <div style={{ color: selected ? "var(--text-primary)" : "var(--text-secondary)" }}>
+                                            <div style={{ color: selected ? "var(--color-ink)" : "var(--color-body)" }}>
                                                 <p className="text-xs font-medium flex items-center gap-1.5">{icon} {label}</p>
-                                                <p className="text-xs" style={{ color: "var(--text-tertiary)", fontSize: "10px" }}>{desc}</p>
+                                                <p className="text-xs" style={{ color: "var(--color-muted)", fontSize: "10px" }}>{desc}</p>
                                             </div>
                                         </button>
                                     );
                                 })}
                             </div>
 
-                            <h2 className="text-sm font-semibold mb-1 mt-6" style={{ color: "var(--text-primary)" }}>
+                            <h2 className="text-sm font-semibold mb-1 mt-6" style={{ color: "var(--color-ink)" }}>
                                 Appearance
                             </h2>
-                            <p className="text-xs mb-4" style={{ color: "var(--text-secondary)" }}>
+                            <p className="text-xs mb-4" style={{ color: "var(--color-body)" }}>
                                 Sets the theme of the hosted pages your users see.
                             </p>
 
@@ -500,17 +521,17 @@ export default function NewApplicationPage() {
                                             onClick={() => setAppearance(value)}
                                             className="flex flex-col items-center gap-1.5 p-2 rounded-lg transition-all"
                                             style={{
-                                                background: selected ? "var(--color-surface-card)" : "var(--color-canvas)",
-                                                border: `1px solid ${selected ? "var(--color-ink)" : "var(--border)"}`,
+                                                background: selected ? "var(--brand-soft)" : "var(--color-panel)",
+                                                border: `1px solid ${selected ? "var(--brand-border)" : "var(--color-hairline)"}`,
                                             }}
                                         >
                                             <div
                                                 className="w-7 h-7 rounded-full flex items-center justify-center"
-                                                style={{ background: swatch, border: "1px solid var(--border)" }}
+                                                style={{ background: swatch, border: "1px solid var(--color-hairline)" }}
                                             >
                                                 {selected && <Check size={12} color={textSwatch} strokeWidth={3} />}
                                             </div>
-                                            <span className="text-xs" style={{ color: selected ? "var(--text-primary)" : "var(--text-secondary)" }}>
+                                            <span className="text-xs" style={{ color: selected ? "var(--color-ink)" : "var(--color-body)" }}>
                                                 {label}
                                             </span>
                                         </button>
@@ -522,8 +543,8 @@ export default function NewApplicationPage() {
                         {/* Preview panel */}
                         <div className="lg:col-span-3 card p-4 flex flex-col">
                             <div className="flex items-center gap-1.5 mb-3">
-                                <Sparkles size={12} style={{ color: "var(--text-tertiary)" }} />
-                                <span className="text-xs font-medium" style={{ color: "var(--text-tertiary)" }}>Live preview</span>
+                                <Sparkles size={12} style={{ color: "var(--color-muted)" }} />
+                                <span className="text-xs font-medium" style={{ color: "var(--color-muted)" }}>Live preview</span>
                             </div>
 
                             {/* Browser chrome mock — colored to match the chosen appearance. Sized
@@ -677,8 +698,7 @@ export default function NewApplicationPage() {
                             </button>
                         </div>
                     </div>
-                </div>
-            </div>
+            </WizardShell>
             </AuthGuard>
         );
     }
@@ -687,37 +707,13 @@ export default function NewApplicationPage() {
 
         return (
             <AuthGuard>
-            <div className="min-h-screen p-7 fade-up" style={{ background: "var(--color-canvas)" }}>
-            <div className="max-w-3xl mx-auto">
-                <div className="flex items-center gap-3 mb-5">
-                    <button
-                        type="button"
-                        onClick={() => setStep(1)}
-                        className="btn-secondary"
-                        style={{ padding: "7px 10px" }}
-                    >
-                        <ArrowLeft size={13} />
-                    </button>
-                    <div>
-                        <h1 className="text-lg font-semibold mb-0.5" style={{ color: "var(--text-primary)" }}>
-                            Connect your OAuth apps
-                        </h1>
-                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                            Bring your own Google/GitHub app so your users sign in through it, not AuthCore&apos;s.
-                            Optional — you can add these later from the application&apos;s page. Until you do, the
-                            app is flagged as incomplete and its sign-in button for that provider stays hidden
-                            from end users.
-                        </p>
-                    </div>
-                </div>
-
-                <div className="flex items-center gap-3 mb-6">
-                    <StepPill index={1} label="Sign-in preview" active={false} done />
-                    <div style={{ width: 28, height: 1, background: "var(--border)" }} />
-                    <StepPill index={2} label="Connect providers" active done={false} />
-                    <div style={{ width: 28, height: 1, background: "var(--border)" }} />
-                    <StepPill index={3} label="App configuration" active={false} done={false} />
-                </div>
+            <WizardShell width={820}>
+                <Steps current={2} />
+                <WizardTitle
+                    onBack={() => setStep(1)}
+                    title="Connect your OAuth apps"
+                    description="Bring your own Google or GitHub app so users sign in through it, not AuthCore's. Optional: you can add these later from the application page. Until then the app is flagged incomplete and that provider's button stays hidden from users."
+                />
 
                 <div className="space-y-4">
                     {selectedOAuthProviders.map((provider) => {
@@ -727,16 +723,16 @@ export default function NewApplicationPage() {
 
                         return (
                             <div key={provider} className="card p-5">
-                                <h2 className="text-sm font-semibold mb-1 flex items-center gap-2" style={{ color: "var(--text-primary)" }}>
+                                <h2 className="text-sm font-semibold mb-1 flex items-center gap-2" style={{ color: "var(--color-ink)" }}>
                                     {meta?.icon} {meta?.label ?? provider}
                                 </h2>
-                                <p className="text-xs mb-4" style={{ color: "var(--text-secondary)" }}>
+                                <p className="text-xs mb-4" style={{ color: "var(--color-body)" }}>
                                     From your app&apos;s registration in {meta?.consoleName ?? "the provider's console"}.
                                 </p>
 
                                 <div className="space-y-3">
                                     <div>
-                                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>
                                             Client ID
                                         </label>
                                         <input
@@ -747,7 +743,7 @@ export default function NewApplicationPage() {
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>
                                             Client Secret
                                         </label>
                                         <div className="relative">
@@ -761,7 +757,7 @@ export default function NewApplicationPage() {
                                                 type="button"
                                                 onClick={() => setShowProviderSecret((prev) => ({ ...prev, [provider]: !revealed }))}
                                                 className="absolute right-3 top-1/2 -translate-y-1/2"
-                                                style={{ color: "var(--text-tertiary)" }}
+                                                style={{ color: "var(--color-muted)" }}
                                             >
                                                 {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
                                             </button>
@@ -792,46 +788,20 @@ export default function NewApplicationPage() {
                         <ArrowRight size={13} />
                     </button>
                 </div>
-            </div>
-            </div>
+            </WizardShell>
             </AuthGuard>
         );
     }
 
     return (
         <AuthGuard>
-        <div className="min-h-screen p-7 fade-up" style={{ background: "var(--color-canvas)" }}>
-        <div className="max-w-5xl mx-auto">
-            {/* Header */}
-            <div className="flex items-center gap-3 mb-5">
-            <button
-                type="button"
-                onClick={() => setStep(selectedOAuthProviders.length > 0 ? 2 : 1)}
-                className="btn-secondary"
-                style={{ padding: "7px 10px" }}
-            >
-                <ArrowLeft size={13} />
-            </button>
-            <div>
-                <h1
-                className="text-lg font-semibold mb-0.5"
-                style={{ color: "var(--text-primary)" }}
-                >
-                New Application
-                </h1>
-                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                Register a new application to use AuthCore OAuth. This configures its default &quot;{platformLabel(form.platform)}&quot; OAuth client.
-                </p>
-            </div>
-            </div>
-
-            <div className="flex items-center gap-3 mb-6">
-                <StepPill index={1} label="Sign-in preview" active={false} done />
-                <div style={{ width: 28, height: 1, background: "var(--border)" }} />
-                <StepPill index={2} label="Connect providers" active={false} done />
-                <div style={{ width: 28, height: 1, background: "var(--border)" }} />
-                <StepPill index={3} label="App configuration" active done={false} />
-            </div>
+        <WizardShell width={1040}>
+            <Steps current={3} />
+            <WizardTitle
+                onBack={() => setStep(selectedOAuthProviders.length > 0 ? 2 : 1)}
+                title="Configure your application"
+                description={<>This also sets up its default &quot;{platformLabel(form.platform)}&quot; OAuth client. You can add more platforms later.</>}
+            />
 
             {error && <div className="error-msg mb-5">{error}</div>}
 
@@ -843,14 +813,14 @@ export default function NewApplicationPage() {
                 <div className="card p-5">
                     <h2
                     className="text-xs font-medium mb-4"
-                    style={{ color: "var(--text-secondary)" }}
+                    style={{ color: "var(--color-body)" }}
                     >
                     Application details
                     </h2>
                     <div className="space-y-3">
                     <div>
-                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
-                        Application name <span style={{ color: "var(--danger)" }}>*</span>
+                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>
+                        Application name <span style={{ color: "var(--color-error-text)" }}>*</span>
                         </label>
                         <input
                         type="text"
@@ -862,7 +832,7 @@ export default function NewApplicationPage() {
                         />
                     </div>
                     <div>
-                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>
                         Description
                         </label>
                         <input
@@ -874,7 +844,7 @@ export default function NewApplicationPage() {
                         />
                     </div>
                     <div>
-                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>
                         Website URL
                         </label>
                         <input
@@ -892,18 +862,18 @@ export default function NewApplicationPage() {
                 <div className="card p-5">
                     <h2
                     className="text-xs font-medium mb-1"
-                    style={{ color: "var(--text-secondary)" }}
+                    style={{ color: "var(--color-body)" }}
                     >
                     Client details
                     </h2>
-                    <p className="text-xs mb-4" style={{ color: "var(--text-tertiary)" }}>
+                    <p className="text-xs mb-4" style={{ color: "var(--color-muted)" }}>
                     Configures the default OAuth client created alongside this application.
                     </p>
 
-                    <p className="text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                    <p className="text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>
                     Platform
                     </p>
-                    <p className="text-xs mb-2" style={{ color: "var(--text-tertiary)" }}>
+                    <p className="text-xs mb-2" style={{ color: "var(--color-muted)" }}>
                     Optional — defaults to Web if you skip this.
                     </p>
                     <div className="grid grid-cols-3 gap-2 mb-5">
@@ -914,13 +884,13 @@ export default function NewApplicationPage() {
                         onClick={() => setForm((p) => ({ ...p, platform: value }))}
                         className="p-2.5 rounded-lg text-center transition-all"
                         style={{
-                            background: form.platform === value ? "var(--color-surface-card)" : "var(--color-canvas)",
-                            border: `1px solid ${form.platform === value ? "var(--color-ink)" : "var(--border)"}`,
+                            background: form.platform === value ? "var(--brand-soft)" : "var(--color-panel)",
+                            border: `1px solid ${form.platform === value ? "var(--brand-border)" : "var(--color-hairline)"}`,
                         }}
                         >
                         <p
                             className="text-xs font-medium"
-                            style={{ color: form.platform === value ? "var(--text-primary)" : "var(--text-secondary)" }}
+                            style={{ color: form.platform === value ? "var(--color-ink)" : "var(--color-body)" }}
                         >
                             {label}
                         </p>
@@ -928,7 +898,7 @@ export default function NewApplicationPage() {
                     ))}
                     </div>
 
-                    <p className="text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                    <p className="text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>
                     Client type
                     </p>
                     <div className="grid grid-cols-2 gap-2">
@@ -946,7 +916,7 @@ export default function NewApplicationPage() {
                             border: `1px solid ${
                             form.clientType === type
                                 ? "var(--color-ink)"
-                                : "var(--border)"
+                                : "var(--color-hairline)"
                             }`,
                         }}
                         >
@@ -955,13 +925,13 @@ export default function NewApplicationPage() {
                             style={{
                             color:
                                 form.clientType === type
-                                ? "var(--text-primary)"
-                                : "var(--text-secondary)",
+                                ? "var(--color-ink)"
+                                : "var(--color-body)",
                             }}
                         >
                             {type === "CONFIDENTIAL" ? "Confidential" : "Public"}
                         </p>
-                        <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
+                        <p className="text-xs" style={{ color: "var(--color-muted)" }}>
                             {type === "CONFIDENTIAL"
                             ? "Server-side apps with a client secret"
                             : "SPAs and mobile apps — no secret"}
@@ -978,7 +948,7 @@ export default function NewApplicationPage() {
                 <div className="card p-5">
                     <h2
                     className="text-xs font-medium mb-4"
-                    style={{ color: "var(--text-secondary)" }}
+                    style={{ color: "var(--color-body)" }}
                     >
                     Allowed scopes ({platformLabel(form.platform)})
                     </h2>
@@ -998,7 +968,7 @@ export default function NewApplicationPage() {
                             border: `1px solid ${
                                 selected
                                 ? "var(--color-ink)"
-                                : "var(--border)"
+                                : "var(--color-hairline)"
                             }`,
                             }}
                         >
@@ -1006,19 +976,19 @@ export default function NewApplicationPage() {
                             className="w-3.5 h-3.5 rounded flex items-center justify-center shrink-0"
                             style={{
                                 background: selected ? "var(--accent)" : "transparent",
-                                border: `1.5px solid ${selected ? "var(--accent)" : "var(--border-strong)"}`,
+                                border: `1.5px solid ${selected ? "var(--accent)" : "var(--color-surface-strong)"}`,
                             }}
                             >
-                            {selected && <Check size={9} color="white" strokeWidth={3} />}
+                            {selected && <Check size={9} color="var(--brand-ink)" strokeWidth={3} />}
                             </div>
                             <div>
                             <p
                                 className="mono"
-                                style={{ color: "var(--text-primary)" }}
+                                style={{ color: "var(--color-ink)" }}
                             >
                                 {label}
                             </p>
-                            <p className="text-xs" style={{ color: "var(--text-tertiary)", fontSize: "10px" }}>
+                            <p className="text-xs" style={{ color: "var(--color-muted)", fontSize: "10px" }}>
                                 {desc}
                             </p>
                             </div>
@@ -1033,15 +1003,14 @@ export default function NewApplicationPage() {
                     <div className="flex items-center justify-between mb-4">
                     <h2
                         className="text-xs font-medium"
-                        style={{ color: "var(--text-secondary)" }}
+                        style={{ color: "var(--color-body)" }}
                     >
                         Redirect URIs ({platformLabel(form.platform)})
                     </h2>
                     <button
                         type="button"
                         onClick={addRedirectUri}
-                        className="btn-secondary"
-                        style={{ padding: "5px 10px", fontSize: "11px" }}
+                        className="btn-secondary btn-sm"
                     >
                         <Plus size={11} />
                         Add URI
@@ -1062,13 +1031,13 @@ export default function NewApplicationPage() {
                             type="button"
                             onClick={() => removeRedirectUri(i)}
                             className="shrink-0 p-2 rounded-lg transition-colors"
-                            style={{ color: "var(--text-tertiary)" }}
+                            style={{ color: "var(--color-muted)" }}
                             onMouseEnter={(e) => {
-                                e.currentTarget.style.color = "var(--danger)";
-                                e.currentTarget.style.background = "var(--danger-bg)";
+                                e.currentTarget.style.color = "var(--color-error-text)";
+                                e.currentTarget.style.background = "var(--color-error-bg)";
                             }}
                             onMouseLeave={(e) => {
-                                e.currentTarget.style.color = "var(--text-tertiary)";
+                                e.currentTarget.style.color = "var(--color-muted)";
                                 e.currentTarget.style.background = "transparent";
                             }}
                             >
@@ -1083,18 +1052,17 @@ export default function NewApplicationPage() {
             </div>
 
             {/* Submit */}
-            <div className="flex gap-2 mt-5">
-                <button type="submit" className="btn-primary" disabled={loading}>
-                {loading && <Loader2 size={13} className="animate-spin" />}
-                {loading ? "Creating..." : "Create application"}
-                </button>
+            <div className="flex justify-end gap-2 mt-6">
                 <button type="button" onClick={() => setStep(selectedOAuthProviders.length > 0 ? 2 : 1)} className="btn-secondary">
                 Back
                 </button>
+                <button type="submit" className="btn-primary" disabled={loading}>
+                {loading && <Loader2 size={14} className="animate-spin" />}
+                {loading ? "Creating…" : "Create application"}
+                </button>
             </div>
             </form>
-        </div>
-        </div>
+        </WizardShell>
         </AuthGuard>
     );
 }

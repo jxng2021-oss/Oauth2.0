@@ -35,7 +35,8 @@ function ChooseAccountForm() {
 
     const [accounts, setAccounts] = useState<SsoAccount[] | null>(null);
     const [selectingUserId, setSelectingUserId] = useState<string | null>(null);
-    const [error, setError] = useState("");
+    const [requestError, setError] = useState("");
+    const error = sessionId ? requestError : "Invalid authorization request, missing session";
 
     useEffect(() => {
         applyAppearance(searchParams.get("appearance"));
@@ -43,10 +44,7 @@ function ChooseAccountForm() {
 
     useEffect(() => {
 
-        if (!sessionId) {
-            setError("Invalid authorization request, missing session");
-            return;
-        }
+        if (!sessionId) return; // shown via `error` above
 
         axios
             .get(`${API_BASE_URL}/oauth/sso/accounts`, { withCredentials: true })

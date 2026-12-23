@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import Link from "next/link"
-import { Settings, Languages, CircleHelp, BookOpen, Sparkles, LogOut, type LucideIcon } from "lucide-react"
+import { Settings, CircleHelp, BookOpen, Sparkles, LogOut, Sun, Moon, Monitor, ChevronsUpDown, type LucideIcon } from "lucide-react"
 import { ConsoleSettingsModal } from "./console-settings-modal"
+import { DOCS_URL, docs } from "@/lib/links"
+import { readTheme, setTheme, type Theme } from "@/lib/theme"
 
 interface ConsoleUserMenuProps {
     displayName: string;
@@ -14,103 +16,164 @@ interface ConsoleUserMenuProps {
     onLogout: () => void;
 }
 
+const THEMES: { value: Theme; label: string; icon: LucideIcon }[] = [
+    { value: "dark", label: "Dark", icon: Moon },
+    { value: "light", label: "Light", icon: Sun },
+    { value: "system", label: "System", icon: Monitor },
+];
+
+function Initials({ initials, size = 28 }: { initials: string; size?: number }) {
+    return (
+        <span
+            className="flex items-center justify-center shrink-0"
+            style={{
+                width: size,
+                height: size,
+                borderRadius: "50%",
+                background: "var(--brand-soft)",
+                border: "1px solid var(--brand-border)",
+                color: "var(--accent)",
+                fontSize: size * 0.38,
+                fontWeight: 600,
+            }}
+        >
+            {initials}
+        </span>
+    );
+}
+
 export function ConsoleUserMenu({ displayName, email, initials, collapsed, onLogout }: ConsoleUserMenuProps) {
 
     const [open, setOpen] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
-    const [position, setPosition] = useState({ top: 0, left: 0, width: 232 });
+    const [theme, setThemeState] = useState<Theme>("dark");
+    const [position, setPosition] = useState({ top: 0, left: 0 });
     const triggerRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         if (!open) return;
-
         const handleClick = (e: MouseEvent) => {
             const target = e.target as Node;
             if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
             setOpen(false);
         };
-
+        const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
         document.addEventListener("mousedown", handleClick);
-        return () => document.removeEventListener("mousedown", handleClick);
+        document.addEventListener("keydown", onKey);
+        return () => {
+            document.removeEventListener("mousedown", handleClick);
+            document.removeEventListener("keydown", onKey);
+        };
     }, [open]);
 
     const toggleOpen = () => {
         if (!open && triggerRef.current) {
             const rect = triggerRef.current.getBoundingClientRect();
-            setPosition({
-                top: rect.top - 8,
-                left: collapsed ? rect.right + 8 : rect.left,
-                width: 232,
-            });
+            setPosition({ top: rect.top - 8, left: collapsed ? rect.right + 10 : rect.left });
+            setThemeState(readTheme());
         }
         setOpen((o) => !o);
+    };
+
+    const chooseTheme = (t: Theme) => {
+        setTheme(t);
+        setThemeState(t);
     };
 
     return (
         <>
         <button
             ref={triggerRef}
+            type="button"
             onClick={toggleOpen}
-            className={collapsed ? "flex items-center justify-center w-full py-2 rounded-lg" : "flex items-center gap-2 w-full px-2 py-2 rounded-lg text-left"}
-            style={{ background: open ? "var(--color-surface-soft)" : (collapsed ? "transparent" : "var(--color-surface-soft)") }}
+            aria-haspopup="menu"
+            aria-expanded={open}
+            className="w-full flex items-center gap-2.5 rounded-lg text-left transition-colors hover:bg-[var(--color-surface-soft)]"
+            style={{
+                padding: collapsed ? "6px 0" : "6px 8px",
+                justifyContent: collapsed ? "center" : "flex-start",
+                background: open ? "var(--color-surface-soft)" : undefined,
+            }}
             title={collapsed ? email : undefined}
         >
-            <div
-                className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold shrink-0"
-                style={{ background: "var(--color-primary)", color: "var(--color-on-primary)" }}
-            >
-                {initials}
-            </div>
+            <Initials initials={initials} />
             {!collapsed && (
-                <div className="flex-1 min-w-0">
-                    <p className="text-xs font-medium truncate" style={{ color: "var(--color-ink)" }}>{displayName}</p>
-                    <p className="text-[10px] truncate" style={{ color: "var(--color-muted-soft)" }}>{email}</p>
-                </div>
+                <>
+                    <span className="flex-1 min-w-0">
+                        <span className="block text-[13px] truncate" style={{ color: "var(--color-ink)", fontWeight: 500 }}>{displayName}</span>
+                        <span className="block text-[11px] truncate" style={{ color: "var(--color-muted)" }}>{email}</span>
+                    </span>
+                    <ChevronsUpDown size={14} style={{ color: "var(--color-muted-soft)" }} />
+                </>
             )}
         </button>
 
         {open && typeof document !== "undefined" && createPortal(
             <div
                 ref={menuRef}
-                className="card"
+                role="menu"
+                className="glass-card animate-fade-up"
                 style={{
                     position: "fixed",
                     top: position.top,
                     left: position.left,
-                    width: position.width,
+                    width: 248,
                     transform: "translateY(-100%)",
                     padding: 6,
+                    borderRadius: 12,
                     zIndex: 100,
                 }}
             >
-                <div className="px-2.5 py-2 mb-1" style={{ borderBottom: "1px solid var(--color-hairline-soft)" }}>
-                    <p className="text-xs font-medium truncate" style={{ color: "var(--color-ink)" }}>{displayName}</p>
-                    <p className="text-[10px] truncate" style={{ color: "var(--color-muted-soft)" }}>{email}</p>
+                <div className="flex items-center gap-2.5 px-2.5 py-2.5 mb-1" style={{ borderBottom: "1px solid var(--color-hairline)" }}>
+                    <Initials initials={initials} size={32} />
+                    <div className="min-w-0">
+                        <p className="text-[13px] truncate" style={{ color: "var(--color-ink)", fontWeight: 500 }}>{displayName}</p>
+                        <p className="text-[11px] truncate" style={{ color: "var(--color-muted)" }}>{email}</p>
+                    </div>
                 </div>
 
-                <MenuItem icon={Settings} label="Settings" onClick={() => { setOpen(false); setSettingsOpen(true); }} />
-                <MenuItem icon={Languages} label="Language (Not Ready)" disabled />
-                <MenuItem icon={CircleHelp} label="Get help (Not Ready)" disabled />
-                <MenuItem icon={BookOpen} label="Learn more" href="/docs" onClick={() => setOpen(false)} />
-                <MenuItem icon={Sparkles} label="Upgrade plan" href="/upgrade" onClick={() => setOpen(false)} />
+                <MenuItem icon={Settings} label="Account settings" onClick={() => { setOpen(false); setSettingsOpen(true); }} />
+                <MenuItem icon={Sparkles} label="Plans" href="/upgrade" onClick={() => setOpen(false)} />
+                <MenuItem icon={BookOpen} label="Documentation" href={DOCS_URL} external />
+                <MenuItem icon={CircleHelp} label="Troubleshooting" href={docs("/troubleshooting")} external />
 
-                <div className="my-1" style={{ height: 1, background: "var(--color-hairline-soft)" }} />
+                <div className="px-2.5 pt-2.5 pb-1.5" style={{ borderTop: "1px solid var(--color-hairline)", marginTop: 4 }}>
+                    <div className="eyebrow mb-2" style={{ fontSize: 10 }}>Theme</div>
+                    <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg" style={{ background: "var(--color-surface-soft)", border: "1px solid var(--color-hairline)" }}>
+                        {THEMES.map(({ value, label, icon: Icon }) => {
+                            const selected = theme === value;
+                            return (
+                                <button
+                                    key={value}
+                                    type="button"
+                                    onClick={() => chooseTheme(value)}
+                                    aria-pressed={selected}
+                                    className="flex items-center justify-center gap-1.5 rounded-md py-1.5 text-[11.5px] transition-colors"
+                                    style={{
+                                        background: selected ? "var(--color-panel)" : "transparent",
+                                        color: selected ? "var(--color-ink)" : "var(--color-muted)",
+                                        boxShadow: selected ? "0 0 0 1px var(--color-hairline)" : undefined,
+                                    }}
+                                >
+                                    <Icon size={12} />
+                                    {label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                <div className="my-1" style={{ height: 1, background: "var(--color-hairline)" }} />
 
                 <button
+                    type="button"
+                    role="menuitem"
                     onClick={() => { setOpen(false); onLogout(); }}
-                    className="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-xs transition-all"
-                    style={{ color: "var(--color-muted-soft)" }}
-                    onMouseEnter={(e) => {
-                        e.currentTarget.style.color = "var(--color-error)";
-                        e.currentTarget.style.background = "var(--color-error-bg)";
-                    }}
-                    onMouseLeave={(e) => {
-                        e.currentTarget.style.color = "var(--color-muted-soft)";
-                        e.currentTarget.style.background = "transparent";
-                    }}
+                    className="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-[13px] transition-colors hover:bg-[var(--color-error-bg)] hover:text-[var(--color-error-text)]"
+                    style={{ color: "var(--color-body)" }}
                 >
-                    <LogOut size={13} style={{ flexShrink: 0 }} />
+                    <LogOut size={14} style={{ flexShrink: 0, color: "var(--color-muted)" }} />
                     Log out
                 </button>
             </div>,
@@ -126,48 +189,31 @@ function MenuItem({
     icon: Icon,
     label,
     href,
-    disabled,
+    external,
     onClick,
 }: {
     icon: LucideIcon;
     label: string;
     href?: string;
-    disabled?: boolean;
+    external?: boolean;
     onClick?: () => void;
 }) {
     const content: ReactNode = (
         <>
-            <Icon size={13} style={{ color: "var(--color-muted-soft)", flexShrink: 0 }} />
-            {label}
+            <Icon size={14} style={{ color: "var(--color-muted)", flexShrink: 0 }} />
+            <span className="flex-1">{label}</span>
+            {external && <span aria-hidden style={{ color: "var(--color-muted-soft)", fontSize: 11 }}>↗</span>}
         </>
     );
 
-    const className = "flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-xs transition-all text-left";
-    const style: React.CSSProperties = {
-        color: disabled ? "var(--color-muted-soft)" : "var(--color-body)",
-        cursor: disabled ? "default" : "pointer",
-    };
+    const className = "flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-[13px] transition-colors text-left hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]";
+    const style: React.CSSProperties = { color: "var(--color-body)" };
 
-    if (disabled) {
-        return <div className={className} style={style}>{content}</div>;
+    if (href && external) {
+        return <a href={href} target="_blank" rel="noreferrer" role="menuitem" className={className} style={style}>{content}</a>;
     }
-
-    const hoverProps = {
-        onMouseEnter: (e: React.MouseEvent<HTMLElement>) => { e.currentTarget.style.background = "var(--color-surface-soft)"; },
-        onMouseLeave: (e: React.MouseEvent<HTMLElement>) => { e.currentTarget.style.background = "transparent"; },
-    };
-
     if (href) {
-        return (
-            <Link href={href} onClick={onClick} className={className} style={style} {...hoverProps}>
-                {content}
-            </Link>
-        );
+        return <Link href={href} onClick={onClick} role="menuitem" className={className} style={style}>{content}</Link>;
     }
-
-    return (
-        <button onClick={onClick} className={className} style={style} {...hoverProps}>
-            {content}
-        </button>
-    );
+    return <button type="button" role="menuitem" onClick={onClick} className={className} style={style}>{content}</button>;
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AuthProvider } from "@/context/auth-context";
 import { WorkspaceProvider } from "@/context/workspace-context";
+import { MOTION_INIT, THEME_INIT as LANDING_THEME_INIT } from "@/components/landing/landing-scripts";
 import "./globals.css"
 
 export const metadata: Metadata = {
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
 const THEME_INIT_SCRIPT = `
 (function() {
     try {
-        var theme = localStorage.getItem("authcore-theme") || "light";
+        var theme = localStorage.getItem("authcore-theme") || "dark";
         var resolved = theme === "system"
             ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
             : theme;
@@ -36,6 +37,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <html lang="en" suppressHydrationWarning>
         <head>
             <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+            {/* Marketing + sign-in pages: their light/dark theme and reveal-motion flags, set before
+                first paint (see components/landing/landing-scripts.ts). */}
+            <script dangerouslySetInnerHTML={{ __html: LANDING_THEME_INIT }} />
+            <script dangerouslySetInnerHTML={{ __html: MOTION_INIT }} />
         </head>
         <body>
             <AuthProvider>

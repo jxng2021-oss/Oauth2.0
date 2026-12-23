@@ -1,0 +1,316 @@
+# Continuous integration for the AuthCore monorepo (npm workspaces: packages/server, packages/authcore-sdk,
+# apps/{accounts,admin,authcore-console,docs,oauth}).
+#
+#   plan ─┬─▶ check (per workspace: typecheck + lint) ─┬─▶ build (per workspace) ──┐
+#         │                                            ├─▶ docker (per image)  ─────┤
+#         │                                            └─▶ e2e (API smoke test) ────┤
+#         ├─▶ test (server, sdk) ──────────────────────────────────────────────────┤
+#         ├─▶ migrations (Postgres: apply all + drift check) ──────────────────────┼─▶ ci-ok
+#         └─▶ security (secret scan + dependency audit) ───────────────────────────┘
+#
+# Branch protection only needs to require "ci-ok".
+# Pull requests run only the workspaces they touch (plus dependents); pushes to main run everything
+# (see .github/scripts/ci-plan.mjs).
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "22"
+  NEXT_TELEMETRY_DISABLED: "1"
+  # CI-only placeholders so the server's env validation passes. Unit tests mock the database and
+  # Redis; the migrations and e2e jobs point these at throwaway service containers. Not secrets.
+  NODE_ENV: test
+  DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+  SESSION_SECRET: ci-only-session-secret-not-used-anywhere-0000
+  KEY_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+  NEXT_PUBLIC_API_URL: http://localhost:4000
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      check: ${{ steps.plan.outputs.check }}
+      test: ${{ steps.plan.outputs.test }}
+      build: ${{ steps.plan.outputs.build }}
+      docker: ${{ steps.plan.outputs.docker }}
+      server_path: ${{ steps.plan.outputs.server_path }}
+      run_server: ${{ steps.plan.outputs.run_server }}
+      run_migrations: ${{ steps.plan.outputs.run_migrations }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - id: plan
+        name: Work out what to run
+        run: node .github/scripts/ci-plan.mjs ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
+      - name: Summary
+        run: echo "**Scope:** ${{ steps.plan.outputs.scope }}" >> "$GITHUB_STEP_SUMMARY"
+
+  check:
+    name: check · ${{ matrix.ws.name }}
+    needs: plan
+    if: needs.plan.outputs.check != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        ws: ${{ fromJSON(needs.plan.outputs.check) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Generate Prisma client
+        if: matrix.ws.prisma
+        run: npm run generate --workspace ${{ matrix.ws.path }}
+      - name: Generate Next.js types
+        # next-env.d.ts (CSS module / image types) and route types are gitignored build output.
+        if: matrix.ws.next
+        working-directory: ${{ matrix.ws.path }}
+        run: npx next typegen
+      - name: Typecheck
+        run: npx tsc --noEmit -p ${{ matrix.ws.path }}
+      - name: Lint
+        if: matrix.ws.lint
+        run: npm run lint --workspace ${{ matrix.ws.path }}
+
+  test:
+    name: test · ${{ matrix.ws.name }}
+    needs: plan
+    if: needs.plan.outputs.test != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        ws: ${{ fromJSON(needs.plan.outputs.test) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Generate Prisma client
+        if: matrix.ws.prisma
+        run: npm run generate --workspace ${{ matrix.ws.path }}
+      - name: Test
+        run: npm test --workspace ${{ matrix.ws.path }}
+
+  migrations:
+    name: prisma · migrations
+    needs: plan
+    if: needs.plan.outputs.run_migrations == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: ${{ needs.plan.outputs.server_path }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+        working-directory: .
+      - name: Apply every migration to an empty database
+        run: npx prisma migrate deploy
+      - name: Check schema.prisma matches the migrations
+        # Exit codes: 0 = in sync, 2 = drift, 1 = error. Drift is reported as a warning for now:
+        # one index name differs because Postgres truncated it to 63 characters (see the PR notes);
+        # make this step fail on drift once a migration renames it.
+        run: |
+          set +e
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code > drift.txt 2>&1
+          code=$?
+          cat drift.txt
+          if [ "$code" = "1" ]; then exit 1; fi
+          if [ "$code" = "2" ]; then
+            echo "::warning title=Prisma schema drift::schema.prisma differs from the migrations. Run 'npx prisma migrate dev' to add a migration."
+            { echo "### ⚠️ Prisma schema drift"; echo '```'; cat drift.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit 0
+
+  security:
+    name: security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Secret scan (gitleaks, full history)
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.24.3 git /repo \
+            --no-banner --redact --config /repo/.gitleaks.toml --gitleaks-ignore-path /repo/.gitleaksignore
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Dependency audit (report only)
+        # Report-only until the known advisories are resolved (npm audit fix, Next.js 16.5.x,
+        # nodemailer 11). Then switch to: npm audit --omit=dev --audit-level=high
+        run: |
+          set +e
+          npm audit --omit=dev --audit-level=high > audit.txt 2>&1
+          code=$?
+          tail -n 25 audit.txt
+          if [ "$code" != "0" ]; then
+            echo "::warning title=npm audit::Production dependencies have high or critical advisories. See the job summary."
+            { echo "### ⚠️ npm audit (production dependencies)"; echo '```'; tail -n 25 audit.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit 0
+
+  build:
+    name: build · ${{ matrix.ws.name }}
+    needs: [plan, check]
+    if: needs.plan.outputs.build != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        ws: ${{ fromJSON(needs.plan.outputs.build) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Restore Next.js build cache
+        if: matrix.ws.next
+        uses: actions/cache@v4
+        with:
+          path: ${{ matrix.ws.path }}/.next/cache
+          key: next-${{ matrix.ws.name }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles(format('{0}/src/**', matrix.ws.path)) }}
+          restore-keys: next-${{ matrix.ws.name }}-${{ hashFiles('package-lock.json') }}-
+      - name: Build
+        run: npm run build --workspace ${{ matrix.ws.path }}
+
+  docker:
+    name: docker · ${{ matrix.ws.name }}
+    needs: [plan, check]
+    if: needs.plan.outputs.docker != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        ws: ${{ fromJSON(needs.plan.outputs.docker) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image (not pushed)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.ws.path }}/Dockerfile
+          push: false
+          load: true
+          tags: authcore-${{ matrix.ws.name }}:ci
+          build-args: NEXT_PUBLIC_API_URL=${{ env.NEXT_PUBLIC_API_URL }}
+          cache-from: type=gha,scope=${{ matrix.ws.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.ws.name }}
+      - name: Vulnerability scan (Trivy, report only)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image \
+            --severity HIGH,CRITICAL --ignore-unfixed --no-progress --exit-code 0 \
+            authcore-${{ matrix.ws.name }}:ci | tee trivy.txt
+          { echo "### Trivy · ${{ matrix.ws.name }}"; echo '```'; tail -n 40 trivy.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  e2e:
+    name: e2e · API smoke
+    needs: [plan, check]
+    if: needs.plan.outputs.run_server == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PORT: "4000"
+      AUTH_SERVER_URL: http://localhost:4000
+      REDIS_HOST: localhost
+      REDIS_PORT: "6379"
+      EMAIL_MODE: console
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Migrate
+        working-directory: ${{ needs.plan.outputs.server_path }}
+        run: npx prisma generate && npx prisma migrate deploy
+      - name: Start the API (as the Dockerfile does)
+        working-directory: ${{ needs.plan.outputs.server_path }}
+        run: nohup npx tsx src/index.ts > "$RUNNER_TEMP/server.log" 2>&1 &
+      - name: Smoke test
+        run: node .github/scripts/smoke.mjs http://localhost:4000
+      - name: Server log
+        if: always()
+        run: cat "$RUNNER_TEMP/server.log"
+
+  ci-ok:
+    name: ci-ok
+    needs: [plan, check, test, migrations, security, build, docker, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All required jobs passed (skipped = not affected by this change)
+        run: |
+          results='${{ toJSON(needs.*.result) }}'
+          echo "$results"
+          if echo "$results" | grep -qE '"(failure|cancelled)"'; then
+            echo "::error::One or more CI jobs failed or were cancelled."
+            exit 1
+          fi

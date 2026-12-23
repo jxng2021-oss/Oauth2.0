@@ -1,7 +1,7 @@
-import { API_BASE_URL } from "@/lib/api-url";
+"use client";
 
 // apps/accounts/src/app/verify-email/page.tsx
-"use client";
+import { API_BASE_URL } from "@/lib/api-url";
 
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";

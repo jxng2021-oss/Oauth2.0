@@ -55,6 +55,13 @@ const envSchema = z.object({
     SMTP_USER: z.string().default(""),
     SMTP_PASS: z.string().default(""),
     SMTP_FROM: z.string().default("noreply@authcore.com"),
+
+    // "smtp" sends real email via the SMTP_* settings above. "console" (local dev only) prints
+    // each email — including verification codes — to the server log instead of sending it.
+    EMAIL_MODE: z.enum(["smtp", "console"]).default("smtp"),
+}).refine((e) => !(e.NODE_ENV === "production" && e.EMAIL_MODE === "console"), {
+    message: "EMAIL_MODE=console is not allowed in production (it would log verification codes)",
+    path: ["EMAIL_MODE"],
 });
 
 const parsed = envSchema.safeParse(process.env);

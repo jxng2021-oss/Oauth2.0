@@ -3,8 +3,7 @@
 import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeft, Eye, EyeOff, Loader2, Check, X, Shield, AlertCircle } from "lucide-react"
-import { ConsoleLogo } from "@/components/console-logo"
+import { Eye, EyeOff, Loader2, Check, X, Shield, AlertCircle } from "lucide-react"
 import { GoogleIcon } from "@/components/google-icon"
 import { GitHubIcon } from "@/components/github-icon"
 import { useAuth } from "@/hooks/use-auth"
@@ -234,11 +233,11 @@ export default function ConsoleSignupPage() {
     const ValidationItem = ({ valid, text }: { valid: boolean; text: string }) => (
         <div className="flex items-center gap-2">
             {valid ? (
-                <Check size={12} className="text-green-500" />
+                <Check size={12} style={{ color: "var(--color-ink)" }} />
             ) : (
-                <X size={12} className="text-red-500" />
+                <X size={12} style={{ color: "var(--color-muted)" }} />
             )}
-            <span className="text-xs" style={{ color: valid ? "var(--color-success)" : "var(--text-tertiary)" }}>
+            <span className="text-xs" style={{ color: valid ? "var(--color-ink)" : "var(--color-muted)" }}>
                 {text}
             </span>
         </div>
@@ -246,21 +245,15 @@ export default function ConsoleSignupPage() {
 
     if (step === "code") {
         return (
-            <div
-                className="min-h-screen flex items-center justify-center p-4"
-                style={{ position: "relative", zIndex: 1 }}
-            >
-                <div className="w-full max-w-md fade-up">
-                    <div className="flex justify-center mb-8">
-                        <ConsoleLogo size="md" />
-                    </div>
+            <div>
+                <div className="w-full fade-up">
 
                     <div className="card p-7">
                         <div className="mb-6 text-center">
-                            <h1 className="text-base font-semibold mb-1" style={{ color: "var(--text-primary)" }}>
+                            <h1 className="text-[22px] font-medium tracking-tight mb-1" style={{ color: "var(--color-ink)" }}>
                                 Verify your email
                             </h1>
-                            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                            <p className="text-xs" style={{ color: "var(--color-body)" }}>
                                 Enter the 6-digit code we sent to <strong>{form.email}</strong>
                             </p>
                         </div>
@@ -283,7 +276,7 @@ export default function ConsoleSignupPage() {
                                     style={{
                                         background: "var(--color-canvas)",
                                         border: `1px solid ${digit ? "var(--color-ink)" : "var(--color-hairline)"}`,
-                                        color: "var(--text-primary)",
+                                        color: "var(--color-ink)",
                                         outline: "none",
                                     }}
                                 />
@@ -303,7 +296,7 @@ export default function ConsoleSignupPage() {
                             <button
                                 type="button"
                                 onClick={() => { setStep("form"); setDigits(["", "", "", "", "", ""]); setError(""); }}
-                                style={{ color: "var(--text-secondary)" }}
+                                style={{ color: "var(--color-body)" }}
                             >
                                 Use a different email
                             </button>
@@ -323,62 +316,36 @@ export default function ConsoleSignupPage() {
     }
 
     return (
-        <div
-            className="min-h-screen flex items-center justify-center p-4"
-            style={{ position: "relative", zIndex: 1, overflow: "hidden" }}
-        >
-            {/* Soft radial glow behind the card — purely decorative */}
-            <div
-                aria-hidden="true"
-                style={{
-                    position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)",
-                    width: 900, height: 900, borderRadius: "50%", zIndex: -1, pointerEvents: "none",
-                    background: "radial-gradient(circle, var(--color-surface-soft) 0%, transparent 65%)",
-                }}
-            />
+        <div>
 
-            <Link
-                href="/"
-                className="flex items-center gap-1.5 text-xs font-medium"
-                style={{ position: "absolute", top: 20, left: 20, color: "var(--text-secondary)" }}
-            >
-                <ArrowLeft size={14} />
-                Back to home
-            </Link>
+            <div className="w-full fade-up">
 
-            <div className="w-full max-w-md md:max-w-3xl fade-up">
-
-                <div className="flex justify-center mb-8">
-                    <ConsoleLogo size="md" />
-                </div>
-
-                {/* Card — form on the left, every "Sign up with ..." provider stacked on the
-                    right, same layout as the login page so adding providers doesn't stack
-                    everything vertically above the form. */}
+                {/* The form, then every "Sign up with ..." provider under an "or" rule, same as
+                    the login page. The surrounding frame is app/auth/layout.tsx. */}
                 <div className="glass-card p-7 md:p-9">
                     <div className="mb-7 text-center">
                         <h1
-                            className="text-lg font-semibold mb-1.5"
-                            style={{ color: "var(--text-primary)", letterSpacing: "-0.01em" }}
+                            className="text-[22px] font-medium tracking-tight mb-1.5"
+                            style={{ color: "var(--color-ink)", letterSpacing: "-0.01em" }}
                         >
                             Create your Console account
                         </h1>
-                        <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                        <p className="text-sm" style={{ color: "var(--color-body)" }}>
                             Manage your OAuth clients and API credentials
                         </p>
                     </div>
 
                     {error && <div className="error-msg mb-4">{error}</div>}
 
-                    <div className="flex flex-col md:flex-row gap-6 md:gap-8">
-                        {/* Left: account details form */}
+                    <div className="flex flex-col gap-6">
+                        {/* Account details form */}
                         <div className="flex-1 min-w-0">
                             <form onSubmit={handleSubmit} className="space-y-3">
                                 <div className="grid grid-cols-2 gap-3">
                                     <div>
                                         <label
                                             className="block text-xs font-medium mb-1.5"
-                                            style={{ color: "var(--text-secondary)" }}
+                                            style={{ color: "var(--color-body)" }}
                                         >
                                             First name
                                         </label>
@@ -394,7 +361,7 @@ export default function ConsoleSignupPage() {
                                     <div>
                                         <label
                                             className="block text-xs font-medium mb-1.5"
-                                            style={{ color: "var(--text-secondary)" }}
+                                            style={{ color: "var(--color-body)" }}
                                         >
                                             Last name
                                         </label>
@@ -412,7 +379,7 @@ export default function ConsoleSignupPage() {
                                 <div>
                                     <label
                                         className="block text-xs font-medium mb-1.5"
-                                        style={{ color: "var(--text-secondary)" }}
+                                        style={{ color: "var(--color-body)" }}
                                     >
                                         Username
                                     </label>
@@ -430,7 +397,7 @@ export default function ConsoleSignupPage() {
                                 <div>
                                     <label
                                         className="block text-xs font-medium mb-1.5"
-                                        style={{ color: "var(--text-secondary)" }}
+                                        style={{ color: "var(--color-body)" }}
                                     >
                                         Email
                                     </label>
@@ -449,7 +416,7 @@ export default function ConsoleSignupPage() {
                                 <div>
                                     <label
                                         className="block text-xs font-medium mb-1.5"
-                                        style={{ color: "var(--text-secondary)" }}
+                                        style={{ color: "var(--color-body)" }}
                                     >
                                         Password
                                     </label>
@@ -469,7 +436,7 @@ export default function ConsoleSignupPage() {
                                             type="button"
                                             onClick={() => setShowPassword(!showPassword)}
                                             className="absolute right-3 top-1/2 -translate-y-1/2"
-                                            style={{ color: "var(--text-tertiary)" }}
+                                            style={{ color: "var(--color-muted)" }}
                                         >
                                             {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                                         </button>
@@ -483,7 +450,7 @@ export default function ConsoleSignupPage() {
                                                 border: "1px solid var(--color-hairline)",
                                             }}
                                         >
-                                            <p className="text-xs font-medium mb-2" style={{ color: "var(--text-secondary)" }}>
+                                            <p className="text-xs font-medium mb-2" style={{ color: "var(--color-body)" }}>
                                                 Password requirements:
                                             </p>
                                             <ValidationItem valid={passwordValidation.length} text="At least 10 characters" />
@@ -493,8 +460,8 @@ export default function ConsoleSignupPage() {
 
                                             {passwordValidation.length && passwordValidation.noSequences && passwordValidation.noPatterns && passwordValidation.entropy ? (
                                                 <div className="flex items-center gap-2 mt-2 pt-2 border-t" style={{ borderColor: "var(--color-hairline)" }}>
-                                                    <Shield size={12} className="text-green-500" />
-                                                    <span className="text-xs text-green-500">Strong password!</span>
+                                                    <Shield size={12} style={{ color: "var(--color-ink)" }} />
+                                                    <span className="text-xs" style={{ color: "var(--color-ink)" }}>Strong password!</span>
                                                 </div>
                                             ) : form.password && (
                                                 <div className="flex items-center gap-2 mt-2 pt-2 border-t" style={{ borderColor: "var(--color-hairline)" }}>
@@ -521,30 +488,14 @@ export default function ConsoleSignupPage() {
                             </form>
                         </div>
 
-                        {/* Divider — horizontal "or" when stacked on mobile, a vertical rule
-                            with a centered "or" badge between columns at md+ */}
-                        <div className="flex md:hidden items-center gap-3">
+                        {/* "or" rule */}
+                        <div className="flex items-center gap-3">
                             <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
-                            <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>or</span>
+                            <span className="text-xs" style={{ color: "var(--color-muted)" }}>or</span>
                             <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
-                        </div>
-                        <div className="hidden md:flex items-center justify-center" style={{ position: "relative", width: 1, background: "var(--color-hairline)" }}>
-                            <span
-                                className="text-xs font-medium"
-                                style={{
-                                    position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)",
-                                    width: 26, height: 26, borderRadius: "var(--radius-full)", display: "flex",
-                                    alignItems: "center", justifyContent: "center",
-                                    background: "var(--color-canvas)", border: "1px solid var(--color-hairline)",
-                                    color: "var(--text-tertiary)",
-                                }}
-                            >
-                                or
-                            </span>
-                        </div>
+                        </div>
 
-                        {/* Right: every social provider — add new ones here, this column
-                            just grows */}
+                        {/* Every social provider — add new ones here, this list just grows */}
                         <div className="flex-1 min-w-0 flex flex-col justify-center gap-2">
                             <a
                                 href={`${API_BASE_URL}/users/auth/google?app=console`}
@@ -563,9 +514,9 @@ export default function ConsoleSignupPage() {
                         </div>
                     </div>
 
-                    <p className="text-center text-xs mt-5" style={{ color: "var(--text-tertiary)" }}>
+                    <p className="text-center text-xs mt-5" style={{ color: "var(--color-muted)" }}>
                         Already have an account?{" "}
-                        <Link href="/auth/login" style={{ color: "var(--text-primary)", fontWeight: 500 }}>
+                        <Link href="/auth/login" style={{ color: "var(--color-ink)", fontWeight: 500 }}>
                             Sign in
                         </Link>
                     </p>

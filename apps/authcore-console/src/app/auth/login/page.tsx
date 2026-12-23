@@ -1,10 +1,9 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeft, Eye, EyeOff, Loader2, Fingerprint } from "lucide-react"
-import { ConsoleLogo } from "@/components/console-logo"
+import { Eye, EyeOff, Loader2, Fingerprint } from "lucide-react"
 import { GoogleIcon } from "@/components/google-icon"
 import { GitHubIcon } from "@/components/github-icon"
 import { useAuth } from "@/hooks/use-auth"
@@ -39,10 +38,7 @@ export default function ConsoleLoginPage() {
     // one-time backup codes shown when MFA was first enabled, instead of a TOTP code.
     const [useBackupCode, setUseBackupCode] = useState(false);
     const [backupCode, setBackupCode] = useState("");
-    const inputRefs = Array.from({ length: 6 }, () => 
-        // es-lint-disable-next-line react-hooks/rules-of-hooks
-        useState<HTMLInputElement | null>(null)
-    );
+    const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
     const handleSubmit = async (e: React.FormEvent) => {
 
@@ -122,7 +118,7 @@ export default function ConsoleLoginPage() {
         setDigits(newDigits);
 
         if (value && index < 5) {
-            inputRefs[index + 1]?.[0]?.focus();
+            inputRefs.current[index + 1]?.focus();
         }
 
         if (value && index === 5) {
@@ -158,23 +154,17 @@ export default function ConsoleLoginPage() {
 
     if (mfaRequired && mfaHasPasskey && !useTotpFallback) {
         return (
-        <div
-            className="min-h-screen flex items-center justify-center p-4"
-            style={{ zIndex: 1, position: "relative" }}
-        >
-            <div className="w-full max-w-sm animate-fade-up">
-            <div className="glass-card p-8">
-                <div className="flex justify-center mb-6">
-                <ConsoleLogo size="md" />
-                </div>
+        <div>
+            <div className="w-full animate-fade-up">
+            <div className="glass-card p-8">
                 <div className="text-center mb-6">
                 <h1
-                    className="text-lg font-semibold mb-1"
-                    style={{ color: "var(--text-primary)" }}
+                    className="text-[22px] font-medium tracking-tight mb-1"
+                    style={{ color: "var(--color-ink)" }}
                 >
                     Use your passkey
                 </h1>
-                <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                <p className="text-sm" style={{ color: "var(--color-body)" }}>
                     Your passkey replaces the 6-digit code for this account
                 </p>
                 </div>
@@ -190,7 +180,7 @@ export default function ConsoleLoginPage() {
                 <button
                 onClick={() => { setUseTotpFallback(true); setError(""); }}
                 className="w-full text-center text-xs mt-4"
-                style={{ color: "var(--text-tertiary)" }}
+                style={{ color: "var(--color-muted)" }}
                 >
                 Use a 6-digit code instead
                 </button>
@@ -202,23 +192,17 @@ export default function ConsoleLoginPage() {
 
     if (mfaRequired) {
         return (
-        <div
-            className="min-h-screen flex items-center justify-center p-4"
-            style={{ zIndex: 1, position: "relative" }}
-        >
-            <div className="w-full max-w-sm animate-fade-up">
-            <div className="glass-card p-8">
-                <div className="flex justify-center mb-6">
-                <ConsoleLogo size="md" />
-                </div>
+        <div>
+            <div className="w-full animate-fade-up">
+            <div className="glass-card p-8">
                 <div className="text-center mb-6">
                 <h1
-                    className="text-lg font-semibold mb-1"
-                    style={{ color: "var(--text-primary)" }}
+                    className="text-[22px] font-medium tracking-tight mb-1"
+                    style={{ color: "var(--color-ink)" }}
                 >
                     Two-factor authentication
                 </h1>
-                <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                <p className="text-sm" style={{ color: "var(--color-body)" }}>
                     {useBackupCode
                         ? "Enter one of the backup codes you saved when you enabled two-factor authentication"
                         : "Enter the code from your authenticator app"}
@@ -244,7 +228,7 @@ export default function ConsoleLoginPage() {
                 {digits.map((digit, i) => (
                     <input
                     key={i}
-                    ref={(el) => { inputRefs[i]![1](el); }}
+                    ref={(el) => { inputRefs.current[i] = el; }}
                     type="text"
                     inputMode="numeric"
                     maxLength={1}
@@ -255,7 +239,7 @@ export default function ConsoleLoginPage() {
                     style={{
                         background: "var(--color-canvas)",
                         border: `1px solid ${digit ? "var(--color-ink)" : "var(--color-hairline)"}`,
-                        color: "var(--text-primary)",
+                        color: "var(--color-ink)",
                         outline: "none",
                     }}
                     />
@@ -279,7 +263,7 @@ export default function ConsoleLoginPage() {
                     setBackupCode("");
                 }}
                 className="w-full text-center text-xs mt-4"
-                style={{ color: "var(--text-tertiary)" }}
+                style={{ color: "var(--color-muted)" }}
                 >
                 {useBackupCode ? "Use your authenticator app instead" : "Use a backup code instead"}
                 </button>
@@ -292,62 +276,35 @@ export default function ConsoleLoginPage() {
 
 
     return (
-    <div
-      className="min-h-screen flex items-center justify-center p-4"
-      style={{ position: "relative", zIndex: 1, overflow: "hidden" }}
-    >
-      {/* Soft radial glow behind the card — purely decorative */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)",
-          width: 900, height: 900, borderRadius: "50%", zIndex: -1, pointerEvents: "none",
-          background: "radial-gradient(circle, var(--color-surface-soft) 0%, transparent 65%)",
-        }}
-      />
+    <div>
 
-      <Link
-        href="/"
-        className="flex items-center gap-1.5 text-xs font-medium"
-        style={{ position: "absolute", top: 20, left: 20, color: "var(--text-secondary)" }}
-      >
-        <ArrowLeft size={14} />
-        Back to home
-      </Link>
+      <div className="w-full fade-up">
 
-      <div className="w-full max-w-sm md:max-w-2xl fade-up">
-
-        {/* Header */}
-        <div className="flex justify-center mb-8">
-          <ConsoleLogo size="md" />
-        </div>
-
-        {/* Card — form on the left, every "Sign in with ..." provider stacked on the right, so
-            adding more providers over time grows the right column's list instead of stacking
-            everything vertically above the form. */}
+        {/* The form, then every "Sign in with ..." provider stacked under an "or" rule; adding
+            providers grows that list. The surrounding frame is app/auth/layout.tsx. */}
         <div className="glass-card p-7 md:p-9">
           <div className="mb-7 text-center">
             <h1
-              className="text-lg font-semibold mb-1.5"
-              style={{ color: "var(--text-primary)", letterSpacing: "-0.01em" }}
+              className="text-[22px] font-medium tracking-tight mb-1.5"
+              style={{ color: "var(--color-ink)", letterSpacing: "-0.01em" }}
             >
               Sign in to Console
             </h1>
-            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+            <p className="text-sm" style={{ color: "var(--color-body)" }}>
               Manage your OAuth clients and API credentials
             </p>
           </div>
 
           {error && <div className="error-msg mb-4">{error}</div>}
 
-          <div className="flex flex-col md:flex-row gap-6 md:gap-8">
-            {/* Left: email/password */}
+          <div className="flex flex-col gap-6">
+            {/* Email/password */}
             <div className="flex-1 min-w-0">
               <form onSubmit={handleSubmit} className="space-y-3">
                 <div>
                   <label
                     className="block text-xs font-medium mb-1.5"
-                    style={{ color: "var(--text-secondary)" }}
+                    style={{ color: "var(--color-body)" }}
                   >
                     Email
                   </label>
@@ -364,7 +321,7 @@ export default function ConsoleLoginPage() {
                 <div>
                   <label
                     className="block text-xs font-medium mb-1.5"
-                    style={{ color: "var(--text-secondary)" }}
+                    style={{ color: "var(--color-body)" }}
                   >
                     Password
                   </label>
@@ -381,7 +338,7 @@ export default function ConsoleLoginPage() {
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       className="absolute right-3 top-1/2 -translate-y-1/2"
-                      style={{ color: "var(--text-tertiary)" }}
+                      style={{ color: "var(--color-muted)" }}
                     >
                       {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                     </button>
@@ -396,30 +353,14 @@ export default function ConsoleLoginPage() {
               </form>
             </div>
 
-            {/* Divider — horizontal "or" when stacked on mobile, a vertical rule with a
-                centered "or" badge between columns at md+ */}
-            <div className="flex md:hidden items-center gap-3">
+            {/* "or" rule */}
+            <div className="flex items-center gap-3">
               <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
-              <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>or</span>
+              <span className="text-xs" style={{ color: "var(--color-muted)" }}>or</span>
               <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
-            </div>
-            <div className="hidden md:flex items-center justify-center" style={{ position: "relative", width: 1, background: "var(--color-hairline)" }}>
-              <span
-                className="text-xs font-medium"
-                style={{
-                  position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)",
-                  width: 26, height: 26, borderRadius: "var(--radius-full)", display: "flex",
-                  alignItems: "center", justifyContent: "center",
-                  background: "var(--color-canvas)", border: "1px solid var(--color-hairline)",
-                  color: "var(--text-tertiary)",
-                }}
-              >
-                or
-              </span>
-            </div>
+            </div>
 
-            {/* Right: every social/passwordless provider — add new ones here, this column
-                just grows */}
+            {/* Every social/passwordless provider — add new ones here, this list just grows */}
             <div className="flex-1 min-w-0 flex flex-col justify-center gap-2">
               <a
                 href={`${API_BASE_URL}/users/auth/google?app=console`}
@@ -447,9 +388,9 @@ export default function ConsoleLoginPage() {
             </div>
           </div>
 
-          <p className="text-center text-xs mt-5" style={{ color: "var(--text-tertiary)" }}>
+          <p className="text-center text-xs mt-5" style={{ color: "var(--color-muted)" }}>
             Don&apos;t have an account?{" "}
-            <Link href="/auth/signup" style={{ color: "var(--text-primary)", fontWeight: 500 }}>
+            <Link href="/auth/signup" style={{ color: "var(--color-ink)", fontWeight: 500 }}>
               Sign up
             </Link>
           </p>

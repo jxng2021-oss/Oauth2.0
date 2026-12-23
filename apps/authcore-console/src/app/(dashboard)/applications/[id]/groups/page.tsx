@@ -2,9 +2,10 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { Plus, Search, Users2, X, Loader2 } from "lucide-react"
+import { Plus, Search, Users2, Loader2 } from "lucide-react"
 import { AuthGuard } from "@/components/auth-guard"
-import { Modal } from "@/components/ui/modal"
+import { Modal, ModalHeader, ModalActions } from "@/components/ui/modal"
+import { Page, PageHeader, Section, EmptyState, TableCard, Status, SkeletonList, SearchInput, FormField } from "@/components/ui/page"
 import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
 import axios from "axios"
@@ -71,109 +72,74 @@ export default function GroupsPage() {
 
     return (
         <AuthGuard>
-        <div className="flex-1 p-4 md:p-7 fade-up">
-            <div className="flex items-center justify-between mb-6">
-                <div>
-                    <h1 className="text-lg font-semibold mb-0.5" style={{ color: "var(--text-primary)" }}>Groups</h1>
-                    <p className="text-xs max-w-xl" style={{ color: "var(--text-secondary)" }}>
-                        Organize this application&apos;s users into groups and grant them roles together.
-                    </p>
-                </div>
-                <button onClick={openCreate} className="btn-primary">
-                    <Plus size={14} />
-                    Create Group
-                </button>
-            </div>
+        <Page>
+            <PageHeader
+                title="Groups"
+                description="Organise this application's users into groups and grant them roles together."
+                actions={<button type="button" onClick={openCreate} className="btn-primary"><Plus size={15} /> New group</button>}
+            />
 
-            <div className="relative max-w-sm mb-4">
-                <Search size={13} className="absolute top-1/2 -translate-y-1/2 left-2.5" style={{ color: "var(--text-tertiary)" }} />
-                <input
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search groups"
-                    className="w-full text-xs pl-7 pr-3 py-2 rounded-lg outline-none"
-                    style={{ background: "var(--color-surface-card)", border: "1px solid var(--border)", color: "var(--text-primary)" }}
-                />
-            </div>
-
-            {loading ? (
-                <div className="space-y-2">
-                    {[1, 2, 3].map((i) => (
-                        <div key={i} className="h-14 rounded-xl animate-pulse" style={{ background: "var(--color-surface-card)" }} />
-                    ))}
-                </div>
-            ) : filtered.length === 0 ? (
-                <div className="card p-14 text-center">
-                    <Users2 size={28} className="mx-auto mb-3" style={{ color: "var(--color-hairline)" }} />
-                    <p className="text-sm font-medium mb-1" style={{ color: "var(--text-secondary)" }}>No groups yet</p>
-                    <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>Create a group, add members, then assign it roles.</p>
-                </div>
+            {loading ? <SkeletonList rows={3} height={52} /> : groups.length === 0 ? (
+                <Section>
+                    <EmptyState
+                        icon={Users2}
+                        title="No groups yet"
+                        description="Create a group, add members, then assign it roles. Every member inherits them."
+                        action={<button type="button" onClick={openCreate} className="btn-primary"><Plus size={15} /> New group</button>}
+                    />
+                </Section>
             ) : (
-                <div className="card overflow-hidden">
-                    <table className="w-full text-xs">
-                        <thead>
-                            <tr style={{ borderBottom: "1px solid var(--color-hairline)" }}>
-                                <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>Name</th>
-                                <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>Members</th>
-                                <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>Roles</th>
-                                <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {filtered.map((g) => (
-                                <tr
-                                    key={g.id}
-                                    onClick={() => router.push(`/applications/${applicationId}/groups/${g.id}`)}
-                                    className="cursor-pointer transition-colors"
-                                    style={{ borderBottom: "1px solid var(--color-hairline-soft)" }}
-                                    onMouseEnter={(e) => { e.currentTarget.style.background = "var(--color-surface-soft)"; }}
-                                    onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-                                >
-                                    <td className="p-3 font-medium" style={{ color: "var(--text-primary)" }}>{g.name}</td>
-                                    <td className="p-3" style={{ color: "var(--text-secondary)" }}>{g.memberCount}</td>
-                                    <td className="p-3" style={{ color: "var(--text-secondary)" }}>{g.roleCount}</td>
-                                    <td className="p-3">
-                                        <span className={`badge ${g.isArchived ? "badge-gray" : "badge-green"}`}>
-                                            {g.isArchived ? "Archived" : "Active"}
-                                        </span>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                <TableCard
+                    toolbar={<SearchInput value={search} onChange={setSearch} placeholder="Search groups" className="w-full max-w-sm" />}
+                    footer={`${filtered.length} of ${groups.length} group${groups.length === 1 ? "" : "s"}`}
+                >
+                    {filtered.length === 0 ? (
+                        <EmptyState compact icon={Search} title="No matching groups" />
+                    ) : (
+                        <table className="data-table">
+                            <thead>
+                                <tr><th>Name</th><th>Members</th><th>Roles</th><th>Status</th></tr>
+                            </thead>
+                            <tbody>
+                                {filtered.map((g) => (
+                                    <tr key={g.id} onClick={() => router.push(`/applications/${applicationId}/groups/${g.id}`)} className="cursor-pointer">
+                                        <td>
+                                            <div style={{ color: "var(--color-ink)", fontWeight: 500 }}>{g.name}</div>
+                                            {g.description && <div className="text-xs mt-0.5 truncate max-w-md" style={{ color: "var(--color-muted)" }}>{g.description}</div>}
+                                        </td>
+                                        <td className="mono">{g.memberCount}</td>
+                                        <td className="mono">{g.roleCount}</td>
+                                        <td><Status tone={g.isArchived ? "gray" : "lime"}>{g.isArchived ? "Archived" : "Active"}</Status></td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    )}
+                </TableCard>
             )}
 
             {createOpen && (
                 <Modal onClose={() => setCreateOpen(false)}>
-                    <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>Create Group</h2>
-                        <button onClick={() => setCreateOpen(false)} style={{ color: "var(--text-tertiary)" }}><X size={16} /></button>
-                    </div>
-
+                    <ModalHeader title="New group" description="Members of a group inherit every role assigned to it." onClose={() => setCreateOpen(false)} />
                     {createError && <div className="error-msg mb-3">{createError}</div>}
-
-                    <div className="space-y-3">
-                        <div>
-                            <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Name</label>
-                            <input type="text" className="input-base" placeholder="e.g. Billing team" value={createForm.name} onChange={(e) => setCreateForm((p) => ({ ...p, name: e.target.value }))} />
-                        </div>
-                        <div>
-                            <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Description (optional)</label>
+                    <div className="space-y-4">
+                        <FormField label="Name">
+                            <input type="text" autoFocus className="input-base" placeholder="e.g. Billing team" value={createForm.name} onChange={(e) => setCreateForm((p) => ({ ...p, name: e.target.value }))} />
+                        </FormField>
+                        <FormField label="Description" hint="Optional">
                             <input type="text" className="input-base" value={createForm.description} onChange={(e) => setCreateForm((p) => ({ ...p, description: e.target.value }))} />
-                        </div>
+                        </FormField>
                     </div>
-
-                    <div className="flex gap-2 mt-5">
-                        <button onClick={() => setCreateOpen(false)} className="btn-secondary flex-1">Cancel</button>
-                        <button onClick={submitCreate} disabled={createSaving || !createForm.name.trim()} className="btn-primary flex-1">
-                            {createSaving && <Loader2 size={12} className="animate-spin" />}
-                            Create
+                    <ModalActions>
+                        <button type="button" onClick={() => setCreateOpen(false)} className="btn-secondary">Cancel</button>
+                        <button type="button" onClick={submitCreate} disabled={createSaving || !createForm.name.trim()} className="btn-primary">
+                            {createSaving && <Loader2 size={13} className="animate-spin" />}
+                            Create group
                         </button>
-                    </div>
+                    </ModalActions>
                 </Modal>
             )}
-        </div>
+        </Page>
         </AuthGuard>
     );
 }

@@ -4,10 +4,12 @@ import { useState, useEffect, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Loader2, Trash2, X, Plus, ArchiveRestore, Archive } from "lucide-react"
 import { AuthGuard } from "@/components/auth-guard"
-import { Modal } from "@/components/ui/modal"
 import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Page, PageHeader, Section, Status, Field, ListRow, Hint, SkeletonList, FormField } from "@/components/ui/page"
+import { PickerModal, DangerRow } from "@/components/ui/picker"
+import { Badge } from "@/components/ui/badge"
+import { Avatar } from "@/components/ui/avatar"
 import axios from "axios"
 
 interface GroupMember {
@@ -193,249 +195,182 @@ export default function GroupDetailPage() {
     const memberIds = new Set((group?.members ?? []).map((m) => m.id));
     const roleIds = new Set((group?.roles ?? []).map((r) => r.id));
 
+    const base = `/applications/${applicationId}`;
+    const back = { href: `${base}/groups`, label: "Groups" };
+
     if (loading) {
-        return (
-            <AuthGuard>
-                <div className="flex-1 p-4 md:p-7 fade-up">
-                    <Skeleton className="h-4 w-32 mb-2" />
-                    <Skeleton className="h-3 w-44 mb-6" />
-                    <div className="space-y-4">
-                        {[1, 2].map((i) => <div key={i} className="card p-5"><Skeleton className="h-9 w-full rounded-lg" /></div>)}
-                    </div>
-                </div>
-            </AuthGuard>
-        );
+        return <AuthGuard><Page><SkeletonList rows={4} height={72} /></Page></AuthGuard>;
     }
 
     if (error && !group) {
-        return <AuthGuard><div className="flex-1 p-4 md:p-7"><div className="error-msg">{error}</div></div></AuthGuard>;
+        return <AuthGuard><Page><PageHeader back={back} title="Group not found" /><div className="error-msg">{error}</div></Page></AuthGuard>;
     }
 
     if (!group) return null;
 
     return (
         <AuthGuard>
-        <div className="flex-1 p-4 md:p-7 fade-up">
-            <div className="flex items-center justify-between mb-7">
-                <div>
-                    <h1 className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>{group.name}</h1>
-                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>Group</p>
-                </div>
-                <span className={`badge ${group.isArchived ? "badge-gray" : "badge-green"}`}>{group.isArchived ? "Archived" : "Active"}</span>
-            </div>
+        <Page>
+            <PageHeader
+                back={back}
+                eyebrow="Group"
+                title={group.name}
+                description={group.description ?? undefined}
+                actions={<Status tone={group.isArchived ? "gray" : "lime"}>{group.isArchived ? "Archived" : "Active"}</Status>}
+            />
 
             {error && <div className="error-msg mb-4">{error}</div>}
 
-            <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
-            <div className="lg:col-span-3 space-y-4">
-
-                <div className="card p-5">
-                    <div className="flex items-center justify-between mb-3">
-                        <h2 className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>General</h2>
-                        {!editing ? (
-                            <button onClick={openEdit} className="text-xs px-3 py-1.5 rounded-lg transition-colors" style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}>Edit</button>
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-4 items-start">
+                <div className="space-y-4">
+                    <Section
+                        title="General"
+                        actions={!editing ? (
+                            <button type="button" onClick={openEdit} className="btn-secondary btn-sm">Edit</button>
                         ) : (
-                            <div className="flex gap-2">
-                                <button onClick={() => setEditing(false)} className="text-xs px-3 py-1.5 rounded-lg" style={{ color: "var(--text-secondary)" }}>Cancel</button>
-                                <button onClick={saveEdit} disabled={saving} className="btn-primary" style={{ padding: "6px 14px", fontSize: "12px" }}>
-                                    {saving && <Loader2 size={11} className="animate-spin" />}
-                                    Save
+                            <>
+                                <button type="button" onClick={() => setEditing(false)} className="btn-ghost btn-sm">Cancel</button>
+                                <button type="button" onClick={saveEdit} disabled={saving} className="btn-primary btn-sm">
+                                    {saving && <Loader2 size={12} className="animate-spin" />} Save
                                 </button>
+                            </>
+                        )}
+                        bodyClassName={editing ? "p-5" : "px-5 py-1"}
+                    >
+                        {editing ? (
+                            <div className="space-y-4">
+                                <FormField label="Name">
+                                    <input type="text" className="input-base" value={editForm.name} onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))} />
+                                </FormField>
+                                <FormField label="Description">
+                                    <input type="text" className="input-base" value={editForm.description} onChange={(e) => setEditForm((p) => ({ ...p, description: e.target.value }))} />
+                                </FormField>
+                            </div>
+                        ) : (
+                            <>
+                                <Field label="Name">{group.name}</Field>
+                                <Field label="Description">{group.description ?? <span style={{ color: "var(--color-muted)" }}>—</span>}</Field>
+                                <Field label="Group ID"><code className="mono text-xs">{group.id}</code></Field>
+                            </>
+                        )}
+                    </Section>
+
+                    <Section
+                        title={<>Members <span className="mono ml-1" style={{ color: "var(--color-muted-soft)", fontSize: 11 }}>{group.members.length}</span></>}
+                        actions={<button type="button" onClick={openMemberPicker} className="btn-secondary btn-sm"><Plus size={13} /> Add</button>}
+                    >
+                        {group.members.length === 0 ? <Hint>No members yet.</Hint> : (
+                            <div className="space-y-1.5">
+                                {group.members.map((m) => (
+                                    <ListRow
+                                        key={m.id}
+                                        onClick={() => router.push(`${base}/users/${m.id}`)}
+                                        trailing={
+                                            <button type="button" onClick={() => removeMember(m.id)} disabled={removingMember === m.id} className="btn-ghost btn-sm" aria-label={`Remove ${displayName(m)}`}>
+                                                {removingMember === m.id ? <Loader2 size={13} className="animate-spin" /> : <X size={13} />}
+                                            </button>
+                                        }
+                                    >
+                                        <span className="flex items-center gap-2.5 min-w-0">
+                                            <Avatar initials={displayName(m)[0]?.toUpperCase() ?? "?"} seed={m.id} size={24} />
+                                            <span className="truncate">{displayName(m)}</span>
+                                            <span className="text-xs truncate hidden sm:inline" style={{ color: "var(--color-muted)" }}>{m.email}</span>
+                                        </span>
+                                    </ListRow>
+                                ))}
                             </div>
                         )}
-                    </div>
-                    {editing ? (
-                        <div className="space-y-3">
-                            <div>
-                                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Name</label>
-                                <input type="text" className="input-base" value={editForm.name} onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))} />
-                            </div>
-                            <div>
-                                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Description</label>
-                                <input type="text" className="input-base" value={editForm.description} onChange={(e) => setEditForm((p) => ({ ...p, description: e.target.value }))} />
-                            </div>
-                        </div>
-                    ) : (
-                        <>
-                            <div className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--border)" }}>
-                                <span className="text-xs" style={{ color: "var(--text-secondary)" }}>Name</span>
-                                <span className="text-xs" style={{ color: "var(--text-primary)" }}>{group.name}</span>
-                            </div>
-                            <div className="flex items-center justify-between py-2">
-                                <span className="text-xs" style={{ color: "var(--text-secondary)" }}>Description</span>
-                                <span className="text-xs" style={{ color: "var(--text-primary)" }}>{group.description ?? "—"}</span>
-                            </div>
-                        </>
-                    )}
+                    </Section>
                 </div>
 
-                <div className="card p-5">
-                    <div className="flex items-center justify-between mb-3">
-                        <h2 className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>Members</h2>
-                        <button onClick={openMemberPicker} className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg transition-colors" style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}>
-                            <Plus size={12} /> Add
-                        </button>
-                    </div>
-                    {group.members.length === 0 ? (
-                        <p className="text-xs py-2" style={{ color: "var(--text-tertiary)" }}>No members yet.</p>
-                    ) : (
-                        <div className="space-y-1.5">
-                            {group.members.map((m) => (
-                                <div key={m.id} className="flex items-center justify-between px-3 py-1.5 rounded-lg" style={{ background: "var(--color-surface-soft)", border: "1px solid var(--border)" }}>
-                                    <button onClick={() => router.push(`/applications/${applicationId}/users/${m.id}`)} className="text-xs text-left" style={{ color: "var(--text-primary)" }}>
-                                        {displayName(m)}
-                                    </button>
-                                    <button onClick={() => removeMember(m.id)} disabled={removingMember === m.id} style={{ color: "var(--text-tertiary)" }}>
-                                        {removingMember === m.id ? <Loader2 size={12} className="animate-spin" /> : <X size={13} />}
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-            </div>
-
-            <div className="lg:col-span-2 space-y-4">
-                <div className="card p-5">
-                    <div className="flex items-center justify-between mb-3">
-                        <h2 className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>Roles</h2>
-                        <button onClick={openRolePicker} className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg transition-colors" style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}>
-                            <Plus size={12} /> Assign
-                        </button>
-                    </div>
-                    {group.roles.length === 0 ? (
-                        <p className="text-xs py-2" style={{ color: "var(--text-tertiary)" }}>No roles assigned yet.</p>
-                    ) : (
+                <Section
+                    title="Roles"
+                    description="Every member inherits these."
+                    actions={<button type="button" onClick={openRolePicker} className="btn-secondary btn-sm"><Plus size={13} /> Assign</button>}
+                >
+                    {group.roles.length === 0 ? <Hint>No roles assigned yet.</Hint> : (
                         <div className="space-y-1.5">
                             {group.roles.map((r) => (
-                                <div key={r.id} className="flex items-center justify-between px-3 py-1.5 rounded-lg" style={{ background: "var(--color-surface-soft)", border: "1px solid var(--border)" }}>
-                                    <button onClick={() => router.push(`/applications/${applicationId}/roles-permissions/roles/${r.id}`)} className="text-xs text-left" style={{ color: "var(--text-primary)" }}>
-                                        {r.name}
-                                    </button>
-                                    <button onClick={() => detachRole(r.id)} disabled={detachingRole === r.id} style={{ color: "var(--text-tertiary)" }}>
-                                        {detachingRole === r.id ? <Loader2 size={12} className="animate-spin" /> : <X size={13} />}
-                                    </button>
-                                </div>
+                                <ListRow
+                                    key={r.id}
+                                    onClick={() => router.push(`${base}/roles-permissions/roles/${r.id}`)}
+                                    trailing={
+                                        <>
+                                            {r.isArchived && <Badge>Archived</Badge>}
+                                            <button type="button" onClick={() => detachRole(r.id)} disabled={detachingRole === r.id} className="btn-ghost btn-sm" aria-label={`Remove ${r.name}`}>
+                                                {detachingRole === r.id ? <Loader2 size={13} className="animate-spin" /> : <X size={13} />}
+                                            </button>
+                                        </>
+                                    }
+                                >
+                                    {r.name}
+                                </ListRow>
                             ))}
                         </div>
                     )}
-                </div>
+                </Section>
             </div>
-            </div>
 
-            {/* Danger zone */}
-            <div className="card p-5 mt-5" style={{ borderColor: "var(--danger-border)" }}>
-                <h2 className="text-xs font-medium mb-3" style={{ color: "var(--danger)" }}>Danger zone</h2>
-
-                <div className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--border)" }}>
-                    <div>
-                        <p className="text-xs font-medium" style={{ color: "var(--text-primary)" }}>
-                            {group.isArchived ? "Unarchive group" : "Archive group"}
-                        </p>
-                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                            {group.isArchived
-                                ? "Makes this group assignable again."
-                                : "Hides this group from pickers — members keep their inherited roles."}
-                        </p>
-                    </div>
-                    <button onClick={toggleArchive} disabled={archiving} className="btn-secondary">
-                        {archiving ? <Loader2 size={12} className="animate-spin" /> : group.isArchived ? <ArchiveRestore size={13} /> : <Archive size={13} />}
-                        {group.isArchived ? "Unarchive" : "Archive"}
-                    </button>
-                </div>
-
-                <div className="pt-3">
-                    {inUse ? (
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-xs font-medium" style={{ color: "var(--text-primary)" }}>Delete Group</p>
-                                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                                    Still has {group.members.length > 0 ? `${group.members.length} member(s)` : ""}
-                                    {group.members.length > 0 && group.roles.length > 0 ? " and " : ""}
-                                    {group.roles.length > 0 ? `${group.roles.length} role(s)` : ""} — remove them first.
-                                </p>
-                            </div>
-                            <button disabled className="btn-danger" style={{ opacity: 0.5, cursor: "not-allowed" }}>
-                                <Trash2 size={13} /> Delete
-                            </button>
-                        </div>
+            <Section danger title="Danger zone" className="mt-6" bodyClassName="px-5 py-1">
+                <DangerRow
+                    title={group.isArchived ? "Unarchive group" : "Archive group"}
+                    description={group.isArchived ? "Makes this group assignable again." : "Hides this group from pickers. Members keep their inherited roles."}
+                    action={
+                        <button type="button" onClick={toggleArchive} disabled={archiving} className="btn-secondary btn-sm">
+                            {archiving ? <Loader2 size={13} className="animate-spin" /> : group.isArchived ? <ArchiveRestore size={13} /> : <Archive size={13} />}
+                            {group.isArchived ? "Unarchive" : "Archive"}
+                        </button>
+                    }
+                />
+                <DangerRow
+                    last
+                    title="Delete group"
+                    description={inUse
+                        ? `Still has ${[group.members.length > 0 ? `${group.members.length} member(s)` : "", group.roles.length > 0 ? `${group.roles.length} role(s)` : ""].filter(Boolean).join(" and ")}. Remove them first.`
+                        : confirmDelete ? "This permanently deletes the group and can't be undone." : "Permanently deletes this group."}
+                    action={inUse ? (
+                        <button type="button" disabled className="btn-danger btn-sm"><Trash2 size={13} /> Delete</button>
                     ) : confirmDelete ? (
-                        <div>
-                            <p className="text-xs mb-3" style={{ color: "var(--text-secondary)" }}>This permanently deletes this group. This can&apos;t be undone.</p>
-                            <div className="flex gap-2">
-                                <button onClick={deleteGroup} disabled={deleting} className="btn-danger">
-                                    {deleting && <Loader2 size={12} className="animate-spin" />}
-                                    Yes, delete permanently
-                                </button>
-                                <button onClick={() => setConfirmDelete(false)} className="btn-secondary">Cancel</button>
-                            </div>
-                        </div>
+                        <>
+                            <button type="button" onClick={() => setConfirmDelete(false)} className="btn-ghost btn-sm">Cancel</button>
+                            <button type="button" onClick={deleteGroup} disabled={deleting} className="btn-danger btn-sm">
+                                {deleting && <Loader2 size={13} className="animate-spin" />} Delete permanently
+                            </button>
+                        </>
                     ) : (
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-xs font-medium" style={{ color: "var(--text-primary)" }}>Delete Group</p>
-                                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>Permanently deletes this group</p>
-                            </div>
-                            <button onClick={() => setConfirmDelete(true)} className="btn-danger">
-                                <Trash2 size={13} /> Delete
-                            </button>
-                        </div>
+                        <button type="button" onClick={() => setConfirmDelete(true)} className="btn-danger btn-sm"><Trash2 size={13} /> Delete</button>
                     )}
-                </div>
-            </div>
+                />
+            </Section>
 
-            {/* Member picker */}
             {memberPickerOpen && (
-                <Modal onClose={() => setMemberPickerOpen(false)}>
-                    <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>Add member</h2>
-                        <button onClick={() => setMemberPickerOpen(false)} style={{ color: "var(--text-tertiary)" }}><X size={16} /></button>
-                    </div>
-                    <div className="space-y-1.5 overflow-y-auto">
-                        {availableUsers.filter((u) => !memberIds.has(u.userId)).length === 0 ? (
-                            <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>No more users to add.</p>
-                        ) : availableUsers.filter((u) => !memberIds.has(u.userId)).map((u) => (
-                            <button
-                                key={u.userId}
-                                onClick={() => addMember(u.userId)}
-                                disabled={addingMember === u.userId}
-                                className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-left transition-colors"
-                                style={{ border: "1px solid var(--border)" }}
-                            >
-                                <span className="text-xs" style={{ color: "var(--text-primary)" }}>{u.name}</span>
-                                {addingMember === u.userId ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} style={{ color: "var(--text-tertiary)" }} />}
-                            </button>
-                        ))}
-                    </div>
-                </Modal>
+                <PickerModal
+                    title="Add member"
+                    description="Only users who have authorised this application can be added."
+                    items={availableUsers.filter((u) => !memberIds.has(u.userId))}
+                    getKey={(u) => u.userId}
+                    getLabel={(u) => u.name}
+                    getSub={(u) => u.email}
+                    busyKey={addingMember}
+                    onPick={addMember}
+                    onClose={() => setMemberPickerOpen(false)}
+                    emptyText="No more users to add."
+                />
             )}
 
-            {/* Role picker */}
             {rolePickerOpen && (
-                <Modal onClose={() => setRolePickerOpen(false)}>
-                    <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>Assign role</h2>
-                        <button onClick={() => setRolePickerOpen(false)} style={{ color: "var(--text-tertiary)" }}><X size={16} /></button>
-                    </div>
-                    <div className="space-y-1.5 overflow-y-auto">
-                        {availableRoles.filter((r) => !roleIds.has(r.id)).length === 0 ? (
-                            <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>No more roles to assign.</p>
-                        ) : availableRoles.filter((r) => !roleIds.has(r.id)).map((r) => (
-                            <button
-                                key={r.id}
-                                onClick={() => attachRole(r.id)}
-                                disabled={attachingRole === r.id}
-                                className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-left transition-colors"
-                                style={{ border: "1px solid var(--border)" }}
-                            >
-                                <span className="text-xs" style={{ color: "var(--text-primary)" }}>{r.name}</span>
-                                {attachingRole === r.id ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} style={{ color: "var(--text-tertiary)" }} />}
-                            </button>
-                        ))}
-                    </div>
-                </Modal>
+                <PickerModal
+                    title="Assign role"
+                    items={availableRoles.filter((r) => !roleIds.has(r.id))}
+                    getKey={(r) => r.id}
+                    getLabel={(r) => r.name}
+                    busyKey={attachingRole}
+                    onPick={attachRole}
+                    onClose={() => setRolePickerOpen(false)}
+                    emptyText="No more roles to assign."
+                />
             )}
-        </div>
+        </Page>
         </AuthGuard>
     );
 }

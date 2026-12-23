@@ -1,44 +1,42 @@
-const LOGO_SRC = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQWwSM5nh0DHghs0h8dF1rsxLP77MTvKsjCtjMMcP4oCx2ZfK3NVDanGKY&s=10";
+// The AuthCore mark: a ring with a lime core, the same mark used on the landing page and docs.
 
-export function ConsoleLogo({ size = "md", iconOnly = false }: {size?: "sm" | "md"; iconOnly?: boolean}) {
-
-    const s = size === "sm" ? { icon: 22, text: "text-sm" }: { icon: 28, text: "text-base" };
-
-    const mark = (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-            src={LOGO_SRC}
-            alt="AuthCore"
-            width={s.icon}
-            height={s.icon}
-            className="rounded-md object-cover"
-            style={{ width: s.icon, height: s.icon }}
-        />
+export function ConsoleMark({ size = 20 }: { size?: number }) {
+    return (
+        <span
+            aria-hidden
+            style={{
+                width: size,
+                height: size,
+                flex: "none",
+                borderRadius: "50%",
+                border: `${Math.max(1.5, size / 12)}px solid var(--color-ink)`,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+            }}
+        >
+            <span style={{ width: size * 0.28, height: size * 0.28, borderRadius: "50%", background: "var(--brand)" }} />
+        </span>
     );
+}
 
-    if (iconOnly) return mark;
+export function ConsoleLogo({ size = "md", iconOnly = false }: { size?: "sm" | "md"; iconOnly?: boolean }) {
+    const mark = size === "sm" ? 18 : 22;
+    if (iconOnly) return <ConsoleMark size={mark} />;
 
     return (
-        <div className="flex items-center gap-2">
-        {mark}
-        <div>
+        <span className="flex items-center gap-2.5">
+            <ConsoleMark size={mark} />
             <span
-            className={`font-semibold tracking-tight ${s.text}`}
-            style={{ color: "var(--color-ink)", letterSpacing: "-0.02em" }}
+                style={{
+                    color: "var(--color-ink)",
+                    fontSize: size === "sm" ? 14.5 : 16,
+                    fontWeight: 500,
+                    letterSpacing: "-0.02em",
+                }}
             >
-            AuthCore
+                authcore
             </span>
-            <span
-            className="ml-1.5 text-xs px-1.5 py-0.5 rounded"
-            style={{
-                background: "var(--color-surface-card)",
-                color: "var(--color-muted)",
-                fontSize: "10px",
-            }}
-            >
-            Console
-            </span>
-        </div>
-        </div>
+        </span>
     );
 }

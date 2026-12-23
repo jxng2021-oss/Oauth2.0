@@ -311,9 +311,9 @@ function parseCellValue(raw: string | undefined): CellValue {
 
 function Cell({ value }: { value: CellValue }) {
 
-    if (value === true) return <Check size={14} className="mx-auto" style={{ color: "var(--success)" }} />;
-    if (value === false) return <Minus size={13} className="mx-auto" style={{ color: "var(--text-tertiary)", opacity: 0.4 }} />;
-    return <span className="text-xs" style={{ color: "var(--text-secondary)" }}>{value}</span>;
+    if (value === true) return <Check size={14} className="mx-auto" style={{ color: "var(--color-success)" }} />;
+    if (value === false) return <Minus size={13} className="mx-auto" style={{ color: "var(--color-muted)", opacity: 0.4 }} />;
+    return <span className="text-xs" style={{ color: "var(--color-body)" }}>{value}</span>;
 }
 
 export default function UpgradePage() {
@@ -355,7 +355,7 @@ export default function UpgradePage() {
                 <button
                     onClick={() => router.back()}
                     className="flex items-center gap-2 text-xs"
-                    style={{ color: "var(--text-secondary)" }}
+                    style={{ color: "var(--color-body)" }}
                 >
                     <ArrowLeft size={14} />
                     Back
@@ -367,16 +367,16 @@ export default function UpgradePage() {
             <div className="max-w-6xl mx-auto px-6 py-14 fade-up">
                 {/* Title */}
                 <div className="text-center mb-10">
-                    <h1 className="text-3xl font-semibold mb-3" style={{ color: "var(--text-primary)" }}>
+                    <h1 className="text-4xl font-medium tracking-tight mb-3" style={{ color: "var(--color-ink)" }}>
                         Upgrade your plan
                     </h1>
-                    <p className="text-sm max-w-xl mx-auto" style={{ color: "var(--text-secondary)" }}>
+                    <p className="text-sm max-w-xl mx-auto" style={{ color: "var(--color-body)" }}>
                         Pick the plan that matches how you build. Every plan includes the full OAuth 2.0 / OIDC
                         authorization server. Higher tiers unlock scale, collaboration, and enterprise controls.
                     </p>
 
                     {/* Billing toggle */}
-                    <div className="inline-flex items-center gap-1 mt-7 p-1 rounded-full" style={{ background: "var(--color-surface-card)", border: "1px solid var(--border)" }}>
+                    <div className="inline-flex items-center gap-1 mt-7 p-1 rounded-full" style={{ background: "var(--color-surface-card)", border: "1px solid var(--color-hairline)" }}>
                         {(["monthly", "annual"] as const).map((c) => (
                             <button
                                 key={c}
@@ -384,7 +384,7 @@ export default function UpgradePage() {
                                 className="flex items-center gap-1.5 text-xs font-medium px-4 py-2 rounded-full transition-all capitalize"
                                 style={{
                                     background: cycle === c ? "var(--color-ink)" : "transparent",
-                                    color: cycle === c ? "var(--color-canvas)" : "var(--text-secondary)",
+                                    color: cycle === c ? "var(--color-canvas)" : "var(--color-body)",
                                 }}
                             >
                                 {c}
@@ -392,8 +392,8 @@ export default function UpgradePage() {
                                     <span
                                         className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
                                         style={{
-                                            background: cycle === "annual" ? "var(--overlay-on-ink)" : "var(--success-bg)",
-                                            color: cycle === "annual" ? "var(--color-canvas)" : "var(--success)",
+                                            background: cycle === "annual" ? "var(--overlay-on-ink)" : "var(--color-success-bg)",
+                                            color: cycle === "annual" ? "var(--color-canvas)" : "var(--color-success)",
                                         }}
                                     >
                                         Save 20%
@@ -412,7 +412,7 @@ export default function UpgradePage() {
                             className="rounded-2xl p-6 flex flex-col relative"
                             style={{
                                 background: plan.highlighted ? "var(--color-feature-surface)" : "var(--bg-surface)",
-                                border: plan.highlighted ? "1px solid var(--color-feature-surface)" : "1px solid var(--border)",
+                                border: plan.highlighted ? "1px solid var(--color-feature-surface)" : "1px solid var(--color-hairline)",
                                 boxShadow: plan.highlighted ? "0 12px 32px var(--color-feature-shadow)" : "none",
                             }}
                         >
@@ -428,22 +428,22 @@ export default function UpgradePage() {
 
                             <p
                                 className="text-xs font-medium mb-1 uppercase tracking-wide"
-                                style={{ color: plan.highlighted ? "rgba(255,255,255,0.6)" : "var(--text-tertiary)" }}
+                                style={{ color: plan.highlighted ? "rgba(255,255,255,0.6)" : "var(--color-muted)" }}
                             >
                                 {plan.name}
                             </p>
 
                             <div className="mb-2 flex items-baseline gap-1">
                                 {plan.priceLabel ? (
-                                    <span className="text-3xl font-semibold" style={{ color: plan.highlighted ? "#fff" : "var(--text-primary)" }}>
+                                    <span className="text-3xl font-semibold" style={{ color: plan.highlighted ? "#fff" : "var(--color-ink)" }}>
                                         {plan.priceLabel}
                                     </span>
                                 ) : (
                                     <>
-                                        <span className="text-3xl font-semibold" style={{ color: plan.highlighted ? "#fff" : "var(--text-primary)" }}>
+                                        <span className="text-3xl font-semibold" style={{ color: plan.highlighted ? "#fff" : "var(--color-ink)" }}>
                                             ${priceByPlan[plan.id]?.[cycle]}
                                         </span>
-                                        <span className="text-xs" style={{ color: plan.highlighted ? "rgba(255,255,255,0.6)" : "var(--text-tertiary)" }}>
+                                        <span className="text-xs" style={{ color: plan.highlighted ? "rgba(255,255,255,0.6)" : "var(--color-muted)" }}>
                                             /month
                                         </span>
                                     </>
@@ -452,7 +452,7 @@ export default function UpgradePage() {
 
                             <p
                                 className="text-xs mb-5 min-h-[32px]"
-                                style={{ color: plan.highlighted ? "rgba(255,255,255,0.75)" : "var(--text-secondary)" }}
+                                style={{ color: plan.highlighted ? "rgba(255,255,255,0.75)" : "var(--color-body)" }}
                             >
                                 {plan.tagline}
                             </p>
@@ -461,7 +461,7 @@ export default function UpgradePage() {
                                 className="w-full text-xs font-medium py-2.5 rounded-lg mb-6 transition-opacity hover:opacity-90"
                                 style={{
                                     background: plan.highlighted ? "var(--color-feature-cta-bg)" : plan.id === "free" ? "var(--color-surface-card)" : "var(--color-ink)",
-                                    color: plan.highlighted ? "var(--color-feature-cta-text)" : plan.id === "free" ? "var(--text-secondary)" : "var(--color-canvas)",
+                                    color: plan.highlighted ? "var(--color-feature-cta-text)" : plan.id === "free" ? "var(--color-body)" : "var(--color-canvas)",
                                     cursor: plan.id === "free" ? "default" : "pointer",
                                 }}
                                 disabled={plan.id === "free"}
@@ -472,8 +472,8 @@ export default function UpgradePage() {
                             <div className="space-y-2.5">
                                 {plan.highlights.map((f) => (
                                     <div key={f} className="flex items-start gap-2">
-                                        <Check size={13} className="shrink-0 mt-0.5" style={{ color: plan.highlighted ? "#fff" : "var(--success)" }} />
-                                        <span className="text-xs" style={{ color: plan.highlighted ? "rgba(255,255,255,0.9)" : "var(--text-secondary)" }}>
+                                        <Check size={13} className="shrink-0 mt-0.5" style={{ color: plan.highlighted ? "#fff" : "var(--color-success)" }} />
+                                        <span className="text-xs" style={{ color: plan.highlighted ? "rgba(255,255,255,0.9)" : "var(--color-body)" }}>
                                             {f}
                                         </span>
                                     </div>
@@ -500,10 +500,10 @@ export default function UpgradePage() {
                         <div className="overflow-x-auto">
                             <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 640 }}>
                                 <thead>
-                                    <tr style={{ borderBottom: "1px solid var(--border)" }}>
-                                        <th className="text-left px-5 py-3 text-xs font-medium" style={{ color: "var(--text-tertiary)" }}>Feature</th>
+                                    <tr style={{ borderBottom: "1px solid var(--color-hairline)" }}>
+                                        <th className="text-left px-5 py-3 text-xs font-medium" style={{ color: "var(--color-muted)" }}>Feature</th>
                                         {PLANS.map((p) => (
-                                            <th key={p.id} className="text-center px-4 py-3 text-xs font-semibold" style={{ color: "var(--text-primary)" }}>
+                                            <th key={p.id} className="text-center px-4 py-3 text-xs font-semibold" style={{ color: "var(--color-ink)" }}>
                                                 {p.name}
                                             </th>
                                         ))}
@@ -513,13 +513,13 @@ export default function UpgradePage() {
                                     {COMPARISON.map((group) => (
                                         <Fragment key={group.label}>
                                             <tr style={{ background: "var(--color-surface-soft)" }}>
-                                                <td colSpan={5} className="px-5 py-1.5 text-[11px] font-medium uppercase tracking-wide" style={{ color: "var(--text-tertiary)" }}>
+                                                <td colSpan={5} className="px-5 py-1.5 text-[11px] font-medium uppercase tracking-wide" style={{ color: "var(--color-muted)" }}>
                                                     {group.label}
                                                 </td>
                                             </tr>
                                             {group.rows.map((row) => (
                                                 <tr key={row.label} style={{ borderBottom: "1px solid var(--color-hairline-soft)" }}>
-                                                    <td className="px-5 py-2.5 text-xs" style={{ color: "var(--text-secondary)" }}>{row.label}</td>
+                                                    <td className="px-5 py-2.5 text-xs" style={{ color: "var(--color-body)" }}>{row.label}</td>
                                                     {PLANS.map((plan) => (
                                                         <td key={plan.id} className="px-4 py-2.5 text-center">
                                                             <Cell value={parseCellValue(featuresByPlan[plan.id]?.[row.key])} />
@@ -537,18 +537,18 @@ export default function UpgradePage() {
 
                 {/* All plans include */}
                 <div className="mt-8 card p-7">
-                    <h2 className="text-sm font-semibold mb-4" style={{ color: "var(--text-primary)" }}>
+                    <h2 className="text-sm font-semibold mb-4" style={{ color: "var(--color-ink)" }}>
                         All plans include
                     </h2>
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-2.5">
                         {ALL_PLANS_INCLUDE.map((f) => (
                             <div key={f} className="flex items-center gap-2">
-                                <Check size={12} style={{ color: "var(--success)" }} />
-                                <span className="text-xs" style={{ color: "var(--text-secondary)" }}>{f}</span>
+                                <Check size={12} style={{ color: "var(--color-success)" }} />
+                                <span className="text-xs" style={{ color: "var(--color-body)" }}>{f}</span>
                             </div>
                         ))}
                     </div>
-                    <p className="text-xs mt-5" style={{ color: "var(--text-tertiary)" }}>
+                    <p className="text-xs mt-5" style={{ color: "var(--color-muted)" }}>
                         Annual billing available with a 20% discount.{" "}
                         <Link href="/docs" style={{ color: "var(--accent)" }}>Learn more</Link>
                     </p>

@@ -5,6 +5,9 @@ import { useParams } from "next/navigation"
 import { KeySquare, Copy, Check, RefreshCw, ShieldCheck } from "lucide-react"
 import { AuthGuard } from "@/components/auth-guard"
 import { Modal } from "@/components/ui/modal"
+import { Page, PageHeader, Section, EmptyState, TableCard, Status, SkeletonList } from "@/components/ui/page"
+import { Badge } from "@/components/ui/badge"
+import { docs } from "@/lib/links"
 import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
 import axios from "axios"
@@ -34,10 +37,10 @@ function relativeCountdown(date: string): string {
 
 function statusBadge(status: SigningKey["status"]) {
 
-    if (status === "active") return <span className="badge badge-green">Active</span>;
-    if (status === "deprecated") return <span className="badge" style={{ background: "var(--warning-bg)", color: "var(--warning)", border: "1px solid var(--warning)" }}>Deprecated</span>;
-    if (status === "expired") return <span className="badge badge-red">Expired</span>;
-    return <span className="badge badge-gray">Inactive</span>;
+    if (status === "active") return <Status tone="lime">Active</Status>;
+    if (status === "deprecated") return <Status tone="amber">Deprecated</Status>;
+    if (status === "expired") return <Status tone="red">Expired</Status>;
+    return <Status tone="gray">Inactive</Status>;
 }
 
 export default function ApplicationSigningKeysPage() {
@@ -112,128 +115,114 @@ export default function ApplicationSigningKeysPage() {
 
     return (
         <AuthGuard>
-        <div className="flex-1 p-4 md:p-7 fade-up">
-            {/* Header */}
-            <div className="mb-7">
-            <h1 className="text-lg font-semibold mb-0.5" style={{ color: "var(--text-primary)" }}>
-                Signing Keys
-            </h1>
-            <p className="text-xs max-w-xl" style={{ color: "var(--text-secondary)" }}>
-                The RSA keys AuthCore uses to sign and verify tokens for each OAuth client under this application,
-                exposed publicly via each client&apos;s JWKS endpoint.
-            </p>
-            </div>
+        <Page>
+            <PageHeader
+                title="Signing keys"
+                description="The RS256 keys that sign each OAuth client's tokens. Their public halves are published on each client's JWKS endpoint so your API can verify tokens."
+                actions={<a href={docs("/concepts/signing-keys")} target="_blank" rel="noreferrer" className="btn-secondary">How rotation works ↗</a>}
+            />
 
             {rotateError && <div className="error-msg mb-4">{rotateError}</div>}
 
-            {loading ? (
-            <div className="space-y-2">
-                {[1, 2].map((i) => (
-                <div key={i} className="h-16 rounded-xl animate-pulse" style={{ background: "var(--color-surface-card)" }} />
-                ))}
-            </div>
-            ) : keys.length === 0 ? (
-            <div className="card p-14 text-center">
-                <KeySquare size={28} className="mx-auto mb-3" style={{ color: "var(--color-hairline)" }} />
-                <p className="text-sm font-medium mb-1" style={{ color: "var(--text-secondary)" }}>
-                No signing keys yet
-                </p>
-                <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
-                This application has no users yet. A signing key is created automatically the first
-                time someone signs in through one of its OAuth clients.
-                </p>
-            </div>
+            {loading ? <SkeletonList rows={2} height={56} /> : keys.length === 0 ? (
+                <Section>
+                    <EmptyState
+                        icon={KeySquare}
+                        title="No signing keys yet"
+                        description="A key is created automatically the first time someone signs in through one of this application's OAuth clients."
+                    />
+                </Section>
             ) : (
-            <div className="space-y-2">
-                {keys.map((key) => (
-                <div key={key.kid} className="card p-4">
-                    <div className="flex items-start justify-between gap-4">
-                    <div className="flex items-start gap-3 min-w-0">
-                        <div
-                        className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-                        style={{ background: "var(--color-surface-card)", color: "var(--accent)" }}
-                        >
-                        <KeySquare size={15} />
-                        </div>
-                        <div className="min-w-0">
-                        <div className="flex items-center gap-2 mb-0.5">
-                            <code className="mono text-xs truncate" style={{ color: "var(--text-primary)" }}>
-                            {key.kid}
-                            </code>
-                            {statusBadge(key.status)}
-                            <span className="badge badge-gray">{key.client.name}</span>
-                        </div>
-                        <button onClick={() => copy(key.kid)} className="flex items-center gap-1 text-xs" style={{ color: "var(--text-tertiary)" }}>
-                            {copied === key.kid
-                                ? <><Check size={11} style={{ color: "var(--success)" }} /> Copied</>
-                                : <><Copy size={11} /> Copy key ID</>}
-                        </button>
-                        </div>
-                    </div>
-                    {key.status === "active" && (
-                        <button
-                        onClick={() => rotateKey(key.client.id, key.client.name)}
-                        disabled={rotatingClientId === key.client.id}
-                        className="btn-secondary flex items-center gap-1.5 shrink-0"
-                        style={{ padding: "6px 12px", fontSize: "12px" }}
-                        >
-                        <RefreshCw size={12} className={rotatingClientId === key.client.id ? "animate-spin" : ""} />
-                        {rotatingClientId === key.client.id ? "Rotating..." : "Rotate"}
-                        </button>
-                    )}
-                    </div>
-
-                    <div className="flex items-center gap-4 mt-3 pt-3 text-xs" style={{ borderTop: "1px solid var(--color-hairline-soft)", color: "var(--text-tertiary)" }}>
-                    <span>Created {formatDate(key.createdAt)}</span>
-                    <span>
-                        {key.activeUntil
-                            ? `${key.status === "active" ? "Deprecates" : "Deprecated"} ${relativeCountdown(key.activeUntil)}`
-                            : "No deprecation window"}
-                    </span>
-                    <span>
-                        {key.expiresAt
-                            ? `${key.status === "expired" ? "Expired" : "Expires"} ${relativeCountdown(key.expiresAt)}`
-                            : "No expiry set"}
-                    </span>
-                    </div>
-                </div>
-                ))}
-            </div>
+                <TableCard footer="Rotating issues a new key at once. The previous key keeps verifying existing tokens until its deprecation date.">
+                    <table className="data-table">
+                        <thead>
+                            <tr>
+                                <th>Key ID</th>
+                                <th>Client</th>
+                                <th>Status</th>
+                                <th className="hidden md:table-cell">Created</th>
+                                <th className="hidden lg:table-cell">Lifecycle</th>
+                                <th />
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {keys.map((key) => (
+                                <tr key={key.kid}>
+                                    <td>
+                                        <button
+                                            type="button"
+                                            onClick={() => copy(key.kid)}
+                                            title="Copy key ID"
+                                            className="group inline-flex items-center gap-1.5 mono text-xs max-w-[220px]"
+                                            style={{ color: "var(--color-ink)" }}
+                                        >
+                                            <span className="truncate">{key.kid}</span>
+                                            {copied === key.kid
+                                                ? <Check size={12} style={{ color: "var(--color-success)" }} />
+                                                : <Copy size={12} className="opacity-40 group-hover:opacity-100" style={{ color: "var(--color-muted)" }} />}
+                                        </button>
+                                    </td>
+                                    <td><Badge>{key.client.name}</Badge></td>
+                                    <td>{statusBadge(key.status)}</td>
+                                    <td className="hidden md:table-cell text-xs" style={{ color: "var(--color-muted)" }}>{formatDate(key.createdAt)}</td>
+                                    <td className="hidden lg:table-cell text-xs" style={{ color: "var(--color-muted)" }}>
+                                        <div>
+                                            {key.activeUntil
+                                                ? `${key.status === "active" ? "Deprecates" : "Deprecated"} ${relativeCountdown(key.activeUntil)}`
+                                                : "No deprecation window"}
+                                        </div>
+                                        <div>
+                                            {key.expiresAt
+                                                ? `${key.status === "expired" ? "Expired" : "Expires"} ${relativeCountdown(key.expiresAt)}`
+                                                : "No expiry set"}
+                                        </div>
+                                    </td>
+                                    <td className="text-right">
+                                        {key.status === "active" && (
+                                            <button
+                                                type="button"
+                                                onClick={() => rotateKey(key.client.id, key.client.name)}
+                                                disabled={rotatingClientId === key.client.id}
+                                                className="btn-secondary btn-sm"
+                                            >
+                                                <RefreshCw size={13} className={rotatingClientId === key.client.id ? "animate-spin" : ""} />
+                                                {rotatingClientId === key.client.id ? "Rotating…" : "Rotate"}
+                                            </button>
+                                        )}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </TableCard>
             )}
-        </div>
+        </Page>
 
         {rotateSuccess && (
             <Modal onClose={() => setRotateSuccess(null)}>
-                <div className="flex justify-center mb-4">
-                    <div
-                        className="w-11 h-11 rounded-full flex items-center justify-center"
-                        style={{ background: "var(--success-bg, var(--color-surface-card))", color: "var(--success)" }}
-                    >
-                        <ShieldCheck size={20} />
-                    </div>
+                <div
+                    className="w-11 h-11 rounded-xl flex items-center justify-center mb-4"
+                    style={{ background: "var(--brand-soft)", border: "1px solid var(--brand-border)", color: "var(--accent)" }}
+                >
+                    <ShieldCheck size={20} />
                 </div>
-                <h2 className="text-sm font-semibold text-center mb-2" style={{ color: "var(--text-primary)" }}>
-                    Signing key rotated
-                </h2>
-                <p className="text-xs text-center mb-5" style={{ color: "var(--text-secondary)" }}>
+                <h2 className="text-[15px] mb-2" style={{ color: "var(--color-ink)", fontWeight: 500 }}>Signing key rotated</h2>
+                <p className="text-[13px] mb-6" style={{ color: "var(--color-body)", lineHeight: 1.6 }}>
                     {"\"" + rotateSuccess.clientName + "\""} now signs new tokens with its new key.{" "}
                     {rotateSuccess.previousKeyActiveUntil ? (
                         <>
-                        Its previous key will still be accepted for verification &mdash; existing access and
-                        refresh tokens already signed with it keep working &mdash; until{" "}
-                        <strong style={{ color: "var(--text-primary)" }}>
+                        Its previous key is still accepted for verification, so existing access and refresh
+                        tokens keep working, until{" "}
+                        <strong style={{ color: "var(--color-ink)", fontWeight: 500 }}>
                             {formatDate(rotateSuccess.previousKeyActiveUntil)}
                         </strong>{" "}
-                        ({relativeCountdown(rotateSuccess.previousKeyActiveUntil)}), after which it stops
-                        being valid.
+                        ({relativeCountdown(rotateSuccess.previousKeyActiveUntil)}).
                         </>
                     ) : (
                         "There was no previous key to deprecate."
                     )}
                 </p>
-                <button onClick={() => setRotateSuccess(null)} className="btn-primary w-full">
-                    Got it
-                </button>
+                <button type="button" onClick={() => setRotateSuccess(null)} className="btn-primary w-full">Got it</button>
             </Modal>
         )}
         </AuthGuard>

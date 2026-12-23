@@ -40,19 +40,19 @@ export function ForbiddenPage({
                     style={{
                         fontSize: "clamp(64px, 12vw, 120px)",
                         lineHeight: 1,
-                        color: "var(--text-primary)",
+                        color: "var(--color-ink)",
                         letterSpacing: "-0.03em",
                     }}
                 >
                     403
                 </p>
                 <h1
-                    className="text-lg font-semibold mt-4 mb-2"
-                    style={{ color: "var(--text-primary)" }}
+                    className="text-[22px] font-medium tracking-tight mt-4 mb-2"
+                    style={{ color: "var(--color-ink)" }}
                 >
                     Forbidden
                 </h1>
-                <p className="text-sm max-w-sm mb-6" style={{ color: "var(--text-secondary)" }}>
+                <p className="text-sm max-w-sm mb-6" style={{ color: "var(--color-body)" }}>
                     {message}
                 </p>
                 <Link href="/overview" className="btn-secondary" style={{ width: "auto", padding: "10px 20px" }}>

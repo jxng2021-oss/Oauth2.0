@@ -1,0 +1,216 @@
+/* AuthCore docs — dark, quiet, one accent. Same visual family as the console landing page. */
+
+:root {
+    --bg: #070707;
+    --bg-soft: #0c0c0d;
+    --panel: #101011;
+    --panel-2: #161617;
+    --ink: #ecebe6;
+    --body: #c9c8c2;
+    --dim: #8c8b86;
+    --faint: #55554f;
+    --line: rgba(236, 235, 230, 0.09);
+    --line-strong: rgba(236, 235, 230, 0.18);
+    --accent: #c8ff5a;
+    --accent-soft: rgba(200, 255, 90, 0.1);
+    --blue: #7dd3fc;
+    --warn: #fbbf77;
+    --danger: #ff8a8a;
+
+    --sans: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --header-h: 60px;
+    color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-padding-top: calc(var(--header-h) + 24px);
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+}
+
+a {
+    color: inherit;
+}
+
+::selection {
+    background: rgba(200, 255, 90, 0.3);
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+/* ---------- Article typography (docs pages) ---------- */
+
+.prose {
+    color: var(--body);
+    font-size: 15.5px;
+    line-height: 1.75;
+}
+
+.prose > * + * {
+    margin-top: 18px;
+}
+
+.prose p {
+    margin: 0;
+}
+
+.prose h2 {
+    margin: 56px 0 0;
+    padding-top: 8px;
+    font-size: 24px;
+    line-height: 1.25;
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+}
+
+.prose h3 {
+    margin: 36px 0 0;
+    font-size: 17.5px;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+}
+
+.prose h2 + *,
+.prose h3 + * {
+    margin-top: 12px;
+}
+
+.prose a {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: rgba(200, 255, 90, 0.5);
+    text-underline-offset: 3px;
+    transition: text-decoration-color 0.2s ease;
+}
+
+.prose a:hover {
+    text-decoration-color: var(--accent);
+}
+
+.prose strong {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.prose ul,
+.prose ol {
+    margin: 0;
+    padding-left: 22px;
+}
+
+.prose li + li {
+    margin-top: 6px;
+}
+
+.prose li::marker {
+    color: var(--faint);
+}
+
+.prose :not(pre) > code {
+    font-family: var(--mono);
+    font-size: 0.86em;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    word-break: break-word;
+}
+
+.prose hr {
+    border: 0;
+    border-top: 1px solid var(--line);
+    margin: 48px 0;
+}
+
+/* Tables */
+
+.table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+.prose table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.prose th,
+.prose td {
+    text-align: left;
+    vertical-align: top;
+    padding: 11px 14px;
+    border-top: 1px solid var(--line);
+}
+
+.prose th {
+    border-top: 0;
+    background: var(--bg-soft);
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.prose td:first-child code {
+    white-space: nowrap;
+}
+
+/* Syntax colours used by <Code> */
+
+.tok-k {
+    color: #f0abfc;
+}
+
+.tok-s {
+    color: var(--accent);
+}
+
+.tok-c {
+    color: var(--faint);
+    font-style: italic;
+}
+
+.tok-n {
+    color: var(--blue);
+}
+
+.tok-p {
+    color: var(--warn);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

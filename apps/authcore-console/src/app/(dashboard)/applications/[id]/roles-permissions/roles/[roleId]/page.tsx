@@ -4,10 +4,10 @@ import { useState, useEffect, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Loader2, Trash2, X, Plus, ArchiveRestore, Archive } from "lucide-react"
 import { AuthGuard } from "@/components/auth-guard"
-import { Modal } from "@/components/ui/modal"
 import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Page, PageHeader, Section, Status, Field, ListRow, Hint, SkeletonList, FormField, StatCard } from "@/components/ui/page"
+import { PickerModal, DangerRow } from "@/components/ui/picker"
 import axios from "axios"
 
 interface RolePermission {
@@ -144,211 +144,142 @@ export default function RoleDetailPage() {
     const inUse = (role?.directUserCount ?? 0) > 0 || (role?.groupCount ?? 0) > 0;
     const attachedIds = new Set((role?.permissions ?? []).map((p) => p.id));
 
+    const base = `/applications/${applicationId}`;
+    const back = { href: `${base}/roles-permissions`, label: "Roles & permissions" };
+
     if (loading) {
-        return (
-            <AuthGuard>
-                <div className="flex-1 p-4 md:p-7 fade-up">
-                    <Skeleton className="h-4 w-32 mb-2" />
-                    <Skeleton className="h-3 w-44 mb-6" />
-                    <div className="space-y-4">
-                        {[1, 2].map((i) => <div key={i} className="card p-5"><Skeleton className="h-9 w-full rounded-lg" /></div>)}
-                    </div>
-                </div>
-            </AuthGuard>
-        );
+        return <AuthGuard><Page><SkeletonList rows={4} height={72} /></Page></AuthGuard>;
     }
 
     if (error && !role) {
-        return <AuthGuard><div className="flex-1 p-4 md:p-7"><div className="error-msg">{error}</div></div></AuthGuard>;
+        return <AuthGuard><Page><PageHeader back={back} title="Role not found" /><div className="error-msg">{error}</div></Page></AuthGuard>;
     }
 
     if (!role) return null;
 
     return (
         <AuthGuard>
-        <div className="flex-1 p-4 md:p-7 fade-up">
-            <div className="flex items-center justify-between mb-7">
-                <div>
-                    <h1 className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>{role.name}</h1>
-                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>Role</p>
-                </div>
-                <span className={`badge ${role.isArchived ? "badge-gray" : "badge-green"}`}>{role.isArchived ? "Archived" : "Active"}</span>
-            </div>
+        <Page>
+            <PageHeader
+                back={back}
+                eyebrow="Role"
+                title={role.name}
+                description={role.description ?? undefined}
+                actions={<Status tone={role.isArchived ? "gray" : "lime"}>{role.isArchived ? "Archived" : "Active"}</Status>}
+            />
 
             {error && <div className="error-msg mb-4">{error}</div>}
 
-            <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
-            <div className="lg:col-span-3 space-y-4">
-
-                {/* General */}
-                <div className="card p-5">
-                    <div className="flex items-center justify-between mb-3">
-                        <h2 className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>General</h2>
-                        {!editing ? (
-                            <button onClick={openEdit} className="text-xs px-3 py-1.5 rounded-lg transition-colors" style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}>Edit</button>
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-4 items-start">
+                <div className="space-y-4">
+                    <Section
+                        title="General"
+                        actions={!editing ? (
+                            <button type="button" onClick={openEdit} className="btn-secondary btn-sm">Edit</button>
                         ) : (
-                            <div className="flex gap-2">
-                                <button onClick={() => setEditing(false)} className="text-xs px-3 py-1.5 rounded-lg" style={{ color: "var(--text-secondary)" }}>Cancel</button>
-                                <button onClick={saveEdit} disabled={saving} className="btn-primary" style={{ padding: "6px 14px", fontSize: "12px" }}>
-                                    {saving && <Loader2 size={11} className="animate-spin" />}
-                                    Save
+                            <>
+                                <button type="button" onClick={() => setEditing(false)} className="btn-ghost btn-sm">Cancel</button>
+                                <button type="button" onClick={saveEdit} disabled={saving} className="btn-primary btn-sm">
+                                    {saving && <Loader2 size={12} className="animate-spin" />} Save
                                 </button>
+                            </>
+                        )}
+                        bodyClassName={editing ? "p-5" : "px-5 py-1"}
+                    >
+                        {editing ? (
+                            <div className="space-y-4">
+                                <FormField label="Name">
+                                    <input type="text" className="input-base" value={editForm.name} onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))} />
+                                </FormField>
+                                <FormField label="Description">
+                                    <input type="text" className="input-base" value={editForm.description} onChange={(e) => setEditForm((p) => ({ ...p, description: e.target.value }))} />
+                                </FormField>
+                            </div>
+                        ) : (
+                            <>
+                                <Field label="Name">{role.name}</Field>
+                                <Field label="Description">{role.description ?? <span style={{ color: "var(--color-muted)" }}>—</span>}</Field>
+                                <Field label="Role ID"><code className="mono text-xs">{role.id}</code></Field>
+                            </>
+                        )}
+                    </Section>
+
+                    <Section
+                        title={<>Permissions <span className="mono ml-1" style={{ color: "var(--color-muted-soft)", fontSize: 11 }}>{role.permissions.length}</span></>}
+                        description="Anyone with this role gets all of these."
+                        actions={<button type="button" onClick={openPicker} className="btn-secondary btn-sm"><Plus size={13} /> Attach</button>}
+                    >
+                        {role.permissions.length === 0 ? <Hint>No permissions attached yet.</Hint> : (
+                            <div className="space-y-1.5">
+                                {role.permissions.map((p) => (
+                                    <ListRow
+                                        key={p.id}
+                                        onClick={() => router.push(`${base}/roles-permissions/permissions/${p.id}`)}
+                                        trailing={
+                                            <button type="button" onClick={() => detachPermission(p.id)} disabled={detaching === p.id} className="btn-ghost btn-sm" aria-label={`Detach ${p.key}`}>
+                                                {detaching === p.id ? <Loader2 size={13} className="animate-spin" /> : <X size={13} />}
+                                            </button>
+                                        }
+                                    >
+                                        <code className="mono text-[12.5px]">{p.key}</code>
+                                    </ListRow>
+                                ))}
                             </div>
                         )}
-                    </div>
-                    {editing ? (
-                        <div className="space-y-3">
-                            <div>
-                                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Name</label>
-                                <input type="text" className="input-base" value={editForm.name} onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))} />
-                            </div>
-                            <div>
-                                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Description</label>
-                                <input type="text" className="input-base" value={editForm.description} onChange={(e) => setEditForm((p) => ({ ...p, description: e.target.value }))} />
-                            </div>
-                        </div>
-                    ) : (
-                        <>
-                            <div className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--border)" }}>
-                                <span className="text-xs" style={{ color: "var(--text-secondary)" }}>Name</span>
-                                <span className="text-xs" style={{ color: "var(--text-primary)" }}>{role.name}</span>
-                            </div>
-                            <div className="flex items-center justify-between py-2">
-                                <span className="text-xs" style={{ color: "var(--text-secondary)" }}>Description</span>
-                                <span className="text-xs" style={{ color: "var(--text-primary)" }}>{role.description ?? "—"}</span>
-                            </div>
-                        </>
-                    )}
+                    </Section>
                 </div>
 
-                {/* Permissions */}
-                <div className="card p-5">
-                    <div className="flex items-center justify-between mb-3">
-                        <h2 className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>Permissions</h2>
-                        <button onClick={openPicker} className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg transition-colors" style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}>
-                            <Plus size={12} /> Attach
+                <div className="grid grid-cols-2 lg:grid-cols-1 gap-3">
+                    <StatCard label="Direct users" value={role.directUserCount} hint="Assigned on the user" />
+                    <StatCard label="Groups" value={role.groupCount} hint="Members inherit it" />
+                </div>
+            </div>
+
+            <Section danger title="Danger zone" className="mt-6" bodyClassName="px-5 py-1">
+                <DangerRow
+                    title={role.isArchived ? "Unarchive role" : "Archive role"}
+                    description={role.isArchived ? "Makes this role assignable again." : "Hides this role from pickers. Anyone who already has it keeps it."}
+                    action={
+                        <button type="button" onClick={toggleArchive} disabled={archiving} className="btn-secondary btn-sm">
+                            {archiving ? <Loader2 size={13} className="animate-spin" /> : role.isArchived ? <ArchiveRestore size={13} /> : <Archive size={13} />}
+                            {role.isArchived ? "Unarchive" : "Archive"}
                         </button>
-                    </div>
-
-                    {role.permissions.length === 0 ? (
-                        <p className="text-xs py-2" style={{ color: "var(--text-tertiary)" }}>No permissions attached yet.</p>
-                    ) : (
-                        <div className="space-y-1.5">
-                            {role.permissions.map((p) => (
-                                <div key={p.id} className="flex items-center justify-between px-3 py-1.5 rounded-lg" style={{ background: "var(--color-surface-soft)", border: "1px solid var(--border)" }}>
-                                    <code className="mono text-xs" style={{ color: "var(--text-primary)" }}>{p.key}</code>
-                                    <button onClick={() => detachPermission(p.id)} disabled={detaching === p.id} style={{ color: "var(--text-tertiary)" }}>
-                                        {detaching === p.id ? <Loader2 size={12} className="animate-spin" /> : <X size={13} />}
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-            </div>
-
-            <div className="lg:col-span-2 space-y-4">
-                <div className="card p-5">
-                    <h2 className="text-xs font-medium mb-3" style={{ color: "var(--text-secondary)" }}>Assignments</h2>
-                    <div className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--border)" }}>
-                        <span className="text-xs" style={{ color: "var(--text-secondary)" }}>Directly assigned users</span>
-                        <span className="text-xs" style={{ color: "var(--text-primary)" }}>{role.directUserCount}</span>
-                    </div>
-                    <div className="flex items-center justify-between py-2">
-                        <span className="text-xs" style={{ color: "var(--text-secondary)" }}>Groups with this role</span>
-                        <span className="text-xs" style={{ color: "var(--text-primary)" }}>{role.groupCount}</span>
-                    </div>
-                </div>
-            </div>
-            </div>
-
-            {/* Danger zone */}
-            <div className="card p-5 mt-5" style={{ borderColor: "var(--danger-border)" }}>
-                <h2 className="text-xs font-medium mb-3" style={{ color: "var(--danger)" }}>Danger zone</h2>
-
-                <div className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--border)" }}>
-                    <div>
-                        <p className="text-xs font-medium" style={{ color: "var(--text-primary)" }}>
-                            {role.isArchived ? "Unarchive role" : "Archive role"}
-                        </p>
-                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                            {role.isArchived
-                                ? "Makes this role assignable again."
-                                : "Hides this role from pickers — anyone who already has it keeps it."}
-                        </p>
-                    </div>
-                    <button onClick={toggleArchive} disabled={archiving} className="btn-secondary">
-                        {archiving ? <Loader2 size={12} className="animate-spin" /> : role.isArchived ? <ArchiveRestore size={13} /> : <Archive size={13} />}
-                        {role.isArchived ? "Unarchive" : "Archive"}
-                    </button>
-                </div>
-
-                <div className="pt-3">
-                    {inUse ? (
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-xs font-medium" style={{ color: "var(--text-primary)" }}>Delete Role</p>
-                                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                                    Still assigned to {role.directUserCount > 0 ? `${role.directUserCount} user(s)` : ""}
-                                    {role.directUserCount > 0 && role.groupCount > 0 ? " and " : ""}
-                                    {role.groupCount > 0 ? `${role.groupCount} group(s)` : ""} — remove those assignments first.
-                                </p>
-                            </div>
-                            <button disabled className="btn-danger" style={{ opacity: 0.5, cursor: "not-allowed" }}>
-                                <Trash2 size={13} /> Delete
-                            </button>
-                        </div>
+                    }
+                />
+                <DangerRow
+                    last
+                    title="Delete role"
+                    description={inUse
+                        ? `Still assigned to ${[role.directUserCount > 0 ? `${role.directUserCount} user(s)` : "", role.groupCount > 0 ? `${role.groupCount} group(s)` : ""].filter(Boolean).join(" and ")}. Remove those assignments first.`
+                        : confirmDelete ? "This permanently deletes the role and can't be undone." : "Permanently deletes this role."}
+                    action={inUse ? (
+                        <button type="button" disabled className="btn-danger btn-sm"><Trash2 size={13} /> Delete</button>
                     ) : confirmDelete ? (
-                        <div>
-                            <p className="text-xs mb-3" style={{ color: "var(--text-secondary)" }}>This permanently deletes this role. This can&apos;t be undone.</p>
-                            <div className="flex gap-2">
-                                <button onClick={deleteRole} disabled={deleting} className="btn-danger">
-                                    {deleting && <Loader2 size={12} className="animate-spin" />}
-                                    Yes, delete permanently
-                                </button>
-                                <button onClick={() => setConfirmDelete(false)} className="btn-secondary">Cancel</button>
-                            </div>
-                        </div>
+                        <>
+                            <button type="button" onClick={() => setConfirmDelete(false)} className="btn-ghost btn-sm">Cancel</button>
+                            <button type="button" onClick={deleteRole} disabled={deleting} className="btn-danger btn-sm">
+                                {deleting && <Loader2 size={13} className="animate-spin" />} Delete permanently
+                            </button>
+                        </>
                     ) : (
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-xs font-medium" style={{ color: "var(--text-primary)" }}>Delete Role</p>
-                                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>Permanently deletes this role</p>
-                            </div>
-                            <button onClick={() => setConfirmDelete(true)} className="btn-danger">
-                                <Trash2 size={13} /> Delete
-                            </button>
-                        </div>
+                        <button type="button" onClick={() => setConfirmDelete(true)} className="btn-danger btn-sm"><Trash2 size={13} /> Delete</button>
                     )}
-                </div>
-            </div>
+                />
+            </Section>
 
-            {/* Attach-permission picker */}
             {pickerOpen && (
-                <Modal onClose={() => setPickerOpen(false)}>
-                    <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>Attach permission</h2>
-                        <button onClick={() => setPickerOpen(false)} style={{ color: "var(--text-tertiary)" }}><X size={16} /></button>
-                    </div>
-                    <div className="space-y-1.5 overflow-y-auto">
-                        {availablePermissions.filter((p) => !attachedIds.has(p.id)).length === 0 ? (
-                            <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>No more permissions to attach.</p>
-                        ) : availablePermissions.filter((p) => !attachedIds.has(p.id)).map((p) => (
-                            <button
-                                key={p.id}
-                                onClick={() => attachPermission(p.id)}
-                                disabled={attaching === p.id}
-                                className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-left transition-colors"
-                                style={{ border: "1px solid var(--border)" }}
-                            >
-                                <code className="mono text-xs" style={{ color: "var(--text-primary)" }}>{p.key}</code>
-                                {attaching === p.id ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} style={{ color: "var(--text-tertiary)" }} />}
-                            </button>
-                        ))}
-                    </div>
-                </Modal>
+                <PickerModal
+                    title="Attach permission"
+                    items={availablePermissions.filter((p) => !attachedIds.has(p.id))}
+                    getKey={(p) => p.id}
+                    getLabel={(p) => p.key}
+                    busyKey={attaching}
+                    onPick={attachPermission}
+                    onClose={() => setPickerOpen(false)}
+                    emptyText="No more permissions to attach."
+                />
             )}
-        </div>
+        </Page>
         </AuthGuard>
     );
 }

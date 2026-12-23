@@ -55,6 +55,20 @@ export function GlobalSearch() {
         ? (params.id as string | undefined)
         : undefined;
 
+    // Ctrl/Cmd+K (or "/") jumps to search from anywhere in the console.
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+            if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !typing)) {
+                e.preventDefault();
+                inputRef.current?.focus();
+                setOpen(true);
+            }
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, []);
+
     useEffect(() => {
         const onClickOutside = (e: MouseEvent) => {
             if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
@@ -90,57 +104,61 @@ export function GlobalSearch() {
             .filter((g) => g.items.length > 0);
     }, [matches]);
 
-    useEffect(() => {
+    // Rows in display order, for keyboard navigation across group boundaries.
+    const rows = useMemo(() => groups.flatMap((g) => g.items), [groups]);
+    const rowIndexOf = useMemo(() => new Map(rows.map((m, i) => [m, i])), [rows]);
+
+    // Any change to the query resets the keyboard highlight.
+    const changeQuery = (next: string) => {
+        setQuery(next);
         setHighlighted(-1);
-    }, [query]);
+    };
 
     const goTo = (path: string) => {
         router.push(path);
-        setQuery("");
+        changeQuery("");
         setOpen(false);
         inputRef.current?.blur();
     };
 
     const onKeyDown = (e: React.KeyboardEvent) => {
-        if (!open || matches.length === 0) return;
+        if (!open || rows.length === 0) return;
 
         if (e.key === "ArrowDown") {
             e.preventDefault();
-            setHighlighted((h) => Math.min(h + 1, matches.length - 1));
+            setHighlighted((h) => Math.min(h + 1, rows.length - 1));
         } else if (e.key === "ArrowUp") {
             e.preventDefault();
             setHighlighted((h) => Math.max(h - 1, 0));
         } else if (e.key === "Enter") {
             e.preventDefault();
-            if (highlighted >= 0) goTo(matches[highlighted].path);
+            if (highlighted >= 0) goTo(rows[highlighted].path);
         } else if (e.key === "Escape") {
             setOpen(false);
             inputRef.current?.blur();
         }
     };
 
-    // Flat index of a match within `matches` so keyboard highlighting lines up across group
-    // boundaries in the rendered (grouped) list.
-    let rowIndex = -1;
-
     return (
         <div ref={rootRef} className="relative">
             <div className="relative">
-                <Search size={13} className="absolute top-1/2 -translate-y-1/2 left-2.5 pointer-events-none" style={{ color: "var(--text-tertiary)" }} />
+                <Search size={14} className="absolute top-1/2 -translate-y-1/2 left-3 pointer-events-none" style={{ color: "var(--color-muted)" }} />
                 <input
                     ref={inputRef}
                     value={query}
-                    onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
+                    onChange={(e) => { changeQuery(e.target.value); setOpen(true); }}
                     onFocus={() => setOpen(true)}
                     onKeyDown={onKeyDown}
-                    placeholder="Search pages & features"
+                    placeholder="Search…"
+                    aria-label="Search pages and settings"
                     autoComplete="off"
                     autoCorrect="off"
                     autoCapitalize="off"
                     spellCheck={false}
-                    className="text-xs pl-7 pr-3 py-1.5 rounded-lg outline-none transition-colors w-[120px] sm:w-[180px] md:w-[220px]"
-                    style={{ background: "var(--color-surface-soft)", border: "1px solid var(--border)", color: "var(--text-primary)" }}
+                    className="input-base text-[13px] w-[140px] sm:w-[200px] md:w-[260px]"
+                    style={{ paddingLeft: 32, paddingRight: 52, minHeight: 34, paddingTop: 6, paddingBottom: 6 }}
                 />
+                <kbd className="kbd absolute top-1/2 -translate-y-1/2 right-2 pointer-events-none hidden sm:block">Ctrl K</kbd>
             </div>
 
             {open && query.trim().length >= 2 && (
@@ -150,14 +168,14 @@ export function GlobalSearch() {
                         width: "min(480px, calc(100vw - 24px))",
                         maxHeight: 420,
                         overflowY: "auto",
-                        background: "var(--color-canvas)",
+                        background: "var(--color-panel)",
                         border: "1px solid var(--color-hairline)",
                         boxShadow: "var(--shadow-elevated)",
                         zIndex: 100,
                     }}
                 >
                     {groups.length === 0 ? (
-                        <p className="text-xs px-3 py-3" style={{ color: "var(--text-tertiary)" }}>
+                        <p className="text-xs px-3 py-3" style={{ color: "var(--color-muted)" }}>
                             No pages or features match &quot;{query}&quot;.
                         </p>
                     ) : (
@@ -166,16 +184,15 @@ export function GlobalSearch() {
                                 <div key={group.category}>
                                     <p
                                         className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide"
-                                        style={{ color: "var(--text-tertiary)" }}
+                                        style={{ color: "var(--color-muted)" }}
                                     >
                                         {group.category}
                                     </p>
                                     {group.items.map((m) => {
-                                        rowIndex += 1;
                                         // Keyboard arrow-nav selection — deliberately a separate concept from mouse
                                         // hover below (a left accent bar, not an underline), so the two can never be
                                         // confused with each other or get stuck in the wrong state.
-                                        const isKeyboardSelected = highlighted === rowIndex;
+                                        const isKeyboardSelected = highlighted === rowIndexOf.get(m);
                                         return (
                                             <button
                                                 key={m.item.label}
@@ -193,17 +210,17 @@ export function GlobalSearch() {
                                                     {m.item.label[0]}
                                                 </div>
                                                 <div className="min-w-0 flex-1">
-                                                    <p className="text-xs font-medium inline group-hover:underline" style={{ color: "var(--text-primary)" }}>
+                                                    <p className="text-xs font-medium inline group-hover:underline" style={{ color: "var(--color-ink)" }}>
                                                         {m.item.label}
                                                     </p>
-                                                    <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
+                                                    <p className="text-xs" style={{ color: "var(--color-muted)" }}>
                                                         {m.item.description}
                                                     </p>
                                                 </div>
                                                 <ArrowRight
                                                     size={12}
                                                     className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                                                    style={{ color: "var(--text-tertiary)" }}
+                                                    style={{ color: "var(--color-muted)" }}
                                                 />
                                             </button>
                                         );

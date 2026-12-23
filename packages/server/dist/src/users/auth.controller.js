@@ -238,9 +238,9 @@ export const authController = {
     },
     async verifyMfa(req, res, next) {
         try {
-            const { userId, totpCode, sessionId, challengeToken } = req.body;
-            if (!userId || !totpCode || !challengeToken) {
-                throw new AppError(400, "validation_error", "userId, totpCode, and challengeToken are required");
+            const { userId, totpCode, backupCode, sessionId, challengeToken } = req.body;
+            if (!userId || !challengeToken || (!totpCode && !backupCode) || (totpCode && backupCode)) {
+                throw new AppError(400, "validation_error", "userId, challengeToken, and exactly one of totpCode or backupCode are required");
             }
             // Check pending MFA state in Redis — looked up by the challenge token, not by
             // userId, so completing step 2 requires continuity with the specific step-1 attempt
@@ -262,10 +262,15 @@ export const authController = {
                 await auditService.logMfaChallengeInvalid(userId, req.ip, req.get("User-Agent"));
                 throw new AppError(401, "invalid_state", "MFA session expired or invalid");
             }
-            const valid = await mfaService.verifyTotp(userId, totpCode);
+            // mfaService.verifyBackupCode atomically consumes the code on a match (Finding
+            // MFA-03, Ticket SEC-029) — single-use is enforced there regardless of which entry
+            // point calls it.
+            const valid = backupCode
+                ? await mfaService.verifyBackupCode(userId, backupCode)
+                : await mfaService.verifyTotp(userId, totpCode);
             if (!valid) {
                 await auditService.logMfaEvent(userId, "MFA_FAILED", req.ip, req.get("User-Agent"));
-                throw new AppError(401, "invalid_totp", "Invalid TOTP code");
+                throw new AppError(401, backupCode ? "invalid_backup_code" : "invalid_totp", backupCode ? "Invalid or already-used backup code" : "Invalid TOTP code");
             }
             await auditService.logMfaEvent(userId, "MFA_VERIFIED", req.ip, req.get("User-Agent"));
             await redis.del(pendingKey);

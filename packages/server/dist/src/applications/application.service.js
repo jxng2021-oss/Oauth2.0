@@ -4,6 +4,18 @@ import { AppError } from "../middleware/error.middleware.js";
 import { validateScopes, validateRedirectUris, buildSecret } from "../clients/client.service.js";
 import crypto from "crypto";
 const ALLOWED_SIGN_IN_METHODS = ["email", "phone", "username", "google", "github"];
+// Mirrors the console's PLATFORMS catalog (apps/authcore-console/src/lib/oauth-client-options.tsx
+// PLATFORMS[].defaultName) — kept as a small server-side map rather than importing across the
+// app/package boundary, since this specific list (the default name for each of the fixed
+// enum values createOAuthClientSchema/registerApplicationSchema already validate against) is
+// unlikely to change independently of that enum.
+const DEFAULT_CLIENT_NAME_BY_PLATFORM = {
+    web: "Web",
+    ios: "iOS",
+    android: "Android",
+    desktop: "Desktop",
+    other: "Other",
+};
 function validateSignInMethods(signInMethods) {
     const methods = signInMethods.split(" ").filter(Boolean);
     if (methods.length === 0) {
@@ -18,10 +30,10 @@ function validateSignInMethods(signInMethods) {
 export const applicationService = {
     validateSignInMethods,
     // Creates the Application (the project) and, per the "one step to a working app" default,
-    // one OAuthClient named "Web" (platform: "web") under it — atomically, since this now
-    // genuinely creates two related rows instead of the old flatten-era single merged row.
-    // Additional OAuth clients (iOS, Android, ...) are added afterward via
-    // clientService.createForApplication under /applications/:id/oauth-clients.
+    // one OAuthClient under it — atomically, since this now genuinely creates two related rows
+    // instead of the old flatten-era single merged row. Platform defaults to "web" if the
+    // developer skips picking one. Additional OAuth clients (other platforms) are added
+    // afterward via clientService.createForApplication under /applications/:id/oauth-clients.
     async register(ownerId, workspaceId, data) {
         // Both optional at creation — a client with no scopes/redirect URIs yet just can't
         // complete a real login until they're added later from the OAuth Clients page.
@@ -34,6 +46,7 @@ export const applicationService = {
             validateRedirectUris(redirectUris);
         const signInMethods = validateSignInMethods(data.signInMethods ?? "email");
         const { rawSecret, clientSecretHash } = await buildSecret(data.clientType);
+        const platform = data.platform ?? "web";
         const { application, oauthClient } = await prisma.$transaction(async (tx) => {
             const application = await tx.application.create({
                 data: {
@@ -50,8 +63,8 @@ export const applicationService = {
             const oauthClient = await tx.oAuthClient.create({
                 data: {
                     applicationId: application.id,
-                    name: "Web",
-                    platform: "web",
+                    name: DEFAULT_CLIENT_NAME_BY_PLATFORM[platform] ?? "Web",
+                    platform,
                     clientId: crypto.randomUUID(),
                     clientType: data.clientType,
                     allowedScopes,
