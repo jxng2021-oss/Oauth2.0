@@ -1,42 +1,30 @@
 "use client"
 
-import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname, useParams } from "next/navigation"
 import {
-    LayoutDashboard, AppWindow, BookOpen, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen,
-    Settings, Users, ScrollText, KeyRound, Webhook, BarChart3, ArrowLeft, Building2, X,
-    Fingerprint, Laptop, Link2, KeySquare, UserCog, ShieldCheck, Users2, type LucideIcon,
+    LayoutDashboard, AppWindow, BookOpen, PanelLeftClose, PanelLeftOpen, Settings, Users, ScrollText,
+    KeyRound, Webhook, BarChart3, ArrowLeft, Building2, X, Fingerprint, Laptop, Link2, KeySquare,
+    ShieldCheck, Users2, Sparkles, ArrowUpRight, type LucideIcon,
 } from "lucide-react"
 import { ConsoleLogo } from "./console-logo"
 import { ConsoleUserMenu } from "./console-user-menu"
+import { WorkspaceSwitcher } from "./workspace-switcher"
 import { useAuth } from "@/hooks/use-auth"
-import { useApi } from "@/hooks/use-api"
+import { useAppSummary } from "@/lib/app-summary"
+import { DOCS_URL } from "@/lib/links"
 
-const NAV_ITEMS = [
-    { href: "/overview", label: "Overview", icon: LayoutDashboard },
-    { href: "/applications", label: "Applications", icon: AppWindow },
-    { href: "/organisations", label: "Organisations", icon: Building2 },
-    { href: "/docs", label: "Documentation", icon: BookOpen },
-];
-
-interface NavLinkItem {
+interface NavItem {
     href: string;
     label: string;
     icon: LucideIcon;
-    exact: boolean;
+    exact?: boolean;
+    external?: boolean;
 }
 
-interface NavGroupItem {
-    label: string;
-    icon: LucideIcon;
-    children: NavLinkItem[];
-}
-
-type NavItem = NavLinkItem | NavGroupItem;
-
-function isGroupItem(item: NavItem): item is NavGroupItem {
-    return "children" in item;
+interface NavSection {
+    label?: string;
+    items: NavItem[];
 }
 
 interface ConsoleSidebarProps {
@@ -47,175 +35,204 @@ interface ConsoleSidebarProps {
     onNavigate: () => void;
 }
 
-interface AppHeader {
-    name: string;
-    logoUri: string | null;
+function workspaceNav(): NavSection[] {
+    return [
+        {
+            items: [
+                { href: "/overview", label: "Overview", icon: LayoutDashboard, exact: true },
+                { href: "/applications", label: "Applications", icon: AppWindow },
+                { href: "/organisations", label: "Organisations", icon: Building2 },
+            ],
+        },
+        {
+            label: "Resources",
+            items: [
+                { href: DOCS_URL, label: "Documentation", icon: BookOpen, external: true },
+                { href: "/upgrade", label: "Plans", icon: Sparkles },
+            ],
+        },
+    ];
+}
+
+function applicationNav(base: string): NavSection[] {
+    return [
+        {
+            items: [{ href: base, label: "Configuration", icon: Settings, exact: true }],
+        },
+        {
+            label: "Identity",
+            items: [
+                { href: `${base}/users`, label: "Users", icon: Users },
+                { href: `${base}/roles-permissions`, label: "Roles & permissions", icon: ShieldCheck },
+                { href: `${base}/groups`, label: "Groups", icon: Users2 },
+            ],
+        },
+        {
+            label: "Security",
+            items: [
+                { href: `${base}/security`, label: "MFA & passkeys", icon: Fingerprint },
+                { href: `${base}/sessions`, label: "Sessions", icon: Laptop },
+                { href: `${base}/oauth-clients`, label: "OAuth clients", icon: Link2 },
+                { href: `${base}/signing-keys`, label: "Signing keys", icon: KeySquare },
+            ],
+        },
+        {
+            label: "Monitoring",
+            items: [
+                { href: `${base}/audit-logs`, label: "Audit logs", icon: ScrollText },
+                { href: `${base}/usage`, label: "Usage", icon: BarChart3 },
+            ],
+        },
+        {
+            label: "Integrations",
+            items: [
+                { href: `${base}/api-keys`, label: "API keys", icon: KeyRound },
+                { href: `${base}/webhooks`, label: "Webhooks", icon: Webhook },
+            ],
+        },
+    ];
+}
+
+function NavLink({ item, active, collapsed, onNavigate }: { item: NavItem; active: boolean; collapsed: boolean; onNavigate: () => void }) {
+    const { href, label, icon: Icon, external } = item;
+    const className = "relative flex items-center gap-2.5 rounded-lg transition-colors hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]";
+    const style: React.CSSProperties = {
+        padding: collapsed ? "8px 0" : "7px 10px",
+        justifyContent: collapsed ? "center" : "flex-start",
+        fontSize: 13,
+        background: active ? "var(--color-surface-soft)" : undefined,
+        color: active ? "var(--color-ink)" : "var(--color-body)",
+        fontWeight: active ? 500 : 400,
+    };
+    const content = (
+        <>
+            {active && (
+                <span
+                    aria-hidden
+                    className="absolute rounded-full"
+                    style={{ left: collapsed ? 4 : -8, top: 8, bottom: 8, width: 2, background: "var(--brand)" }}
+                />
+            )}
+            <Icon size={15} style={{ flexShrink: 0, color: active ? "var(--color-ink)" : "var(--color-muted)" }} />
+            {!collapsed && <span className="flex-1 truncate">{label}</span>}
+            {!collapsed && external && <ArrowUpRight size={12} style={{ color: "var(--color-muted-soft)" }} />}
+        </>
+    );
+
+    if (external) {
+        return (
+            <a href={href} target="_blank" rel="noreferrer" title={collapsed ? label : undefined} className={className} style={style}>
+                {content}
+            </a>
+        );
+    }
+    return (
+        <Link
+            href={href}
+            onClick={onNavigate}
+            title={collapsed ? label : undefined}
+            aria-current={active ? "page" : undefined}
+            className={className}
+            style={style}
+        >
+            {content}
+        </Link>
+    );
 }
 
 export function ConsoleSidebar({ collapsed, onToggle, isDesktop, mobileOpen, onNavigate }: ConsoleSidebarProps) {
     const pathname = usePathname();
     const params = useParams();
     const { user, logout } = useAuth();
-    const api = useApi();
 
-    // Present whenever we're anywhere under /applications/[id]/... — swaps the whole
-    // sidebar to that application's own nav instead of the workspace-level one.
+    // Anywhere under /applications/[id]/… the sidebar switches to that application's own nav.
     const applicationId = pathname.startsWith("/applications/") ? (params.id as string | undefined) : undefined;
+    const app = useAppSummary(applicationId);
+    const base = applicationId ? `/applications/${applicationId}` : null;
+    const sections = base ? applicationNav(base) : workspaceNav();
 
-    const [app, setApp] = useState<AppHeader | null>(null);
-
-    useEffect(() => {
-        if (!applicationId) {
-            setApp(null);
-            return;
-        }
-
-        api.get<AppHeader>(`/applications/${applicationId}`)
-            .then((res) => setApp(res.data))
-            .catch(() => {});
-    }, [applicationId]);
-
-    const initials = [user?.givenName?.[0], user?.familyName?.[0]]
-        .filter(Boolean).join("").toUpperCase() ||
-        user?.username?.[0]?.toUpperCase() || "?";
-
+    const initials = [user?.givenName?.[0], user?.familyName?.[0]].filter(Boolean).join("").toUpperCase()
+        || user?.username?.[0]?.toUpperCase() || "?";
     const displayName = user?.givenName
         ? `${user.givenName}${user.familyName ? " " + user.familyName : ""}`
         : user?.username ?? "Account";
 
-    const appBasePath = applicationId ? `/applications/${applicationId}` : null;
-
-    const identityChildren = appBasePath ? [
-        { href: `${appBasePath}/users`, label: "Users", icon: Users, exact: false },
-        { href: `${appBasePath}/roles-permissions`, label: "Roles & Permissions", icon: ShieldCheck, exact: false },
-        { href: `${appBasePath}/groups`, label: "Groups", icon: Users2, exact: false },
-    ] : [];
-
-    // Expanded whenever the current route is one of its own children, so navigating straight
-    // to e.g. /groups doesn't leave the section looking collapsed/empty.
-    const identityActive = identityChildren.some((c) => pathname.startsWith(c.href));
-    const [identityOpen, setIdentityOpen] = useState(false);
-
-    useEffect(() => {
-        if (identityActive) setIdentityOpen(true);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [pathname]);
-
-    const navSections: { label?: string; items: NavItem[] }[] = appBasePath
-        ? [
-            {
-                items: [
-                    { href: appBasePath, label: "Configuration", icon: Settings, exact: true },
-                    {
-                        label: "Identity",
-                        icon: UserCog,
-                        children: identityChildren,
-                    },
-                ],
-            },
-            {
-                label: "Security",
-                items: [
-                    { href: `${appBasePath}/security`, label: "MFA & Passkeys", icon: Fingerprint, exact: false },
-                    { href: `${appBasePath}/sessions`, label: "Sessions", icon: Laptop, exact: false },
-                    { href: `${appBasePath}/oauth-clients`, label: "OAuth Clients", icon: Link2, exact: false },
-                    { href: `${appBasePath}/signing-keys`, label: "Signing Keys", icon: KeySquare, exact: false },
-                ],
-            },
-            {
-                label: "Monitoring",
-                items: [
-                    { href: `${appBasePath}/audit-logs`, label: "Audit Logs", icon: ScrollText, exact: false },
-                    { href: `${appBasePath}/usage`, label: "Usage & Analytics", icon: BarChart3, exact: false },
-                ],
-            },
-            {
-                label: "Integrations",
-                items: [
-                    { href: `${appBasePath}/api-keys`, label: "API Keys", icon: KeyRound, exact: false },
-                    { href: `${appBasePath}/webhooks`, label: "Webhooks", icon: Webhook, exact: false },
-                ],
-            },
-        ]
-        : [
-            {
-                items: NAV_ITEMS.map((item) => ({ ...item, exact: item.href === "/overview" })),
-            },
-        ];
+    const width = isDesktop && collapsed ? "var(--sidebar-w-collapsed)" : "var(--sidebar-w)";
 
     return (
         <aside
-            className="shrink-0 flex flex-col overflow-hidden"
+            className="shrink-0 flex flex-col"
+            aria-label="Console navigation"
             style={{
-                // On mobile the sidebar is never "collapsed" (that's a desktop space-saving
-                // feature) — it's a full-width drawer that's either fully on- or off-screen.
-                width: isDesktop ? (collapsed ? 72 : 232) : 232,
+                width,
                 height: "100vh",
                 position: "fixed",
                 top: 0,
                 left: 0,
                 background: "var(--color-canvas)",
                 borderRight: "1px solid var(--color-hairline)",
-                transition: "width 0.2s ease, transform 0.2s ease",
+                transition: "width 0.2s ease, transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1)",
                 transform: !isDesktop && !mobileOpen ? "translateX(-100%)" : "translateX(0)",
-                zIndex: 20,
+                zIndex: 30,
             }}
         >
-            {/* Logo / toggle */}
+            {/* Logo + collapse */}
             <div
-                className={collapsed ? "px-0 py-5 flex flex-col items-center gap-2" : "px-5 py-5 flex items-center justify-between"}
-                style={{ borderBottom: "1px solid var(--color-hairline)" }}
+                className="flex items-center shrink-0"
+                style={{
+                    height: "var(--topbar-h)",
+                    padding: collapsed ? 0 : "0 12px 0 18px",
+                    justifyContent: collapsed ? "center" : "space-between",
+                }}
             >
-                <Link href="/" title="Go to AuthCore Console home" onClick={onNavigate}>
-                    {collapsed ? (
-                        <ConsoleLogo size="sm" iconOnly />
-                    ) : (
+                {!collapsed && (
+                    <Link href="/overview" onClick={onNavigate} aria-label="Console home">
                         <ConsoleLogo size="sm" />
-                    )}
-                </Link>
-                {isDesktop ? (
-                    <button
-                        onClick={onToggle}
-                        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                        title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                        className="btn-icon-circular"
-                        style={{ width: 28, height: 28, flexShrink: 0 }}
-                    >
-                        {collapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
-                    </button>
-                ) : (
-                    <button
-                        onClick={onNavigate}
-                        aria-label="Close navigation"
-                        title="Close navigation"
-                        className="btn-icon-circular"
-                        style={{ width: 28, height: 28, flexShrink: 0 }}
-                    >
-                        <X size={14} />
-                    </button>
+                    </Link>
                 )}
+                <button
+                    type="button"
+                    onClick={isDesktop ? onToggle : onNavigate}
+                    aria-label={isDesktop ? (collapsed ? "Expand sidebar" : "Collapse sidebar") : "Close navigation"}
+                    title={isDesktop ? (collapsed ? "Expand sidebar" : "Collapse sidebar") : "Close navigation"}
+                    className="btn-ghost"
+                    style={{ width: 30, minHeight: 30, padding: 0 }}
+                >
+                    {!isDesktop ? <X size={15} /> : collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+                </button>
             </div>
 
-            {/* Active application identity — only shown inside /applications/[id]/... */}
-            {appBasePath && (
-                <div
-                    className={collapsed ? "px-2 py-3 flex flex-col items-center gap-2" : "px-3 py-3 flex items-center gap-2"}
-                    style={{ borderBottom: "1px solid var(--color-hairline)" }}
-                >
+            {/* Workspace */}
+            <div className="shrink-0" style={{ padding: collapsed ? "4px 10px 10px" : "4px 10px 12px" }}>
+                <WorkspaceSwitcher collapsed={collapsed} />
+            </div>
+
+            {/* Application context */}
+            {base && (
+                <div className="shrink-0" style={{ padding: collapsed ? "0 10px 8px" : "0 10px 10px" }}>
                     <Link
                         href="/applications"
-                        title="Back to Applications"
                         onClick={onNavigate}
-                        className="btn-icon-circular shrink-0"
-                        style={{ width: 26, height: 26 }}
+                        title="All applications"
+                        className="flex items-center gap-2 rounded-lg transition-colors hover:text-[var(--color-ink)]"
+                        style={{
+                            padding: collapsed ? "6px 0" : "4px 10px",
+                            justifyContent: collapsed ? "center" : "flex-start",
+                            fontSize: 12,
+                            color: "var(--color-muted)",
+                        }}
                     >
-                        <ArrowLeft size={12} />
+                        <ArrowLeft size={13} />
+                        {!collapsed && "All applications"}
                     </Link>
                     {!collapsed && (
-                        <div className="flex items-center gap-2 min-w-0">
+                        <div
+                            className="mt-2 flex items-center gap-2.5 rounded-lg"
+                            style={{ padding: "9px 10px", background: "var(--color-surface-soft)", border: "1px solid var(--color-hairline)" }}
+                        >
                             <div
-                                className="w-6 h-6 rounded-md flex items-center justify-center text-xs font-semibold overflow-hidden shrink-0"
-                                style={{ background: "var(--color-surface-card)", color: "var(--accent)" }}
+                                className="shrink-0 flex items-center justify-center overflow-hidden"
+                                style={{ width: 26, height: 26, borderRadius: 7, background: "var(--color-surface-card)", fontSize: 12, fontWeight: 600, color: "var(--color-ink)" }}
                             >
                                 {app?.logoUri ? (
                                     // eslint-disable-next-line @next/next/no-img-element
@@ -224,145 +241,42 @@ export function ConsoleSidebar({ collapsed, onToggle, isDesktop, mobileOpen, onN
                                     app?.name[0]?.toUpperCase() ?? "…"
                                 )}
                             </div>
-                            <span
-                                className="text-xs font-medium truncate"
-                                style={{ color: "var(--text-primary)" }}
-                            >
-                                {app?.name ?? "Loading…"}
-                            </span>
+                            <div className="min-w-0 flex-1">
+                                <div className="text-[13px] truncate" style={{ color: "var(--color-ink)", fontWeight: 500 }}>
+                                    {app?.name ?? "Loading…"}
+                                </div>
+                                {app && (
+                                    <div className="flex items-center gap-1.5 mono" style={{ fontSize: 10, color: "var(--color-muted)" }}>
+                                        <span className="status-dot" style={{ width: 6, height: 6, background: app.isActive ? "var(--brand)" : "var(--color-warning)" }} />
+                                        {app.isActive ? "Active" : "Deactivated"}
+                                    </div>
+                                )}
+                            </div>
                         </div>
                     )}
                 </div>
             )}
 
             {/* Nav */}
-            <nav className="flex-1 px-2 py-4 space-y-4 overflow-y-auto overflow-x-hidden">
-                {navSections.map((section, si) => (
-                    <div key={si}>
-                        {!collapsed && section.label && (
-                            <p
-                                className="text-[11px] font-medium px-2 mb-2 tracking-wider uppercase"
-                                style={{ color: "var(--color-muted-soft)" }}
-                            >
-                                {section.label}
-                            </p>
+            <nav className="flex-1 overflow-y-auto overflow-x-hidden" style={{ padding: collapsed ? "4px 10px 16px" : "4px 18px 16px" }}>
+                {sections.map((section, si) => (
+                    <div key={section.label ?? si} style={{ marginTop: si === 0 ? 0 : 18 }}>
+                        {section.label && !collapsed && (
+                            <div className="eyebrow" style={{ padding: "0 10px 6px", fontSize: 10 }}>{section.label}</div>
                         )}
-                        <div className="space-y-0.5">
+                        {section.label && collapsed && <div className="mx-2 mb-2" style={{ height: 1, background: "var(--color-hairline)" }} />}
+                        <div className="flex flex-col gap-0.5">
                             {section.items.map((item) => {
-
-                                // Expandable group (currently only "Identity") — a toggle button
-                                // instead of a Link, with its own links indented below it.
-                                if (isGroupItem(item)) {
-                                    const Icon = item.icon;
-                                    const open = identityOpen;
-                                    return (
-                                        <div key={item.label}>
-                                            <button
-                                                type="button"
-                                                onClick={() => setIdentityOpen((o) => !o)}
-                                                title={collapsed ? item.label : undefined}
-                                                className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-all"
-                                                style={{
-                                                    color: identityActive ? "var(--color-ink)" : "var(--color-body)",
-                                                    fontWeight: identityActive ? 600 : 400,
-                                                    justifyContent: collapsed ? "center" : "space-between",
-                                                }}
-                                            >
-                                                <div className="flex items-center gap-2" style={{ justifyContent: collapsed ? "center" : "flex-start" }}>
-                                                    <Icon
-                                                        size={14}
-                                                        style={{
-                                                            color: identityActive ? "var(--color-ink)" : "var(--color-muted-soft)",
-                                                            flexShrink: 0,
-                                                        }}
-                                                    />
-                                                    {!collapsed && item.label}
-                                                </div>
-                                                {!collapsed && (
-                                                    open
-                                                        ? <ChevronDown size={11} style={{ color: "var(--color-muted-soft)" }} />
-                                                        : <ChevronRight size={11} style={{ color: "var(--color-muted-soft)" }} />
-                                                )}
-                                            </button>
-                                            {!collapsed && open && (
-                                                <div className="mt-0.5 space-y-0.5" style={{ paddingLeft: 20 }}>
-                                                    {item.children.map((child) => {
-                                                        const childActive = pathname.startsWith(child.href);
-                                                        const ChildIcon = child.icon;
-                                                        return (
-                                                            <Link
-                                                                key={child.href}
-                                                                href={child.href}
-                                                                onClick={onNavigate}
-                                                                className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-all"
-                                                                style={{
-                                                                    background: childActive ? "var(--color-surface-soft)" : "transparent",
-                                                                    color: childActive ? "var(--color-ink)" : "var(--color-body)",
-                                                                    fontWeight: childActive ? 600 : 400,
-                                                                }}
-                                                            >
-                                                                <ChildIcon
-                                                                    size={13}
-                                                                    style={{
-                                                                        color: childActive ? "var(--color-ink)" : "var(--color-muted-soft)",
-                                                                        flexShrink: 0,
-                                                                    }}
-                                                                />
-                                                                {child.label}
-                                                            </Link>
-                                                        );
-                                                    })}
-                                                </div>
-                                            )}
-                                        </div>
-                                    );
-                                }
-
-                                const { href, label, icon: Icon, exact } = item;
-                                const active = exact ? pathname === href : pathname.startsWith(href);
-                                return (
-                                    <Link
-                                        key={href}
-                                        href={href}
-                                        title={collapsed ? label : undefined}
-                                        onClick={onNavigate}
-                                        className="flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-all group"
-                                        style={{
-                                            background: active ? "var(--color-surface-soft)" : "transparent",
-                                            color: active ? "var(--color-ink)" : "var(--color-body)",
-                                            fontWeight: active ? 600 : 400,
-                                            justifyContent: collapsed ? "center" : "space-between",
-                                        }}
-                                    >
-                                        <div className="flex items-center gap-2" style={{ justifyContent: collapsed ? "center" : "flex-start" }}>
-                                            <Icon
-                                                size={14}
-                                                style={{
-                                                    color: active ? "var(--color-ink)" : "var(--color-muted-soft)",
-                                                    flexShrink: 0,
-                                                }}
-                                            />
-                                            {!collapsed && label}
-                                        </div>
-                                        {!collapsed && active && (
-                                            <ChevronRight size={11} style={{ color: "var(--color-ink)" }} />
-                                        )}
-                                    </Link>
-                                );
+                                const active = !item.external && (item.exact ? pathname === item.href : pathname.startsWith(item.href));
+                                return <NavLink key={item.href} item={item} active={active} collapsed={collapsed} onNavigate={onNavigate} />;
                             })}
                         </div>
-                        {si < navSections.length - 1 && (
-                            <div
-                                className="mt-3"
-                                style={{ height: 1, background: "var(--color-hairline-soft)" }}
-                            />
-                        )}
                     </div>
                 ))}
             </nav>
 
-            {/* Footer */}
-            <div className="px-3 py-4" style={{ borderTop: "1px solid var(--color-hairline)" }}>
+            {/* Account */}
+            <div className="shrink-0" style={{ padding: 10, borderTop: "1px solid var(--color-hairline)" }}>
                 <ConsoleUserMenu
                     displayName={displayName}
                     email={user?.email ?? ""}

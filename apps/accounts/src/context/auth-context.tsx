@@ -1,7 +1,6 @@
 "use client"
 
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react"
-import { useRouter } from "next/navigation";
 import { useApi } from "@/hooks/use-api";
 import { loginWithPasskey as loginWithPasskeyRequest } from "@/lib/passkey";
 import { API_BASE_URL } from "@/lib/api-url";
@@ -34,7 +33,6 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
 
-    const router = useRouter();
     const [user, setUser] = useState<AuthUser | null>(null);
     const [loading, setLoading] = useState(true);
     const api = useApi();
@@ -56,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             );
             setUser(res.data);
             return res.data;
-        } catch (error: any) {
+        } catch {
             // Other error or refresh failed
             setUser(null);
             return null;
@@ -110,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         setUser(null);
         window.location.href = "/";
-    }, [router]);
+    }, [api]);
 
     const logoutOnLanding = useCallback(async () => {
 
@@ -124,7 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // Ignore logout errors
         }
         setUser(null);
-    }, [router])
+    }, [api])
 
     const refreshUser = useCallback(async (skipPathCheck = false) => {
         await fetchUser(skipPathCheck);

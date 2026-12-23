@@ -56,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             );
             setUser(res.data);
             return res.data;
-        } catch (error: any) {
+        } catch {
             // Other error or refresh failed
             setUser(null);
             return null;
@@ -112,7 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         setUser(null);
         router.push("/auth/login");
-    }, [router]);
+    }, [api, router]);
 
     const refreshUser = useCallback(async (skipPathCheck = false) => {
         return fetchUser(skipPathCheck);

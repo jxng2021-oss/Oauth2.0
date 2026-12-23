@@ -2,11 +2,14 @@
 
 import { useState, useEffect, useMemo } from "react"
 import { useParams } from "next/navigation"
-import { Search, Loader2, X, ChevronLeft, ChevronRight, Eye, ScrollText } from "lucide-react"
+import { ChevronLeft, ChevronRight, ScrollText, Search } from "lucide-react"
 import { AuthGuard } from "@/components/auth-guard"
 import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
 import { platformLabel } from "@/lib/oauth-client-options"
+import { Page, PageHeader, Section, EmptyState, TableCard, Status, SkeletonList, SearchInput, Segmented } from "@/components/ui/page"
+import { Drawer, DrawerRow } from "@/components/ui/drawer"
+import { formatDateTime, timeAgo } from "@/lib/format"
 
 interface AuditLog {
     id: string;
@@ -92,29 +95,13 @@ function actionLabel(action: string): string {
     return ACTION_LABELS[action] ?? action.replaceAll("_", " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
 }
 
-function formatDateTime(date: string): string {
-    return new Date(date).toLocaleString(undefined, {
-        month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
-    });
-}
-
-function timeAgo(date: string): string {
-    const diff = Date.now() - new Date(date).getTime();
-    const mins = Math.floor(diff / 60000);
-    if (mins < 1) return "just now";
-    if (mins < 60) return `${mins}m ago`;
-    const hours = Math.floor(mins / 60);
-    if (hours < 24) return `${hours}h ago`;
-    return `${Math.floor(hours / 24)}d ago`;
-}
-
 function statusBadge(status: AuditLog["status"]) {
-    if (status === "SUCCESS") return <span className="badge badge-green">Success</span>;
-    if (status === "FAILURE") return <span className="badge badge-red">Failure</span>;
-    return <span className="badge badge-gray">Pending</span>;
+    if (status === "SUCCESS") return <Status tone="green">Success</Status>;
+    if (status === "FAILURE") return <Status tone="red">Failure</Status>;
+    return <Status tone="gray">Pending</Status>;
 }
 
-const ITEMS_PER_PAGE = 10;
+const ITEMS_PER_PAGE = 15;
 
 export default function ApplicationAuditLogsPage() {
 
@@ -169,254 +156,132 @@ export default function ApplicationAuditLogsPage() {
         currentPage * ITEMS_PER_PAGE
     );
 
+    const failures = logs.filter((l) => l.status === "FAILURE").length;
+
     return (
         <AuthGuard>
-        <div className="flex-1 p-4 md:p-7 fade-up">
-            <div className="mb-6">
-                <h1 className="text-lg font-semibold mb-0.5" style={{ color: "var(--text-primary)" }}>
-                Audit Logs
-                </h1>
-                <p className="text-xs max-w-xl" style={{ color: "var(--text-secondary)" }}>
-                Security events and activity across every OAuth client under this application.
-                </p>
-            </div>
+        <Page width="wide">
+            <PageHeader
+                title="Audit logs"
+                description="Security events and configuration changes across every OAuth client in this application. Showing the latest 200."
+            />
 
-            {/* Search */}
-            <div className="relative mb-3">
-                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "var(--text-tertiary)" }} />
-                <input
-                    type="text"
-                    className="input-base pl-8!"
-                    placeholder="Search by event, actor, resource, or IP…"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                />
-            </div>
-
-            {/* Filters */}
-            <div className="flex items-center gap-4 mb-4 flex-wrap">
-                <div className="flex items-center gap-1.5">
-                    <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>Status</span>
-                    {(["all", "SUCCESS", "FAILURE"] as const).map((s) => (
-                        <button
-                            key={s}
-                            onClick={() => setStatusFilter(s)}
-                            className="text-xs px-2.5 py-1 rounded-lg transition-colors capitalize"
-                            style={{
-                                background: statusFilter === s ? "var(--color-surface-card)" : "transparent",
-                                border: `1px solid ${statusFilter === s ? "var(--color-ink)" : "var(--border)"}`,
-                                color: statusFilter === s ? "var(--text-primary)" : "var(--text-secondary)",
-                            }}
-                        >
-                            {s === "all" ? "All" : s.toLowerCase()}
-                        </button>
-                    ))}
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                    <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>Event</span>
-                    <select
-                        value={actionFilter}
-                        onChange={(e) => setActionFilter(e.target.value)}
-                        className="text-xs px-2.5 py-1 rounded-lg"
-                        style={{ border: "1px solid var(--border)", background: "var(--color-canvas)", color: "var(--text-secondary)" }}
-                    >
-                        <option value="all">All events</option>
-                        {availableActions.map((a) => (
-                            <option key={a} value={a}>{actionLabel(a)}</option>
-                        ))}
-                    </select>
-                </div>
-            </div>
-
-            {/* Table */}
-            <div className="card overflow-hidden">
-                {loading ? (
-                    <div className="flex items-center justify-center py-16">
-                        <Loader2 size={20} className="animate-spin" style={{ color: "var(--text-tertiary)" }} />
-                    </div>
-                ) : filteredLogs.length === 0 ? (
-                    <div className="p-14 text-center">
-                        <ScrollText size={28} className="mx-auto mb-3" style={{ color: "var(--color-hairline)" }} />
-                        <p className="text-sm font-medium mb-1" style={{ color: "var(--text-secondary)" }}>
-                            No events found
-                        </p>
-                        <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
-                            {logs.length === 0 ? "No activity yet for this application." : "Try adjusting your search or filters."}
-                        </p>
-                    </div>
-                ) : (
-                    <div className="overflow-x-auto">
-                        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            {loading ? <SkeletonList rows={6} height={40} /> : logs.length === 0 ? (
+                <Section>
+                    <EmptyState icon={ScrollText} title="No activity yet" description="Sign-ins, token issues, consent and configuration changes will be recorded here." />
+                </Section>
+            ) : (
+                <TableCard
+                    toolbar={
+                        <>
+                            <SearchInput value={search} onChange={setSearch} placeholder="Search event, actor, resource or IP" className="w-full md:w-80" />
+                            <Segmented
+                                value={statusFilter}
+                                onChange={setStatusFilter}
+                                options={[
+                                    { value: "all", label: "All" },
+                                    { value: "SUCCESS", label: "Success" },
+                                    { value: "FAILURE", label: <>Failure{failures ? <span className="mono ml-1" style={{ color: "var(--color-error-text)" }}>{failures}</span> : null}</> },
+                                ]}
+                            />
+                            <select value={actionFilter} onChange={(e) => setActionFilter(e.target.value)} className="select-base" aria-label="Filter by event">
+                                <option value="all">All events</option>
+                                {availableActions.map((a) => <option key={a} value={a}>{actionLabel(a)}</option>)}
+                            </select>
+                        </>
+                    }
+                    footer={filteredLogs.length > 0 && (
+                        <div className="flex items-center justify-between gap-3">
+                            <span>
+                                {((currentPage - 1) * ITEMS_PER_PAGE) + 1}–{Math.min(currentPage * ITEMS_PER_PAGE, filteredLogs.length)} of {filteredLogs.length}
+                            </span>
+                            <div className="flex items-center gap-1">
+                                <button type="button" onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1} className="btn-ghost btn-sm disabled:opacity-30" aria-label="Previous page">
+                                    <ChevronLeft size={14} />
+                                </button>
+                                <span className="mono px-1">{currentPage} / {totalPages}</span>
+                                <button type="button" onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="btn-ghost btn-sm disabled:opacity-30" aria-label="Next page">
+                                    <ChevronRight size={14} />
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                >
+                    {filteredLogs.length === 0 ? (
+                        <EmptyState compact icon={Search} title="No events match" description="Try adjusting your search or filters." />
+                    ) : (
+                        <table className="data-table">
                             <thead>
-                                <tr style={{ borderBottom: "1px solid var(--border)" }}>
-                                    {["Event", "Status", "Actor", "Client", "Platform", "IP", "Time", ""].map((h) => (
-                                        <th key={h} className="text-left px-4 py-2.5 text-xs font-medium" style={{ color: "var(--text-tertiary)" }}>
-                                            {h}
-                                        </th>
-                                    ))}
+                                <tr>
+                                    <th>Event</th>
+                                    <th>Status</th>
+                                    <th>Actor</th>
+                                    <th className="hidden md:table-cell">Client</th>
+                                    <th className="hidden xl:table-cell">IP</th>
+                                    <th className="text-right">Time</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {paginatedLogs.map((log) => (
-                                    <tr key={log.id} style={{ borderBottom: "1px solid var(--color-hairline-soft)" }}>
-                                        <td className="px-4 py-2.5 text-xs" style={{ color: "var(--text-primary)" }}>
-                                            {actionLabel(log.action)}
+                                    <tr key={log.id} onClick={() => setSelectedLog(log)} className="cursor-pointer" title="View details">
+                                        <td style={{ color: "var(--color-ink)" }}>{actionLabel(log.action)}</td>
+                                        <td>{statusBadge(log.status)}</td>
+                                        <td className="text-xs truncate max-w-[220px]">{log.actor?.email || "—"}</td>
+                                        <td className="hidden md:table-cell text-xs">
+                                            {log.oauthClient ? (
+                                                <>
+                                                    <div>{log.oauthClient.name}</div>
+                                                    <div style={{ color: "var(--color-muted)" }}>{platformLabel(log.oauthClient.platform)}</div>
+                                                </>
+                                            ) : "—"}
                                         </td>
-                                        <td className="px-4 py-2.5">
-                                            {statusBadge(log.status)}
-                                        </td>
-                                        <td className="px-4 py-2.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-                                            {log.actor?.email || "—"}
-                                        </td>
-                                        <td className="px-4 py-2.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-                                            {log.oauthClient?.name || "—"}
-                                        </td>
-                                        <td className="px-4 py-2.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-                                            {log.oauthClient?.platform ? platformLabel(log.oauthClient.platform) : "—"}
-                                        </td>
-                                        <td className="px-4 py-2.5 text-xs mono" style={{ color: "var(--text-tertiary)" }}>
-                                            {log.ip || "—"}
-                                        </td>
-                                        <td className="px-4 py-2.5 text-xs" style={{ color: "var(--text-tertiary)" }} title={new Date(log.createdAt).toLocaleString()}>
+                                        <td className="hidden xl:table-cell mono text-xs" style={{ color: "var(--color-muted)" }}>{log.ip || "—"}</td>
+                                        <td className="text-right text-xs mono whitespace-nowrap" style={{ color: "var(--color-muted)" }} title={formatDateTime(log.createdAt)}>
                                             {timeAgo(log.createdAt)}
-                                        </td>
-                                        <td className="px-4 py-2.5 text-right">
-                                            <button
-                                                onClick={() => setSelectedLog(log)}
-                                                className="flex items-center gap-1 text-xs px-2 py-1 rounded-lg transition-colors ml-auto"
-                                                style={{ color: "var(--text-secondary)" }}
-                                            >
-                                                <Eye size={12} />
-                                                View
-                                            </button>
                                         </td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
-                    </div>
-                )}
+                    )}
+                </TableCard>
+            )}
+        </Page>
 
-                {!loading && filteredLogs.length > 0 && (
-                    <div className="flex items-center justify-between px-4 py-3" style={{ borderTop: "1px solid var(--border)" }}>
-                        <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
-                            Showing {((currentPage - 1) * ITEMS_PER_PAGE) + 1}–{Math.min(currentPage * ITEMS_PER_PAGE, filteredLogs.length)} of {filteredLogs.length}
-                        </p>
-                        <div className="flex items-center gap-1">
-                            <button
-                                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                                disabled={currentPage === 1}
-                                className="btn-icon-circular disabled:opacity-30"
-                                aria-label="Previous page"
-                            >
-                                <ChevronLeft size={14} />
-                            </button>
-                            <span className="text-xs px-2" style={{ color: "var(--text-secondary)" }}>
-                                Page {currentPage} of {totalPages}
-                            </span>
-                            <button
-                                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                                disabled={currentPage === totalPages}
-                                className="btn-icon-circular disabled:opacity-30"
-                                aria-label="Next page"
-                            >
-                                <ChevronRight size={14} />
-                            </button>
-                        </div>
-                    </div>
-                )}
-            </div>
-        </div>
-
-        {/* Detail modal */}
         {selectedLog && (
-            <div
-                onClick={() => setSelectedLog(null)}
-                className="fixed inset-0 z-50 flex items-center justify-center p-4"
-                style={{ background: "rgba(0,0,0,0.6)" }}
+            <Drawer
+                title={actionLabel(selectedLog.action)}
+                subtitle={<span className="inline-flex items-center gap-3">{statusBadge(selectedLog.status)} <span className="mono">{formatDateTime(selectedLog.createdAt)}</span></span>}
+                onClose={() => setSelectedLog(null)}
             >
-                <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="card w-full max-w-lg max-h-[85vh] overflow-y-auto"
-                    style={{ padding: 20 }}
-                >
-                    <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                            {actionLabel(selectedLog.action)}
-                        </h2>
-                        <button onClick={() => setSelectedLog(null)} style={{ color: "var(--text-tertiary)" }}>
-                            <X size={16} />
-                        </button>
-                    </div>
-
-                    <div className="space-y-3">
-                        <div className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--border)" }}>
-                            <span className="text-xs" style={{ color: "var(--text-secondary)" }}>Status</span>
-                            {statusBadge(selectedLog.status)}
-                        </div>
-                        <div className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--border)" }}>
-                            <span className="text-xs" style={{ color: "var(--text-secondary)" }}>Category</span>
-                            <span className="text-xs" style={{ color: "var(--text-primary)" }}>{selectedLog.category}</span>
-                        </div>
-                        <div className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--border)" }}>
-                            <span className="text-xs" style={{ color: "var(--text-secondary)" }}>Severity</span>
-                            <span className="text-xs" style={{ color: "var(--text-primary)" }}>{selectedLog.severity}</span>
-                        </div>
-                        <div className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--border)" }}>
-                            <span className="text-xs" style={{ color: "var(--text-secondary)" }}>Actor</span>
-                            <span className="text-xs" style={{ color: "var(--text-primary)" }}>{selectedLog.actor?.email ?? "—"}</span>
-                        </div>
-                        {selectedLog.oauthClient && (
-                            <div className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--border)" }}>
-                                <span className="text-xs" style={{ color: "var(--text-secondary)" }}>OAuth Client</span>
-                                <span className="text-xs" style={{ color: "var(--text-primary)" }}>{selectedLog.oauthClient.name}</span>
-                            </div>
-                        )}
-                        {selectedLog.targetUser && (
-                            <div className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--border)" }}>
-                                <span className="text-xs" style={{ color: "var(--text-secondary)" }}>Target user</span>
-                                <span className="text-xs" style={{ color: "var(--text-primary)" }}>{selectedLog.targetUser.email}</span>
-                            </div>
-                        )}
-                        <div className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--border)" }}>
-                            <span className="text-xs" style={{ color: "var(--text-secondary)" }}>Resource</span>
-                            <span className="text-xs" style={{ color: "var(--text-primary)" }}>
-                                {selectedLog.resourceType ? `${selectedLog.resourceType} — ` : ""}{selectedLog.resourceName ?? selectedLog.resourceId ?? "—"}
-                            </span>
-                        </div>
-                        <div className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--border)" }}>
-                            <span className="text-xs" style={{ color: "var(--text-secondary)" }}>IP address</span>
-                            <code className="mono text-xs" style={{ color: "var(--text-primary)" }}>{selectedLog.ip ?? "—"}</code>
-                        </div>
-                        <div className="py-2" style={{ borderBottom: "1px solid var(--border)" }}>
-                            <span className="text-xs block mb-1" style={{ color: "var(--text-secondary)" }}>User agent</span>
-                            <span className="text-xs break-all" style={{ color: "var(--text-primary)" }}>{selectedLog.userAgent ?? "—"}</span>
-                        </div>
-                        {selectedLog.correlationId && (
-                            <div className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--border)" }}>
-                                <span className="text-xs" style={{ color: "var(--text-secondary)" }}>Correlation ID</span>
-                                <code className="mono text-xs" style={{ color: "var(--text-primary)" }}>{selectedLog.correlationId}</code>
-                            </div>
-                        )}
-                        <div className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--border)" }}>
-                            <span className="text-xs" style={{ color: "var(--text-secondary)" }}>Timestamp</span>
-                            <span className="text-xs" style={{ color: "var(--text-primary)" }}>{formatDateTime(selectedLog.createdAt)}</span>
-                        </div>
-                        {selectedLog.metadata && Object.keys(selectedLog.metadata).length > 0 && (
-                            <div className="py-2">
-                                <span className="text-xs block mb-1.5" style={{ color: "var(--text-secondary)" }}>Metadata</span>
-                                <pre
-                                    className="text-xs p-3 rounded-lg overflow-x-auto"
-                                    style={{ background: "var(--color-surface-soft)", border: "1px solid var(--border)", color: "var(--text-primary)" }}
-                                >
-                                    {JSON.stringify(selectedLog.metadata, null, 2)}
-                                </pre>
-                            </div>
-                        )}
-                    </div>
+                <DrawerRow label="Category">{selectedLog.category}</DrawerRow>
+                <DrawerRow label="Severity">{selectedLog.severity}</DrawerRow>
+                <DrawerRow label="Actor">{selectedLog.actor?.email ?? "—"}</DrawerRow>
+                {selectedLog.oauthClient && (
+                    <DrawerRow label="OAuth client">{selectedLog.oauthClient.name} · {platformLabel(selectedLog.oauthClient.platform)}</DrawerRow>
+                )}
+                {selectedLog.targetUser && <DrawerRow label="Target user">{selectedLog.targetUser.email}</DrawerRow>}
+                <DrawerRow label="Resource">
+                    {selectedLog.resourceType ? `${selectedLog.resourceType} · ` : ""}{selectedLog.resourceName ?? selectedLog.resourceId ?? "—"}
+                </DrawerRow>
+                <DrawerRow label="IP address"><code className="mono text-xs">{selectedLog.ip ?? "—"}</code></DrawerRow>
+                {selectedLog.correlationId && <DrawerRow label="Correlation ID"><code className="mono text-xs">{selectedLog.correlationId}</code></DrawerRow>}
+                <div className="py-3" style={{ borderBottom: "1px solid var(--color-hairline-soft)" }}>
+                    <div className="text-xs mb-1" style={{ color: "var(--color-muted)" }}>User agent</div>
+                    <div className="text-xs break-all mono" style={{ color: "var(--color-body)" }}>{selectedLog.userAgent ?? "—"}</div>
                 </div>
-            </div>
+                {selectedLog.metadata && Object.keys(selectedLog.metadata).length > 0 && (
+                    <div className="pt-4">
+                        <div className="eyebrow mb-2">Metadata</div>
+                        <pre
+                            className="mono text-xs p-3 rounded-lg overflow-x-auto"
+                            style={{ background: "var(--color-surface-soft)", border: "1px solid var(--color-hairline)", color: "var(--color-body)", lineHeight: 1.6 }}
+                        >
+                            {JSON.stringify(selectedLog.metadata, null, 2)}
+                        </pre>
+                    </div>
+                )}
+            </Drawer>
         )}
         </AuthGuard>
     );

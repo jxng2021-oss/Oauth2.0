@@ -1,0 +1,312 @@
+/* Replicas of the hosted sign-in pages (apps/oauth), scaled for the walkthrough's browser frame.
+   Sizes are in em so the whole page scales with the frame: the frame sets font-size. */
+
+.page {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    font-family: var(--font-sans), system-ui, sans-serif;
+    color: #171717;
+    font-size: 1em;
+    line-height: 1.4;
+    letter-spacing: -0.005em;
+}
+
+/* ---- AuthCore hosted pages ---- */
+
+.hosted {
+    background: #f5f5f5;
+    align-items: center;
+    justify-content: center;
+    padding: 1.4em;
+}
+
+.col {
+    width: min(23em, 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 0.9em;
+}
+
+.card {
+    background: #fff;
+    border: 1px solid #e5e5e5;
+    border-radius: 0.9em;
+    box-shadow: 0 0.25em 0.75em rgba(0, 0, 0, 0.08);
+    overflow: hidden;
+}
+
+.cardBody {
+    padding: 1.6em 1.6em 1.4em;
+    display: flex;
+    flex-direction: column;
+    gap: 0.62em;
+}
+
+.cardFoot {
+    border-top: 1px solid #ececec;
+    padding: 0.85em;
+    text-align: center;
+    font-size: 0.72em;
+    color: #5f5f5f;
+    margin: 0;
+}
+.cardFoot b { color: #171717; font-weight: 600; }
+
+.head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.3em; margin-bottom: 0.2em; }
+.h1 { margin: 0; font-size: 1.08em; font-weight: 600; letter-spacing: -0.015em; color: #171717; }
+.sub { margin: 0; font-size: 0.74em; color: #5f5f5f; max-width: 26em; }
+.sub b { color: #171717; font-weight: 600; }
+
+.scopes {
+    background: #fafafa;
+    border: 1px solid #ececec;
+    border-radius: 0.55em;
+    padding: 0.6em 0.75em;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3em;
+}
+.scopes p { margin: 0; display: flex; align-items: center; gap: 0.5em; font-size: 0.66em; color: #5f5f5f; }
+.scopes i { width: 0.4em; height: 0.4em; border-radius: 50%; background: #171717; flex: none; }
+
+.btnGhost,
+.btnPrimary,
+.btnAppDark {
+    height: 2.55em;
+    border-radius: 0.55em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5em;
+    font-size: 0.76em;
+    font-weight: 500;
+}
+.btnGhost { border: 1px solid #dadada; background: #fff; color: #171717; }
+.btnPrimary { background: #171717; color: #fff; font-weight: 600; }
+
+.divider {
+    display: flex;
+    align-items: center;
+    gap: 0.62em;
+    margin: 0.1em 0;
+    color: #9a9a9a;
+    font-size: 0.66em;
+}
+.divider::before,
+.divider::after { content: ""; flex: 1; height: 1px; background: #e5e5e5; }
+
+.field { display: flex; flex-direction: column; gap: 0.35em; }
+.label { font-size: 0.68em; font-weight: 500; color: #171717; }
+.labelRow { display: flex; justify-content: space-between; align-items: baseline; }
+.link { font-size: 0.68em; color: #5f5f5f; }
+.input {
+    height: 2.5em;
+    border: 1px solid #dadada;
+    border-radius: 0.5em;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    padding: 0 0.8em;
+    font-size: 0.76em;
+    color: #171717;
+    position: relative;
+}
+.eye { position: absolute; right: 0.8em; color: #9a9a9a; }
+
+.secured {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45em;
+    font-size: 0.66em;
+    color: #8a8a8a;
+}
+.acMark {
+    width: 1em;
+    height: 1em;
+    border-radius: 50%;
+    border: 0.2em solid #171717;
+    flex: none;
+}
+
+.iconBox {
+    width: 2.8em;
+    height: 2.8em;
+    margin: 0 auto 0.2em;
+    border-radius: 0.8em;
+    background: #f2f2f2;
+    border: 1px solid #e5e5e5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #171717;
+}
+
+.digits { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.45em; }
+.digit {
+    aspect-ratio: 5 / 6;
+    border: 1px solid #dadada;
+    border-radius: 0.5em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1em;
+    font-weight: 600;
+    background: #fff;
+}
+.altLinks { margin: 0.2em 0 0; display: flex; justify-content: center; gap: 1.2em; font-size: 0.66em; color: #5f5f5f; }
+
+.permPill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    padding: 0.3em 0.7em;
+    border-radius: 999px;
+    background: #f2f2f2;
+    border: 1px solid #e5e5e5;
+    font-size: 0.66em;
+    font-weight: 500;
+    color: #3a3a3a;
+    margin-bottom: 0.4em;
+}
+.scopeList { display: flex; flex-direction: column; gap: 0.45em; }
+.scopeRow {
+    display: flex;
+    gap: 0.7em;
+    align-items: flex-start;
+    padding: 0.65em 0.75em;
+    border: 1px solid #e8e8e8;
+    border-radius: 0.6em;
+    background: #fafafa;
+}
+.box {
+    width: 1.05em;
+    height: 1.05em;
+    border-radius: 0.28em;
+    background: #171717;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    margin-top: 0.1em;
+}
+.scopeText { display: flex; flex-direction: column; gap: 0.1em; }
+.scopeText b { font-size: 0.72em; font-weight: 600; }
+.scopeText em { font-style: normal; font-weight: 500; font-size: 0.85em; color: #8a8a8a; margin-left: 0.4em; }
+.scopeText span { font-size: 0.66em; color: #5f5f5f; }
+.revoke { margin: 0; text-align: center; font-size: 0.66em; color: #8a8a8a; }
+
+/* ---- Northwind (the example app) ---- */
+
+.appPage { background: #fff; }
+.appTop {
+    height: 3.2em;
+    border-bottom: 1px solid #ececec;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 1.4em;
+    flex: none;
+}
+.appBrand { display: flex; align-items: center; gap: 0.55em; font-weight: 600; font-size: 0.82em; letter-spacing: -0.01em; }
+.brandSquare { width: 1.05em; height: 1.05em; border-radius: 0.25em; background: #171717; transform: rotate(45deg) scale(0.8); }
+.appNav { font-size: 0.66em; color: #8a8a8a; }
+.appCenter {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.62em;
+    padding: 1.6em;
+}
+.appTitle {
+    margin: 0;
+    font-family: var(--font-serif), Georgia, serif;
+    font-size: 1.9em;
+    line-height: 1.05;
+    letter-spacing: -0.015em;
+    font-weight: 400;
+}
+.appSub { margin: 0 0 0.6em; font-size: 0.76em; color: #5f5f5f; }
+.btnAppDark { background: #000; color: #fff; padding: 0 1.4em; min-width: 15em; font-weight: 600; }
+.small { margin: 0; font-size: 0.68em; color: #8a8a8a; }
+.avatar {
+    width: 2em;
+    height: 2em;
+    border-radius: 50%;
+    background: #171717;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.66em;
+    font-weight: 600;
+}
+.dash { flex: 1; padding: 2.2em 2.2em 1.6em; display: flex; flex-direction: column; align-items: flex-start; gap: 0.9em; }
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    padding: 0.35em 0.75em;
+    border-radius: 999px;
+    border: 1px solid #dadada;
+    font-size: 0.66em;
+    color: #3a3a3a;
+}
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em; width: 100%; margin-top: 0.6em; }
+.cardSm {
+    border: 1px solid #e5e5e5;
+    border-radius: 0.7em;
+    padding: 0.9em 1em;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3em;
+    font-size: 0.7em;
+    color: #5f5f5f;
+}
+.cardSm b { font-family: var(--font-serif), Georgia, serif; font-weight: 400; font-size: 2.4em; color: #171717; line-height: 1; }
+
+/* ---- Scripted user actions (play once each time a page appears) ---- */
+
+.typed {
+    display: inline-block;
+    white-space: nowrap;
+    overflow: hidden;
+    clip-path: inset(0 0 0 0);
+}
+
+.press { position: relative; overflow: hidden; }
+.idle, .busy { display: inline-flex; align-items: center; gap: 0.5em; }
+.busy { position: absolute; inset: 0; justify-content: center; opacity: 0; }
+.spin {
+    width: 0.9em;
+    height: 0.9em;
+    border-radius: 50%;
+    border: 0.15em solid currentColor;
+    border-right-color: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .typed {
+        animation: type calc(var(--chars) * 0.045s) steps(var(--chars), end) var(--at) both;
+    }
+    .press { animation: press 0.32s ease var(--at) both; }
+    .press .idle { animation: swapOut 0.01s linear calc(var(--at) + 0.16s) both; }
+    .press .busy { animation: swapIn 0.18s ease calc(var(--at) + 0.16s) both; }
+    .press .spin { animation: spin 0.8s linear infinite; }
+    .digit b { animation: digitIn 0.16s ease var(--at) both; }
+    .cardSm { animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) var(--at) both; }
+}
+
+@keyframes type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes press { 0% { transform: scale(1); } 45% { transform: scale(0.97); } 100% { transform: scale(1); } }
+@keyframes swapOut { to { opacity: 0; } }
+@keyframes swapIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes digitIn { from { opacity: 0; transform: translateY(0.2em); } to { opacity: 1; transform: none; } }
+@keyframes rise { from { opacity: 0; transform: translateY(0.6em); } to { opacity: 1; transform: none; } }

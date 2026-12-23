@@ -1,24 +1,13 @@
 "use client"
 
 import { useEffect, useState } from "react";
-import { Bell, HelpCircle, Menu } from "lucide-react";
+import { BookOpen, Menu } from "lucide-react";
 import { ConsoleSidebar } from "@/components/console-sidebar";
-import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { GlobalSearch } from "@/components/global-search";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { DOCS_URL } from "@/lib/links";
 
-function HeaderIconButton({ icon }: { icon: React.ReactNode }) {
-    return (
-        <button
-            type="button"
-            className="shrink-0 flex items-center justify-center rounded-lg transition-colors"
-            style={{ width: 30, height: 30, color: "var(--text-secondary)" }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = "var(--color-surface-soft)")}
-            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-        >
-            {icon}
-        </button>
-    );
-}
+const COLLAPSE_KEY = "authcore-sidebar-collapsed";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
 
@@ -28,67 +17,95 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const [isDesktop, setIsDesktop] = useState(true);
     const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
+    // Remembered between visits. Restored after mount (not in useState) so the server and
+    // first client render agree.
     useEffect(() => {
-        const mql = window.matchMedia("(min-width: 768px)");
-        const update = () => setIsDesktop(mql.matches);
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        if (localStorage.getItem(COLLAPSE_KEY) === "1") setCollapsed(true);
+    }, []);
+
+    useEffect(() => {
+        const mql = window.matchMedia("(min-width: 900px)");
+        const update = () => {
+            setIsDesktop(mql.matches);
+            if (mql.matches) setMobileNavOpen(false);
+        };
         update();
         mql.addEventListener("change", update);
         return () => mql.removeEventListener("change", update);
     }, []);
 
-    // Closing the drawer on every route change is handled by ConsoleSidebar's own links
-    // (see onNavigate), not here — this only needs to reset if the viewport grows past mobile.
-    useEffect(() => {
-        if (isDesktop) setMobileNavOpen(false);
-    }, [isDesktop]);
+    const toggle = () => {
+        setCollapsed((c) => {
+            localStorage.setItem(COLLAPSE_KEY, c ? "0" : "1");
+            return !c;
+        });
+    };
 
-    const sidebarWidth = collapsed ? 72 : 232;
+    const sidebarCollapsed = isDesktop && collapsed;
+    const offset = !isDesktop ? 0 : sidebarCollapsed ? "var(--sidebar-w-collapsed)" : "var(--sidebar-w)";
 
     return (
-        <div className="min-h-screen flex" style={{ position: "relative", zIndex: 1 }}>
-        <ConsoleSidebar
-            collapsed={isDesktop && collapsed}
-            onToggle={() => setCollapsed((c) => !c)}
-            isDesktop={isDesktop}
-            mobileOpen={mobileNavOpen}
-            onNavigate={() => setMobileNavOpen(false)}
-        />
-        {!isDesktop && mobileNavOpen && (
-            <div
-                onClick={() => setMobileNavOpen(false)}
-                style={{ position: "fixed", inset: 0, background: "rgba(17,17,17,0.4)", zIndex: 9 }}
+        <div className="min-h-screen flex" style={{ position: "relative", zIndex: 1, background: "var(--color-canvas)" }}>
+            <ConsoleSidebar
+                collapsed={sidebarCollapsed}
+                onToggle={toggle}
+                isDesktop={isDesktop}
+                mobileOpen={mobileNavOpen}
+                onNavigate={() => setMobileNavOpen(false)}
             />
-        )}
-        <div
-            className="flex-1 flex flex-col min-h-screen overflow-x-hidden"
-            style={{ marginLeft: isDesktop ? sidebarWidth : 0, transition: "margin-left 0.2s ease" }}
-        >
+            {!isDesktop && mobileNavOpen && (
+                <div
+                    onClick={() => setMobileNavOpen(false)}
+                    aria-hidden
+                    style={{ position: "fixed", inset: 0, background: "var(--overlay)", zIndex: 25 }}
+                />
+            )}
             <div
-                className="shrink-0 flex items-center justify-between gap-2 h-14 px-3 md:px-4"
-                style={{ borderBottom: "1px solid var(--color-hairline)", background: "var(--color-canvas)" }}
+                className="flex-1 flex flex-col min-h-screen min-w-0"
+                style={{ marginLeft: offset, transition: "margin-left 0.2s ease" }}
             >
-                <div className="flex items-center gap-2 min-w-0">
-                    {!isDesktop && (
-                        <button
-                            type="button"
-                            aria-label="Open navigation"
-                            onClick={() => setMobileNavOpen(true)}
-                            className="shrink-0 flex items-center justify-center rounded-lg"
-                            style={{ width: 30, height: 30, color: "var(--text-secondary)" }}
+                <header
+                    className="shrink-0 sticky top-0 flex items-center justify-between gap-3 px-3 md:px-6"
+                    style={{
+                        height: "var(--topbar-h)",
+                        zIndex: 20,
+                        borderBottom: "1px solid var(--color-hairline)",
+                        background: "color-mix(in srgb, var(--color-canvas) 82%, transparent)",
+                        backdropFilter: "blur(12px)",
+                        WebkitBackdropFilter: "blur(12px)",
+                    }}
+                >
+                    <div className="flex items-center gap-2 min-w-0">
+                        {!isDesktop && (
+                            <button
+                                type="button"
+                                aria-label="Open navigation"
+                                onClick={() => setMobileNavOpen(true)}
+                                className="btn-ghost shrink-0"
+                                style={{ width: 34, minHeight: 34, padding: 0 }}
+                            >
+                                <Menu size={17} />
+                            </button>
+                        )}
+                        <Breadcrumbs />
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                        <GlobalSearch />
+                        <a
+                            href={DOCS_URL}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn-ghost hidden sm:inline-flex"
+                            style={{ minHeight: 32, padding: "0 10px", fontSize: 12.5 }}
                         >
-                            <Menu size={18} />
-                        </button>
-                    )}
-                    <WorkspaceSwitcher />
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                    <GlobalSearch />
-                    <HeaderIconButton icon={<Bell size={16} />} />
-                    <HeaderIconButton icon={<HelpCircle size={16} />} />
-                </div>
+                            <BookOpen size={14} />
+                            Docs
+                        </a>
+                    </div>
+                </header>
+                <main className="flex-1 min-w-0">{children}</main>
             </div>
-            {children}
-        </div>
         </div>
     );
 }

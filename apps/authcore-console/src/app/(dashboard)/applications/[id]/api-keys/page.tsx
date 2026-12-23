@@ -7,6 +7,9 @@ import { AuthGuard } from "@/components/auth-guard"
 import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
 import Link from "next/link"
+import { Page, PageHeader, Section, EmptyState, TableCard, Status, SkeletonList, InlineConfirm } from "@/components/ui/page"
+import { Badge } from "@/components/ui/badge"
+import { formatDate, timeAgo } from "@/lib/format"
 
 interface ApiKey {
     id: string;
@@ -20,29 +23,10 @@ interface ApiKey {
     client: { id: string; name: string; platform: string };
 }
 
-function formatDate(date: string): string {
-    return new Date(date).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-}
-
-function timeAgo(date: string): string {
-
-    const diff = Date.now() - new Date(date).getTime();
-    const minutes = Math.floor(diff / 60000);
-    const hours = Math.floor(diff / 3600000);
-    const days = Math.floor(diff / 86400000);
-
-    if (minutes < 1) return "Just now";
-    if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
-    if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-    if (days < 30) return `${days} day${days === 1 ? "" : "s"} ago`;
-    return formatDate(date);
-}
-
 function statusBadge(status: ApiKey["status"]) {
-
-    if (status === "ACTIVE") return <span className="badge badge-green">Active</span>;
-    if (status === "REVOKED") return <span className="badge badge-red">Revoked</span>;
-    return <span className="badge" style={{ background: "var(--warning-bg)", color: "var(--warning)", border: "1px solid var(--warning)" }}>Expired</span>;
+    if (status === "ACTIVE") return <Status tone="lime">Active</Status>;
+    if (status === "REVOKED") return <Status tone="red">Revoked</Status>;
+    return <Status tone="amber">Expired</Status>;
 }
 
 export default function ApplicationApiKeysPage() {
@@ -83,115 +67,73 @@ export default function ApplicationApiKeysPage() {
         }
     };
 
+    const newHref = `/applications/${applicationId}/api-keys/new`;
+
     return (
         <AuthGuard>
-        <div className="flex-1 p-4 md:p-7 fade-up">
-            {/* Header */}
-            <div className="flex items-center justify-between mb-7">
-            <div>
-                <h1 className="text-lg font-semibold mb-0.5" style={{ color: "var(--text-primary)" }}>
-                API Keys
-                </h1>
-                <p className="text-xs max-w-xl" style={{ color: "var(--text-secondary)" }}>
-                Manage API keys used to securely access the AuthCore Management API, per OAuth client.
-                </p>
-            </div>
-            <Link href={`/applications/${applicationId}/api-keys/new`} className="btn-primary">
-                <Plus size={14} />
-                Create API Key
-            </Link>
-            </div>
+        <Page>
+            <PageHeader
+                title="API keys"
+                description="Keys let scripts and pipelines call the AuthCore Management API. Each one belongs to an OAuth client."
+                actions={<Link href={newHref} className="btn-primary"><Plus size={15} /> New API key</Link>}
+            />
 
-            {loading ? (
-            <div className="space-y-2">
-                {[1, 2, 3].map((i) => (
-                <div key={i} className="h-24 rounded-xl animate-pulse" style={{ background: "var(--color-surface-card)" }} />
-                ))}
-            </div>
-            ) : keys.length === 0 ? (
-            <div className="card p-14 text-center">
-                <KeyRound size={28} className="mx-auto mb-3" style={{ color: "var(--color-hairline)" }} />
-                <p className="text-sm font-medium mb-1" style={{ color: "var(--text-secondary)" }}>
-                No API keys yet
-                </p>
-                <p className="text-xs mb-4" style={{ color: "var(--text-tertiary)" }}>
-                Create a key to let scripts and pipelines call the AuthCore Management API
-                </p>
-                <Link href={`/applications/${applicationId}/api-keys/new`} className="btn-primary">
-                <Plus size={13} />
-                Create API Key
-                </Link>
-            </div>
+            {loading ? <SkeletonList rows={3} height={56} /> : keys.length === 0 ? (
+                <Section>
+                    <EmptyState
+                        icon={KeyRound}
+                        title="No API keys yet"
+                        description="Create a key to let scripts and pipelines call the AuthCore Management API."
+                        action={<Link href={newHref} className="btn-primary"><Plus size={15} /> New API key</Link>}
+                    />
+                </Section>
             ) : (
-            <div className="space-y-2">
-                {keys.map((key) => (
-                <div key={key.id} className="card p-4">
-                    <div className="flex items-start justify-between gap-4">
-                    <div className="flex items-start gap-3 min-w-0">
-                        <div
-                        className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-                        style={{ background: "var(--color-surface-card)", color: "var(--accent)" }}
-                        >
-                        <KeyRound size={15} />
-                        </div>
-                        <div className="min-w-0">
-                        <div className="flex items-center gap-2 mb-0.5">
-                            <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
-                            {key.name}
-                            </p>
-                            {statusBadge(key.status)}
-                            <span className="badge badge-gray">{key.client.name}</span>
-                        </div>
-                        {key.description && (
-                            <p className="text-xs mb-1" style={{ color: "var(--text-tertiary)" }}>
-                            {key.description}
-                            </p>
-                        )}
-                        <code className="mono text-xs" style={{ color: "var(--text-tertiary)" }}>
-                            {key.keyPrefix}{"*".repeat(16)}
-                        </code>
-                        </div>
-                    </div>
-
-                    {key.status === "ACTIVE" && (
-                        confirmingId === key.id ? (
-                        <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-xs" style={{ color: "var(--text-secondary)" }}>Revoke this key?</span>
-                            <button
-                            onClick={() => revokeKey(key)}
-                            disabled={revoking === key.id}
-                            className="text-xs px-3 py-1.5 rounded-lg"
-                            style={{ background: "var(--danger-bg)", border: "1px solid var(--danger-border)", color: "var(--danger)" }}
-                            >
-                            {revoking === key.id ? "Revoking…" : "Confirm"}
-                            </button>
-                            <button onClick={() => setConfirmingId(null)} className="text-xs px-2 py-1.5" style={{ color: "var(--text-secondary)" }}>
-                            Cancel
-                            </button>
-                        </div>
-                        ) : (
-                        <button
-                            onClick={() => setConfirmingId(key.id)}
-                            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg shrink-0 transition-colors"
-                            style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}
-                        >
-                            <ShieldOff size={12} />
-                            Revoke
-                        </button>
-                        )
-                    )}
-                    </div>
-
-                    <div className="flex items-center gap-4 mt-3 pt-3 text-xs" style={{ borderTop: "1px solid var(--color-hairline-soft)", color: "var(--text-tertiary)" }}>
-                    <span>Created {formatDate(key.createdAt)}</span>
-                    <span>Last used {key.lastUsedAt ? timeAgo(key.lastUsedAt) : "Never"}</span>
-                    <span>Expires {key.expiresAt ? formatDate(key.expiresAt) : "Never"}</span>
-                    </div>
-                </div>
-                ))}
-            </div>
+                <TableCard footer={`${keys.filter((k) => k.status === "ACTIVE").length} active of ${keys.length}`}>
+                    <table className="data-table">
+                        <thead>
+                            <tr>
+                                <th>Key</th>
+                                <th>Client</th>
+                                <th>Status</th>
+                                <th className="hidden md:table-cell">Last used</th>
+                                <th className="hidden lg:table-cell">Expires</th>
+                                <th />
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {keys.map((key) => (
+                                <tr key={key.id}>
+                                    <td>
+                                        <div style={{ color: "var(--color-ink)", fontWeight: 500 }}>{key.name}</div>
+                                        <code className="mono text-xs" style={{ color: "var(--color-muted)" }}>{key.keyPrefix}{"•".repeat(10)}</code>
+                                        {key.description && <div className="text-xs mt-0.5 max-w-sm truncate" style={{ color: "var(--color-muted)" }}>{key.description}</div>}
+                                    </td>
+                                    <td><Badge>{key.client.name}</Badge></td>
+                                    <td>{statusBadge(key.status)}</td>
+                                    <td className="hidden md:table-cell text-xs">{key.lastUsedAt ? timeAgo(key.lastUsedAt) : "Never"}</td>
+                                    <td className="hidden lg:table-cell text-xs" style={{ color: "var(--color-muted)" }}>{key.expiresAt ? formatDate(key.expiresAt) : "Never"}</td>
+                                    <td className="text-right">
+                                        {key.status === "ACTIVE" && (
+                                            <InlineConfirm
+                                                confirming={confirmingId === key.id}
+                                                busy={revoking === key.id}
+                                                label="Revoke"
+                                                icon={<ShieldOff size={13} />}
+                                                prompt="Revoke this key?"
+                                                busyLabel="Revoking…"
+                                                onAsk={() => setConfirmingId(key.id)}
+                                                onConfirm={() => revokeKey(key)}
+                                                onCancel={() => setConfirmingId(null)}
+                                            />
+                                        )}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </TableCard>
             )}
-        </div>
+        </Page>
         </AuthGuard>
     );
 }

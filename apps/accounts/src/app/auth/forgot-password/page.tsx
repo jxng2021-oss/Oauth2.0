@@ -32,7 +32,7 @@ export default function ForgotPasswordPage() {
                 { email }
             );
             setSubmitted(true);
-        } catch (err: any) {
+        } catch (err) {
              if (axios.isAxiosError(err)) {
                 setError(err.response?.data?.message ?? "Something went wrong");
             } else {
@@ -55,7 +55,7 @@ export default function ForgotPasswordPage() {
                     </div>
                     <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>Check your email</h1>
                     <p className="text-sm mb-6" style={{ color: "var(--text-secondary)" }}>
-                        If an account exists for <strong>{email}</strong>, you'll receive
+                        If an account exists for <strong>{email}</strong>, you&apos;ll receive
                         password reset instructions shortly.
                     </p>
                     <Link
@@ -80,7 +80,7 @@ export default function ForgotPasswordPage() {
                 <div className="text-center mb-6">
                     <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>Reset your password</h1>
                     <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                        Enter your email address and we'll send you a link to reset your password.
+                        Enter your email address and we&apos;ll send you a link to reset your password.
                     </p>
                 </div>
 

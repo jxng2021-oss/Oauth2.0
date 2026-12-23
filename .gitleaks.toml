@@ -1,0 +1,16 @@
+# Secret scanning config for CI (.github/workflows/ci.yml, "security" job).
+# Uses gitleaks' default rules; allows only the two local-development placeholder values that
+# docker-compose.yml ships with (and docs/security quotes). They are not valid anywhere else:
+# staging and production must set their own SESSION_SECRET and KEY_ENCRYPTION_KEY.
+
+title = "AuthCore"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Local-development placeholders from docker-compose.yml"
+regexes = [
+    '''your-super-secret-session-key-minimum-32-chars''',
+    '''0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef''',
+]

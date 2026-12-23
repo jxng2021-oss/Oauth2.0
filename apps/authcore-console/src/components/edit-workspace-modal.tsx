@@ -55,7 +55,9 @@ export function EditWorkspaceModal({ workspace, onClose }: { workspace: Workspac
                 position: "fixed",
                 inset: 0,
                 zIndex: 200,
-                background: "rgba(17,17,17,0.4)",
+                background: "var(--overlay)",
+                backdropFilter: "blur(3px)",
+                WebkitBackdropFilter: "blur(3px)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -68,29 +70,29 @@ export function EditWorkspaceModal({ workspace, onClose }: { workspace: Workspac
                 style={{ width: "100%", maxWidth: 420, padding: 20 }}
             >
                 <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+                    <h2 className="text-[15px]" style={{ color: "var(--color-ink)", fontWeight: 500 }}>
                         Edit workspace
                     </h2>
-                    <button onClick={onClose} style={{ color: "var(--text-tertiary)" }}>
+                    <button onClick={onClose} style={{ color: "var(--color-muted)" }}>
                         <X size={16} />
                     </button>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-3.5">
                     <div>
-                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>
                             Logo
                         </label>
                         <div className="flex items-center gap-3">
                             <div
                                 className="w-10 h-10 rounded-lg shrink-0 flex items-center justify-center overflow-hidden"
-                                style={{ background: "var(--color-surface-card)", border: "1px solid var(--border)" }}
+                                style={{ background: "var(--color-surface-card)", border: "1px solid var(--color-hairline)" }}
                             >
                                 {logoUri.trim() ? (
                                     // eslint-disable-next-line @next/next/no-img-element
                                     <img src={logoUri.trim()} alt="" className="w-full h-full object-cover" />
                                 ) : (
-                                    <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>—</span>
+                                    <span className="text-xs" style={{ color: "var(--color-muted)" }}>—</span>
                                 )}
                             </div>
                             <input
@@ -104,7 +106,7 @@ export function EditWorkspaceModal({ workspace, onClose }: { workspace: Workspac
                     </div>
 
                     <div>
-                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>
                             Workspace name
                         </label>
                         <input
@@ -118,7 +120,7 @@ export function EditWorkspaceModal({ workspace, onClose }: { workspace: Workspac
                     </div>
 
                     <div>
-                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>
                             Stage
                         </label>
                         <div className="flex gap-2">
@@ -129,9 +131,9 @@ export function EditWorkspaceModal({ workspace, onClose }: { workspace: Workspac
                                     onClick={() => setStage(opt.value)}
                                     className="flex-1 text-xs font-medium py-1.5 rounded-lg transition-colors"
                                     style={{
-                                        border: `1px solid ${stage === opt.value ? "var(--accent)" : "var(--border)"}`,
+                                        border: `1px solid ${stage === opt.value ? "var(--accent)" : "var(--color-hairline)"}`,
                                         background: stage === opt.value ? "var(--color-surface-soft)" : "transparent",
-                                        color: stage === opt.value ? "var(--text-primary)" : "var(--text-secondary)",
+                                        color: stage === opt.value ? "var(--color-ink)" : "var(--color-body)",
                                     }}
                                 >
                                     {opt.label}

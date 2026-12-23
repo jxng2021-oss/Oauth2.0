@@ -11,7 +11,9 @@ import {
 import { AuthGuard } from "@/components/auth-guard"
 import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Page, SkeletonList, Switch, Status } from "@/components/ui/page"
+import { DangerRow } from "@/components/ui/picker"
+import { CopyField } from "@/components/ui/secret"
 import { Modal } from "@/components/ui/modal"
 import {
     SCOPES,
@@ -57,20 +59,15 @@ function Section({
     title: string; description?: string; action?: React.ReactNode; tone?: "danger"; children: React.ReactNode;
 }) {
     return (
-        <section
-            className="card p-5"
-            style={tone === "danger" ? { borderColor: "var(--danger-border)" } : undefined}
-        >
-            <div className="flex items-start justify-between gap-3 mb-1">
-                <h2 className="text-sm font-semibold" style={{ color: tone === "danger" ? "var(--danger)" : "var(--text-primary)" }}>
-                    {title}
-                </h2>
+        <section className="card overflow-hidden" style={tone === "danger" ? { borderColor: "var(--color-error-border)" } : undefined}>
+            <div className="flex items-start justify-between gap-3 px-5 py-4" style={{ borderBottom: "1px solid var(--color-hairline)" }}>
+                <div className="min-w-0">
+                    <h2 className="text-sm" style={{ fontWeight: 500, color: tone === "danger" ? "var(--color-error-text)" : "var(--color-ink)" }}>{title}</h2>
+                    {description && <p className="text-xs mt-1" style={{ color: "var(--color-muted)", lineHeight: 1.6 }}>{description}</p>}
+                </div>
                 {action}
             </div>
-            {description && (
-                <p className="text-xs mb-3" style={{ color: "var(--text-tertiary)" }}>{description}</p>
-            )}
-            <div className={description ? "" : "mt-3"}>{children}</div>
+            <div className="px-5 py-4">{children}</div>
         </section>
     );
 }
@@ -82,11 +79,9 @@ function Row({
 }) {
     return (
         <div className="flex items-center justify-between gap-3 py-2.5" style={{ borderBottom: "1px solid var(--color-hairline-soft)" }}>
-            <span className="text-xs shrink-0" style={{ color: "var(--text-secondary)" }}>{label}</span>
+            <span className="text-xs shrink-0" style={{ color: "var(--color-muted)" }}>{label}</span>
             <div className="flex items-center gap-2 min-w-0">
-                <span className={`text-xs text-right truncate ${mono ? "mono" : ""}`} style={{ color: "var(--text-primary)" }}>
-                    {value}
-                </span>
+                <span className={`text-[13px] text-right truncate ${mono ? "mono" : ""}`} style={{ color: "var(--color-ink)" }}>{value}</span>
                 {action}
             </div>
         </div>
@@ -95,17 +90,13 @@ function Row({
 
 function EditLink({ editing, onEdit, onCancel, onSave, saving }: { editing: boolean; onEdit: () => void; onCancel: () => void; onSave: () => void; saving: boolean }) {
     if (!editing) {
-        return (
-            <button onClick={onEdit} className="text-xs font-medium shrink-0" style={{ color: "var(--accent)" }}>
-                Edit
-            </button>
-        );
+        return <button type="button" onClick={onEdit} className="btn-secondary btn-sm shrink-0">Edit</button>;
     }
     return (
-        <div className="flex gap-2 shrink-0">
-            <button onClick={onCancel} className="text-xs px-3 py-1.5 rounded-lg" style={{ color: "var(--text-secondary)" }}>Cancel</button>
-            <button onClick={onSave} disabled={saving} className="btn-primary" style={{ padding: "6px 14px", fontSize: "12px" }}>
-                {saving && <Loader2 size={11} className="animate-spin" />}
+        <div className="flex gap-1.5 shrink-0">
+            <button type="button" onClick={onCancel} className="btn-ghost btn-sm">Cancel</button>
+            <button type="button" onClick={onSave} disabled={saving} className="btn-primary btn-sm">
+                {saving && <Loader2 size={12} className="animate-spin" />}
                 Save
             </button>
         </div>
@@ -145,10 +136,10 @@ function OverflowMenu({ enabled, onRotate, onToggleEnabled, onDelete }: {
     const item = (icon: React.ReactNode, label: string, onClick: () => void, danger?: boolean) => (
         <button
             onClick={() => { setOpen(false); onClick(); }}
-            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs text-left transition-colors"
-            style={{ color: danger ? "var(--danger)" : "var(--text-primary)" }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--color-surface-soft)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
+            type="button"
+            role="menuitem"
+            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] text-left transition-colors ${danger ? "hover:bg-[var(--color-error-bg)]" : "hover:bg-[var(--color-surface-soft)]"}`}
+            style={{ color: danger ? "var(--color-error-text)" : "var(--color-body)" }}
         >
             {icon}
             {label}
@@ -163,8 +154,9 @@ function OverflowMenu({ enabled, onRotate, onToggleEnabled, onDelete }: {
                 aria-label="More client actions"
                 aria-haspopup="menu"
                 aria-expanded={open}
-                className="btn-icon-circular"
-                style={{ width: 34, height: 34 }}
+                type="button"
+                className="btn-secondary"
+                style={{ width: 36, padding: 0 }}
             >
                 <MoreHorizontal size={16} />
             </button>
@@ -172,8 +164,8 @@ function OverflowMenu({ enabled, onRotate, onToggleEnabled, onDelete }: {
                 <div
                     ref={menuRef}
                     role="menu"
-                    className="card"
-                    style={{ position: "fixed", top: position.top, right: position.right, width: 200, padding: 6, zIndex: 100 }}
+                    className="glass-card animate-fade-up"
+                    style={{ position: "fixed", top: position.top, right: position.right, width: 210, padding: 6, borderRadius: 12, zIndex: 100 }}
                 >
                     {item(<RefreshCw size={13} />, "Rotate secret", onRotate)}
                     {item(enabled ? <Ban size={13} /> : <Power size={13} />, enabled ? "Disable client" : "Enable client", onToggleEnabled)}
@@ -357,40 +349,14 @@ export default function OAuthClientDetailPage() {
         }
     };
 
+    const back = `/applications/${applicationId}/oauth-clients`;
+
     if (loading) {
-        return (
-            <AuthGuard>
-                <div className="flex-1 p-4 md:p-7 fade-up">
-                    <div className="max-w-6xl mx-auto">
-                        <div className="flex items-center gap-3 mb-7">
-                            <Skeleton className="w-10 h-10 rounded-xl" />
-                            <div>
-                                <Skeleton className="h-4 w-32 mb-2" />
-                                <Skeleton className="h-3 w-44" />
-                            </div>
-                        </div>
-                        <div className="space-y-4">
-                            {[1, 2, 3].map((i) => (
-                                <div key={i} className="card p-5">
-                                    <Skeleton className="h-3 w-32 mb-3" />
-                                    <Skeleton className="h-9 w-full rounded-lg" />
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-            </AuthGuard>
-        );
+        return <AuthGuard><Page><SkeletonList rows={4} height={96} /></Page></AuthGuard>;
     }
 
     if (error && !client) {
-        return (
-            <AuthGuard>
-                <div className="flex-1 p-4 md:p-7">
-                    <div className="max-w-6xl mx-auto error-msg">{error}</div>
-                </div>
-            </AuthGuard>
-        );
+        return <AuthGuard><Page><div className="error-msg">{error}</div></Page></AuthGuard>;
     }
 
     if (!client) return null;
@@ -399,29 +365,22 @@ export default function OAuthClientDetailPage() {
 
     return (
         <AuthGuard>
-        <div className="flex-1 p-4 md:p-7 fade-up">
-        {/* Constrained width — this page was previously stretching to the full sidebar-content
-            area, which read as empty rather than dense on wide screens. */}
-        <div className="max-w-6xl mx-auto">
-
+        <Page>
             <Link
-                href={`/applications/${applicationId}/oauth-clients`}
-                className="inline-flex items-center gap-1.5 text-xs font-medium mb-4"
-                style={{ color: "var(--text-secondary)" }}
+                href={back}
+                className="inline-flex items-center gap-1.5 text-xs mb-4 transition-colors hover:text-[var(--color-ink)]"
+                style={{ color: "var(--color-muted)" }}
             >
-                <ArrowLeft size={13} />
-                OAuth Clients
+                <ArrowLeft size={13} /> OAuth clients
             </Link>
 
-            {/* Header — identity, status, and primary/secondary actions all in one place,
-                instead of a lone badge floating in a corner. */}
-            <div className="flex items-start justify-between gap-4 mb-6">
-                <div className="flex items-center gap-3 min-w-0">
+            <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-6">
+                <div className="flex items-center gap-3.5 min-w-0">
                     <div
-                        className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
-                        style={{ background: "var(--color-surface-card)", color: "var(--accent)" }}
+                        className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
+                        style={{ background: "var(--brand-soft)", border: "1px solid var(--brand-border)", color: "var(--accent)" }}
                     >
-                        <PlatformIcon size={19} />
+                        <PlatformIcon size={20} />
                     </div>
                     <div className="min-w-0">
                         {nameEditing ? (
@@ -429,7 +388,7 @@ export default function OAuthClientDetailPage() {
                                 <input
                                     type="text"
                                     className="input-base"
-                                    style={{ fontSize: 15, fontWeight: 600, padding: "4px 8px", width: 220 }}
+                                    style={{ fontSize: 16, fontWeight: 500, padding: "4px 10px", width: 240 }}
                                     value={nameForm}
                                     onChange={(e) => setNameForm(e.target.value)}
                                     autoFocus
@@ -439,27 +398,25 @@ export default function OAuthClientDetailPage() {
                             </div>
                         ) : (
                             <div className="flex items-center gap-2">
-                                <h1 className="text-base font-semibold truncate" style={{ color: "var(--text-primary)" }}>
+                                <h1 className="truncate" style={{ fontSize: 24, fontWeight: 500, letterSpacing: "-0.03em", color: "var(--color-ink)" }}>
                                     {client.name}
                                 </h1>
-                                <button onClick={openNameEdit} aria-label="Rename client" className="shrink-0" style={{ color: "var(--text-tertiary)" }}>
+                                <button type="button" onClick={openNameEdit} aria-label="Rename client" className="btn-ghost shrink-0" style={{ width: 28, minHeight: 28, padding: 0 }}>
                                     <Pencil size={13} />
                                 </button>
                             </div>
                         )}
-                        <p className="text-xs truncate" style={{ color: "var(--text-secondary)" }}>
-                            {platformLabel(client.platform)} application · {client.clientType === "CONFIDENTIAL" ? "Confidential" : "Public"} client
-                        </p>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs" style={{ color: "var(--color-muted)" }}>
+                            <Status tone={client.enabled ? "lime" : "amber"}>{client.enabled ? "Enabled" : "Disabled"}</Status>
+                            <span>{platformLabel(client.platform)}</span>
+                            <span>{client.clientType === "CONFIDENTIAL" ? "Confidential" : "Public"} client</span>
+                            <span>Created {formatDate(client.createdAt)}</span>
+                            <span className="hidden sm:inline">Updated {formatDate(client.updatedAt)}</span>
+                        </div>
                     </div>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                    <span className={`badge ${client.enabled ? "badge-green" : "badge-amber"}`}>
-                        {client.enabled ? "Enabled" : "Disabled"}
-                    </span>
-                    <button onClick={openNameEdit} className="btn-secondary" style={{ padding: "7px 14px", fontSize: "12px" }}>
-                        Edit client
-                    </button>
                     <OverflowMenu
                         enabled={client.enabled}
                         onRotate={() => setRotateConfirmOpen(true)}
@@ -473,63 +430,35 @@ export default function OAuthClientDetailPage() {
 
             <div className="space-y-4">
 
-                {/* Overview — a compact metadata strip, not a card full of the same rows every
-                    other section uses. Read-only; renaming lives in the header. */}
-                <div className="flex flex-wrap gap-x-6 gap-y-2 px-1">
-                    {[
-                        ["Client type", client.clientType === "CONFIDENTIAL" ? "Confidential" : "Public"],
-                        ["Status", client.enabled ? "Enabled" : "Disabled"],
-                        ["Created", formatDate(client.createdAt)],
-                        ["Last updated", formatDate(client.updatedAt)],
-                    ].map(([label, value]) => (
-                        <div key={label} className="flex items-baseline gap-1.5">
-                            <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>{label}</span>
-                            <span className="text-xs font-medium" style={{ color: "var(--text-primary)" }}>{value}</span>
-                        </div>
-                    ))}
-                </div>
-
                 {/* Credentials — the secret is never rendered from page data, only from a
                     just-completed rotation response, and only after an explicit confirm. */}
                 <Section title="Credentials">
                     <div className="space-y-3">
-                        <div>
-                            <p className="text-xs mb-1.5" style={{ color: "var(--text-tertiary)" }}>Client ID</p>
-                            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg" style={{ background: "var(--color-surface-soft)", border: "1px solid var(--border)" }}>
-                                <code className="mono flex-1 min-w-0 truncate" style={{ color: "var(--text-primary)" }}>{client.clientId}</code>
-                                <button onClick={() => copy(client.clientId, "id")} aria-label="Copy client ID" title="Copy client ID" className="shrink-0" style={{ color: "var(--text-tertiary)" }}>
-                                    {copied === "id" ? <Check size={13} style={{ color: "var(--success)" }} /> : <Copy size={13} />}
-                                </button>
-                            </div>
-                        </div>
+                        <CopyField label="Client ID" value={client.clientId} />
 
                         {client.clientType === "CONFIDENTIAL" && (
                             <div>
-                                <p className="text-xs mb-1.5" style={{ color: "var(--text-tertiary)" }}>Client Secret</p>
+                                <p className="text-xs mb-1.5" style={{ color: "var(--color-muted)" }}>Client Secret</p>
                                 {newSecret ? (
                                     <div>
-                                        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg mb-2" style={{ background: "var(--success-bg)", border: "1px solid var(--success)" }}>
-                                            <code className="mono flex-1 min-w-0 truncate" style={{ color: "var(--text-primary)" }}>
+                                        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg mb-2" style={{ background: "var(--color-success-bg)", border: "1px solid var(--color-success)" }}>
+                                            <code className="mono flex-1 min-w-0 truncate" style={{ color: "var(--color-ink)" }}>
                                                 {showSecret ? newSecret : "•".repeat(32)}
                                             </code>
-                                            <button onClick={() => setShowSecret((s) => !s)} aria-label={showSecret ? "Hide secret" : "Reveal secret"} title={showSecret ? "Hide secret" : "Reveal secret"} className="shrink-0" style={{ color: "var(--text-tertiary)" }}>
+                                            <button onClick={() => setShowSecret((s) => !s)} aria-label={showSecret ? "Hide secret" : "Reveal secret"} title={showSecret ? "Hide secret" : "Reveal secret"} className="shrink-0" style={{ color: "var(--color-muted)" }}>
                                                 {showSecret ? <EyeOff size={13} /> : <Eye size={13} />}
                                             </button>
-                                            <button onClick={() => copy(newSecret, "secret")} aria-label="Copy client secret" title="Copy client secret" className="shrink-0" style={{ color: "var(--text-tertiary)" }}>
-                                                {copied === "secret" ? <Check size={13} style={{ color: "var(--success)" }} /> : <Copy size={13} />}
+                                            <button onClick={() => copy(newSecret, "secret")} aria-label="Copy client secret" title="Copy client secret" className="shrink-0" style={{ color: "var(--color-muted)" }}>
+                                                {copied === "secret" ? <Check size={13} style={{ color: "var(--color-success)" }} /> : <Copy size={13} />}
                                             </button>
                                         </div>
-                                        <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>Copy this now — it won&apos;t be shown again.</p>
+                                        <p className="text-xs" style={{ color: "var(--color-muted)" }}>Copy this now — it won&apos;t be shown again.</p>
                                     </div>
                                 ) : (
                                     <div className="flex items-center justify-between">
-                                        <p className="text-xs mono" style={{ color: "var(--text-tertiary)" }}>••••••••••••••••••••••••••••••••</p>
-                                        <button
-                                            onClick={() => setRotateConfirmOpen(true)}
-                                            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg transition-colors"
-                                            style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}
-                                        >
-                                            <RefreshCw size={11} />
+                                        <p className="text-xs mono" style={{ color: "var(--color-muted)" }}>••••••••••••••••••••••••••••••••</p>
+                                        <button type="button" onClick={() => setRotateConfirmOpen(true)} className="btn-secondary btn-sm">
+                                            <RefreshCw size={13} />
                                             Rotate secret
                                         </button>
                                     </div>
@@ -553,23 +482,23 @@ export default function OAuthClientDetailPage() {
                 >
                     <div className="space-y-4">
                         <div>
-                            <p className="text-xs font-medium mb-2" style={{ color: "var(--text-secondary)" }}>Redirect URIs</p>
+                            <p className="text-xs font-medium mb-2" style={{ color: "var(--color-body)" }}>Redirect URIs</p>
                             <div className="space-y-1.5">
                                 {(oauthEditing ? oauthForm.redirectUris : client.redirectUris.map((r) => r.redirectUri)).map((uri, i) => (
-                                    <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-lg" style={{ background: "var(--color-surface-soft)", border: "1px solid var(--border)" }}>
-                                        <Globe size={12} style={{ color: "var(--text-tertiary)" }} className="shrink-0" />
+                                    <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-lg" style={{ background: "var(--color-surface-soft)", border: "1px solid var(--color-hairline)" }}>
+                                        <Globe size={12} style={{ color: "var(--color-muted)" }} className="shrink-0" />
                                         {oauthEditing ? (
                                             <input
                                                 type="text"
                                                 className="mono flex-1 min-w-0"
-                                                style={{ background: "transparent", border: "none", outline: "none", color: "var(--text-primary)", fontSize: 12 }}
+                                                style={{ background: "transparent", border: "none", outline: "none", color: "var(--color-ink)", fontSize: 12 }}
                                                 value={uri}
                                                 placeholder="https://yourapp.com/callback"
                                                 onChange={(e) => setOauthForm((p) => ({ ...p, redirectUris: p.redirectUris.map((u, idx) => (idx === i ? e.target.value : u)) }))}
                                                 aria-label={`Redirect URI ${i + 1}`}
                                             />
                                         ) : (
-                                            <code className="mono flex-1 min-w-0 truncate" style={{ color: "var(--text-secondary)" }}>{uri}</code>
+                                            <code className="mono flex-1 min-w-0 truncate" style={{ color: "var(--color-body)" }}>{uri}</code>
                                         )}
                                         {oauthEditing ? (
                                             oauthForm.redirectUris.length > 1 && (
@@ -577,14 +506,14 @@ export default function OAuthClientDetailPage() {
                                                     onClick={() => setOauthForm((p) => ({ ...p, redirectUris: p.redirectUris.filter((_, idx) => idx !== i) }))}
                                                     aria-label={`Remove redirect URI ${i + 1}`}
                                                     className="shrink-0"
-                                                    style={{ color: "var(--text-tertiary)" }}
+                                                    style={{ color: "var(--color-muted)" }}
                                                 >
                                                     <Trash2 size={12} />
                                                 </button>
                                             )
                                         ) : (
-                                            <button onClick={() => copy(uri, `uri-${i}`)} aria-label="Copy redirect URI" title="Copy redirect URI" className="shrink-0" style={{ color: "var(--text-tertiary)" }}>
-                                                {copied === `uri-${i}` ? <Check size={12} style={{ color: "var(--success)" }} /> : <Copy size={12} />}
+                                            <button onClick={() => copy(uri, `uri-${i}`)} aria-label="Copy redirect URI" title="Copy redirect URI" className="shrink-0" style={{ color: "var(--color-muted)" }}>
+                                                {copied === `uri-${i}` ? <Check size={12} style={{ color: "var(--color-success)" }} /> : <Copy size={12} />}
                                             </button>
                                         )}
                                     </div>
@@ -603,7 +532,7 @@ export default function OAuthClientDetailPage() {
                         </div>
 
                         <div>
-                            <p className="text-xs font-medium mb-2" style={{ color: "var(--text-secondary)" }}>Allowed scopes</p>
+                            <p className="text-xs font-medium mb-2" style={{ color: "var(--color-body)" }}>Allowed scopes</p>
                             {oauthEditing ? (
                                 <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5">
                                     {SCOPES.map(({ value }) => {
@@ -617,12 +546,12 @@ export default function OAuthClientDetailPage() {
                                                     allowedScopes: selected ? p.allowedScopes.filter((s) => s !== value) : [...p.allowedScopes, value],
                                                 }))}
                                                 className="flex items-center gap-2 p-2 rounded-lg text-left transition-all"
-                                                style={{ background: selected ? "var(--color-surface-card)" : "var(--color-canvas)", border: `1px solid ${selected ? "var(--color-ink)" : "var(--border)"}` }}
+                                                style={{ background: selected ? "var(--brand-soft)" : "var(--color-panel)", border: `1px solid ${selected ? "var(--brand-border)" : "var(--color-hairline)"}` }}
                                             >
-                                                <div style={{ width: 13, height: 13, borderRadius: 3, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: selected ? "var(--accent)" : "transparent", border: `1.5px solid ${selected ? "var(--accent)" : "var(--border-strong)"}` }}>
-                                                    {selected && <Check size={9} color="white" strokeWidth={3} />}
+                                                <div style={{ width: 13, height: 13, borderRadius: 3, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: selected ? "var(--accent)" : "transparent", border: `1.5px solid ${selected ? "var(--accent)" : "var(--color-surface-strong)"}` }}>
+                                                    {selected && <Check size={9} color="var(--brand-ink)" strokeWidth={3} />}
                                                 </div>
-                                                <code className="mono" style={{ color: selected ? "var(--text-primary)" : "var(--text-secondary)" }}>{value}</code>
+                                                <code className="mono" style={{ color: selected ? "var(--color-ink)" : "var(--color-body)" }}>{value}</code>
                                             </button>
                                         );
                                     })}
@@ -658,7 +587,7 @@ export default function OAuthClientDetailPage() {
                     {securityEditing ? (
                         <div className="space-y-3">
                             <div>
-                                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Access token lifetime (seconds)</label>
+                                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>Access token lifetime (seconds)</label>
                                 <input
                                     type="number"
                                     className="input-base"
@@ -668,7 +597,7 @@ export default function OAuthClientDetailPage() {
                                 />
                             </div>
                             <div>
-                                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Refresh token lifetime (seconds)</label>
+                                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>Refresh token lifetime (seconds)</label>
                                 <input
                                     type="number"
                                     className="input-base"
@@ -677,24 +606,18 @@ export default function OAuthClientDetailPage() {
                                     onChange={(e) => setSecurityForm((p) => ({ ...p, refreshTokenLifetimeSeconds: e.target.value }))}
                                 />
                             </div>
-                            <div className="flex items-center justify-between py-2" style={{ borderTop: "1px solid var(--border)" }}>
+                            <div className="flex items-center justify-between py-2" style={{ borderTop: "1px solid var(--color-hairline)" }}>
                                 <div>
-                                    <p className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>Refresh token rotation</p>
-                                    <p className="text-xs mt-0.5 max-w-sm" style={{ color: "var(--text-tertiary)" }}>
+                                    <p className="text-xs font-medium" style={{ color: "var(--color-body)" }}>Refresh token rotation</p>
+                                    <p className="text-xs mt-0.5 max-w-sm" style={{ color: "var(--color-muted)" }}>
                                         Disabling this removes reuse-detection for this client&apos;s refresh tokens.
                                     </p>
                                 </div>
-                                <button
-                                    type="button"
-                                    onClick={() => setSecurityForm((p) => ({ ...p, refreshRotationEnabled: !p.refreshRotationEnabled }))}
-                                    role="switch"
-                                    aria-checked={securityForm.refreshRotationEnabled}
-                                    aria-label="Refresh token rotation"
-                                    className="shrink-0 relative rounded-full transition-colors"
-                                    style={{ width: 36, height: 20, background: securityForm.refreshRotationEnabled ? "var(--accent)" : "var(--border-strong)" }}
-                                >
-                                    <span className="absolute rounded-full transition-transform" style={{ width: 16, height: 16, top: 2, left: 2, background: "white", transform: securityForm.refreshRotationEnabled ? "translateX(16px)" : "translateX(0)" }} />
-                                </button>
+                                <Switch
+                                    checked={securityForm.refreshRotationEnabled}
+                                    onChange={() => setSecurityForm((p) => ({ ...p, refreshRotationEnabled: !p.refreshRotationEnabled }))}
+                                    label="Refresh token rotation"
+                                />
                             </div>
                         </div>
                     ) : (
@@ -717,8 +640,8 @@ export default function OAuthClientDetailPage() {
                             />
                             <Row label="PKCE" value={<span className={`badge ${client.pkceRequired ? "badge-green" : "badge-gray"}`}>{client.pkceRequired ? "Required" : "Not required"}</span>} />
                             <div className="flex items-center justify-between gap-3 py-2.5">
-                                <span className="text-xs shrink-0" style={{ color: "var(--text-secondary)" }}>Token endpoint auth method</span>
-                                <code className="mono text-xs text-right truncate" style={{ color: "var(--text-primary)" }}>
+                                <span className="text-xs shrink-0" style={{ color: "var(--color-body)" }}>Token endpoint auth method</span>
+                                <code className="mono text-xs text-right truncate" style={{ color: "var(--color-ink)" }}>
                                     {TOKEN_ENDPOINT_AUTH_METHOD_LABELS[client.tokenEndpointAuthMethod] ?? client.tokenEndpointAuthMethod}
                                 </code>
                             </div>
@@ -729,19 +652,20 @@ export default function OAuthClientDetailPage() {
                 {/* Advanced security — collapsed by default; both rows are placeholders for
                     capabilities that don't exist yet, so they shouldn't compete for attention
                     with real, actionable configuration above. */}
-                <div className="card p-5">
+                <div className="card px-5 py-4">
                     <button
+                        type="button"
                         onClick={() => setAdvancedOpen((o) => !o)}
                         className="w-full flex items-center justify-between"
                         aria-expanded={advancedOpen}
                     >
-                        <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>Advanced security</h2>
-                        <ChevronDown size={14} style={{ color: "var(--text-tertiary)", transform: advancedOpen ? "rotate(180deg)" : undefined, transition: "transform 0.15s ease" }} />
+                        <h2 className="text-sm" style={{ fontWeight: 500, color: "var(--color-ink)" }}>Advanced security</h2>
+                        <ChevronDown size={14} style={{ color: "var(--color-muted)", transform: advancedOpen ? "rotate(180deg)" : undefined, transition: "transform 0.15s ease" }} />
                     </button>
                     {advancedOpen && (
                         <div className="mt-3">
-                            <Row label={<span style={{ color: "var(--text-tertiary)" }}>DPoP</span>} value={<span className="badge badge-gray">Coming soon</span>} />
-                            <Row label={<span style={{ color: "var(--text-tertiary)" }}>mTLS</span>} value={<span className="badge badge-gray">Coming soon</span>} />
+                            <Row label={<span style={{ color: "var(--color-muted)" }}>DPoP</span>} value={<span className="badge badge-gray">Coming soon</span>} />
+                            <Row label={<span style={{ color: "var(--color-muted)" }}>mTLS</span>} value={<span className="badge badge-gray">Coming soon</span>} />
                         </div>
                     )}
                 </div>
@@ -750,50 +674,42 @@ export default function OAuthClientDetailPage() {
                     consequences spelled out; contained in its own red-tinted card rather than
                     dominating the page. */}
                 <Section title="Danger zone" tone="danger">
-                    <div className="flex items-center justify-between gap-3 py-2.5" style={{ borderBottom: "1px solid var(--color-hairline-soft)" }}>
-                        <div>
-                            <p className="text-xs font-medium" style={{ color: "var(--text-primary)" }}>
-                                {client.enabled ? "Disable OAuth client" : "Enable OAuth client"}
-                            </p>
-                            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                                {client.enabled
-                                    ? "Temporarily prevents new authorization and token requests. This action can be reversed."
-                                    : "Re-enables this client for new authorization and token requests."}
-                            </p>
-                        </div>
-                        <button onClick={toggleEnabled} disabled={togglingEnabled} className={client.enabled ? "btn-danger" : "btn-primary"} style={{ flexShrink: 0 }}>
-                            {togglingEnabled && <Loader2 size={12} className="animate-spin" />}
-                            {client.enabled ? "Disable client" : "Enable client"}
-                        </button>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-3 pt-2.5">
-                        <div>
-                            <p className="text-xs font-medium" style={{ color: "var(--text-primary)" }}>Delete OAuth client</p>
-                            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                                Permanently deletes this OAuth client and its configuration. This action cannot be undone.
-                            </p>
-                        </div>
-                        <button onClick={() => setDeleteConfirmOpen(true)} className="btn-danger" style={{ flexShrink: 0 }}>
-                            <Trash2 size={13} />
-                            Delete client
-                        </button>
-                    </div>
+                    <DangerRow
+                        title={client.enabled ? "Disable OAuth client" : "Enable OAuth client"}
+                        description={client.enabled
+                            ? "Temporarily stops new authorization and token requests. You can turn it back on."
+                            : "Re-enables this client for new authorization and token requests."}
+                        action={
+                            <button type="button" onClick={toggleEnabled} disabled={togglingEnabled} className={client.enabled ? "btn-danger btn-sm" : "btn-primary btn-sm"}>
+                                {togglingEnabled && <Loader2 size={13} className="animate-spin" />}
+                                {client.enabled ? "Disable client" : "Enable client"}
+                            </button>
+                        }
+                    />
+                    <DangerRow
+                        last
+                        title="Delete OAuth client"
+                        description="Permanently deletes this client and its configuration. This can't be undone."
+                        action={
+                            <button type="button" onClick={() => setDeleteConfirmOpen(true)} className="btn-danger btn-sm">
+                                <Trash2 size={13} /> Delete client
+                            </button>
+                        }
+                    />
                 </Section>
             </div>
-        </div>
-        </div>
+        </Page>
 
         {/* Rotate secret confirmation */}
         {rotateConfirmOpen && (
             <Modal onClose={() => setRotateConfirmOpen(false)} maxWidth={420}>
                 <div className="flex items-start gap-3 mb-4">
-                    <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ background: "var(--warning-bg)" }}>
-                        <ShieldAlert size={16} style={{ color: "var(--warning)" }} />
+                    <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ background: "var(--color-warning-bg)" }}>
+                        <ShieldAlert size={16} style={{ color: "var(--color-warning-text)" }} />
                     </div>
                     <div>
-                        <h2 className="text-sm font-semibold mb-1" style={{ color: "var(--text-primary)" }}>Rotate client secret?</h2>
-                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                        <h2 className="text-sm font-semibold mb-1" style={{ color: "var(--color-ink)" }}>Rotate client secret?</h2>
+                        <p className="text-xs" style={{ color: "var(--color-body)" }}>
                             The current secret stops working immediately once you rotate — any server using it will
                             fail to authenticate until it&apos;s updated with the new one. This can&apos;t be undone.
                         </p>
@@ -813,18 +729,18 @@ export default function OAuthClientDetailPage() {
         {deleteConfirmOpen && (
             <Modal onClose={() => { setDeleteConfirmOpen(false); setDeleteConfirmName(""); }} maxWidth={440}>
                 <div className="flex items-start gap-3 mb-4">
-                    <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ background: "var(--danger-bg)" }}>
-                        <Trash2 size={16} style={{ color: "var(--danger)" }} />
+                    <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ background: "var(--color-error-bg)" }}>
+                        <Trash2 size={16} style={{ color: "var(--color-error-text)" }} />
                     </div>
                     <div>
-                        <h2 className="text-sm font-semibold mb-1" style={{ color: "var(--text-primary)" }}>Delete this OAuth client?</h2>
-                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                        <h2 className="text-sm font-semibold mb-1" style={{ color: "var(--color-ink)" }}>Delete this OAuth client?</h2>
+                        <p className="text-xs" style={{ color: "var(--color-body)" }}>
                             This permanently deletes <strong>{client.name}</strong> and its configuration. There is no
                             retention window — this can&apos;t be undone.
                         </p>
                     </div>
                 </div>
-                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>
                     Type <span className="mono">{client.name}</span> to confirm
                 </label>
                 <input

@@ -36,6 +36,17 @@ services:
       - oauth-network
     restart: unless-stopped
 
+  # Local email catcher for dev: SMTP on 1025, web inbox at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: oauth-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    networks:
+      - oauth-network
+    restart: unless-stopped
+
   server:
     build: ./packages/server
     container_name: oauth-server

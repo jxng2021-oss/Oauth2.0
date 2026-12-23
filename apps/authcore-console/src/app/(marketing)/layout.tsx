@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LandingHead, landingFonts } from "@/components/landing/landing-head";
 
 export const metadata: Metadata = {
   title: "AuthCore Console - Developer Console for Your Identity Platform",
@@ -11,7 +12,8 @@ export default function MarketingLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen" style={{ background: "var(--color-canvas)" }}>
+    <div className={`min-h-screen ${landingFonts}`} style={{ background: "var(--lp-page-bg, #ffffff)" }}>
+      <LandingHead />
       {children}
     </div>
   );

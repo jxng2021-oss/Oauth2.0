@@ -6,6 +6,8 @@ import { BarChart3, KeyRound, AppWindow, ShieldCheck, Webhook as WebhookIcon } f
 import { AuthGuard } from "@/components/auth-guard"
 import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
+import { Page, PageHeader, Section, StatCard, EmptyState, SkeletonList } from "@/components/ui/page"
+import { docs } from "@/lib/links"
 
 interface UsageSummary {
     tokensIssued30d: number;
@@ -13,21 +15,6 @@ interface UsageSummary {
     consentsGranted30d: number;
     activeWebhooks: number;
     dailyTokenIssuance: { date: string; count: number }[];
-}
-
-function StatTile({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
-
-    return (
-        <div className="card p-4">
-            <div className="flex items-center gap-2 mb-2" style={{ color: "var(--text-tertiary)" }}>
-                {icon}
-                <p className="text-xs">{label}</p>
-            </div>
-            <p className="text-2xl font-semibold" style={{ color: "var(--text-primary)" }}>
-                {value.toLocaleString()}
-            </p>
-        </div>
-    );
 }
 
 const CHART_WIDTH = 720;
@@ -54,6 +41,8 @@ function TokenChart({ data }: { data: { date: string; count: number }[] }) {
     });
 
     const linePath = points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
+    const baseY = PAD_TOP + plotHeight;
+    const areaPath = points.length ? `${linePath} L ${points[points.length - 1].x} ${baseY} L ${points[0].x} ${baseY} Z` : "";
 
     const yTicks = [0, yMax / 2, yMax];
 
@@ -97,31 +86,39 @@ function TokenChart({ data }: { data: { date: string; count: number }[] }) {
                     return (
                         <g key={t}>
                             <line x1={PAD_LEFT} x2={CHART_WIDTH} y1={y} y2={y} stroke="var(--color-hairline-soft)" strokeWidth={1} />
-                            <text x={0} y={y + 3} fontSize={10} fill="var(--text-tertiary)">{Math.round(t)}</text>
+                            <text x={0} y={y + 3} fontSize={10} fill="var(--color-muted-soft)">{Math.round(t)}</text>
                         </g>
                     );
                 })}
 
                 {points.map((p, i) => (
                     i % labelStep === 0 ? (
-                        <text key={p.date} x={p.x} y={CHART_HEIGHT - 6} fontSize={10} fill="var(--text-tertiary)" textAnchor="middle">
+                        <text key={p.date} x={p.x} y={CHART_HEIGHT - 6} fontSize={10} fill="var(--color-muted-soft)" textAnchor="middle">
                             {p.date.slice(5)}
                         </text>
                     ) : null
                 ))}
 
+                <defs>
+                    <linearGradient id="usage-fill" x1="0" x2="0" y1="0" y2="1">
+                        <stop offset="0%" stopColor="var(--brand)" stopOpacity={0.22} />
+                        <stop offset="100%" stopColor="var(--brand)" stopOpacity={0} />
+                    </linearGradient>
+                </defs>
+                {points.length > 0 && <path d={areaPath} fill="url(#usage-fill)" />}
+
                 {points.length > 0 && (
-                    <path d={linePath} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+                    <path d={linePath} fill="none" stroke="var(--brand)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
                 )}
 
                 {points.length > 0 && (
-                    <circle cx={points[points.length - 1].x} cy={points[points.length - 1].y} r={4} fill="var(--accent)" stroke="var(--color-canvas)" strokeWidth={2} />
+                    <circle cx={points[points.length - 1].x} cy={points[points.length - 1].y} r={4} fill="var(--brand)" stroke="var(--color-canvas)" strokeWidth={2} />
                 )}
 
                 {hovered && (
                     <g>
-                        <line x1={hovered.x} x2={hovered.x} y1={PAD_TOP} y2={PAD_TOP + plotHeight} stroke="var(--border)" strokeWidth={1} />
-                        <circle cx={hovered.x} cy={hovered.y} r={4} fill="var(--accent)" stroke="var(--color-canvas)" strokeWidth={2} />
+                        <line x1={hovered.x} x2={hovered.x} y1={PAD_TOP} y2={PAD_TOP + plotHeight} stroke="var(--color-surface-strong)" strokeDasharray="3 3" strokeWidth={1} />
+                        <circle cx={hovered.x} cy={hovered.y} r={4} fill="var(--brand)" stroke="var(--color-canvas)" strokeWidth={2} />
                     </g>
                 )}
             </svg>
@@ -133,14 +130,15 @@ function TokenChart({ data }: { data: { date: string; count: number }[] }) {
                         left: `${(hovered.x / CHART_WIDTH) * 100}%`,
                         top: 0,
                         transform: "translate(-50%, -110%)",
-                        background: "var(--color-surface-card)",
-                        border: "1px solid var(--border)",
+                        background: "var(--color-panel)",
+                        border: "1px solid var(--color-hairline)",
+                        boxShadow: "var(--shadow-elevated)",
                         whiteSpace: "nowrap",
                     }}
                 >
-                    <span className="font-semibold" style={{ color: "var(--text-primary)" }}>{hovered.count}</span>
+                    <span className="mono" style={{ color: "var(--color-ink)", fontWeight: 600 }}>{hovered.count}</span>
                     {" "}
-                    <span style={{ color: "var(--text-tertiary)" }}>tokens on {hovered.date}</span>
+                    <span style={{ color: "var(--color-muted)" }}>tokens on {hovered.date}</span>
                 </div>
             )}
         </div>
@@ -170,51 +168,52 @@ export default function ApplicationUsagePage() {
 
     const hasActivity = useMemo(() => (summary?.dailyTokenIssuance.some((d) => d.count > 0) ?? false), [summary]);
 
+    const total = summary?.dailyTokenIssuance.reduce((s, d) => s + d.count, 0) ?? 0;
+    const peak = summary?.dailyTokenIssuance.reduce((m, d) => (d.count > m.count ? d : m), { date: "", count: 0 });
+
     return (
         <AuthGuard>
-        <div className="flex-1 p-4 md:p-7 fade-up">
-            <div className="mb-7">
-                <h1 className="text-lg font-semibold mb-0.5" style={{ color: "var(--text-primary)" }}>
-                Usage &amp; Analytics
-                </h1>
-                <p className="text-xs max-w-xl" style={{ color: "var(--text-secondary)" }}>
-                A snapshot of this application&apos;s activity across every OAuth client, derived from its audit log.
-                </p>
-            </div>
+        <Page>
+            <PageHeader
+                title="Usage"
+                description="This application's activity across every OAuth client, derived from its audit log."
+            />
 
-            {loading || !summary ? (
-                <div className="space-y-2">
-                    {[1, 2, 3].map((i) => (
-                        <div key={i} className="h-24 rounded-xl animate-pulse" style={{ background: "var(--color-surface-card)" }} />
-                    ))}
-                </div>
-            ) : (
+            {loading || !summary ? <SkeletonList rows={3} height={96} /> : (
                 <>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-                    <StatTile icon={<KeyRound size={13} />} label="Tokens issued (30d)" value={summary.tokensIssued30d} />
-                    <StatTile icon={<AppWindow size={13} />} label="Active" value={summary.activeClients} />
-                    <StatTile icon={<ShieldCheck size={13} />} label="Consents granted (30d)" value={summary.consentsGranted30d} />
-                    <StatTile icon={<WebhookIcon size={13} />} label="Active webhooks" value={summary.activeWebhooks} />
-                </div>
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+                        <StatCard icon={KeyRound} accent label="Tokens · 30d" value={summary.tokensIssued30d.toLocaleString()} />
+                        <StatCard icon={AppWindow} label="Active clients" value={summary.activeClients.toLocaleString()} />
+                        <StatCard icon={ShieldCheck} label="Consents · 30d" value={summary.consentsGranted30d.toLocaleString()} />
+                        <StatCard icon={WebhookIcon} label="Active webhooks" value={summary.activeWebhooks.toLocaleString()} />
+                    </div>
 
-                <div className="card p-5">
-                    <h2 className="text-xs font-medium mb-4" style={{ color: "var(--text-secondary)" }}>
-                    Token issuance - last 30 days
-                    </h2>
-                    {hasActivity ? (
-                        <TokenChart data={summary.dailyTokenIssuance} />
-                    ) : (
-                        <div className="py-10 text-center">
-                            <BarChart3 size={22} className="mx-auto mb-2" style={{ color: "var(--color-hairline)" }} />
-                            <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
-                            No tokens issued in the last 30 days
-                            </p>
-                        </div>
-                    )}
-                </div>
+                    <Section
+                        title="Token issuance"
+                        description="Access tokens issued per day over the last 30 days"
+                        actions={hasActivity && peak ? (
+                            <div className="text-right">
+                                <div className="mono text-xs" style={{ color: "var(--color-ink)" }}>{total.toLocaleString()} total</div>
+                                <div className="text-[11px]" style={{ color: "var(--color-muted)" }}>peak {peak.count} on {peak.date.slice(5)}</div>
+                            </div>
+                        ) : undefined}
+                        bodyClassName="px-5 pt-8 pb-4"
+                    >
+                        {hasActivity ? (
+                            <TokenChart data={summary.dailyTokenIssuance} />
+                        ) : (
+                            <EmptyState
+                                compact
+                                icon={BarChart3}
+                                title="No tokens issued in the last 30 days"
+                                description="Once users sign in through this application's clients, daily issuance shows up here."
+                                action={<a href={docs("/quickstart")} target="_blank" rel="noreferrer" className="btn-secondary btn-sm">Read the quickstart ↗</a>}
+                            />
+                        )}
+                    </Section>
                 </>
             )}
-        </div>
+        </Page>
         </AuthGuard>
     );
 }

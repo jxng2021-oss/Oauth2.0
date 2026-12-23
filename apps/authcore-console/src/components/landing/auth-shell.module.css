@@ -1,0 +1,324 @@
+/* Sign-in / sign-up frame (auth-shell.tsx), in the landing page's language: monochrome, serif
+   display type, mono labels, pill buttons. Sits on .page (landing.module.css), so it inherits the
+   landing tokens (--ink, --white, --mist, --line, --gray) and their dark-theme values.
+
+   The pages in app/auth use the console's shared form classes (input-base, btn-primary, ...) and
+   colour tokens (--color-ink, ...). Both are re-pointed here, inside .shell only, so the forms take
+   the landing look without changing their markup or logic, and the dashboard is unaffected. */
+
+.shell {
+    --line-strong: #a6a6a6;
+    --muted-soft: #a3a3a3;
+    --focus-ring: rgba(0, 0, 0, 0.07);
+    --error: #a1231a;
+
+    /* Console tokens -> landing palette */
+    --color-ink: var(--ink);
+    --color-body: var(--gray);
+    --color-muted: var(--gray);
+    --color-muted-soft: var(--muted-soft);
+    --color-hairline: var(--line);
+    --color-canvas: var(--white);
+    --color-panel: var(--white);
+    --color-surface-soft: var(--white);
+    --color-surface-card: var(--mist);
+    --color-surface-strong: var(--line-strong);
+    --color-success: var(--ink);
+    --color-error: var(--error);
+    --color-error-bg: transparent;
+    --color-error-border: var(--error);
+    --color-error-text: var(--error);
+    --brand: var(--ink);
+    --brand-ink: var(--white);
+    --brand-hover: var(--graphite);
+    --brand-border: var(--ink);
+    --brand-soft: transparent;
+    --accent: var(--ink);
+    --accent-glow: var(--focus-ring);
+    --shadow-card: none;
+    --shadow-elevated: none;
+
+    display: grid;
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+:global(html[data-lp-theme="dark"]) .shell {
+    --line-strong: #4d4d4d;
+    --muted-soft: #5e5e5e;
+    --focus-ring: rgba(255, 255, 255, 0.09);
+    --error: #f08a80;
+    --brand-hover: #d6d6d6;
+}
+
+/* ==========================================================================
+   Left: tile relief + headline
+   ========================================================================== */
+
+.art {
+    overflow: hidden;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: clamp(32px, 4vw, 64px);
+    background: #f2f2f2;
+    border-right: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100dvh;
+}
+:global(html[data-lp-theme="dark"]) .art { background: #0b0b0b; }
+
+.relief {
+    z-index: -2;
+    animation: authFade 1.2s ease 0.1s both;
+}
+
+/* A soft wash behind the text so the headline reads over the tiles in either theme. */
+.artShade {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        linear-gradient(to top, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.78) 32%, rgba(255, 255, 255, 0) 64%);
+}
+:global(html[data-lp-theme="dark"]) .artShade {
+    background:
+        linear-gradient(to top, rgba(11, 11, 11, 0.95) 0%, rgba(11, 11, 11, 0.8) 32%, rgba(11, 11, 11, 0) 64%);
+}
+
+.artText { max-width: 520px; }
+
+.eyebrow {
+    font-family: var(--font-mono), ui-monospace, monospace;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--gray);
+    margin: 0 0 18px;
+}
+
+.artTitle {
+    font-family: var(--font-serif), Georgia, serif;
+    font-weight: 400;
+    font-size: clamp(56px, 6.2vw, 104px);
+    line-height: 0.94;
+    letter-spacing: -0.035em;
+    color: var(--ink);
+    margin: 0 0 22px;
+}
+.artTitle span, .artTitle em { display: block; }
+.artTitle em { font-style: italic; }
+
+.artBody {
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--gray);
+    margin: 0;
+    max-width: 420px;
+}
+
+.artFoot {
+    margin: clamp(32px, 5vh, 56px) 0 0;
+    font-family: var(--font-mono), ui-monospace, monospace;
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--gray);
+}
+
+/* ==========================================================================
+   Right: the form
+   ========================================================================== */
+
+.panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--white);
+}
+
+.top {
+    height: var(--nav-h);
+    padding: 0 clamp(20px, 3vw, 48px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+}
+.topRight { display: flex; align-items: center; gap: 14px; }
+
+.back {
+    font-size: 14px;
+    color: var(--gray);
+    text-decoration: none;
+    transition: color 0.2s ease;
+}
+.back:hover { color: var(--ink); }
+.back span { display: inline-block; transition: transform 0.2s var(--ease); }
+.back:hover span { transform: translateX(-3px); }
+
+.formWrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(36px, 7vh, 80px) clamp(20px, 4vw, 56px);
+}
+.form { width: 100%; max-width: 440px; }
+
+.foot {
+    padding: 18px clamp(20px, 3vw, 48px);
+    font-family: var(--font-mono), ui-monospace, monospace;
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    color: var(--gray);
+    border-top: 1px solid var(--line);
+}
+
+/* ---- The pages' own markup, restyled ---------------------------------- */
+
+/* Cards become plain page: no box, no padding, no shadow. */
+.form :global(.glass-card),
+.form :global(.card) {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+}
+
+/* Editorial, left-aligned headings like the landing sections. */
+.form :global(.text-center) { text-align: left; }
+
+.form h1 {
+    font-family: var(--font-serif), Georgia, serif;
+    font-weight: 400;
+    font-size: clamp(40px, 3.4vw, 52px);
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+    margin: 0 0 12px;
+}
+.form h1 + p { font-size: 15px; line-height: 1.55; color: var(--gray); }
+.form h1 + p strong { color: var(--ink); font-weight: 500; }
+
+.form label {
+    font-family: var(--font-mono), ui-monospace, monospace;
+    font-size: 11.5px;
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--gray);
+    margin-bottom: 8px;
+}
+
+.form :global(.space-y-3) > * + * { margin-top: 16px; }
+
+.form :global(.input-base) {
+    min-height: 48px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-size: 15px;
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+    background: var(--white);
+}
+.form :global(.input-base:focus) { background: var(--white); }
+
+/* Pill buttons, like the landing CTAs. */
+.form :global(.btn-primary),
+.form :global(.btn-secondary) {
+    min-height: 48px;
+    padding: 0 22px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 500;
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+    gap: 10px;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s var(--ease);
+}
+.form :global(.btn-primary) { width: 100%; }
+.form :global(.btn-primary:hover:not(:disabled)) { box-shadow: none; transform: translateY(-1px); }
+.form :global(.btn-secondary) { background: transparent; border-color: var(--line); }
+.form :global(.btn-secondary:hover) { background: transparent; border-color: var(--ink); transform: translateY(-1px); }
+.form :global(.btn-primary:active),
+.form :global(.btn-secondary:active) { transform: none; }
+
+/* The "or" rule between the form and the providers. */
+.form :global(.flex.items-center.gap-3) > span {
+    font-family: var(--font-mono), ui-monospace, monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* Secondary text actions ("Use a backup code instead", "Resend code", ...). */
+.form button:not([class*="btn-"]):not([type="submit"]) { transition: color 0.2s ease; }
+.form button:not([class*="btn-"]):not([class*="absolute"]):hover { color: var(--ink) !important; }
+.form a:not([class*="btn-"]) { text-underline-offset: 3px; }
+.form a:not([class*="btn-"]):hover { text-decoration: underline; }
+
+/* One-time code boxes, left-aligned with everything else. */
+.form :global(.flex.gap-2.justify-center) { justify-content: flex-start; gap: 10px; }
+.form input[inputmode="numeric"] {
+    width: 52px;
+    height: 60px;
+    border-radius: 12px;
+    font-family: var(--font-mono), ui-monospace, monospace;
+    font-size: 22px;
+    font-weight: 400;
+}
+.form input[inputmode="numeric"]:focus { box-shadow: 0 0 0 3px var(--focus-ring); }
+
+/* Errors: a quiet rule and text, not a coloured box. */
+.form :global(.error-msg) {
+    border: 0;
+    border-left: 2px solid var(--error);
+    border-radius: 0;
+    padding: 6px 0 6px 12px;
+    font-size: 14px;
+}
+
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+
+@media (max-width: 960px) {
+    .shell { grid-template-columns: minmax(0, 1fr); }
+    .art {
+        position: relative;
+        height: auto;
+        min-height: 300px;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+        order: -1;
+        padding: 28px var(--gutter);
+    }
+    .artTitle { font-size: clamp(48px, 11vw, 72px); margin-bottom: 14px; }
+    .artBody { font-size: 15px; }
+    .artFoot { display: none; }
+    .panel { min-height: 0; }
+    .top { position: absolute; top: 0; left: 0; right: 0; z-index: 2; border-bottom: 0; padding: 0 var(--gutter); }
+    .art { padding-top: calc(var(--nav-h) + 40px); }
+    .formWrap { padding: 40px var(--gutter) 56px; }
+    .form { max-width: 520px; }
+}
+
+@media (max-width: 480px) {
+    .back { display: none; }
+    .artBody { display: none; }
+    .art { min-height: 0; padding-bottom: 24px; }
+    .form input[inputmode="numeric"] { width: 44px; height: 54px; font-size: 20px; }
+}
+
+@keyframes authFade { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .relief { animation: none; }
+}

@@ -3,7 +3,7 @@ import { env } from "../lib/env.js";
 
 // Port 465 is implicit TLS (secure: true); 587/25 (Gmail, most providers) negotiate TLS via
 // STARTTLS after connecting in plaintext (secure: false) — nodemailer handles the upgrade.
-const transporter = nodemailer.createTransport({
+const smtpTransporter = nodemailer.createTransport({
     host: env.SMTP_HOST,
     port: env.SMTP_PORT,
     secure: env.SMTP_PORT === 465,
@@ -12,6 +12,26 @@ const transporter = nodemailer.createTransport({
         rejectUnauthorized: false
     }
 } as TransportOptions);
+
+// EMAIL_MODE=console (dev only; env.ts refuses it in production): print the email to the
+// server log instead of sending it, so flows like signup work without any mail server.
+const consoleTransporter = {
+    async sendMail(mail: { to: string; subject: string; text?: string; html?: string }) {
+        // Fall back to the HTML with tags stripped (keeping link targets) so html-only emails,
+        // like password reset, still show their link.
+        const body = mail.text ?? (mail.html ?? "")
+            .replace(/<style[\s\S]*?<\/style>/gi, "")
+            .replace(/<a [^>]*href="([^"]+)"[^>]*>[\s\S]*?<\/a>/gi, " $1 ")
+            .replace(/<[^>]+>/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+        console.log(
+            `\n📧 [EMAIL_MODE=console] email not sent\n   To:      ${mail.to}\n   Subject: ${mail.subject}\n   ${body}\n`
+        );
+    },
+};
+
+const transporter = env.EMAIL_MODE === "console" ? consoleTransporter : smtpTransporter;
 
 export const emailService = {
 

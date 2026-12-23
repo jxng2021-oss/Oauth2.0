@@ -3,6 +3,10 @@
 import { useState, useEffect, useMemo, useRef } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Users as UsersIcon, ShieldOff, ShieldCheck, Trash2, Search, SlidersHorizontal, X } from "lucide-react"
+import { Page, PageHeader, Section, EmptyState, TableCard, Status, SkeletonList, SearchInput, StatCard } from "@/components/ui/page"
+import { Badge } from "@/components/ui/badge"
+import { Avatar } from "@/components/ui/avatar"
+import { timeAgo } from "@/lib/format"
 import { AuthGuard } from "@/components/auth-guard"
 import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
@@ -39,10 +43,6 @@ const PROVIDER_LABELS: Record<string, string> = {
     github: "GitHub",
 };
 
-function formatDate(date: string): string {
-    return new Date(date).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-}
-
 function withinRange(date: string | null, range: DateRangeFilter): boolean {
     if (range === "any") return true;
     if (range === "never") return date === null;
@@ -51,6 +51,30 @@ function withinRange(date: string | null, range: DateRangeFilter): boolean {
     const days = range === "7d" ? 7 : range === "30d" ? 30 : 90;
     const cutoff = Date.now() - days * 86400000;
     return new Date(date).getTime() >= cutoff;
+}
+
+function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            aria-pressed={active}
+            className="text-xs px-2.5 py-1 rounded-full capitalize transition-colors"
+            style={{
+                background: active ? "var(--brand-soft)" : "transparent",
+                border: `1px solid ${active ? "var(--brand-border)" : "var(--color-hairline)"}`,
+                color: active ? "var(--accent)" : "var(--color-body)",
+            }}
+        >
+            {children}
+        </button>
+    );
+}
+
+function initialsOf(name: string, email: string) {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    const s = parts.length >= 2 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0]?.[0] ?? email[0] ?? "?");
+    return s.toUpperCase();
 }
 
 export default function ApplicationUsersPage() {
@@ -173,326 +197,209 @@ export default function ApplicationUsersPage() {
         }
     };
 
-    const columnCount = 6 + (appConfig.mfaEnabled ? 1 : 0) + (appConfig.passkeySupported ? 1 : 0);
+
+    const suspendedCount = users.filter((u) => u.status === "suspended").length;
+    const activeRecently = users.filter((u) => withinRange(u.lastSignInAt, "7d")).length;
+    const mfaCount = users.filter((u) => u.mfaEnabled).length;
+
+    const filterPanel = (
+        <div className="relative" ref={filtersRef}>
+            <button type="button" onClick={() => setFiltersOpen((o) => !o)} className="btn-secondary btn-sm" aria-expanded={filtersOpen}>
+                <SlidersHorizontal size={13} />
+                Filters
+                {activeFilterCount > 0 && (
+                    <span className="flex items-center justify-center rounded-full mono" style={{ minWidth: 16, height: 16, padding: "0 4px", fontSize: 10, background: "var(--brand)", color: "var(--brand-ink)" }}>
+                        {activeFilterCount}
+                    </span>
+                )}
+            </button>
+
+            {filtersOpen && (
+                <div className="glass-card absolute right-0 mt-2 p-4 z-20 animate-fade-up" style={{ width: 300, borderRadius: 12 }}>
+                    <div className="flex items-center justify-between mb-4">
+                        <span className="text-[13px]" style={{ color: "var(--color-ink)", fontWeight: 500 }}>Filters</span>
+                        {activeFilterCount > 0 && (
+                            <button type="button" onClick={clearFilters} className="text-xs hover:text-[var(--color-ink)]" style={{ color: "var(--color-muted)" }}>Clear all</button>
+                        )}
+                    </div>
+                    <div className="space-y-4">
+                        <div>
+                            <div className="eyebrow mb-2" style={{ fontSize: 10 }}>Status</div>
+                            <div className="flex gap-1.5">
+                                {(["active", "suspended"] as const).map((s) => (
+                                    <Chip key={s} active={statusFilter.has(s)} onClick={() => toggleInSet(statusFilter, s, setStatusFilter)}>{s}</Chip>
+                                ))}
+                            </div>
+                        </div>
+                        {/* MFA — only meaningful if the developer has enabled it for this app */}
+                        {appConfig.mfaEnabled && (
+                            <div>
+                                <div className="eyebrow mb-2" style={{ fontSize: 10 }}>MFA</div>
+                                <div className="flex gap-1.5">
+                                    {(["on", "off"] as const).map((s) => (
+                                        <Chip key={s} active={mfaFilter.has(s)} onClick={() => toggleInSet(mfaFilter, s, setMfaFilter)}>{s === "on" ? "Enabled" : "Disabled"}</Chip>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                        {availableProviders.length > 0 && (
+                            <div>
+                                <div className="eyebrow mb-2" style={{ fontSize: 10 }}>Sign-in method</div>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {availableProviders.map((p) => (
+                                        <Chip key={p} active={providerFilter.has(p)} onClick={() => toggleInSet(providerFilter, p, setProviderFilter)}>{PROVIDER_LABELS[p] ?? p}</Chip>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                        <div className="grid grid-cols-2 gap-2">
+                            <label className="block">
+                                <span className="eyebrow block mb-2" style={{ fontSize: 10 }}>Last sign-in</span>
+                                <select value={lastSignInFilter} onChange={(e) => setLastSignInFilter(e.target.value as DateRangeFilter)} className="select-base w-full">
+                                    <option value="any">Any time</option>
+                                    <option value="7d">Last 7 days</option>
+                                    <option value="30d">Last 30 days</option>
+                                    <option value="90d">Last 90 days</option>
+                                    <option value="never">Never</option>
+                                </select>
+                            </label>
+                            <label className="block">
+                                <span className="eyebrow block mb-2" style={{ fontSize: 10 }}>Created</span>
+                                <select value={createdFilter} onChange={(e) => setCreatedFilter(e.target.value as DateRangeFilter)} className="select-base w-full">
+                                    <option value="any">Any time</option>
+                                    <option value="7d">Last 7 days</option>
+                                    <option value="30d">Last 30 days</option>
+                                    <option value="90d">Last 90 days</option>
+                                </select>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
 
     return (
         <AuthGuard>
-        <div className="flex-1 p-4 md:p-7 fade-up">
-            {/* Header */}
-            <div className="mb-5">
-                <h1 className="text-lg font-semibold mb-0.5" style={{ color: "var(--text-primary)" }}>
-                Users
-                </h1>
-                <p className="text-xs max-w-xl" style={{ color: "var(--text-secondary)" }}>
-                End users who have authorized this application and can currently sign in through it.
-                </p>
-            </div>
+        <Page width="wide">
+            <PageHeader
+                title="Users"
+                description="People who have authorised this application and can sign in through it."
+            />
 
-            {/* Search + filter bar */}
-            <div className="flex items-center gap-2 mb-4">
-                <div className="relative flex-1 max-w-sm">
-                    <Search size={13} className="absolute top-1/2 -translate-y-1/2 left-2.5" style={{ color: "var(--text-tertiary)" }} />
-                    <input
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Search by name, email, or username"
-                        className="w-full text-xs pl-7 pr-3 py-2 rounded-lg outline-none"
-                        style={{ background: "var(--color-surface-card)", border: "1px solid var(--border)", color: "var(--text-primary)" }}
-                    />
-                </div>
-
-                <div className="relative" ref={filtersRef}>
-                    <button
-                        onClick={() => setFiltersOpen((o) => !o)}
-                        className="relative flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg transition-colors"
-                        style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}
-                    >
-                        <SlidersHorizontal size={12} />
-                        Filter
-                        {activeFilterCount > 0 && (
-                            <span
-                                className="flex items-center justify-center rounded-full text-[10px] font-semibold"
-                                style={{ width: 15, height: 15, background: "var(--accent)", color: "white" }}
-                            >
-                                {activeFilterCount}
-                            </span>
-                        )}
-                    </button>
-
-                    {filtersOpen && (
-                        <div
-                            className="absolute right-0 mt-2 rounded-xl p-4 z-10"
-                            style={{ width: 280, background: "var(--color-surface-card)", border: "1px solid var(--border)", boxShadow: "var(--shadow-lg, 0 8px 24px rgba(0,0,0,0.12))" }}
-                        >
-                            <div className="flex items-center justify-between mb-3">
-                                <p className="text-xs font-medium" style={{ color: "var(--text-primary)" }}>Filters</p>
-                                {activeFilterCount > 0 && (
-                                    <button onClick={clearFilters} className="text-xs" style={{ color: "var(--text-tertiary)" }}>
-                                        Clear all
-                                    </button>
-                                )}
-                            </div>
-
-                            <div className="space-y-4">
-                                {/* Status */}
-                                <div>
-                                    <p className="text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Status</p>
-                                    <div className="flex gap-1.5">
-                                        {(["active", "suspended"] as const).map((s) => (
-                                            <button
-                                                key={s}
-                                                onClick={() => toggleInSet(statusFilter, s, setStatusFilter)}
-                                                className="text-xs px-2.5 py-1 rounded-full capitalize transition-colors"
-                                                style={{
-                                                    border: `1px solid ${statusFilter.has(s) ? "var(--accent)" : "var(--border)"}`,
-                                                    color: statusFilter.has(s) ? "var(--accent)" : "var(--text-secondary)",
-                                                }}
-                                            >
-                                                {s}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                {/* MFA — only meaningful if the developer has enabled it for this app */}
-                                {appConfig.mfaEnabled && (
-                                    <div>
-                                        <p className="text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>MFA</p>
-                                        <div className="flex gap-1.5">
-                                            {(["on", "off"] as const).map((s) => (
-                                                <button
-                                                    key={s}
-                                                    onClick={() => toggleInSet(mfaFilter, s, setMfaFilter)}
-                                                    className="text-xs px-2.5 py-1 rounded-full transition-colors"
-                                                    style={{
-                                                        border: `1px solid ${mfaFilter.has(s) ? "var(--accent)" : "var(--border)"}`,
-                                                        color: mfaFilter.has(s) ? "var(--accent)" : "var(--text-secondary)",
-                                                    }}
-                                                >
-                                                    {s === "on" ? "Enabled" : "Disabled"}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Providers */}
-                                {availableProviders.length > 0 && (
-                                    <div>
-                                        <p className="text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Provider(s)</p>
-                                        <div className="flex flex-wrap gap-1.5">
-                                            {availableProviders.map((p) => (
-                                                <button
-                                                    key={p}
-                                                    onClick={() => toggleInSet(providerFilter, p, setProviderFilter)}
-                                                    className="text-xs px-2.5 py-1 rounded-full transition-colors"
-                                                    style={{
-                                                        border: `1px solid ${providerFilter.has(p) ? "var(--accent)" : "var(--border)"}`,
-                                                        color: providerFilter.has(p) ? "var(--accent)" : "var(--text-secondary)",
-                                                    }}
-                                                >
-                                                    {PROVIDER_LABELS[p] ?? p}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Last sign-in */}
-                                <div>
-                                    <p className="text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Last sign-in</p>
-                                    <select
-                                        value={lastSignInFilter}
-                                        onChange={(e) => setLastSignInFilter(e.target.value as DateRangeFilter)}
-                                        className="w-full text-xs px-2.5 py-1.5 rounded-lg outline-none"
-                                        style={{ background: "var(--color-canvas)", border: "1px solid var(--border)", color: "var(--text-primary)" }}
-                                    >
-                                        <option value="any">Any time</option>
-                                        <option value="7d">Last 7 days</option>
-                                        <option value="30d">Last 30 days</option>
-                                        <option value="90d">Last 90 days</option>
-                                        <option value="never">Never signed in</option>
-                                    </select>
-                                </div>
-
-                                {/* Created */}
-                                <div>
-                                    <p className="text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Created</p>
-                                    <select
-                                        value={createdFilter}
-                                        onChange={(e) => setCreatedFilter(e.target.value as DateRangeFilter)}
-                                        className="w-full text-xs px-2.5 py-1.5 rounded-lg outline-none"
-                                        style={{ background: "var(--color-canvas)", border: "1px solid var(--border)", color: "var(--text-primary)" }}
-                                    >
-                                        <option value="any">Any time</option>
-                                        <option value="7d">Last 7 days</option>
-                                        <option value="30d">Last 30 days</option>
-                                        <option value="90d">Last 90 days</option>
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-                </div>
-            </div>
-
-            {loading ? (
-            <div className="space-y-2">
-                {[1, 2, 3].map((i) => (
-                <div key={i} className="h-16 rounded-xl animate-pulse" style={{ background: "var(--color-surface-card)" }} />
-                ))}
-            </div>
-            ) : users.length === 0 ? (
-            <div className="card p-14 text-center">
-                <UsersIcon size={28} className="mx-auto mb-3" style={{ color: "var(--color-hairline)" }} />
-                <p className="text-sm font-medium mb-1" style={{ color: "var(--text-secondary)" }}>
-                No users yet
-                </p>
-                <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
-                Once someone signs in and authorizes this application, they&apos;ll show up here.
-                </p>
-            </div>
+            {loading ? <SkeletonList rows={5} height={52} /> : users.length === 0 ? (
+                <Section>
+                    <EmptyState icon={UsersIcon} title="No users yet" description="Once someone signs in and authorises this application, they'll show up here." />
+                </Section>
             ) : (
-            <div className="card overflow-hidden">
-                <div className="overflow-x-auto">
-                    <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                        <thead>
-                            <tr style={{ borderBottom: "1px solid var(--border)" }}>
-                                {[
-                                    "Name", "Email", "Username", "Status", "Provider(s)", "Role(s)",
-                                    ...(appConfig.mfaEnabled ? ["MFA"] : []),
-                                    ...(appConfig.passkeySupported ? ["Passkey"] : []),
-                                    "Last Sign-in", "",
-                                ].map((h) => (
-                                    <th key={h} className="text-left px-4 py-2.5 text-xs font-medium whitespace-nowrap" style={{ color: "var(--text-tertiary)" }}>
-                                        {h}
-                                    </th>
-                                ))}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {filteredUsers.length === 0 ? (
-                                <tr>
-                                    <td colSpan={columnCount + 1} className="px-4 py-8 text-center text-xs" style={{ color: "var(--text-tertiary)" }}>
-                                        No users match these filters.
-                                    </td>
-                                </tr>
-                            ) : filteredUsers.map((row) => (
-                                <tr
-                                    key={row.consentId}
-                                    onClick={() => router.push(`/applications/${applicationId}/users/${row.userId}`)}
-                                    className="cursor-pointer transition-colors"
-                                    style={{ borderBottom: "1px solid var(--color-hairline-soft)" }}
-                                    onMouseEnter={(e) => { e.currentTarget.style.background = "var(--color-surface-soft)"; }}
-                                    onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-                                >
-                                    <td className="px-4 py-2.5 text-xs font-medium whitespace-nowrap" style={{ color: "var(--text-primary)" }}>
-                                        {row.name}
-                                    </td>
-                                    <td className="px-4 py-2.5 text-xs whitespace-nowrap" style={{ color: "var(--text-secondary)" }}>
-                                        {row.email}
-                                    </td>
-                                    <td className="px-4 py-2.5 text-xs whitespace-nowrap" style={{ color: "var(--text-secondary)" }}>
-                                        {row.username ?? "—"}
-                                    </td>
-                                    <td className="px-4 py-2.5">
-                                        {row.status === "suspended" ? (
-                                            <span className="text-xs px-2 py-0.5 rounded-full" style={{ background: "var(--danger-bg)", border: "1px solid var(--danger-border)", color: "var(--danger)" }}>
-                                                Suspended
-                                            </span>
-                                        ) : (
-                                            <span className="badge badge-gray" style={{ fontSize: 10 }}>Active</span>
-                                        )}
-                                    </td>
-                                    <td className="px-4 py-2.5">
-                                        <div className="flex flex-wrap gap-1 max-w-[160px]">
-                                            {row.providers.length === 0 ? (
-                                                <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>—</span>
-                                            ) : row.providers.map((p) => (
-                                                <span key={p} className="badge badge-gray" style={{ fontSize: 10 }}>{PROVIDER_LABELS[p] ?? p}</span>
-                                            ))}
-                                        </div>
-                                    </td>
-                                    <td className="px-4 py-2.5">
-                                        <div className="flex flex-wrap gap-1 max-w-[160px]">
-                                            {row.roles.length === 0 ? (
-                                                <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>—</span>
-                                            ) : row.roles.map((r) => (
-                                                <span key={r} className="badge badge-purple" style={{ fontSize: 10 }}>{r}</span>
-                                            ))}
-                                        </div>
-                                    </td>
-                                    {appConfig.mfaEnabled && (
-                                        <td className="px-4 py-2.5 text-xs whitespace-nowrap" style={{ color: row.mfaEnabled ? "var(--success)" : "var(--text-tertiary)" }}>
-                                            {row.mfaEnabled ? "Enabled" : "Disabled"}
-                                        </td>
-                                    )}
-                                    {appConfig.passkeySupported && (
-                                        <td className="px-4 py-2.5 text-xs whitespace-nowrap" style={{ color: "var(--text-tertiary)" }}>
-                                            {row.passkeyEnabled ? "Enabled" : "Not set up"}
-                                        </td>
-                                    )}
-                                    <td className="px-4 py-2.5 text-xs whitespace-nowrap" style={{ color: "var(--text-secondary)" }}>
-                                        {row.lastSignInAt ? formatDate(row.lastSignInAt) : "Never"}
-                                    </td>
-                                    <td className="px-4 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
-                                        {confirming?.userId === row.userId ? (
-                                            <div className="flex items-center justify-end gap-2">
-                                                <span className="text-xs whitespace-nowrap" style={{ color: "var(--text-secondary)" }}>
-                                                    {confirming.action === "delete" ? "Delete?" : confirming.action === "suspend" ? "Suspend?" : "Unsuspend?"}
-                                                </span>
-                                                <button
-                                                    onClick={() => runAction(row.userId, confirming.action)}
-                                                    disabled={working === row.userId}
-                                                    className="text-xs px-2.5 py-1 rounded-lg whitespace-nowrap"
-                                                    style={{ background: "var(--danger-bg)", border: "1px solid var(--danger-border)", color: "var(--danger)" }}
-                                                >
-                                                    {working === row.userId ? "Working…" : "Confirm"}
-                                                </button>
-                                                <button onClick={() => setConfirming(null)} className="text-xs px-2 py-1" style={{ color: "var(--text-secondary)" }}>
-                                                    <X size={12} />
-                                                </button>
-                                            </div>
-                                        ) : (
-                                            <div className="flex items-center justify-end gap-2">
-                                                {row.status === "active" ? (
-                                                    <button
-                                                        onClick={() => setConfirming({ userId: row.userId, action: "suspend" })}
-                                                        className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg shrink-0 transition-colors"
-                                                        style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}
-                                                    >
-                                                        <ShieldOff size={12} />
-                                                        Suspend
-                                                    </button>
+                <>
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+                        <StatCard label="Total users" value={users.length} />
+                        <StatCard label="Active · 7d" value={activeRecently} />
+                        <StatCard label="Suspended" value={suspendedCount} />
+                        <StatCard label="MFA enrolled" value={appConfig.mfaEnabled ? mfaCount : "—"} hint={appConfig.mfaEnabled ? undefined : "MFA is off"} />
+                    </div>
+
+                    <TableCard
+                        toolbar={
+                            <>
+                                <SearchInput value={search} onChange={setSearch} placeholder="Search name, email or username" className="flex-1 max-w-sm" />
+                                <div className="flex-1" />
+                                {filterPanel}
+                            </>
+                        }
+                        footer={`${filteredUsers.length} of ${users.length} user${users.length === 1 ? "" : "s"}`}
+                    >
+                        {filteredUsers.length === 0 ? (
+                            <EmptyState compact icon={Search} title="No users match these filters" action={activeFilterCount > 0 ? <button type="button" onClick={clearFilters} className="btn-secondary btn-sm">Clear filters</button> : undefined} />
+                        ) : (
+                            <table className="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>User</th>
+                                        <th>Status</th>
+                                        <th className="hidden md:table-cell">Sign-in methods</th>
+                                        <th className="hidden lg:table-cell">Roles</th>
+                                        {appConfig.mfaEnabled && <th className="hidden lg:table-cell">MFA</th>}
+                                        {appConfig.passkeySupported && <th className="hidden xl:table-cell">Passkey</th>}
+                                        <th>Last sign-in</th>
+                                        <th />
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {filteredUsers.map((row) => (
+                                        <tr key={row.consentId} onClick={() => router.push(`/applications/${applicationId}/users/${row.userId}`)} className="cursor-pointer">
+                                            <td>
+                                                <div className="flex items-center gap-3 min-w-0">
+                                                    <Avatar initials={initialsOf(row.name, row.email)} seed={row.userId} size={30} />
+                                                    <div className="min-w-0">
+                                                        <div className="truncate" style={{ color: "var(--color-ink)", fontWeight: 500 }}>{row.name}</div>
+                                                        <div className="text-xs truncate" style={{ color: "var(--color-muted)" }}>
+                                                            {row.email}{row.username ? ` · @${row.username}` : ""}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td><Status tone={row.status === "suspended" ? "red" : "lime"}>{row.status === "suspended" ? "Suspended" : "Active"}</Status></td>
+                                            <td className="hidden md:table-cell">
+                                                <div className="flex flex-wrap gap-1 max-w-[180px]">
+                                                    {row.providers.length === 0 ? <span style={{ color: "var(--color-muted-soft)" }}>—</span> : row.providers.map((p) => <Badge key={p}>{PROVIDER_LABELS[p] ?? p}</Badge>)}
+                                                </div>
+                                            </td>
+                                            <td className="hidden lg:table-cell">
+                                                <div className="flex flex-wrap gap-1 max-w-[180px]">
+                                                    {row.roles.length === 0 ? <span style={{ color: "var(--color-muted-soft)" }}>—</span> : row.roles.map((r) => <Badge key={r} tone="purple">{r}</Badge>)}
+                                                </div>
+                                            </td>
+                                            {appConfig.mfaEnabled && (
+                                                <td className="hidden lg:table-cell"><Status tone={row.mfaEnabled ? "green" : "gray"}>{row.mfaEnabled ? "On" : "Off"}</Status></td>
+                                            )}
+                                            {appConfig.passkeySupported && (
+                                                <td className="hidden xl:table-cell text-xs" style={{ color: "var(--color-muted)" }}>{row.passkeyEnabled ? "Set up" : "Not set up"}</td>
+                                            )}
+                                            <td className="text-xs whitespace-nowrap">{row.lastSignInAt ? timeAgo(row.lastSignInAt) : <span style={{ color: "var(--color-muted-soft)" }}>Never</span>}</td>
+                                            <td className="text-right" onClick={(e) => e.stopPropagation()}>
+                                                {confirming?.userId === row.userId ? (
+                                                    <div className="flex items-center justify-end gap-1.5">
+                                                        <span className="text-xs whitespace-nowrap" style={{ color: "var(--color-body)" }}>
+                                                            {confirming.action === "delete" ? "Delete?" : confirming.action === "suspend" ? "Suspend?" : "Unsuspend?"}
+                                                        </span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => runAction(row.userId, confirming.action)}
+                                                            disabled={working === row.userId}
+                                                            className={confirming.action === "unsuspend" ? "btn-primary btn-sm" : "btn-danger btn-sm"}
+                                                        >
+                                                            {working === row.userId ? "Working…" : "Confirm"}
+                                                        </button>
+                                                        <button type="button" onClick={() => setConfirming(null)} className="btn-ghost btn-sm" aria-label="Cancel"><X size={13} /></button>
+                                                    </div>
                                                 ) : (
-                                                    <button
-                                                        onClick={() => setConfirming({ userId: row.userId, action: "unsuspend" })}
-                                                        className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg shrink-0 transition-colors"
-                                                        style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}
-                                                    >
-                                                        <ShieldCheck size={12} />
-                                                        Unsuspend
-                                                    </button>
+                                                    <div className="flex items-center justify-end gap-1">
+                                                        {row.status === "active" ? (
+                                                            <button type="button" onClick={() => setConfirming({ userId: row.userId, action: "suspend" })} className="btn-ghost btn-sm" title="Suspend">
+                                                                <ShieldOff size={13} /> <span className="hidden xl:inline">Suspend</span>
+                                                            </button>
+                                                        ) : (
+                                                            <button type="button" onClick={() => setConfirming({ userId: row.userId, action: "unsuspend" })} className="btn-ghost btn-sm" title="Unsuspend">
+                                                                <ShieldCheck size={13} /> <span className="hidden xl:inline">Unsuspend</span>
+                                                            </button>
+                                                        )}
+                                                        <button type="button" onClick={() => setConfirming({ userId: row.userId, action: "delete" })} className="btn-ghost btn-sm hover:text-[var(--color-error-text)]" title="Delete" aria-label="Delete user">
+                                                            <Trash2 size={13} />
+                                                        </button>
+                                                    </div>
                                                 )}
-                                                <button
-                                                    onClick={() => setConfirming({ userId: row.userId, action: "delete" })}
-                                                    className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg shrink-0 transition-colors"
-                                                    style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}
-                                                >
-                                                    <Trash2 size={12} />
-                                                    Delete
-                                                </button>
-                                            </div>
-                                        )}
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        )}
+                    </TableCard>
+                </>
             )}
-        </div>
+        </Page>
         </AuthGuard>
     );
 }

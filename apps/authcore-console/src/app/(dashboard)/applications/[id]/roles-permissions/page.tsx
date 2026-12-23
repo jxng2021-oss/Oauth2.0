@@ -2,9 +2,12 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { Plus, Search, ShieldCheck, KeyRound, X, Loader2 } from "lucide-react"
+import { Plus, Search, ShieldCheck, KeyRound, Loader2 } from "lucide-react"
 import { AuthGuard } from "@/components/auth-guard"
-import { Modal } from "@/components/ui/modal"
+import { Modal, ModalHeader, ModalActions } from "@/components/ui/modal"
+import { Page, PageHeader, Section, EmptyState, TableCard, Status, SkeletonList, SearchInput, FormField, Tabs } from "@/components/ui/page"
+import { Badge } from "@/components/ui/badge"
+import { docs } from "@/lib/links"
 import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
 import axios from "axios"
@@ -97,194 +100,137 @@ export default function RolesPermissionsPage() {
     const filteredRoles = roles.filter((r) => !q || r.name.toLowerCase().includes(q));
     const filteredPermissions = permissions.filter((p) => !q || p.key.toLowerCase().includes(q));
 
+    const isRoles = tab === "roles";
+    const total = isRoles ? roles.length : permissions.length;
+    const shown = isRoles ? filteredRoles.length : filteredPermissions.length;
+
     return (
         <AuthGuard>
-        <div className="flex-1 p-4 md:p-7 fade-up">
-            {/* Header */}
-            <div className="flex items-center justify-between mb-6">
-                <div>
-                    <h1 className="text-lg font-semibold mb-0.5" style={{ color: "var(--text-primary)" }}>
-                        Roles & Permissions
-                    </h1>
-                    <p className="text-xs max-w-xl" style={{ color: "var(--text-secondary)" }}>
-                        Define roles and control what your application&apos;s users can access.
-                    </p>
-                </div>
-                <button onClick={openCreate} className="btn-primary">
-                    <Plus size={14} />
-                    {tab === "roles" ? "Create Role" : "Create Permission"}
-                </button>
-            </div>
+        <Page>
+            <PageHeader
+                title="Roles & permissions"
+                description="Permissions name what can be done (users.read). Roles bundle permissions and are given to users directly or through groups, then show up in their access token."
+                actions={
+                    <>
+                        <a href={docs("/guides/roles-permissions")} target="_blank" rel="noreferrer" className="btn-ghost">Guide ↗</a>
+                        <button type="button" onClick={openCreate} className="btn-primary">
+                            <Plus size={15} /> {isRoles ? "New role" : "New permission"}
+                        </button>
+                    </>
+                }
+            />
 
-            {/* Tabs */}
-            <div className="flex items-center gap-1 mb-4" style={{ borderBottom: "1px solid var(--border)" }}>
-                {([
-                    { key: "roles" as const, label: "Roles", icon: ShieldCheck },
-                    { key: "permissions" as const, label: "Permissions", icon: KeyRound },
-                ]).map(({ key, label, icon: Icon }) => (
-                    <button
-                        key={key}
-                        onClick={() => setTab(key)}
-                        className="flex items-center gap-1.5 text-xs font-medium px-3 py-2.5 transition-colors"
-                        style={{
-                            color: tab === key ? "var(--text-primary)" : "var(--text-tertiary)",
-                            borderBottom: `2px solid ${tab === key ? "var(--accent)" : "transparent"}`,
-                            marginBottom: -1,
-                        }}
-                    >
-                        <Icon size={13} />
-                        {label}
-                    </button>
-                ))}
-            </div>
+            <Tabs
+                value={tab}
+                onChange={(v) => { setTab(v); setSearch(""); }}
+                tabs={[
+                    { id: "roles", label: <span className="inline-flex items-center gap-1.5"><ShieldCheck size={13} /> Roles</span>, count: loading ? undefined : roles.length },
+                    { id: "permissions", label: <span className="inline-flex items-center gap-1.5"><KeyRound size={13} /> Permissions</span>, count: loading ? undefined : permissions.length },
+                ]}
+            />
 
-            {/* Search */}
-            <div className="relative max-w-sm mb-4">
-                <Search size={13} className="absolute top-1/2 -translate-y-1/2 left-2.5" style={{ color: "var(--text-tertiary)" }} />
-                <input
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder={tab === "roles" ? "Search roles" : "Search permissions"}
-                    className="w-full text-xs pl-7 pr-3 py-2 rounded-lg outline-none"
-                    style={{ background: "var(--color-surface-card)", border: "1px solid var(--border)", color: "var(--text-primary)" }}
-                />
-            </div>
-
-            {loading ? (
-                <div className="space-y-2">
-                    {[1, 2, 3].map((i) => (
-                        <div key={i} className="h-14 rounded-xl animate-pulse" style={{ background: "var(--color-surface-card)" }} />
-                    ))}
-                </div>
-            ) : tab === "roles" ? (
-                filteredRoles.length === 0 ? (
-                    <div className="card p-14 text-center">
-                        <ShieldCheck size={28} className="mx-auto mb-3" style={{ color: "var(--color-hairline)" }} />
-                        <p className="text-sm font-medium mb-1" style={{ color: "var(--text-secondary)" }}>No roles yet</p>
-                        <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>Create a role, attach permissions, then assign it to users or groups.</p>
-                    </div>
-                ) : (
-                    <div className="card overflow-hidden">
-                        <table className="w-full text-xs">
+            {loading ? <SkeletonList rows={3} height={52} /> : total === 0 ? (
+                <Section>
+                    {isRoles ? (
+                        <EmptyState
+                            icon={ShieldCheck}
+                            title="No roles yet"
+                            description="Create a role, attach permissions, then assign it to users or groups."
+                            action={<button type="button" onClick={openCreate} className="btn-primary"><Plus size={15} /> New role</button>}
+                        />
+                    ) : (
+                        <EmptyState
+                            icon={KeyRound}
+                            title="No permissions yet"
+                            description='Permissions look like "resource.action" (for example users.read) and get attached to roles.'
+                            action={<button type="button" onClick={openCreate} className="btn-primary"><Plus size={15} /> New permission</button>}
+                        />
+                    )}
+                </Section>
+            ) : (
+                <TableCard
+                    toolbar={<SearchInput value={search} onChange={setSearch} placeholder={isRoles ? "Search roles" : "Search permissions"} className="w-full max-w-sm" />}
+                    footer={`${shown} of ${total}`}
+                >
+                    {shown === 0 ? (
+                        <EmptyState compact icon={Search} title="Nothing matches that search" />
+                    ) : isRoles ? (
+                        <table className="data-table">
                             <thead>
-                                <tr style={{ borderBottom: "1px solid var(--color-hairline)" }}>
-                                    <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>Name</th>
-                                    <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>Permissions</th>
-                                    <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>Assigned users</th>
-                                    <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>Groups</th>
-                                    <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>Status</th>
-                                </tr>
+                                <tr><th>Role</th><th>Permissions</th><th>Users</th><th>Groups</th><th>Status</th></tr>
                             </thead>
                             <tbody>
                                 {filteredRoles.map((role) => (
-                                    <tr
-                                        key={role.id}
-                                        onClick={() => router.push(`/applications/${applicationId}/roles-permissions/roles/${role.id}`)}
-                                        className="cursor-pointer transition-colors"
-                                        style={{ borderBottom: "1px solid var(--color-hairline-soft)" }}
-                                        onMouseEnter={(e) => { e.currentTarget.style.background = "var(--color-surface-soft)"; }}
-                                        onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-                                    >
-                                        <td className="p-3 font-medium" style={{ color: "var(--text-primary)" }}>{role.name}</td>
-                                        <td className="p-3" style={{ color: "var(--text-secondary)" }}>{role.permissionCount}</td>
-                                        <td className="p-3" style={{ color: "var(--text-secondary)" }}>{role.directUserCount}</td>
-                                        <td className="p-3" style={{ color: "var(--text-secondary)" }}>{role.groupCount}</td>
-                                        <td className="p-3">
-                                            <span className={`badge ${role.isArchived ? "badge-gray" : "badge-green"}`}>
-                                                {role.isArchived ? "Archived" : "Active"}
-                                            </span>
+                                    <tr key={role.id} onClick={() => router.push(`/applications/${applicationId}/roles-permissions/roles/${role.id}`)} className="cursor-pointer">
+                                        <td>
+                                            <div style={{ color: "var(--color-ink)", fontWeight: 500 }}>{role.name}</div>
+                                            {role.description && <div className="text-xs mt-0.5 truncate max-w-md" style={{ color: "var(--color-muted)" }}>{role.description}</div>}
                                         </td>
+                                        <td className="mono">{role.permissionCount}</td>
+                                        <td className="mono">{role.directUserCount}</td>
+                                        <td className="mono">{role.groupCount}</td>
+                                        <td><Status tone={role.isArchived ? "gray" : "lime"}>{role.isArchived ? "Archived" : "Active"}</Status></td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
-                    </div>
-                )
-            ) : (
-                filteredPermissions.length === 0 ? (
-                    <div className="card p-14 text-center">
-                        <KeyRound size={28} className="mx-auto mb-3" style={{ color: "var(--color-hairline)" }} />
-                        <p className="text-sm font-medium mb-1" style={{ color: "var(--text-secondary)" }}>No permissions yet</p>
-                        <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>Permissions look like &quot;resource.action&quot; (e.g. users.read) and get attached to roles.</p>
-                    </div>
-                ) : (
-                    <div className="card overflow-hidden">
-                        <table className="w-full text-xs">
+                    ) : (
+                        <table className="data-table">
                             <thead>
-                                <tr style={{ borderBottom: "1px solid var(--color-hairline)" }}>
-                                    <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>Key</th>
-                                    <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>Resource</th>
-                                    <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>Description</th>
-                                    <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>Used by</th>
-                                </tr>
+                                <tr><th>Key</th><th>Resource</th><th className="hidden md:table-cell">Description</th><th>Used by</th></tr>
                             </thead>
                             <tbody>
                                 {filteredPermissions.map((p) => (
-                                    <tr
-                                        key={p.id}
-                                        onClick={() => router.push(`/applications/${applicationId}/roles-permissions/permissions/${p.id}`)}
-                                        className="cursor-pointer transition-colors"
-                                        style={{ borderBottom: "1px solid var(--color-hairline-soft)" }}
-                                        onMouseEnter={(e) => { e.currentTarget.style.background = "var(--color-surface-soft)"; }}
-                                        onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-                                    >
-                                        <td className="p-3 font-medium mono" style={{ color: "var(--text-primary)" }}>{p.key}</td>
-                                        <td className="p-3"><span className="badge badge-gray">{p.resource}</span></td>
-                                        <td className="p-3" style={{ color: "var(--text-secondary)" }}>{p.description ?? "—"}</td>
-                                        <td className="p-3" style={{ color: "var(--text-secondary)" }}>{p.roleCount} role{p.roleCount === 1 ? "" : "s"}</td>
+                                    <tr key={p.id} onClick={() => router.push(`/applications/${applicationId}/roles-permissions/permissions/${p.id}`)} className="cursor-pointer">
+                                        <td><code className="mono text-[12.5px]" style={{ color: "var(--color-ink)" }}>{p.key}</code></td>
+                                        <td><Badge>{p.resource}</Badge></td>
+                                        <td className="hidden md:table-cell text-xs" style={{ color: "var(--color-muted)" }}>{p.description ?? "—"}</td>
+                                        <td className="text-xs">{p.roleCount} role{p.roleCount === 1 ? "" : "s"}</td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
-                    </div>
-                )
+                    )}
+                </TableCard>
             )}
 
-            {/* Create modal */}
             {createOpen && (
                 <Modal onClose={() => setCreateOpen(false)}>
-                    <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                            {tab === "roles" ? "Create Role" : "Create Permission"}
-                        </h2>
-                        <button onClick={() => setCreateOpen(false)} style={{ color: "var(--text-tertiary)" }}><X size={16} /></button>
-                    </div>
-
+                    <ModalHeader
+                        title={isRoles ? "New role" : "New permission"}
+                        description={isRoles ? "You can attach permissions after creating it." : "Attach it to roles once it exists."}
+                        onClose={() => setCreateOpen(false)}
+                    />
                     {createError && <div className="error-msg mb-3">{createError}</div>}
-
-                    <div className="space-y-3">
-                        {tab === "roles" ? (
-                            <div>
-                                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Name</label>
-                                <input type="text" className="input-base" placeholder="e.g. Editor" value={createForm.name} onChange={(e) => setCreateForm((p) => ({ ...p, name: e.target.value }))} />
-                            </div>
+                    <div className="space-y-4">
+                        {isRoles ? (
+                            <FormField label="Name">
+                                <input type="text" autoFocus className="input-base" placeholder="e.g. Editor" value={createForm.name} onChange={(e) => setCreateForm((p) => ({ ...p, name: e.target.value }))} />
+                            </FormField>
                         ) : (
-                            <div>
-                                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Key</label>
-                                <input type="text" className="input-base mono" placeholder="e.g. users.read" value={createForm.key} onChange={(e) => setCreateForm((p) => ({ ...p, key: e.target.value }))} />
-                                <p className="text-xs mt-1" style={{ color: "var(--text-tertiary)" }}>Lowercase &quot;resource.action&quot; format, permanent once created.</p>
-                            </div>
+                            <FormField label="Key" hint='Lowercase "resource.action". It cannot be changed later.'>
+                                <input type="text" autoFocus className="input-base mono" placeholder="e.g. users.read" value={createForm.key} onChange={(e) => setCreateForm((p) => ({ ...p, key: e.target.value }))} />
+                            </FormField>
                         )}
-                        <div>
-                            <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Description (optional)</label>
+                        <FormField label="Description" hint="Optional">
                             <input type="text" className="input-base" value={createForm.description} onChange={(e) => setCreateForm((p) => ({ ...p, description: e.target.value }))} />
-                        </div>
+                        </FormField>
                     </div>
-
-                    <div className="flex gap-2 mt-5">
-                        <button onClick={() => setCreateOpen(false)} className="btn-secondary flex-1">Cancel</button>
+                    <ModalActions>
+                        <button type="button" onClick={() => setCreateOpen(false)} className="btn-secondary">Cancel</button>
                         <button
+                            type="button"
                             onClick={submitCreate}
-                            disabled={createSaving || (tab === "roles" ? !createForm.name.trim() : !createForm.key.trim())}
-                            className="btn-primary flex-1"
+                            disabled={createSaving || (isRoles ? !createForm.name.trim() : !createForm.key.trim())}
+                            className="btn-primary"
                         >
-                            {createSaving && <Loader2 size={12} className="animate-spin" />}
-                            Create
+                            {createSaving && <Loader2 size={13} className="animate-spin" />}
+                            {isRoles ? "Create role" : "Create permission"}
                         </button>
-                    </div>
+                    </ModalActions>
                 </Modal>
             )}
-        </div>
+        </Page>
         </AuthGuard>
     );
 }

@@ -63,7 +63,9 @@ export function CreateWorkspaceModal({ onClose }: { onClose: () => void }) {
                 position: "fixed",
                 inset: 0,
                 zIndex: 200,
-                background: "rgba(17,17,17,0.4)",
+                background: "var(--overlay)",
+                backdropFilter: "blur(3px)",
+                WebkitBackdropFilter: "blur(3px)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -76,29 +78,29 @@ export function CreateWorkspaceModal({ onClose }: { onClose: () => void }) {
                 style={{ width: "100%", maxWidth: 420, padding: 20 }}
             >
                 <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+                    <h2 className="text-[15px]" style={{ color: "var(--color-ink)", fontWeight: 500 }}>
                         Create workspace
                     </h2>
-                    <button onClick={onClose} style={{ color: "var(--text-tertiary)" }}>
+                    <button onClick={onClose} style={{ color: "var(--color-muted)" }}>
                         <X size={16} />
                     </button>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-3.5">
                     <div>
-                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>
                             Logo
                         </label>
                         <div className="flex items-center gap-3">
                             <div
                                 className="w-10 h-10 rounded-lg shrink-0 flex items-center justify-center overflow-hidden"
-                                style={{ background: "var(--color-surface-card)", border: "1px solid var(--border)" }}
+                                style={{ background: "var(--color-surface-card)", border: "1px solid var(--color-hairline)" }}
                             >
                                 {logoUri.trim() ? (
                                     // eslint-disable-next-line @next/next/no-img-element
                                     <img src={logoUri.trim()} alt="" className="w-full h-full object-cover" />
                                 ) : (
-                                    <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>—</span>
+                                    <span className="text-xs" style={{ color: "var(--color-muted)" }}>—</span>
                                 )}
                             </div>
                             <input
@@ -112,7 +114,7 @@ export function CreateWorkspaceModal({ onClose }: { onClose: () => void }) {
                     </div>
 
                     <div>
-                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>
                             Workspace name
                         </label>
                         <input
@@ -126,7 +128,7 @@ export function CreateWorkspaceModal({ onClose }: { onClose: () => void }) {
                     </div>
 
                     <div>
-                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>
                             Slug
                         </label>
                         <input
@@ -136,7 +138,7 @@ export function CreateWorkspaceModal({ onClose }: { onClose: () => void }) {
                             value={effectiveSlug}
                             onChange={(e) => { setSlugTouched(true); setSlug(slugify(e.target.value)); }}
                         />
-                        <p className="text-xs mt-1" style={{ color: "var(--text-tertiary)" }}>
+                        <p className="text-xs mt-1" style={{ color: "var(--color-muted)" }}>
                             Used to identify this workspace — must be unique.
                         </p>
                     </div>

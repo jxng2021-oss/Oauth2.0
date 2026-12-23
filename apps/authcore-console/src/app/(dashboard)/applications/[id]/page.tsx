@@ -6,7 +6,11 @@ import { Trash2, Loader2, ExternalLink, RotateCcw, Eye, EyeOff, X, Plus, AlertTr
 import { AuthGuard } from "@/components/auth-guard"
 import { useAuth } from "@/hooks/use-auth"
 import { useApi } from "@/hooks/use-api"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Page, PageHeader, SkeletonList, Status } from "@/components/ui/page"
+import { AppIcon } from "@/components/ui/app-icon"
+import { DangerRow } from "@/components/ui/picker"
+import { invalidateAppSummary } from "@/lib/app-summary"
+import Link from "next/link"
 import {
     type SignInOptionKey,
     type AppearanceKey,
@@ -115,6 +119,7 @@ export default function ApplicationDetailPage() {
         try {
 
             await api.delete(`/applications/${applicationId}`);
+            invalidateAppSummary(applicationId);
             router.push("/applications");
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
@@ -134,7 +139,7 @@ export default function ApplicationDetailPage() {
 
             await api.post(`/applications/${applicationId}/activate`);
             const res = await api.get<Application>(`/applications/${applicationId}`);
-            setApplication(res.data);
+            setApplication(res.data); invalidateAppSummary(applicationId);
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
                 setError(err.response?.data?.message ?? "Failed to reactivate.");
@@ -151,6 +156,7 @@ export default function ApplicationDetailPage() {
         try {
 
             await api.delete(`/applications/${applicationId}/purge`);
+            invalidateAppSummary(applicationId);
             router.push("/applications");
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
@@ -185,7 +191,7 @@ export default function ApplicationDetailPage() {
                 logoUri: appForm.logoUri.trim() || undefined,
             });
 
-            setApplication(res.data);
+            setApplication(res.data); invalidateAppSummary(applicationId);
             setAppEditing(false);
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
@@ -215,7 +221,7 @@ export default function ApplicationDetailPage() {
 
             const res = await api.put<Application>(`/applications/${applicationId}`, { signInMethods: combined });
 
-            setApplication(res.data);
+            setApplication(res.data); invalidateAppSummary(applicationId);
             setSignInEditing(false);
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
@@ -235,7 +241,7 @@ export default function ApplicationDetailPage() {
         try {
             const remaining = (application?.signInMethods.split(" ") ?? []).filter((m) => m !== provider);
             const res = await api.put<Application>(`/applications/${applicationId}`, { signInMethods: remaining.join(" ") });
-            setApplication(res.data);
+            setApplication(res.data); invalidateAppSummary(applicationId);
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
                 setError(err.response?.data?.message ?? "Failed to update sign-in methods.");
@@ -258,7 +264,7 @@ export default function ApplicationDetailPage() {
         try {
             const res = await api.put<Application>(`/applications/${applicationId}`, { appearance: appearanceForm });
 
-            setApplication(res.data);
+            setApplication(res.data); invalidateAppSummary(applicationId);
             setAppearanceEditing(false);
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
@@ -295,7 +301,7 @@ export default function ApplicationDetailPage() {
             // Saving credentials auto-enables the provider as a sign-in method server-side —
             // refetch so the sign-in methods card reflects it.
             const refreshed = await api.get<Application>(`/applications/${applicationId}`);
-            setApplication(refreshed.data);
+            setApplication(refreshed.data); invalidateAppSummary(applicationId);
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
                 setProviderError(err.response?.data?.message ?? "Failed to save credentials.");
@@ -316,7 +322,7 @@ export default function ApplicationDetailPage() {
 
             // Removing credentials auto-disables the provider as a sign-in method server-side.
             const refreshed = await api.get<Application>(`/applications/${applicationId}`);
-            setApplication(refreshed.data);
+            setApplication(refreshed.data); invalidateAppSummary(applicationId);
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
                 setError(err.response?.data?.message ?? "Failed to remove credentials.");
@@ -327,60 +333,16 @@ export default function ApplicationDetailPage() {
     };
 
     if (loading) {
-        return (
-            <AuthGuard>
-                <div className="flex-1 p-4 md:p-7 fade-up">
-                    {/* Header */}
-                    <div className="flex items-center gap-3 mb-7">
-                        <Skeleton className="h-8 w-8 rounded-lg" />
-                        <Skeleton className="w-10 h-10 rounded-xl" />
-                        <div>
-                            <Skeleton className="h-4 w-32 mb-2" />
-                            <Skeleton className="h-3 w-44" />
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
-                        <div className="lg:col-span-3 space-y-4">
-                            <div className="card p-5">
-                                <Skeleton className="h-3 w-32 mb-3" />
-                                <div className="space-y-3">
-                                    <div>
-                                        <Skeleton className="h-3 w-16 mb-1.5" />
-                                        <Skeleton className="h-9 w-full rounded-lg" />
-                                    </div>
-                                    <div>
-                                        <Skeleton className="h-3 w-20 mb-1.5" />
-                                        <Skeleton className="h-9 w-full rounded-lg" />
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="lg:col-span-2 space-y-4">
-                            <div className="card p-5">
-                                <Skeleton className="h-3 w-24 mb-3" />
-                                <div className="flex items-center justify-between">
-                                    <div>
-                                        <Skeleton className="h-3 w-32 mb-1.5" />
-                                        <Skeleton className="h-3 w-48" />
-                                    </div>
-                                    <Skeleton className="h-8 w-28 rounded-lg" />
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </AuthGuard>
-        );
+        return <AuthGuard><Page><SkeletonList rows={4} height={110} /></Page></AuthGuard>;
     }
 
     if (error || !application) {
         return (
             <AuthGuard>
-                <div className="flex-1 p-4 md:p-7">
-                <div className="error-msg">{error || "Application not found."}</div>
-                </div>
+                <Page>
+                    <PageHeader back={{ href: "/applications", label: "Applications" }} title="Application not found" />
+                    <div className="error-msg">{error || "Application not found."}</div>
+                </Page>
             </AuthGuard>
         );
     }
@@ -393,64 +355,41 @@ export default function ApplicationDetailPage() {
         .filter((m): m is SignInOptionKey => IMPLEMENTED_OAUTH_PROVIDERS.includes(m as SignInOptionKey))
         .filter((m) => !configuredProviderKeys.includes(m));
 
+    const base = `/applications/${applicationId}`;
+
     return (
         <AuthGuard>
-        <div className="flex-1 p-4 md:p-7 fade-up">
-            {/* Header */}
-            <div className="flex items-start justify-between mb-7">
-            <div className="flex items-center gap-3">
-                <div className="flex items-center gap-3">
-                <div
-                    className="w-10 h-10 rounded-xl flex items-center justify-center text-base font-semibold overflow-hidden shrink-0"
-                    style={{ background: "var(--color-surface-card)", color: "var(--accent)" }}
-                >
-                    {application.logoUri ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={application.logoUri} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                        application.name[0]?.toUpperCase()
-                    )}
-                </div>
-                <div>
-                    <h1
-                        className="text-base font-semibold"
-                        style={{ color: "var(--text-primary)" }}
-                    >
-                        {application.name}
-                    </h1>
-                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                    {application.description ?? "No description"}
-                    </p>
-                </div>
-                </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-            <span className={`badge ${application.isActive ? "badge-green" : "badge-amber"}`}>
-                {application.isActive ? "Active" : "Deactivated"}
-            </span>
-            {application.websiteUri && (
-                <a
-                href={application.websiteUri}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-secondary"
-                style={{ padding: "7px 10px" }}
-                >
-                <ExternalLink size={13} />
-                </a>
-            )}
-            </div>
-            </div>
+        <Page>
+            <PageHeader
+                title={
+                    <span className="flex items-center gap-3.5 min-w-0">
+                        <AppIcon name={application.name} logoUri={application.logoUri} size={44} />
+                        <span className="min-w-0 truncate">{application.name}</span>
+                    </span>
+                }
+                description={application.description ?? "No description"}
+                actions={
+                    <>
+                        <Status tone={application.isActive ? "lime" : "amber"}>{application.isActive ? "Active" : "Deactivated"}</Status>
+                        {application.websiteUri && (
+                            <a href={application.websiteUri} target="_blank" rel="noopener noreferrer" className="btn-ghost btn-sm">
+                                <ExternalLink size={13} /> Website
+                            </a>
+                        )}
+                        <Link href={`${base}/oauth-clients`} className="btn-secondary btn-sm">OAuth clients</Link>
+                    </>
+                }
+            />
 
             {application.isActive && missingOAuthProviders.length > 0 && (
             <div
                 className="card p-4 mb-4 flex items-center justify-between gap-3"
-                style={{ background: "var(--warning-bg)", borderColor: "var(--warning)" }}
+                style={{ background: "var(--color-warning-bg)", borderColor: "var(--color-warning-border)" }}
             >
                 <div className="flex items-start gap-2.5">
-                    <AlertTriangle size={15} style={{ color: "var(--warning)" }} className="shrink-0 mt-0.5" />
-                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                        <strong style={{ color: "var(--text-primary)" }}>Incomplete: </strong>
+                    <AlertTriangle size={15} style={{ color: "var(--color-warning-text)" }} className="shrink-0 mt-0.5" />
+                    <p className="text-xs" style={{ color: "var(--color-body)" }}>
+                        <strong style={{ color: "var(--color-ink)" }}>Incomplete: </strong>
                         {missingOAuthProviders.map((p) => OAUTH_PROVIDER_META[p]?.label ?? p).join(" and ")}{" "}
                         {missingOAuthProviders.length > 1 ? "are" : "is"} enabled as a sign-in method, but{" "}
                         {missingOAuthProviders.length > 1 ? "have" : "has"} no provider credentials configured yet —
@@ -464,14 +403,13 @@ export default function ApplicationDetailPage() {
                             type="button"
                             onClick={() => disableSignInMethod(provider)}
                             disabled={disablingProvider === provider}
-                            className="btn-secondary flex items-center gap-1.5"
-                            style={{ padding: "6px 14px", fontSize: "12px" }}
+                            className="btn-secondary btn-sm"
                         >
                             {disablingProvider === provider && <Loader2 size={11} className="animate-spin" />}
                             Disable {OAUTH_PROVIDER_META[provider]?.label ?? provider}
                         </button>
                     ))}
-                    <a href="#oauth-provider-credentials" className="btn-primary" style={{ padding: "6px 14px", fontSize: "12px" }}>
+                    <a href="#oauth-provider-credentials" className="btn-primary btn-sm">
                         Add credentials
                     </a>
                 </div>
@@ -481,14 +419,14 @@ export default function ApplicationDetailPage() {
             {!application.isActive && application.deactivatedAt && (
             <div
                 className="card p-4 mb-4"
-                style={{ background: "var(--warning-bg)", borderColor: "var(--warning)" }}
+                style={{ background: "var(--color-warning-bg)", borderColor: "var(--color-warning-border)" }}
             >
                 <div className="flex items-center justify-between gap-3">
                 <div>
-                <p className="text-xs font-medium mb-0.5" style={{ color: "var(--warning)" }}>
+                <p className="text-[13px] mb-0.5" style={{ color: "var(--color-ink)", fontWeight: 500 }}>
                     Deactivated — {daysLeft(application.deactivatedAt)} day{daysLeft(application.deactivatedAt) !== 1 ? "s" : ""} left to reactivate
                 </p>
-                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                <p className="text-xs" style={{ color: "var(--color-body)" }}>
                     After that, this application, its OAuth clients, and their credentials are permanently deleted.
                 </p>
                 </div>
@@ -496,8 +434,7 @@ export default function ApplicationDetailPage() {
                     <button
                     onClick={activate}
                     disabled={activating}
-                    className="btn-primary"
-                    style={{ padding: "6px 14px", fontSize: "12px" }}
+                    className="btn-primary btn-sm"
                     >
                     {activating ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />}
                     Reactivate
@@ -505,8 +442,7 @@ export default function ApplicationDetailPage() {
                     {!confirmPurge && (
                         <button
                         onClick={() => setConfirmPurge(true)}
-                        className="btn-danger"
-                        style={{ padding: "6px 14px", fontSize: "12px" }}
+                        className="btn-danger btn-sm"
                         >
                         <Trash2 size={12} />
                         Delete now
@@ -516,8 +452,8 @@ export default function ApplicationDetailPage() {
                 </div>
 
                 {confirmPurge && (
-                    <div className="mt-3 pt-3" style={{ borderTop: "1px solid var(--warning)" }}>
-                        <p className="text-xs mb-2" style={{ color: "var(--text-secondary)" }}>
+                    <div className="mt-3 pt-3" style={{ borderTop: "1px solid var(--color-warning-border)" }}>
+                        <p className="text-xs mb-2" style={{ color: "var(--color-body)" }}>
                             This permanently deletes the application, every OAuth client under it, and all their
                             credentials right now, skipping the rest of the countdown above. This can&apos;t be undone.
                         </p>
@@ -543,22 +479,14 @@ export default function ApplicationDetailPage() {
             {/* General */}
             <div className="card p-5 mb-4">
             <div className="flex items-center justify-between mb-3">
-                <h2 className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+                <h2 className="text-sm" style={{ fontWeight: 500, color: "var(--color-ink)" }}>
                 General
                 </h2>
                 {!appEditing ? (
                 <button
                     onClick={openAppEdit}
-                    className="text-xs px-3 py-1.5 rounded-lg transition-colors"
-                    style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}
-                    onMouseEnter={e => {
-                    e.currentTarget.style.borderColor = "var(--border-strong)";
-                    e.currentTarget.style.color = "var(--text-primary)";
-                    }}
-                    onMouseLeave={e => {
-                    e.currentTarget.style.borderColor = "var(--border)";
-                    e.currentTarget.style.color = "var(--text-secondary)";
-                    }}
+                    type="button"
+                    className="btn-secondary btn-sm"
                 >
                     Edit
                 </button>
@@ -566,16 +494,15 @@ export default function ApplicationDetailPage() {
                 <div className="flex gap-2">
                     <button
                     onClick={() => setAppEditing(false)}
-                    className="text-xs px-3 py-1.5 rounded-lg"
-                    style={{ color: "var(--text-secondary)" }}
+                    type="button"
+                    className="btn-ghost btn-sm"
                     >
                     Cancel
                     </button>
                     <button
                     onClick={saveAppEdit}
                     disabled={appSaving}
-                    className="btn-primary"
-                    style={{ padding: "6px 14px", fontSize: "12px" }}
+                    className="btn-primary btn-sm"
                     >
                     {appSaving && <Loader2 size={11} className="animate-spin" />}
                     Save
@@ -588,7 +515,7 @@ export default function ApplicationDetailPage() {
                 {appEditing ? (
                 <>
                     <div>
-                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>
                         Name
                         </label>
                         <input
@@ -600,7 +527,7 @@ export default function ApplicationDetailPage() {
                     </div>
 
                     <div>
-                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>
                         Description
                         </label>
                         <input
@@ -613,7 +540,7 @@ export default function ApplicationDetailPage() {
                     </div>
 
                     <div>
-                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>
                         Website URL
                         </label>
                         <input
@@ -626,19 +553,19 @@ export default function ApplicationDetailPage() {
                     </div>
 
                     <div>
-                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>
                         App logo
                         </label>
                         <div className="flex items-center gap-3">
                             <div
                                 className="w-10 h-10 rounded-lg shrink-0 flex items-center justify-center overflow-hidden"
-                                style={{ background: "var(--color-surface-card)", border: "1px solid var(--border)" }}
+                                style={{ background: "var(--color-surface-card)", border: "1px solid var(--color-hairline)" }}
                             >
                                 {appForm.logoUri.trim() ? (
                                     // eslint-disable-next-line @next/next/no-img-element
                                     <img src={appForm.logoUri.trim()} alt="" className="w-full h-full object-cover" />
                                 ) : (
-                                    <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>—</span>
+                                    <span className="text-xs" style={{ color: "var(--color-muted)" }}>—</span>
                                 )}
                             </div>
                             <input
@@ -654,33 +581,33 @@ export default function ApplicationDetailPage() {
                 ) : (
                 <>
                     <div className="flex items-center justify-between py-2">
-                        <span className="text-xs" style={{ color: "var(--text-secondary)" }}>Name</span>
-                        <span className="text-xs" style={{ color: "var(--text-primary)" }}>{application.name}</span>
+                        <span className="text-xs" style={{ color: "var(--color-body)" }}>Name</span>
+                        <span className="text-xs" style={{ color: "var(--color-ink)" }}>{application.name}</span>
                     </div>
-                    <div className="flex items-start justify-between py-2" style={{ borderTop: "1px solid var(--border)" }}>
-                        <span className="text-xs" style={{ color: "var(--text-secondary)" }}>Description</span>
-                        <span className="text-xs text-right max-w-xs" style={{ color: "var(--text-primary)" }}>
+                    <div className="flex items-start justify-between py-2" style={{ borderTop: "1px solid var(--color-hairline)" }}>
+                        <span className="text-xs" style={{ color: "var(--color-body)" }}>Description</span>
+                        <span className="text-xs text-right max-w-xs" style={{ color: "var(--color-ink)" }}>
                             {application.description ?? "—"}
                         </span>
                     </div>
-                    <div className="flex items-start justify-between py-2" style={{ borderTop: "1px solid var(--border)" }}>
-                        <span className="text-xs" style={{ color: "var(--text-secondary)" }}>Website URL</span>
-                        <span className="text-xs text-right max-w-xs truncate" style={{ color: "var(--text-primary)" }}>
+                    <div className="flex items-start justify-between py-2" style={{ borderTop: "1px solid var(--color-hairline)" }}>
+                        <span className="text-xs" style={{ color: "var(--color-body)" }}>Website URL</span>
+                        <span className="text-xs text-right max-w-xs truncate" style={{ color: "var(--color-ink)" }}>
                             {application.websiteUri ?? "—"}
                         </span>
                     </div>
-                    <div className="flex items-start justify-between py-2" style={{ borderTop: "1px solid var(--border)" }}>
-                        <span className="text-xs" style={{ color: "var(--text-secondary)" }}>App logo</span>
+                    <div className="flex items-start justify-between py-2" style={{ borderTop: "1px solid var(--color-hairline)" }}>
+                        <span className="text-xs" style={{ color: "var(--color-body)" }}>App logo</span>
                         {application.logoUri ? (
                             <div
                                 className="w-8 h-8 rounded-lg shrink-0 flex items-center justify-center overflow-hidden"
-                                style={{ background: "var(--color-surface-card)", border: "1px solid var(--border)" }}
+                                style={{ background: "var(--color-surface-card)", border: "1px solid var(--color-hairline)" }}
                             >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img src={application.logoUri} alt="" className="w-full h-full object-cover" />
                             </div>
                         ) : (
-                            <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>—</span>
+                            <span className="text-xs" style={{ color: "var(--color-muted)" }}>—</span>
                         )}
                     </div>
                 </>
@@ -695,22 +622,14 @@ export default function ApplicationDetailPage() {
             {/* Sign-in methods */}
             <div className="card p-5 mb-4">
             <div className="flex items-center justify-between mb-3">
-                <h2 className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+                <h2 className="text-sm" style={{ fontWeight: 500, color: "var(--color-ink)" }}>
                 Sign-in methods
                 </h2>
                 {!signInEditing ? (
                 <button
                     onClick={openSignInEdit}
-                    className="text-xs px-3 py-1.5 rounded-lg transition-colors"
-                    style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}
-                    onMouseEnter={e => {
-                    e.currentTarget.style.borderColor = "var(--border-strong)";
-                    e.currentTarget.style.color = "var(--text-primary)";
-                    }}
-                    onMouseLeave={e => {
-                    e.currentTarget.style.borderColor = "var(--border)";
-                    e.currentTarget.style.color = "var(--text-secondary)";
-                    }}
+                    type="button"
+                    className="btn-secondary btn-sm"
                 >
                     Edit
                 </button>
@@ -718,16 +637,15 @@ export default function ApplicationDetailPage() {
                 <div className="flex gap-2">
                     <button
                     onClick={() => setSignInEditing(false)}
-                    className="text-xs px-3 py-1.5 rounded-lg"
-                    style={{ color: "var(--text-secondary)" }}
+                    type="button"
+                    className="btn-ghost btn-sm"
                     >
                     Cancel
                     </button>
                     <button
                     onClick={saveSignInEdit}
                     disabled={signInSaving}
-                    className="btn-primary"
-                    style={{ padding: "6px 14px", fontSize: "12px" }}
+                    className="btn-primary btn-sm"
                     >
                     {signInSaving && <Loader2 size={11} className="animate-spin" />}
                     Save
@@ -748,26 +666,26 @@ export default function ApplicationDetailPage() {
                         onClick={() => setSignInForm(p => toggleSignInOption(p, key))}
                         className="flex items-center gap-2.5 p-2.5 rounded-lg text-left transition-all"
                         style={{
-                        background: selected ? "var(--color-surface-card)" : "var(--color-canvas)",
-                        border: `1px solid ${selected ? "var(--color-ink)" : "var(--border)"}`,
+                        background: selected ? "var(--brand-soft)" : "var(--color-panel)",
+                        border: `1px solid ${selected ? "var(--brand-border)" : "var(--color-hairline)"}`,
                         }}
                     >
                         <div style={{
                         width: 13, height: 13, borderRadius: 3, flexShrink: 0,
                         display: "flex", alignItems: "center", justifyContent: "center",
                         background: selected ? "var(--accent)" : "transparent",
-                        border: `1.5px solid ${selected ? "var(--accent)" : "var(--border-strong)"}`,
+                        border: `1.5px solid ${selected ? "var(--accent)" : "var(--color-surface-strong)"}`,
                         }}>
                         </div>
-                        <div style={{ color: selected ? "var(--text-primary)" : "var(--text-secondary)" }}>
+                        <div style={{ color: selected ? "var(--color-ink)" : "var(--color-body)" }}>
                             <p className="text-xs font-medium flex items-center gap-1.5">{icon} {label}</p>
-                            <p className="text-xs" style={{ color: "var(--text-tertiary)", fontSize: "10px" }}>{desc}</p>
+                            <p className="text-xs" style={{ color: "var(--color-muted)", fontSize: "10px" }}>{desc}</p>
                         </div>
                     </button>
                     );
                 })}
                 </div>
-                <p className="text-xs mt-2" style={{ color: "var(--text-tertiary)" }}>
+                <p className="text-xs mt-2" style={{ color: "var(--color-muted)" }}>
                     Choose only one. OAuth Providers are enabled automatically below.
                 </p>
                 </>
@@ -784,22 +702,14 @@ export default function ApplicationDetailPage() {
             {/* Appearance */}
             <div className="card p-5 mb-4">
             <div className="flex items-center justify-between mb-3">
-                <h2 className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+                <h2 className="text-sm" style={{ fontWeight: 500, color: "var(--color-ink)" }}>
                 Appearance
                 </h2>
                 {!appearanceEditing ? (
                 <button
                     onClick={openAppearanceEdit}
-                    className="text-xs px-3 py-1.5 rounded-lg transition-colors"
-                    style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}
-                    onMouseEnter={e => {
-                    e.currentTarget.style.borderColor = "var(--border-strong)";
-                    e.currentTarget.style.color = "var(--text-primary)";
-                    }}
-                    onMouseLeave={e => {
-                    e.currentTarget.style.borderColor = "var(--border)";
-                    e.currentTarget.style.color = "var(--text-secondary)";
-                    }}
+                    type="button"
+                    className="btn-secondary btn-sm"
                 >
                     Edit
                 </button>
@@ -807,16 +717,15 @@ export default function ApplicationDetailPage() {
                 <div className="flex gap-2">
                     <button
                     onClick={() => setAppearanceEditing(false)}
-                    className="text-xs px-3 py-1.5 rounded-lg"
-                    style={{ color: "var(--text-secondary)" }}
+                    type="button"
+                    className="btn-ghost btn-sm"
                     >
                     Cancel
                     </button>
                     <button
                     onClick={saveAppearanceEdit}
                     disabled={appearanceSaving}
-                    className="btn-primary"
-                    style={{ padding: "6px 14px", fontSize: "12px" }}
+                    className="btn-primary btn-sm"
                     >
                     {appearanceSaving && <Loader2 size={11} className="animate-spin" />}
                     Save
@@ -837,21 +746,21 @@ export default function ApplicationDetailPage() {
                         onClick={() => setAppearanceForm(value)}
                         className="flex flex-col items-center gap-1.5 p-2 rounded-lg transition-all"
                         style={{
-                        background: selected ? "var(--color-surface-card)" : "var(--color-canvas)",
-                        border: `1px solid ${selected ? "var(--color-ink)" : "var(--border)"}`,
+                        background: selected ? "var(--brand-soft)" : "var(--color-panel)",
+                        border: `1px solid ${selected ? "var(--brand-border)" : "var(--color-hairline)"}`,
                         }}
                     >
                         <div
                             className="w-6 h-6 rounded-full flex items-center justify-center"
-                            style={{ background: swatch, border: "1px solid var(--border)" }}
+                            style={{ background: swatch, border: "1px solid var(--color-hairline)" }}
                         >
                         </div>
-                        <span className="text-xs" style={{ color: selected ? "var(--text-primary)" : "var(--text-secondary)" }}>{label}</span>
+                        <span className="text-xs" style={{ color: selected ? "var(--color-ink)" : "var(--color-body)" }}>{label}</span>
                     </button>
                     );
                 })}
                 </div>
-                <p className="text-xs mt-2" style={{ color: "var(--text-tertiary)" }}>
+                <p className="text-xs mt-2" style={{ color: "var(--color-muted)" }}>
                     Theme for the hosted sign-in, consent, and account-picker pages.
                 </p>
                 </>
@@ -861,10 +770,10 @@ export default function ApplicationDetailPage() {
                         className="w-3.5 h-3.5 rounded-full"
                         style={{
                             background: APPEARANCE_OPTIONS.find(o => o.value === application.appearance)?.swatch ?? "#ffffff",
-                            border: "1px solid var(--border)",
+                            border: "1px solid var(--color-hairline)",
                         }}
                     />
-                    <span className="text-xs" style={{ color: "var(--text-primary)" }}>
+                    <span className="text-xs" style={{ color: "var(--color-ink)" }}>
                         {APPEARANCE_OPTIONS.find(o => o.value === application.appearance)?.label ?? application.appearance}
                     </span>
                 </span>
@@ -879,17 +788,17 @@ export default function ApplicationDetailPage() {
                 of taking up a full-width row, so a single configured provider doesn't stretch
                 into an awkward wide rectangle. */}
             <div className="mb-4 mt-5" id="oauth-provider-credentials">
-                <h2 className="text-xs font-medium mb-1" style={{ color: "var(--text-secondary)" }}>
+                <h2 className="text-sm mb-1" style={{ fontWeight: 500, color: "var(--color-ink)" }}>
                     OAuth provider credentials
                 </h2>
-                <p className="text-xs mb-2" style={{ color: "var(--text-tertiary)" }}>
+                <p className="text-xs mb-2" style={{ color: "var(--color-muted)" }}>
                     Bring your own Google/GitHub app so your users sign in through it.
                     Adding credentials here creates a sign-in method automatically.
                 </p>
                 <div className="flex items-center gap-3 mb-4">
-                    <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>Supported providers:</span>
+                    <span className="text-xs" style={{ color: "var(--color-muted)" }}>Supported providers:</span>
                     {IMPLEMENTED_OAUTH_PROVIDERS.map((provider) => (
-                        <span key={provider} className="flex items-center gap-1.5 text-xs" style={{ color: "var(--text-secondary)" }}>
+                        <span key={provider} className="flex items-center gap-1.5 text-xs" style={{ color: "var(--color-body)" }}>
                             {OAUTH_PROVIDER_META[provider]?.icon} {OAUTH_PROVIDER_META[provider]?.label ?? provider}
                         </span>
                     ))}
@@ -908,8 +817,8 @@ export default function ApplicationDetailPage() {
                                     key={provider}
                                     onClick={() => openProviderEdit(provider)}
                                     className="card flex flex-col items-center justify-center gap-2 p-5 transition-colors"
-                                    style={{ minHeight: 168, borderStyle: "dashed", color: "var(--text-tertiary)" }}
-                                    onMouseEnter={(e) => { e.currentTarget.style.borderColor = "var(--text-tertiary)"; }}
+                                    style={{ minHeight: 168, borderStyle: "dashed", color: "var(--color-muted)" }}
+                                    onMouseEnter={(e) => { e.currentTarget.style.borderColor = "var(--color-muted)"; }}
                                     onMouseLeave={(e) => { e.currentTarget.style.borderColor = ""; }}
                                 >
                                     <Plus size={22} />
@@ -921,7 +830,7 @@ export default function ApplicationDetailPage() {
                         return (
                             <div key={provider} className="card p-5">
                                 <div className="flex items-center justify-between mb-3">
-                                    <p className="text-xs font-medium flex items-center gap-1.5" style={{ color: "var(--text-primary)" }}>
+                                    <p className="text-xs font-medium flex items-center gap-1.5" style={{ color: "var(--color-ink)" }}>
                                         {meta?.icon} {meta?.label ?? provider}
                                     </p>
                                     {!configured && (
@@ -933,7 +842,7 @@ export default function ApplicationDetailPage() {
                                     <div className="space-y-2">
                                         {providerError && <div className="error-msg mb-1">{providerError}</div>}
                                         <div>
-                                            <label className="block text-xs font-medium mb-1" style={{ color: "var(--text-secondary)" }}>Client ID</label>
+                                            <label className="block text-xs font-medium mb-1" style={{ color: "var(--color-body)" }}>Client ID</label>
                                             <input
                                                 type="text"
                                                 className="input-base"
@@ -942,7 +851,7 @@ export default function ApplicationDetailPage() {
                                             />
                                         </div>
                                         <div>
-                                            <label className="block text-xs font-medium mb-1" style={{ color: "var(--text-secondary)" }}>Client Secret</label>
+                                            <label className="block text-xs font-medium mb-1" style={{ color: "var(--color-body)" }}>Client Secret</label>
                                             <div className="relative">
                                                 <input
                                                     type={providerShowSecret ? "text" : "password"}
@@ -955,7 +864,7 @@ export default function ApplicationDetailPage() {
                                                     type="button"
                                                     onClick={() => setProviderShowSecret(s => !s)}
                                                     className="absolute right-3 top-1/2 -translate-y-1/2"
-                                                    style={{ color: "var(--text-tertiary)" }}
+                                                    style={{ color: "var(--color-muted)" }}
                                                 >
                                                     {providerShowSecret ? <EyeOff size={14} /> : <Eye size={14} />}
                                                 </button>
@@ -965,50 +874,49 @@ export default function ApplicationDetailPage() {
                                             <button
                                                 onClick={() => saveProviderCred(provider)}
                                                 disabled={providerSaving}
-                                                className="btn-primary"
-                                                style={{ padding: "6px 14px", fontSize: "12px" }}
+                                                className="btn-primary btn-sm"
                                             >
                                                 {providerSaving && <Loader2 size={12} className="animate-spin" />}
                                                 Save
                                             </button>
-                                            <button onClick={() => setProviderEditing(null)} className="btn-secondary" style={{ padding: "6px 14px", fontSize: "12px" }}>
+                                            <button onClick={() => setProviderEditing(null)} className="btn-secondary btn-sm">
                                                 Cancel
                                             </button>
                                         </div>
                                     </div>
                                 ) : configured ? (
                                     <div>
-                                        <p className="text-xs mb-1" style={{ color: "var(--text-tertiary)" }}>Client ID</p>
+                                        <p className="text-xs mb-1" style={{ color: "var(--color-muted)" }}>Client ID</p>
                                         <div
                                             className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg mb-2"
-                                            style={{ background: "var(--color-surface-soft)", border: "1px solid var(--border)" }}
+                                            style={{ background: "var(--color-surface-soft)", border: "1px solid var(--color-hairline)" }}
                                         >
-                                            <code className="mono text-xs flex-1 min-w-0 truncate" style={{ color: "var(--text-primary)" }}>
+                                            <code className="mono text-xs flex-1 min-w-0 truncate" style={{ color: "var(--color-ink)" }}>
                                                 {configured.providerClientId}
                                             </code>
                                         </div>
 
-                                        <p className="text-xs mb-1" style={{ color: "var(--text-tertiary)" }}>
+                                        <p className="text-xs mb-1" style={{ color: "var(--color-muted)" }}>
                                             This is your Redirect URI. Paste this into {meta?.consoleName ?? "the provider's console"}
                                         </p>
                                         <div
                                             className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg mb-2"
-                                            style={{ background: "var(--color-surface-soft)", border: "1px solid var(--border)" }}
+                                            style={{ background: "var(--color-surface-soft)", border: "1px solid var(--color-hairline)" }}
                                         >
-                                            <code className="mono text-xs flex-1 min-w-0 truncate" style={{ color: "var(--text-primary)" }}>
+                                            <code className="mono text-xs flex-1 min-w-0 truncate" style={{ color: "var(--color-ink)" }}>
                                                 {configured.callbackUrl}
                                             </code>
                                         </div>
 
                                         <div className="flex gap-2">
-                                            <button onClick={() => openProviderEdit(provider)} className="btn-secondary" style={{ padding: "5px 10px", fontSize: "11px" }}>
+                                            <button onClick={() => openProviderEdit(provider)} className="btn-secondary btn-sm">
                                                 Update
                                             </button>
                                             <button
                                                 onClick={() => removeProviderCred(provider)}
                                                 disabled={providerSaving}
                                                 className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg"
-                                                style={{ color: "var(--danger)" }}
+                                                style={{ color: "var(--color-error-text)" }}
                                             >
                                                 <X size={11} /> Remove
                                             </button>
@@ -1016,18 +924,18 @@ export default function ApplicationDetailPage() {
                                     </div>
                                 ) : (
                                     <div>
-                                        <p className="text-xs mb-1" style={{ color: "var(--text-tertiary)" }}>
+                                        <p className="text-xs mb-1" style={{ color: "var(--color-muted)" }}>
                                             This is your Redirect URI. Paste this into {meta?.consoleName ?? "the provider's console"} when you set up the app
                                         </p>
                                         <div
                                             className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg mb-2"
-                                            style={{ background: "var(--color-surface-soft)", border: "1px solid var(--border)" }}
+                                            style={{ background: "var(--color-surface-soft)", border: "1px solid var(--color-hairline)" }}
                                         >
-                                            <code className="mono text-xs flex-1 min-w-0 truncate" style={{ color: "var(--text-primary)" }}>
+                                            <code className="mono text-xs flex-1 min-w-0 truncate" style={{ color: "var(--color-ink)" }}>
                                                 {`${API_BASE_URL}/oauth/providers/${provider}/callback`}
                                             </code>
                                         </div>
-                                        <button onClick={() => openProviderEdit(provider)} className="btn-secondary" style={{ padding: "6px 14px", fontSize: "12px" }}>
+                                        <button onClick={() => openProviderEdit(provider)} className="btn-secondary btn-sm">
                                             Add credentials
                                         </button>
                                     </div>
@@ -1040,61 +948,34 @@ export default function ApplicationDetailPage() {
 
             {/* Danger zone — full-width, bottom of page */}
             {application.isActive && (
-            <div
-                className="card p-5 mt-5"
-                style={{ borderColor: "var(--danger-border)" }}
-            >
-                <h2
-                className="text-xs font-medium mb-3"
-                style={{ color: "var(--danger)" }}
-                >
-                Danger zone
-                </h2>
-                {confirmDeactivate ? (
-                <div>
-                    <p className="text-xs mb-3" style={{ color: "var(--text-secondary)" }}>
-                    This will deactivate the application, block every one of its OAuth clients, and revoke all
-                    issued tokens. Are you sure?
-                    </p>
-                    <div className="flex gap-2">
-                    <button
-                        onClick={deactivate}
-                        disabled={deactivating}
-                        className="btn-danger"
-                    >
-                        {deactivating && <Loader2 size={12} className="animate-spin" />}
-                        Yes, deactivate
-                    </button>
-                    <button
-                        onClick={() => setConfirmDeactivate(false)}
-                        className="btn-secondary"
-                    >
-                        Cancel
-                    </button>
+                <section className="card overflow-hidden mt-6" style={{ borderColor: "var(--color-error-border)" }}>
+                    <div className="px-5 py-4" style={{ borderBottom: "1px solid var(--color-hairline)" }}>
+                        <h2 className="text-sm" style={{ fontWeight: 500, color: "var(--color-error-text)" }}>Danger zone</h2>
                     </div>
-                </div>
-                ) : (
-                <div className="flex items-center justify-between">
-                    <div>
-                    <p className="text-xs font-medium mb-0.5" style={{ color: "var(--text-primary)" }}>
-                        Deactivate application
-                    </p>
-                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                        Blocks every OAuth client under this application and revokes all tokens
-                    </p>
+                    <div className="px-5 py-1">
+                        <DangerRow
+                            last
+                            title="Deactivate application"
+                            description={confirmDeactivate
+                                ? `This blocks every OAuth client under this application and revokes all issued tokens. You'll have ${RETENTION_DAYS} days to reactivate it. Are you sure?`
+                                : "Blocks every OAuth client under this application and revokes all tokens."}
+                            action={confirmDeactivate ? (
+                                <>
+                                    <button type="button" onClick={() => setConfirmDeactivate(false)} className="btn-ghost btn-sm">Cancel</button>
+                                    <button type="button" onClick={deactivate} disabled={deactivating} className="btn-danger btn-sm">
+                                        {deactivating && <Loader2 size={13} className="animate-spin" />} Yes, deactivate
+                                    </button>
+                                </>
+                            ) : (
+                                <button type="button" onClick={() => setConfirmDeactivate(true)} className="btn-danger btn-sm">
+                                    <Trash2 size={13} /> Deactivate
+                                </button>
+                            )}
+                        />
                     </div>
-                    <button
-                    onClick={() => setConfirmDeactivate(true)}
-                    className="btn-danger"
-                    >
-                    <Trash2 size={13} />
-                    Deactivate
-                    </button>
-                </div>
-                )}
-            </div>
+                </section>
             )}
-        </div>
+        </Page>
         </AuthGuard>
     );
 }

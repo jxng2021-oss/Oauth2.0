@@ -59,8 +59,11 @@ apiInstance.interceptors.response.use(
 
         if (error.response?.status === 401) {
 
-            const isOnProtectedPage = window.location.pathname !== '/' &&
-                                      window.location.pathname !== '/auth/login';
+            // Only the dashboard requires a session. Public pages (landing, /auth/signup,
+            // /auth/forgot-password, /auth/reset-password, /verify-email) also trigger AuthProvider's
+            // GET /users/me, and a 401 there just means "logged out" — redirecting would make
+            // them unreachable (e.g. a password-reset link bounced straight to login).
+            const isOnProtectedPage = window.location.pathname.startsWith('/dashboard');
 
             if (isOnProtectedPage) {
                 window.location.href = "/auth/login";

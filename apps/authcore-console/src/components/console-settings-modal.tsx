@@ -46,9 +46,9 @@ function Collapse({ open, children }: { open: boolean; children: React.ReactNode
 function SettingSection({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
     return (
         <div className="mb-6">
-            <h3 className="text-xs font-semibold mb-0.5" style={{ color: "var(--text-primary)" }}>{title}</h3>
+            <h3 className="text-xs font-semibold mb-0.5" style={{ color: "var(--color-ink)" }}>{title}</h3>
             {description && (
-                <p className="text-xs mb-3" style={{ color: "var(--text-tertiary)" }}>{description}</p>
+                <p className="text-xs mb-3" style={{ color: "var(--color-muted)" }}>{description}</p>
             )}
             {!description && <div className="mb-3" />}
             {children}
@@ -124,8 +124,8 @@ function ProfileTab() {
                             )}
                         </div>
                         <div>
-                            <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>{fullName}</p>
-                            <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>{user.email}</p>
+                            <p className="text-sm font-medium" style={{ color: "var(--color-ink)" }}>{fullName}</p>
+                            <p className="text-xs" style={{ color: "var(--color-muted)" }}>{user.email}</p>
                         </div>
                     </div>
                     <button onClick={openEdit} className="btn-secondary flex items-center gap-1.5" style={{ padding: "6px 12px", fontSize: "12px" }}>
@@ -136,20 +136,20 @@ function ProfileTab() {
                 </div>
 
                 <Collapse open={editingProfile}>
-                    <div className="rounded-lg p-4" style={{ background: "var(--color-surface-soft)", border: "1px solid var(--border)" }}>
+                    <div className="rounded-lg p-4" style={{ background: "var(--color-surface-soft)", border: "1px solid var(--color-hairline)" }}>
                         {error && <div className="error-msg mb-3">{error}</div>}
                         <div className="grid grid-cols-2 gap-3 mb-3">
                             <div>
-                                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>First name</label>
+                                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>First name</label>
                                 <input type="text" className="input-base" value={form.givenName} onChange={(e) => setForm((p) => ({ ...p, givenName: e.target.value }))} />
                             </div>
                             <div>
-                                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Last name</label>
+                                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>Last name</label>
                                 <input type="text" className="input-base" value={form.familyName} onChange={(e) => setForm((p) => ({ ...p, familyName: e.target.value }))} />
                             </div>
                         </div>
                         <div className="mb-3">
-                            <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Profile picture URL</label>
+                            <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>Profile picture URL</label>
                             <input
                                 type="url"
                                 className="input-base"
@@ -172,8 +172,8 @@ function ProfileTab() {
             </SettingSection>
 
             <SettingSection title="Email addresses">
-                <div className="flex items-center justify-between py-2.5" style={{ borderBottom: "1px solid var(--border)" }}>
-                    <p className="text-sm" style={{ color: "var(--text-primary)" }}>{user.email}</p>
+                <div className="flex items-center justify-between py-2.5" style={{ borderBottom: "1px solid var(--color-hairline)" }}>
+                    <p className="text-sm" style={{ color: "var(--color-ink)" }}>{user.email}</p>
                     <span className={`badge ${user.emailVerified ? "badge-green" : "badge-amber"}`}>
                         {user.emailVerified ? "Verified" : "Unverified"}
                     </span>
@@ -186,15 +186,15 @@ function ProfileTab() {
                     <Plus size={12} /> Add email address
                 </button>
                 <Collapse open={addEmailOpen}>
-                    <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
+                    <p className="text-xs" style={{ color: "var(--color-muted)" }}>
                         Multiple email addresses per account aren&apos;t supported yet — this is a placeholder for now.
                     </p>
                 </Collapse>
             </SettingSection>
 
             <SettingSection title="Phone numbers">
-                <div className="flex items-center justify-between py-2.5" style={{ borderBottom: "1px solid var(--border)" }}>
-                    <p className="text-sm" style={{ color: "var(--text-tertiary)" }}>No phone number added</p>
+                <div className="flex items-center justify-between py-2.5" style={{ borderBottom: "1px solid var(--color-hairline)" }}>
+                    <p className="text-sm" style={{ color: "var(--color-muted)" }}>No phone number added</p>
                 </div>
                 <button
                     onClick={() => setAddPhoneOpen((v) => !v)}
@@ -204,7 +204,7 @@ function ProfileTab() {
                     <Plus size={12} /> Add phone number
                 </button>
                 <Collapse open={addPhoneOpen}>
-                    <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
+                    <p className="text-xs" style={{ color: "var(--color-muted)" }}>
                         Phone numbers aren&apos;t supported yet — this is a placeholder for now.
                     </p>
                 </Collapse>
@@ -212,8 +212,8 @@ function ProfileTab() {
 
             <SettingSection title="Connected accounts">
                 <div className="space-y-2">
-                    <div className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--border)" }}>
-                        <span className="flex items-center gap-2 text-sm" style={{ color: "var(--text-primary)" }}>
+                    <div className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--color-hairline)" }}>
+                        <span className="flex items-center gap-2 text-sm" style={{ color: "var(--color-ink)" }}>
                             <GoogleIcon size={14} /> Google
                         </span>
                         <span className={`badge ${user.googleId ? "badge-green" : "badge-gray"}`}>
@@ -221,7 +221,7 @@ function ProfileTab() {
                         </span>
                     </div>
                     <div className="flex items-center justify-between py-2">
-                        <span className="flex items-center gap-2 text-sm" style={{ color: "var(--text-primary)" }}>
+                        <span className="flex items-center gap-2 text-sm" style={{ color: "var(--color-ink)" }}>
                             <GitHubIcon size={14} /> GitHub
                         </span>
                         <span className={`badge ${user.githubId ? "badge-green" : "badge-gray"}`}>
@@ -237,7 +237,7 @@ function ProfileTab() {
                     <Plus size={12} /> Add connected account
                 </button>
                 <Collapse open={addConnectedOpen}>
-                    <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
+                    <p className="text-xs" style={{ color: "var(--color-muted)" }}>
                         Linking a new provider from an already-signed-in session isn&apos;t supported yet — sign in with that
                         provider directly to connect it.
                     </p>
@@ -531,7 +531,7 @@ function SecurityTab() {
                 </button>
 
                 <Collapse open={passwordOpen}>
-                    <form onSubmit={submitPasswordChange} className="rounded-lg p-4 space-y-3" style={{ background: "var(--color-surface-soft)", border: "1px solid var(--border)" }}>
+                    <form onSubmit={submitPasswordChange} className="rounded-lg p-4 space-y-3" style={{ background: "var(--color-surface-soft)", border: "1px solid var(--color-hairline)" }}>
                         {pwError && <div className="error-msg">{pwError}</div>}
                         {pwSuccess && (
                             <div className="success-msg flex items-center gap-2">
@@ -546,7 +546,7 @@ function SecurityTab() {
                             ] as const
                         ).map(({ name, label, key }) => (
                             <div key={name}>
-                                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>{label}</label>
+                                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-body)" }}>{label}</label>
                                 <div className="relative">
                                     <input
                                         type={pwShow[key] ? "text" : "password"}
@@ -559,7 +559,7 @@ function SecurityTab() {
                                         type="button"
                                         onClick={() => setPwShow((p) => ({ ...p, [key]: !p[key] }))}
                                         className="absolute right-3 top-1/2 -translate-y-1/2"
-                                        style={{ color: "var(--text-tertiary)" }}
+                                        style={{ color: "var(--color-muted)" }}
                                     >
                                         {pwShow[key] ? <EyeOff size={14} /> : <Eye size={14} />}
                                     </button>
@@ -573,25 +573,25 @@ function SecurityTab() {
                     </form>
                 </Collapse>
 
-                <div className="mt-3 pt-3" style={{ borderTop: "1px solid var(--border)" }}>
+                <div className="mt-3 pt-3" style={{ borderTop: "1px solid var(--color-hairline)" }}>
                     <button
                         onClick={signOutOtherDevices}
                         disabled={signOutLoading}
                         className="flex items-center gap-1.5 text-xs"
-                        style={{ color: "var(--text-secondary)" }}
+                        style={{ color: "var(--color-body)" }}
                     >
                         {signOutLoading ? <Loader2 size={12} className="animate-spin" /> : <LogOut size={12} />}
                         Sign out of all other devices
                     </button>
-                    {signOutMessage && <p className="text-xs mt-1.5" style={{ color: "var(--text-tertiary)" }}>{signOutMessage}</p>}
+                    {signOutMessage && <p className="text-xs mt-1.5" style={{ color: "var(--color-muted)" }}>{signOutMessage}</p>}
                 </div>
             </SettingSection>
 
             <SettingSection title="Passkeys" description="Sign in without a password using your device's built-in security.">
-                {passkeyError && <p className="text-xs mb-2" style={{ color: "var(--danger)" }}>{passkeyError}</p>}
+                {passkeyError && <p className="text-xs mb-2" style={{ color: "var(--color-error-text)" }}>{passkeyError}</p>}
 
                 {passkeysLoading ? (
-                    <div className="flex items-center gap-1.5 text-xs" style={{ color: "var(--text-tertiary)" }}>
+                    <div className="flex items-center gap-1.5 text-xs" style={{ color: "var(--color-muted)" }}>
                         <Loader2 size={12} className="animate-spin" />
                         Loading passkeys…
                     </div>
@@ -603,13 +603,13 @@ function SecurityTab() {
                                     <div
                                         key={pk.id}
                                         className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg"
-                                        style={{ border: "1px solid var(--border)" }}
+                                        style={{ border: "1px solid var(--color-hairline)" }}
                                     >
                                         <div className="flex items-center gap-2 min-w-0">
                                             <Fingerprint size={13} style={{ color: "var(--accent)" }} className="shrink-0" />
                                             <div className="min-w-0">
-                                                <p className="text-xs font-medium truncate" style={{ color: "var(--text-primary)" }}>{pk.name}</p>
-                                                <p className="text-[11px]" style={{ color: "var(--text-tertiary)" }}>
+                                                <p className="text-xs font-medium truncate" style={{ color: "var(--color-ink)" }}>{pk.name}</p>
+                                                <p className="text-[11px]" style={{ color: "var(--color-muted)" }}>
                                                     Added {new Date(pk.createdAt).toLocaleDateString()}
                                                 </p>
                                             </div>
@@ -618,7 +618,7 @@ function SecurityTab() {
                                             onClick={() => startRemovePasskey(pk.id)}
                                             disabled={removingPasskeyId === pk.id || removeBusy}
                                             className="shrink-0 p-1 rounded-md"
-                                            style={{ color: "var(--text-tertiary)" }}
+                                            style={{ color: "var(--color-muted)" }}
                                             title="Remove passkey"
                                         >
                                             {removingPasskeyId === pk.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
@@ -630,10 +630,10 @@ function SecurityTab() {
 
                         {removeVerifying ? (
                             <div className="space-y-2">
-                                <p className="text-[11px]" style={{ color: "var(--text-secondary)" }}>
+                                <p className="text-[11px]" style={{ color: "var(--color-body)" }}>
                                     We&apos;ve emailed a 6-digit code to {user.email} to confirm removing this passkey. Enter it below — it expires in 10 minutes.
                                 </p>
-                                {removeError && <p className="text-xs" style={{ color: "var(--danger)" }}>{removeError}</p>}
+                                {removeError && <p className="text-xs" style={{ color: "var(--color-error-text)" }}>{removeError}</p>}
                                 <input
                                     type="text"
                                     className="input-base text-xs"
@@ -648,7 +648,7 @@ function SecurityTab() {
                                         onClick={confirmRemoveOtp}
                                         disabled={removeBusy || removeOtpCode.length !== 6}
                                         className="flex items-center gap-1.5 text-xs"
-                                        style={{ color: "var(--danger)" }}
+                                        style={{ color: "var(--color-error-text)" }}
                                     >
                                         {removeBusy && <Loader2 size={12} className="animate-spin" />}
                                         Remove passkey
@@ -657,25 +657,25 @@ function SecurityTab() {
                                         onClick={() => pendingRemoveId && startRemovePasskey(pendingRemoveId)}
                                         disabled={removeBusy}
                                         className="text-xs"
-                                        style={{ color: "var(--text-tertiary)" }}
+                                        style={{ color: "var(--color-muted)" }}
                                     >
                                         Resend code
                                     </button>
                                     <button
                                         onClick={() => { setRemoveVerifying(false); setRemoveOtpCode(""); setRemoveError(""); setPendingRemoveId(null); }}
                                         className="text-xs"
-                                        style={{ color: "var(--text-tertiary)" }}
+                                        style={{ color: "var(--color-muted)" }}
                                     >
                                         Cancel
                                     </button>
                                 </div>
                             </div>
                         ) : confirmingOverride ? (
-                            <div className="rounded-lg p-3" style={{ background: "var(--danger-bg)", border: "1px solid var(--danger)" }}>
-                                <p className="text-xs font-medium mb-1" style={{ color: "var(--danger)" }}>
+                            <div className="rounded-lg p-3" style={{ background: "var(--color-error-bg)", border: "1px solid var(--color-error-text)" }}>
+                                <p className="text-xs font-medium mb-1" style={{ color: "var(--color-error-text)" }}>
                                     This will override your authenticator app
                                 </p>
-                                <p className="text-[11px] mb-2" style={{ color: "var(--text-secondary)" }}>
+                                <p className="text-[11px] mb-2" style={{ color: "var(--color-body)" }}>
                                     By adding this passkey, you&apos;ll sign in with it instead of a 6-digit code. Are you sure?
                                 </p>
                                 <div className="flex gap-2">
@@ -685,14 +685,14 @@ function SecurityTab() {
                                             requestSecurityCode("passkey_register", () => setPasskeyVerifying(true), setPasskeyBusy, setPasskeyError);
                                         }}
                                         className="text-xs font-medium"
-                                        style={{ color: "var(--danger)" }}
+                                        style={{ color: "var(--color-error-text)" }}
                                     >
                                         Yes, override MFA
                                     </button>
                                     <button
                                         onClick={() => setConfirmingOverride(false)}
                                         className="text-xs"
-                                        style={{ color: "var(--text-tertiary)" }}
+                                        style={{ color: "var(--color-muted)" }}
                                     >
                                         Cancel
                                     </button>
@@ -700,7 +700,7 @@ function SecurityTab() {
                             </div>
                         ) : passkeyVerifying ? (
                             <div className="space-y-2">
-                                <p className="text-[11px]" style={{ color: "var(--text-secondary)" }}>
+                                <p className="text-[11px]" style={{ color: "var(--color-body)" }}>
                                     We&apos;ve emailed a 6-digit code to {user.email}. Enter it below to continue — it expires in 10 minutes.
                                 </p>
                                 <input
@@ -726,14 +726,14 @@ function SecurityTab() {
                                         onClick={() => requestSecurityCode("passkey_register", () => setPasskeyVerifying(true), setPasskeyBusy, setPasskeyError)}
                                         disabled={passkeyBusy}
                                         className="text-xs"
-                                        style={{ color: "var(--text-tertiary)" }}
+                                        style={{ color: "var(--color-muted)" }}
                                     >
                                         Resend code
                                     </button>
                                     <button
                                         onClick={() => { setPasskeyVerifying(false); setPasskeyOtpCode(""); setPasskeyError(""); }}
                                         className="text-xs"
-                                        style={{ color: "var(--text-tertiary)" }}
+                                        style={{ color: "var(--color-muted)" }}
                                     >
                                         Cancel
                                     </button>
@@ -762,7 +762,7 @@ function SecurityTab() {
                                     <button
                                         onClick={() => { setAddingPasskey(false); setNewPasskeyName(""); setPasskeyError(""); }}
                                         className="text-xs"
-                                        style={{ color: "var(--text-tertiary)" }}
+                                        style={{ color: "var(--color-muted)" }}
                                     >
                                         Cancel
                                     </button>
@@ -784,16 +784,16 @@ function SecurityTab() {
 
             <SettingSection title="Two-step verification">
                 {backupCodes.length > 0 && (
-                    <div className="rounded-lg p-4 mb-3" style={{ background: "var(--success-bg)", border: "1px solid var(--success)" }}>
-                        <p className="text-xs font-medium mb-2" style={{ color: "var(--success)" }}>Enabled — save your recovery codes</p>
+                    <div className="rounded-lg p-4 mb-3" style={{ background: "var(--color-success-bg)", border: "1px solid var(--color-success)" }}>
+                        <p className="text-xs font-medium mb-2" style={{ color: "var(--color-success)" }}>Enabled — save your recovery codes</p>
                         <div className="grid grid-cols-2 gap-1.5 mb-2">
                             {backupCodes.map((code) => (
-                                <code key={code} className="mono text-xs px-2 py-1 rounded text-center" style={{ background: "var(--color-canvas)", border: "1px solid var(--border)", color: "var(--text-primary)" }}>
+                                <code key={code} className="mono text-xs px-2 py-1 rounded text-center" style={{ background: "var(--color-canvas)", border: "1px solid var(--color-hairline)", color: "var(--color-ink)" }}>
                                     {code}
                                 </code>
                             ))}
                         </div>
-                        <button onClick={() => setBackupCodes([])} className="text-xs" style={{ color: "var(--text-tertiary)" }}>
+                        <button onClick={() => setBackupCodes([])} className="text-xs" style={{ color: "var(--color-muted)" }}>
                             I&apos;ve saved these codes
                         </button>
                     </div>
@@ -802,8 +802,8 @@ function SecurityTab() {
                 {user.mfaEnabled ? (
                     <div>
                         <div className="flex items-center justify-between mb-2">
-                            <span className="flex items-center gap-2 text-sm" style={{ color: "var(--text-primary)" }}>
-                                <ShieldCheck size={14} style={{ color: "var(--success)" }} /> Authenticator app enabled
+                            <span className="flex items-center gap-2 text-sm" style={{ color: "var(--color-ink)" }}>
+                                <ShieldCheck size={14} style={{ color: "var(--color-success)" }} /> Authenticator app enabled
                             </span>
                         </div>
                         {showDisable ? (
@@ -828,7 +828,7 @@ function SecurityTab() {
                                 </div>
                             </div>
                         ) : (
-                            <button onClick={() => setShowDisable(true)} className="flex items-center gap-1.5 text-xs" style={{ color: "var(--danger)" }}>
+                            <button onClick={() => setShowDisable(true)} className="flex items-center gap-1.5 text-xs" style={{ color: "var(--color-error-text)" }}>
                                 <ShieldOff size={12} /> Disable two-step verification
                             </button>
                         )}
@@ -843,7 +843,7 @@ function SecurityTab() {
                     </div>
                 ) : mfaStep === "email-otp" ? (
                     <div className="space-y-2">
-                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                        <p className="text-xs" style={{ color: "var(--color-body)" }}>
                             We&apos;ve emailed a 6-digit code to {user.email}. Enter it below to continue — it expires in 10 minutes.
                         </p>
                         {mfaError && <div className="error-msg">{mfaError}</div>}
@@ -861,13 +861,13 @@ function SecurityTab() {
                                 {mfaLoading && <Loader2 size={12} className="animate-spin" />}
                                 Continue
                             </button>
-                            <button onClick={startMfaSetup} disabled={mfaLoading} className="text-xs" style={{ color: "var(--text-tertiary)" }}>
+                            <button onClick={startMfaSetup} disabled={mfaLoading} className="text-xs" style={{ color: "var(--color-muted)" }}>
                                 Resend code
                             </button>
                             <button
                                 onClick={() => { setMfaStep("idle"); setMfaOtpCode(""); setMfaError(""); }}
                                 className="text-xs"
-                                style={{ color: "var(--text-tertiary)" }}
+                                style={{ color: "var(--color-muted)" }}
                             >
                                 Cancel
                             </button>
@@ -875,16 +875,16 @@ function SecurityTab() {
                     </div>
                 ) : mfaStep === "setup" ? (
                     <div className="space-y-3">
-                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>Scan with your authenticator app (Google Authenticator, Authy, etc.)</p>
+                        <p className="text-xs" style={{ color: "var(--color-body)" }}>Scan with your authenticator app (Google Authenticator, Authy, etc.)</p>
                         {qrCode && (
-                            <div className="inline-block p-2 rounded-lg" style={{ background: "var(--color-canvas)", border: "1px solid var(--border)" }}>
+                            <div className="inline-block p-2 rounded-lg" style={{ background: "var(--color-canvas)", border: "1px solid var(--color-hairline)" }}>
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img src={qrCode} alt="MFA QR code" className="w-32 h-32" />
                             </div>
                         )}
                         <div>
-                            <p className="text-xs mb-1" style={{ color: "var(--text-tertiary)" }}>Or enter this key manually</p>
-                            <code className="mono text-xs px-2.5 py-1.5 rounded block" style={{ background: "var(--color-surface-card)", color: "var(--text-secondary)" }}>{secret}</code>
+                            <p className="text-xs mb-1" style={{ color: "var(--color-muted)" }}>Or enter this key manually</p>
+                            <code className="mono text-xs px-2.5 py-1.5 rounded block" style={{ background: "var(--color-surface-card)", color: "var(--color-body)" }}>{secret}</code>
                         </div>
                         <button onClick={() => setMfaStep("verify")} className="btn-primary" style={{ width: "auto", padding: "8px 18px" }}>
                             I&apos;ve scanned the code
@@ -892,7 +892,7 @@ function SecurityTab() {
                     </div>
                 ) : (
                     <div className="space-y-2">
-                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>Enter the 6-digit code from your authenticator app</p>
+                        <p className="text-xs" style={{ color: "var(--color-body)" }}>Enter the 6-digit code from your authenticator app</p>
                         {mfaError && <div className="error-msg">{mfaError}</div>}
                         <input type="text" className="input-base" placeholder="000000" value={totpCode} onChange={(e) => setTotpCode(e.target.value)} maxLength={6} />
                         <div className="flex gap-2">
@@ -912,24 +912,24 @@ function SecurityTab() {
                 {sessionsError && <div className="error-msg mb-2">{sessionsError}</div>}
                 {!sessions && !sessionsError && (
                     <div className="flex items-center gap-2 py-2">
-                        <Loader2 size={13} className="animate-spin" style={{ color: "var(--text-tertiary)" }} />
-                        <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>Loading…</span>
+                        <Loader2 size={13} className="animate-spin" style={{ color: "var(--color-muted)" }} />
+                        <span className="text-xs" style={{ color: "var(--color-muted)" }}>Loading…</span>
                     </div>
                 )}
                 {sessions && sessions.length === 0 && (
-                    <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>No active sessions found.</p>
+                    <p className="text-xs" style={{ color: "var(--color-muted)" }}>No active sessions found.</p>
                 )}
                 {sessions && sessions.length > 0 && (
                     <div className="space-y-2">
                         {sessions.map((s) => (
-                            <div key={s.id} className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--border)" }}>
+                            <div key={s.id} className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--color-hairline)" }}>
                                 <div className="flex items-center gap-2.5">
-                                    <Laptop size={14} style={{ color: "var(--text-tertiary)" }} />
+                                    <Laptop size={14} style={{ color: "var(--color-muted)" }} />
                                     <div>
-                                        <p className="text-xs font-medium" style={{ color: "var(--text-primary)" }}>
+                                        <p className="text-xs font-medium" style={{ color: "var(--color-ink)" }}>
                                             {s.device.browser} · {s.device.os}
                                         </p>
-                                        <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
+                                        <p className="text-xs" style={{ color: "var(--color-muted)" }}>
                                             {s.ipAddress ?? "Unknown IP"} · Last active {new Date(s.lastActive).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
                                         </p>
                                     </div>
@@ -945,13 +945,13 @@ function SecurityTab() {
                 <button
                     onClick={() => setDeleteNoteOpen((v) => !v)}
                     className="flex items-center gap-1.5 text-xs"
-                    style={{ color: "var(--danger)" }}
+                    style={{ color: "var(--color-error-text)" }}
                 >
                     <Trash2 size={12} /> Delete account
                 </button>
                 <Collapse open={deleteNoteOpen}>
-                    <div className="rounded-lg p-3" style={{ background: "var(--danger-bg)", border: "1px solid var(--danger-border)" }}>
-                        <p className="text-xs flex items-center gap-1.5" style={{ color: "var(--danger)" }}>
+                    <div className="rounded-lg p-3" style={{ background: "var(--color-error-bg)", border: "1px solid var(--color-error-border)" }}>
+                        <p className="text-xs flex items-center gap-1.5" style={{ color: "var(--color-error-text)" }}>
                             <AlertCircle size={12} /> Account deletion isn&apos;t available yet.
                         </p>
                     </div>
@@ -965,7 +965,7 @@ function PreferencesTab() {
 
     // Lazy-initialized from localStorage (safe here — this modal only ever mounts client-side,
     // after the user opens it) so there's no separate setState-on-mount effect needed.
-    const [theme, setThemeState] = useState<Theme>(() => (localStorage.getItem("authcore-theme") as Theme | null) ?? "light");
+    const [theme, setThemeState] = useState<Theme>(() => (localStorage.getItem("authcore-theme") as Theme | null) ?? "dark");
 
     useEffect(() => {
         applyTheme(theme);
@@ -996,12 +996,12 @@ function PreferencesTab() {
                                 onClick={() => setTheme(value)}
                                 className="flex flex-col items-center gap-1.5 p-3 rounded-lg transition-all"
                                 style={{
-                                    background: selected ? "var(--color-surface-card)" : "var(--color-canvas)",
-                                    border: `1px solid ${selected ? "var(--color-ink)" : "var(--border)"}`,
+                                    background: selected ? "var(--brand-soft)" : "var(--color-panel)",
+                                    border: `1px solid ${selected ? "var(--brand-border)" : "var(--color-hairline)"}`,
                                 }}
                             >
-                                <Icon size={16} style={{ color: selected ? "var(--text-primary)" : "var(--text-tertiary)" }} />
-                                <span className="text-xs font-medium" style={{ color: selected ? "var(--text-primary)" : "var(--text-secondary)" }}>{label}</span>
+                                <Icon size={16} style={{ color: selected ? "var(--color-ink)" : "var(--color-muted)" }} />
+                                <span className="text-xs font-medium" style={{ color: selected ? "var(--color-ink)" : "var(--color-body)" }}>{label}</span>
                             </button>
                         );
                     })}
@@ -1014,7 +1014,7 @@ function PreferencesTab() {
 function BillingTab() {
     return (
         <div className="flex-1 flex items-center justify-center py-10">
-            <p className="text-sm" style={{ color: "var(--text-tertiary)" }}>No billing information on file.</p>
+            <p className="text-sm" style={{ color: "var(--color-muted)" }}>No billing information on file.</p>
         </div>
     );
 }
@@ -1041,7 +1041,9 @@ export function ConsoleSettingsModal({ open, onClose }: { open: boolean; onClose
                 position: "fixed",
                 inset: 0,
                 zIndex: 200,
-                background: "rgba(17,17,17,0.4)",
+                background: "var(--overlay)",
+                backdropFilter: "blur(3px)",
+                WebkitBackdropFilter: "blur(3px)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -1050,7 +1052,7 @@ export function ConsoleSettingsModal({ open, onClose }: { open: boolean; onClose
         >
             <div
                 onClick={(e) => e.stopPropagation()}
-                className="card flex flex-col md:flex-row"
+                className="glass-card animate-fade-up flex flex-col md:flex-row"
                 style={{
                     width: "100%",
                     maxWidth: 850,
@@ -1065,10 +1067,10 @@ export function ConsoleSettingsModal({ open, onClose }: { open: boolean; onClose
                         borderBottom: "1px solid var(--color-hairline)",
                         borderRight: "1px solid var(--color-hairline)",
                         padding: 12,
-                        background: "var(--color-surface-soft)",
+                        background: "var(--color-canvas)",
                     }}
                 >
-                    <p className="hidden md:block text-sm font-semibold mb-4 px-2 w-full" style={{ color: "var(--color-ink)" }}>
+                    <p className="hidden md:block eyebrow mb-4 px-2 pt-1 w-full" style={{ color: "var(--color-ink)" }}>
                         Settings
                     </p>
                     {TABS.map(({ id, label, icon: Icon }) => {
@@ -1079,10 +1081,10 @@ export function ConsoleSettingsModal({ open, onClose }: { open: boolean; onClose
                                 onClick={() => setActiveTab(id)}
                                 className="shrink-0 flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-all text-left whitespace-nowrap md:w-full md:mb-0.5"
                                 style={{
-                                    background: active ? "var(--color-canvas)" : "transparent",
+                                    background: active ? "var(--color-panel)" : "transparent",
                                     color: active ? "var(--color-ink)" : "var(--color-muted)",
                                     fontWeight: active ? 600 : 400,
-                                    boxShadow: active ? "0 1px 2px rgba(0,0,0,0.05)" : "none",
+                                    boxShadow: active ? "0 0 0 1px var(--color-hairline)" : "none",
                                 }}
                             >
                                 <Icon
