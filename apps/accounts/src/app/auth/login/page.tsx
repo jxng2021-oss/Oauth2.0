@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { Eye, EyeOff, Loader2, Fingerprint } from "lucide-react"
@@ -37,10 +37,7 @@ export default function LoginPage() {
     // one-time backup codes shown when MFA was first enabled, instead of a TOTP code.
     const [useBackupCode, setUseBackupCode] = useState(false);
     const [backupCode, setBackupCode] = useState("");
-    const inputRefs = Array.from({ length: 6 }, () => 
-        // es-lint-disable-next-line react-hooks/rules-of-hooks
-        useState<HTMLInputElement | null>(null)
-    );
+    const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -98,7 +95,7 @@ export default function LoginPage() {
         setDigits(newDigits);
 
         if (value && index < 5) {
-            inputRefs[index + 1]?.[0]?.focus();
+            inputRefs.current[index + 1]?.focus();
         }
 
         if (value && index === 5) {
@@ -220,7 +217,7 @@ export default function LoginPage() {
                 {digits.map((digit, i) => (
                     <input
                     key={i}
-                    ref={(el) => { inputRefs[i]![1](el); }}
+                    ref={(el) => { inputRefs.current[i] = el; }}
                     type="text"
                     inputMode="numeric"
                     maxLength={1}

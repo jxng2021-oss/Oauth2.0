@@ -60,7 +60,7 @@ function ResetPasswordForm() {
             setTimeout(() => {
                 router.push("/auth/login?reset=true");
             }, 3000);
-        } catch (err: any) {
+        } catch (err) {
             if (axios.isAxiosError(err)) {
                 setError(err.response?.data?.message ?? "Failed to reset password");
             } else {
