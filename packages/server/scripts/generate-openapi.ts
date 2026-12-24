@@ -50,7 +50,10 @@ function argName(node: ts.Expression): string {
         const first = node.arguments[0];
         return first && ts.isStringLiteralLike(first) ? `${callee}:${first.text}` : callee;
     }
-    return node.getText().slice(0, 40);
+    // An inline function has no name. Don't use its source text: that includes the checkout's line
+    // endings (CRLF on Windows, LF on Linux), which made the spec differ between machines.
+    if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) return "(inline middleware)";
+    return node.getText().replace(/\s+/g, " ").slice(0, 40);
 }
 
 for (const file of walk(srcDir)) {
