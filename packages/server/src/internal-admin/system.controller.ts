@@ -5,13 +5,15 @@ import { metricsService } from "../metrics/metrics.service.js";
 
 const TREND_DAYS = 14;
 
-// Midnight-aligned day buckets for the last TREND_DAYS days, oldest first — shared by every
-// series below so they all bucket against the exact same day boundaries.
+// UTC-midnight day buckets for the last TREND_DAYS days, oldest first — shared by every
+// series below so they all bucket against the exact same day boundaries. UTC throughout: the
+// buckets used to start at the server's local midnight but were keyed by UTC date (dayKey), so
+// on any server east of UTC today's events matched no bucket and every day was shifted.
 function dayBuckets(days: number): Date[] {
     return Array.from({ length: days }, (_, i) => {
         const d = new Date();
-        d.setHours(0, 0, 0, 0);
-        d.setDate(d.getDate() - (days - 1 - i));
+        d.setUTCHours(0, 0, 0, 0);
+        d.setUTCDate(d.getUTCDate() - (days - 1 - i));
         return d;
     });
 }

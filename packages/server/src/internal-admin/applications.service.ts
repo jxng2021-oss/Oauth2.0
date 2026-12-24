@@ -94,6 +94,24 @@ export const internalAdminApplicationsService = {
         return prisma.oAuthClient.update({ where: { id: oauthClientId }, data: { refreshRotationEnabled } });
     },
 
+    // PKCE can only be relaxed for a CONFIDENTIAL client: a public client has no secret, so PKCE
+    // is its only protection against an intercepted code (the authorize endpoint enforces it for
+    // public clients regardless; refusing here keeps the stored setting truthful too). Admin-only
+    // with a recorded reason, like refresh rotation above.
+    async setOAuthClientPkceRequired(oauthClientId: string, pkceRequired: boolean) {
+        const client = await prisma.oAuthClient.findUnique({ where: { id: oauthClientId } });
+
+        if (!client) {
+            throw new AppError(404, "client_not_found", "OAuth client not found");
+        }
+
+        if (!pkceRequired && client.clientType !== "CONFIDENTIAL") {
+            throw new AppError(400, "validation_error", "PKCE cannot be turned off for a public client");
+        }
+
+        return prisma.oAuthClient.update({ where: { id: oauthClientId }, data: { pkceRequired } });
+    },
+
     async deleteOAuthClient(oauthClientId: string) {
         return prisma.oAuthClient.delete({ where: { id: oauthClientId } });
     },

@@ -5,28 +5,37 @@
   "private": true,
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "e2e"
   ],
   "scripts": {
     "dev": "concurrently -k -n server,accounts,console,oauth,admin,docs -c blue,green,magenta,cyan,yellow,white \"npm run dev -w packages/server\" \"npm run dev -w apps/accounts\" \"npm run dev -w apps/authcore-console\" \"npm run dev -w apps/oauth\" \"npm run dev -w apps/admin\" \"npm run dev -w apps/docs\"",
     "db:up": "docker compose up -d postgres redis mailpit",
     "db:down": "docker compose stop postgres redis mailpit",
     "db:setup": "npm run generate -w packages/server && npm run migrate -w packages/server && npm run db:seed -w packages/server",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "format": "node scripts/format.mjs",
+    "format:check": "node scripts/format.mjs --check"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "description": "",
   "allowScripts": {
-    "@prisma/engines@7.6.0": true,
     "bcrypt@6.0.0": true,
-    "esbuild@0.27.7": true,
-    "prisma@7.6.0": true,
     "sharp@0.34.5": true,
-    "unrs-resolver@1.11.1": true
+    "unrs-resolver@1.11.1": true,
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true,
+    "esbuild@0.27.2": true
   },
   "devDependencies": {
-    "concurrently": "^9.2.5"
+    "audit-ci": "^7.1.2",
+    "concurrently": "^9.2.5",
+    "eslint-plugin-react-hooks": "7.0.1",
+    "prettier": "3.10.3"
+  },
+  "overrides": {
+    "eslint-plugin-react-hooks": "7.0.1"
   }
 }

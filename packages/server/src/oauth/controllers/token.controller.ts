@@ -10,6 +10,7 @@ import { AppError } from "../../middleware/error.middleware.js";
 import { auditService } from "../../audit/audit.service.js";
 import { webhookService } from "../../webhooks/webhooks.service.js";
 import { metricsService } from "../../metrics/metrics.service.js";
+import { pkceIsRequired } from "../validators/authorize.validator.js";
 
 // Finding RTOK-14 / Ticket SEC-043 — a PUBLIC client (no client_secret, cannot keep one
 // confidential — typically a browser SPA or native/mobile app) must not receive a refresh token
@@ -122,6 +123,7 @@ export const tokenController = {
                     clientId: client.id,
                     redirectUri: params.redirect_uri,
                     codeVerifier: params.code_verifier,
+                    pkceRequired: pkceIsRequired(client),
                     ip: req.ip,
                     userAgent: req.get("User-Agent"),
                 });
@@ -185,7 +187,7 @@ export const tokenController = {
                     userAgent: req.get("User-Agent"),
                 });
 
-                const tokens = await tokenService.rotateRefreshToken(params.refresh_token);
+                const tokens = await tokenService.rotateRefreshToken(params.refresh_token, client.id);
 
                 webhookService.deliverEventForClient("token.refreshed", client.id, { clientId: client.id });
 

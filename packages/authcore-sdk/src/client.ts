@@ -92,10 +92,13 @@ export class AuthCore {
         }
 
         const endpoints = await this.getDiscoveryDocument();
-        const pkce = generatePkce();
+        // The challenge must come from the verifier returned to the caller. A caller-supplied
+        // verifier used to get the challenge of a different, generated one, so its token
+        // exchange always failed PKCE.
+        const pkce = generatePkce(options.codeVerifier);
         const state = options.state ?? generateState();
         const nonce = options.nonce ?? generateNonce();
-        const codeVerifier = options.codeVerifier ?? pkce.codeVerifier;
+        const codeVerifier = pkce.codeVerifier;
 
         const url = buildAuthorizationUrl({
             endpoints,

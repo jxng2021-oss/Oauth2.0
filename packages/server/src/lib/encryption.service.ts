@@ -29,7 +29,9 @@ export const encryptionService = {
 
     decrypt(encryptedText: string, ivHex: string, authTagHex: string): string {
 
-        const decipher = crypto.createDecipheriv(ALGORITHM, Buffer.from(ENCRYPTION_KEY!, 'hex'), Buffer.from(ivHex, 'hex'));
+        // authTagLength pins the GCM tag to the full 16 bytes encrypt() produces; without it,
+        // setAuthTag would also accept a truncated tag, weakening the integrity check.
+        const decipher = crypto.createDecipheriv(ALGORITHM, Buffer.from(ENCRYPTION_KEY!, 'hex'), Buffer.from(ivHex, 'hex'), { authTagLength: 16 });
 
         decipher.setAuthTag(Buffer.from(authTagHex, 'hex'));
 

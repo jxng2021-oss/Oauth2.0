@@ -163,6 +163,8 @@ describe("Public clients do not receive refresh_token in the /oauth/token JSON b
             expect(body.access_token).toBe("at");
             expect(body).not.toHaveProperty("refresh_token");
             expect(metricsService.incrementPublicClientRefreshTokenSuppressed).toHaveBeenCalledTimes(1);
+            // The refresh token is checked against the client that authenticated (RFC 6749 section 6).
+            expect(tokenService.rotateRefreshToken).toHaveBeenCalledWith("refresh-1", baseClient({ clientType: "PUBLIC" }).id);
         });
 
         it("a confidential client is unaffected — still receives refresh_token", async () => {

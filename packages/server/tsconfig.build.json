@@ -1,0 +1,6 @@
+{
+  // Production build (npm run build -> dist/, started by npm start). tsconfig.json stays the
+  // typecheck config, which includes the tests; they are left out of the build output here.
+  "extends": "./tsconfig.json",
+  "exclude": ["src/**/__tests__/**", "src/**/*.test.ts", "src/__integration__/**"]
+}

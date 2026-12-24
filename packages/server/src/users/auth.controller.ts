@@ -510,13 +510,18 @@ export const authController = {
 
             const { code, state, error } = req.query as { code?: string; state?: string; error?: string };
 
-            let codeVerifier: string | undefined;
-
-            if (state) {
-                const consumed = await googleAuthService.consumeState(state);
-                app = consumed.app;
-                codeVerifier = consumed.codeVerifier;
+            // The one-time state is what ties this callback to a sign-in this browser started (and
+            // carries its PKCE verifier). Without it, anyone could send a victim here with a code
+            // for the attacker's own account and sign the victim into it (login CSRF), so a
+            // missing state is a failed sign-in, never "no check".
+            if (!state) {
+                res.redirect(`${socialAppUrl(app)}/auth/login?error=google_auth_failed`);
+                return;
             }
+
+            const consumed = await googleAuthService.consumeState(state);
+            app = consumed.app;
+            const codeVerifier = consumed.codeVerifier;
 
             if (error || !code) {
                 res.redirect(`${socialAppUrl(app)}/auth/login?error=google_auth_cancelled`);
@@ -566,13 +571,18 @@ export const authController = {
 
             const { code, state, error } = req.query as { code?: string; state?: string; error?: string };
 
-            let codeVerifier: string | undefined;
-
-            if (state) {
-                const consumed = await githubAuthService.consumeState(state);
-                app = consumed.app;
-                codeVerifier = consumed.codeVerifier;
+            // The one-time state is what ties this callback to a sign-in this browser started (and
+            // carries its PKCE verifier). Without it, anyone could send a victim here with a code
+            // for the attacker's own account and sign the victim into it (login CSRF), so a
+            // missing state is a failed sign-in, never "no check".
+            if (!state) {
+                res.redirect(`${socialAppUrl(app)}/auth/login?error=github_auth_failed`);
+                return;
             }
+
+            const consumed = await githubAuthService.consumeState(state);
+            app = consumed.app;
+            const codeVerifier = consumed.codeVerifier;
 
             if (error || !code) {
                 res.redirect(`${socialAppUrl(app)}/auth/login?error=github_auth_cancelled`);

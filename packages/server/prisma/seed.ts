@@ -358,6 +358,7 @@ async function main() {
     });
 
     // Demo application + its OAuth client
+    // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_secret -- local demo seed data only, never used in production
     const demoClientSecret = "demo-secret-change-in-production";
     const secretHash = await bcrypt.hash(demoClientSecret, 12);
 

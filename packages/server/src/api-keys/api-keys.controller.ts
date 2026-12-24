@@ -64,7 +64,9 @@ export const apiKeyController = {
                 throw new AppError(400, "invalid_request", "name is required");
             }
 
-            if (expiresIn && !(expiresIn in EXPIRY_DAYS)) {
+            // Own keys only: `in` also matched inherited names like "constructor" or "toString",
+            // which then produced an Invalid Date and a 500.
+            if (expiresIn && !Object.hasOwn(EXPIRY_DAYS, expiresIn)) {
                 throw new AppError(400, "invalid_request", "Invalid expiresIn value");
             }
 

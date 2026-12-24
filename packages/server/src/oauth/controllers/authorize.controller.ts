@@ -170,6 +170,15 @@ export const authorizeController = {
 
             const oauthSession = await authorizationCodeService.getOAuthSession(session_id);
 
+            // The user can narrow what the app asked for, never widen it: grant only approved
+            // scopes that were actually requested (and so already checked against the client).
+            const requested = oauthSession.scope.split(" ");
+            const granted = [...new Set(approved_scopes.split(" ").filter((s) => requested.includes(s)))];
+            if (granted.length === 0) {
+                throw new AppError(400, "invalid_request", "approved_scopes must include at least one requested scope");
+            }
+            const approvedScopes = granted.join(" ");
+
             // Save consent — granted per-Application, covers every OAuth client under it.
             await prisma.userConsent.upsert({
                 where: {
@@ -179,27 +188,27 @@ export const authorizeController = {
                     },
                 },
                 update: {
-                    scopes: approved_scopes,
+                    scopes: approvedScopes,
                     isActive: true,
                     updatedAt: new Date(),
                 },
                 create: {
                     userId: user_id,
                     applicationId: oauthSession.applicationId,
-                    scopes: approved_scopes,
+                    scopes: approvedScopes,
                     isActive: true,
                 },
             });
 
-            await auditService.logConsentGranted(user_id, oauthSession.applicationId, approved_scopes, req.ip, req.get("User-Agent"), session_id);
-            webhookService.deliverEventForApplication("consent.granted", oauthSession.applicationId, { clientId: oauthSession.clientId, userId: user_id, scopes: approved_scopes });
+            await auditService.logConsentGranted(user_id, oauthSession.applicationId, approvedScopes, req.ip, req.get("User-Agent"), session_id);
+            webhookService.deliverEventForApplication("consent.granted", oauthSession.applicationId, { clientId: oauthSession.clientId, userId: user_id, scopes: approvedScopes });
 
             // Issue auth code
             const rawCode = await authorizationCodeService.generateCode({
                 clientId: oauthSession.clientId,
                 userId: user_id,
                 redirectUri: oauthSession.redirectUri,
-                scope: approved_scopes,
+                scope: approvedScopes,
                 codeChallenge: oauthSession.codeChallenge,
                 codeChallengeMethod: oauthSession.codeChallengeMethod,
                 nonce: oauthSession.nonce,

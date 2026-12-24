@@ -8,9 +8,21 @@ import type {
     TokenSet,
 } from "./types.js";
 
-export function generatePkce(): PKCEPair {
+// RFC 7636 section 4.1: 43-128 characters from the unreserved set.
+const CODE_VERIFIER = /^[A-Za-z0-9\-._~]{43,128}$/;
 
-    const codeVerifier = base64UrlEncode(crypto.randomBytes(32));
+/**
+ * A PKCE pair. Pass `codeVerifier` to derive the challenge from a verifier you already hold
+ * (e.g. one you persisted); otherwise a random one is generated.
+ */
+export function generatePkce(codeVerifier: string = base64UrlEncode(crypto.randomBytes(32))): PKCEPair {
+
+    if (!CODE_VERIFIER.test(codeVerifier)) {
+        throw new ConfigurationError(
+            "`codeVerifier` must be 43-128 characters of A-Z, a-z, 0-9, '-', '.', '_' or '~' (RFC 7636)"
+        );
+    }
+
     const codeChallenge = base64UrlEncode(
         crypto.createHash("sha256").update(codeVerifier).digest()
     );

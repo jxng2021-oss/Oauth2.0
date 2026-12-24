@@ -27,11 +27,22 @@ function initCsrf() {
     if (initialized) return;
     initialized = true;
 
-    axios.interceptors.response.use((response) => {
-        const token = response.headers["x-csrf-token"];
-        if (token) csrfToken = token;
-        return response;
-    });
+    // Every response carries the token, error responses included, and every one that creates the
+    // csrf_token cookie also sets it. Learn it from both: a 401 (e.g. /users/me for a signed-out
+    // visitor) racing the first successful request could otherwise replace the cookie with a
+    // token this app never saw, and the next form submit failed with "CSRF token missing or invalid".
+    axios.interceptors.response.use(
+        (response) => {
+            const token = response.headers["x-csrf-token"];
+            if (token) csrfToken = token;
+            return response;
+        },
+        (error) => {
+            const token = error?.response?.headers?.["x-csrf-token"];
+            if (token) csrfToken = token;
+            return Promise.reject(error);
+        }
+    );
 
     axios.interceptors.request.use((config) => {
         const method = (config.method ?? "get").toUpperCase();

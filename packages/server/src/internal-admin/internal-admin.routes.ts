@@ -74,6 +74,7 @@ internalAdminRoutes.get("/oauth-clients/:id", requirePermission("authcore.oauth_
 internalAdminRoutes.post("/oauth-clients/:id/disable", requirePermission("authcore.oauth_clients.update"), internalAdminApplicationsController.disableOAuthClient);
 internalAdminRoutes.post("/oauth-clients/:id/enable", requirePermission("authcore.oauth_clients.update"), internalAdminApplicationsController.enableOAuthClient);
 internalAdminRoutes.post("/oauth-clients/:id/refresh-rotation", requirePermission("authcore.oauth_clients.update"), internalAdminApplicationsController.setOAuthClientRefreshRotation);
+internalAdminRoutes.post("/oauth-clients/:id/pkce", requirePermission("authcore.oauth_clients.update"), internalAdminApplicationsController.setOAuthClientPkceRequired);
 internalAdminRoutes.delete("/oauth-clients/:id", requirePermission("authcore.oauth_clients.delete"), internalAdminApplicationsController.removeOAuthClient);
 
 // Workspaces

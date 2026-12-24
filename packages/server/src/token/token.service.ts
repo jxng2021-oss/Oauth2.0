@@ -75,6 +75,31 @@ const REFRESH_LOCK_TTL_MS = 5000;
 const REFRESH_LOCK_POLL_INTERVAL_MS = 100;
 const REFRESH_LOCK_POLL_ATTEMPTS = 20;
 
+// Returned (not thrown) from inside a rotation transaction when reuse is detected. Throwing
+// inside prisma.$transaction rolls the transaction back, which silently undid the family
+// revocation and left the successor token usable; returning lets the revocation commit, and the
+// caller throws the same error right after the transaction (caught by the integration suite).
+const REUSE_DETECTED = Symbol("refresh-token-reuse-detected");
+
+// On refresh-token reuse, the access tokens already handed out (possibly to whoever replayed the
+// stolen token) must stop working too. verifyAccessToken checks the blacklist, not the
+// access_tokens.revokedAt column, so live ones are blacklisted as well as marked revoked.
+async function revokeLiveAccessTokens(
+    tx: Pick<typeof prisma, "accessToken">,
+    pipeline: ReturnType<typeof redis.pipeline>,
+    where: { userId: string; oauthClientId?: string }
+): Promise<void> {
+    const now = new Date();
+    const live = await tx.accessToken.findMany({
+        where: { ...where, revokedAt: null, expiresAt: { gt: now } },
+        select: { tokenHash: true },
+    });
+    for (const t of live) {
+        pipeline.setex(`${BLACKLIST_PREFIX}${t.tokenHash}`, BLACKLIST_TTL, "1");
+    }
+    await tx.accessToken.updateMany({ where: { ...where, revokedAt: null }, data: { revokedAt: now } });
+}
+
 // Finding RTOK-08 / Ticket SEC-042 — absolute-lifetime ceiling for refresh tokens, independent
 // of how often they're rotated. Confirmed with the team as 30 days. Set once at initial
 // issuance and carried forward unchanged by every subsequent rotation (see the
@@ -225,6 +250,7 @@ export const tokenService = {
                         oauthClientId: params.oauthClientId,
                         userId: params.userId,
                         family: crypto.randomUUID(),
+                        scope: params.scope,
                         expiresAt: refreshExpiresAt,
                         absoluteExpiresAt: new Date(Date.now() + ABSOLUTE_REFRESH_LIFETIME_SECONDS * 1000),
                         ipAddress: params.ip,
@@ -380,7 +406,20 @@ export const tokenService = {
     },
 
     // Refresh token rotation
-    async rotateRefreshToken(rawRefreshToken: string): Promise<{
+    // expectedOAuthClientId: the client authenticated at the token endpoint. A refresh token may
+    // only be redeemed by the client it was issued to (RFC 6749 section 6); the token endpoint
+    // always passes it.
+    // Scope for tokens issued from a refresh token: what the user granted (stored on the token),
+    // further limited to what the client is still allowed now. Never wider than either.
+    refreshScope(stored: { scope: string | null; oauthClient: { allowedScopes: string } }): string {
+        const allowed = stored.oauthClient.allowedScopes.split(" ");
+        return (stored.scope ?? stored.oauthClient.allowedScopes)
+            .split(" ")
+            .filter((s) => s && allowed.includes(s))
+            .join(" ");
+    },
+
+    async rotateRefreshToken(rawRefreshToken: string, expectedOAuthClientId?: string): Promise<{
         accessToken: string;
         idToken?: string;
         refreshToken?: string;
@@ -404,6 +443,12 @@ export const tokenService = {
             throw new AppError(401, "invalid_grant", "Refresh token not found");
         }
 
+        // Before anything is rotated or revoked: another client must not be able to redeem this
+        // token (getting tokens for its owner) or burn its family by presenting it.
+        if (expectedOAuthClientId !== undefined && preCheck.oauthClientId !== expectedOAuthClientId) {
+            throw new AppError(400, "invalid_grant", "Refresh token was not issued to this client");
+        }
+
         // refreshRotationEnabled:false trades away reuse-detection for this client — reusing
         // the same refresh token means there's no "old, now-revoked" token left to compare a
         // stolen copy against, so there's no revoke-old/issue-new race to protect against here.
@@ -423,7 +468,7 @@ export const tokenService = {
                 userId: preCheck.userId,
                 oauthClientId: preCheck.oauthClient.id,
                 publicClientId: preCheck.oauthClient.clientId,
-                scope: preCheck.oauthClient.allowedScopes,
+                scope: this.refreshScope(preCheck),
                 role: preCheck.user.role,
                 email: preCheck.user.email,
                 name: preCheck.user.givenName && preCheck.user.familyName ? `${preCheck.user.givenName} ${preCheck.user.familyName}` : undefined,
@@ -501,9 +546,10 @@ export const tokenService = {
                     for (const t of familyTokens) {
                         pipeline.setex(`${BLACKLIST_PREFIX}${t.tokenHash}`, BLACKLIST_TTL, "1");
                     }
+                    await revokeLiveAccessTokens(tx, pipeline, { userId: stored.userId, oauthClientId: stored.oauthClientId });
                     await pipeline.exec();
 
-                    throw new AppError(401, "invalid_grant", "Refresh token reuse detected — all sessions revoked");
+                    return REUSE_DETECTED;
                 }
 
                 if (stored.expiresAt < new Date()) {
@@ -539,7 +585,7 @@ export const tokenService = {
 
                 const expiresIn = stored.oauthClient.accessTokenLifetimeSeconds ?? this.parseExpiry(env.JWT_ACCESS_TOKEN_EXPIRY);
                 const refreshExpiresIn = stored.oauthClient.refreshTokenLifetimeSeconds ?? this.parseExpiry(env.JWT_REFRESH_TOKEN_EXPIRY);
-                const scope = stored.oauthClient.allowedScopes;
+                const scope = this.refreshScope(stored);
 
                 const accessPayload: TokenPayload = {
                     sub: stored.userId,
@@ -609,6 +655,7 @@ export const tokenService = {
                             oauthClientId: stored.oauthClient.id,
                             userId: stored.userId,
                             family: stored.family, // Keep the same family!
+                            scope, // the granted scope travels with the chain
                             expiresAt: newRefreshExpiresAt,
                             absoluteExpiresAt: stored.absoluteExpiresAt, // Never extended by rotation
                             // The /oauth/token refresh call is normally made server-to-server too,
@@ -634,6 +681,10 @@ export const tokenService = {
                     scope,
                 };
             });
+
+            if (result === REUSE_DETECTED) {
+                throw new AppError(401, "invalid_grant", "Refresh token reuse detected — all sessions revoked");
+            }
 
             // Cache the result under the *old* token's hash so a request that arrives just
             // after this one (with the same now-rotated token) reuses it instead of racing
@@ -726,12 +777,9 @@ export const tokenService = {
                         data: { revokedAt: new Date() },
                     });
 
-                    await tx.accessToken.updateMany({
-                        where: { userId: storedToken.userId },
-                        data: { revokedAt: new Date() },
-                    });
-
                     const pipeline = redis.pipeline();
+                    await revokeLiveAccessTokens(tx, pipeline, { userId: storedToken.userId });
+
                     const familyTokens = await tx.refreshToken.findMany({
                         where: { family: storedToken.family },
                     });
@@ -743,7 +791,7 @@ export const tokenService = {
 
                     await auditService.logTokenReuseDetected(storedToken.userId, ip, userAgent);
 
-                    throw new AppError(401, "invalid_grant", "Token reuse detected - all sessions revoked");
+                    return REUSE_DETECTED;
                 }
 
                 if (storedToken.expiresAt < new Date()) {
@@ -830,6 +878,10 @@ export const tokenService = {
                     role: storedToken.user.role,
                 };
             });
+
+            if (result === REUSE_DETECTED) {
+                throw new AppError(401, "invalid_grant", "Token reuse detected - all sessions revoked");
+            }
 
             // Cache the result under the *old* token's hash so a request that arrives
             // just after this one (with the same now-rotated cookie) reuses it instead

@@ -31,6 +31,7 @@ const DISTRIBUTED_ATTEMPT_THRESHOLD = MAX_FAILED_ATTEMPTS * 3;
 // matching SALT_ROUNDS above) compared against on the not-found path — never a hash of any real
 // credential, and never intended to actually match; its only purpose is to make both failure
 // branches incur comparable bcrypt cost.
+// nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_password -- the dummy hash described above, not a credential
 const DUMMY_PASSWORD_HASH = "$2b$12$Wg4KqEQKkXgYHkfcw9zRZeyQpK.ZakSlUGqDV7d7NYZh4Mht2cWe6";
 
 // Signup is two-step: startSignup validates everything and stashes the pending account
@@ -394,8 +395,9 @@ export const userServices = {
         const rawToken = crypto.randomBytes(32).toString('hex');
         const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
         
-        // 2. Calculate expiration (e.g., 24 hours from now)
-        const expires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+        // 2. Expires in 1 hour: what the verification email tells the user, and the same
+        // lifetime as tokens from the verification controller.
+        const expires = new Date(Date.now() + 60 * 60 * 1000);
 
         // 3. Save it to your Prisma VerificationToken table
         await prisma.verificationToken.create({

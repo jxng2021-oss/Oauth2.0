@@ -1,0 +1,189 @@
+# Stage 2 · Tests. Unit/security suites with mocks, then the integration suite on real services.
+name: "2. Tests"
+
+on:
+  workflow_call:
+    inputs:
+      test:
+        description: JSON matrix of workspaces with tests (from the plan job).
+        type: string
+        required: true
+      build:
+        description: JSON matrix of workspaces with a build script (from the plan job).
+        type: string
+        default: "[]"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # Explicit bash = bash -eo pipefail: a failing command piped into tee still fails the step.
+    shell: bash
+
+env:
+  NODE_ENV: test
+  # CI-only placeholders so the server's env validation passes. Not secrets.
+  DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+  SESSION_SECRET: ci-only-session-secret-not-used-anywhere-0000
+  KEY_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+
+jobs:
+  server:
+    name: 2.1 Server tests (security + unit + coverage)
+    if: contains(inputs.test, '"name":"server"')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: packages/server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          prisma: "true"
+      - name: Security regression suite
+        run: npx vitest run --project security --reporter=default --reporter=junit --outputFile.junit=reports/security.xml
+      - name: Unit tests
+        run: npx vitest run --project unit --passWithNoTests --reporter=default --reporter=junit --outputFile.junit=reports/unit.xml
+      - name: Coverage (floor enforced; target 80%)
+        run: npx vitest run --coverage --reporter=dot
+      - name: Report
+        if: always()
+        run: node ../../.github/scripts/test-report.mjs "2.1 Server" reports/security.xml reports/unit.xml --coverage coverage/coverage-summary.json --target 80
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-2.1-server
+          path: |
+            packages/server/reports/
+            packages/server/coverage/coverage-summary.json
+          retention-days: 14
+
+  integration:
+    name: 2.2 Integration (Postgres + Redis)
+    if: contains(inputs.test, '"name":"server"')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      REDIS_HOST: localhost
+      REDIS_PORT: "6379"
+    defaults:
+      run:
+        working-directory: packages/server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          prisma: "true"
+      - name: Migrate
+        run: npx prisma migrate deploy
+      - name: Integration + concurrency suite
+        run: npx vitest run --config vitest.int.config.ts --reporter=default --reporter=junit --outputFile.junit=reports/integration.xml
+      - name: Report
+        if: always()
+        run: node ../../.github/scripts/test-report.mjs "2.2 Integration" reports/integration.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-2.2-integration
+          path: packages/server/reports/
+          retention-days: 14
+
+  sdk:
+    name: 2.3 SDK tests
+    if: contains(inputs.test, '"name":"authcore-sdk"')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Vitest
+        working-directory: packages/authcore-sdk
+        run: npx vitest run --reporter=default --reporter=junit --outputFile.junit=reports/sdk.xml
+      - name: Report
+        if: always()
+        run: node .github/scripts/test-report.mjs "2.3 SDK" packages/authcore-sdk/reports/sdk.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-2.3-sdk
+          path: packages/authcore-sdk/reports/
+          retention-days: 14
+
+  frontend:
+    name: 2.4 Frontend component tests
+    if: contains(inputs.test, '"name":"oauth"')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Login, MFA and consent screens (jsdom)
+        working-directory: apps/oauth
+        run: npx vitest run --reporter=default --reporter=junit --outputFile.junit=reports/components.xml
+      - name: Report
+        if: always()
+        run: node .github/scripts/test-report.mjs "2.4 Frontend" apps/oauth/reports/components.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-2.4-frontend
+          path: apps/oauth/reports/
+          retention-days: 14
+
+  build:
+    # Production builds of every affected workspace (the Next.js apps also build inside their
+    # images in 3.6; this covers the ones without a Dockerfile and fails faster).
+    name: 2.5 Build · ${{ matrix.ws.name }}
+    if: inputs.build != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        ws: ${{ fromJSON(inputs.build) }}
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          prisma: ${{ matrix.ws.prisma }}
+      - name: Restore the Next.js build cache
+        if: matrix.ws.next
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ matrix.ws.path }}/.next/cache
+          key: next-${{ matrix.ws.name }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles(format('{0}/src/**', matrix.ws.path)) }}
+          restore-keys: next-${{ matrix.ws.name }}-${{ hashFiles('package-lock.json') }}-
+      - name: Build
+        run: npm run build --workspace ${{ matrix.ws.path }}

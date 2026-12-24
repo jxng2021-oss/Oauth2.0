@@ -10,3 +10,12 @@ keys/*.json
 !keys/.gitkeep
 project-architecture
 
+
+# Test and CI reports
+coverage/
+reports/
+test-results/
+playwright-report/
+
+# Server build output (npm run build); never committed, the image runs from source.
+packages/server/dist/

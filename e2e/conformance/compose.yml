@@ -1,0 +1,40 @@
+# OpenID Foundation conformance suite (job "4.2 OIDC conformance"), layered over the CI stack:
+#   docker compose -f e2e/compose.yml -f e2e/conformance/compose.yml up -d --wait
+#
+# The suite's Java server shares the AuthCore server's network namespace, so the issuer
+# http://localhost:4000 means the same thing to the suite, the browser and the SDK. nginx (the
+# suite's TLS front, https://localhost.emobix.co.uk:8443 -> 127.0.0.1) proxies to "server:8080",
+# which is that shared namespace. Images are the suite's own release builds, pinned by digest.
+services:
+  conformance-mongodb:
+    image: mongo:6.0.13@sha256:b415b12f638e2685d06c58ab7fb5943577c50fadec6d9340ef67d21aeac72070
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      retries: 20
+
+  conformance-server:
+    image: registry.gitlab.com/openid/conformance-suite:release-v5.3.6@sha256:d138e9c6001468a676446ae817573203f824788b85cda968b7a998428f887510
+    network_mode: "service:server"
+    environment:
+      BASE_URL: https://localhost.emobix.co.uk:8443
+      BASE_MTLS_URL: https://localhost.emobix.co.uk:8444
+      MONGODB_HOST: conformance-mongodb
+      # dev profile: no login to the suite's own UI/API (it is only reachable from this runner)
+      SPRING_PROFILES_ACTIVE: dev
+      OIDC_GOOGLE_CLIENTID: unused
+      OIDC_GOOGLE_SECRET: unused
+      OIDC_GITLAB_CLIENTID: unused
+      OIDC_GITLAB_SECRET: unused
+    depends_on:
+      server:
+        condition: service_healthy
+      conformance-mongodb:
+        condition: service_healthy
+
+  conformance-nginx:
+    image: registry.gitlab.com/openid/conformance-suite/nginx:release-v5.3.6@sha256:71628b8fe29dabad0cb27ca73ba0a20689d9d0ffd56bf02b050fbff802e9cbe1
+    ports:
+      - "8443:8443"
+    depends_on:
+      - conformance-server

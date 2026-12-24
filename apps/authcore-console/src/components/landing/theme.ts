@@ -93,6 +93,7 @@ function channel(x: number, y: number, angle: number, length: number, rnd: () =>
 }
 
 function buildVeins(ox: number, oy: number, w: number, h: number) {
+    // nosemgrep: ajinabraham.njsscan.crypto.crypto_node.node_insecure_random_generator -- seeds a decorative animation, not used for security
     let seed = (Math.random() * 2 ** 31) | 0;
     const rnd = () => {
         seed = (seed + 0x6d2b79f5) | 0;

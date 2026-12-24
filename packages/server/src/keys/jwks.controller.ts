@@ -82,15 +82,17 @@ export const jwksController = {
 
             const { kid, id: clientId } = req.params;
 
-            const status = await keyService.getKeyStatus(kid as string);
-
             // Defense-in-depth: don't let one client probe another client's key by kid.
             // Compares against the internal OAuthClient row id (route param), not the
-            // public clientId that keyService.getKeyByKid exposes.
+            // public clientId that keyService.getKeyByKid exposes. Checked before reading the
+            // status, so an unknown kid and another client's kid get the same 404 (the status
+            // lookup has its own, different not-found error, which revealed whether a kid exists).
             const key = await keyRepository.findByKid(kid as string);
             if (!key || key.oauthClientId !== clientId) {
                 throw new AppError(404, "key_not_found", `No key found for kid ${kid}`);
             }
+
+            const status = await keyService.getKeyStatus(kid as string);
 
             res.json(status);
         } catch (err) {

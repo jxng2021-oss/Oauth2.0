@@ -448,7 +448,9 @@ export default function OAuthClientDetailPage() {
                                             <button onClick={() => setShowSecret((s) => !s)} aria-label={showSecret ? "Hide secret" : "Reveal secret"} title={showSecret ? "Hide secret" : "Reveal secret"} className="shrink-0" style={{ color: "var(--color-muted)" }}>
                                                 {showSecret ? <EyeOff size={13} /> : <Eye size={13} />}
                                             </button>
-                                            <button onClick={() => copy(newSecret, "secret")} aria-label="Copy client secret" title="Copy client secret" className="shrink-0" style={{ color: "var(--color-muted)" }}>
+                                            <button
+                                                // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_secret -- copies the newly issued secret to the clipboard, nothing hardcoded
+                                                onClick={() => copy(newSecret, "secret")} aria-label="Copy client secret" title="Copy client secret" className="shrink-0" style={{ color: "var(--color-muted)" }}>
                                                 {copied === "secret" ? <Check size={13} style={{ color: "var(--color-success)" }} /> : <Copy size={13} />}
                                             </button>
                                         </div>

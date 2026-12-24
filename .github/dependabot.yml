@@ -1,0 +1,52 @@
+# Keeps dependencies, the SHA-pinned actions and the Docker base images current. Updates are
+# grouped so one weekly PR per ecosystem goes through the full CI instead of dozens.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7 # let a release age a week first (compromised versions are usually caught by then)
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    # Pinned on purpose (see package.json overrides): newer react-hooks lint rules need a code pass.
+    ignore:
+      - dependency-name: eslint-plugin-react-hooks
+        update-types: [version-update:semver-major, version-update:semver-minor]
+
+  - package-ecosystem: github-actions
+    directories: [/, /.github/actions/*]
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7 # let a release age a week first (compromised versions are usually caught by then)
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directories: [/packages/server, /apps/accounts, /apps/authcore-console, /apps/oauth]
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7 # let a release age a week first (compromised versions are usually caught by then)
+    groups:
+      base-images:
+        patterns: ["*"]
+
+  - package-ecosystem: docker-compose
+    directories: [/e2e, /e2e/conformance]
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7 # let a release age a week first (compromised versions are usually caught by then)
+    groups:
+      compose-images:
+        patterns: ["*"]

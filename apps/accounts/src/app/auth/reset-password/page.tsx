@@ -37,6 +37,7 @@ function ResetPasswordForm() {
 
         e.preventDefault();
 
+        // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- compares the user's two typed fields in their own browser, not a secret
         if (password !== confirmPassword) {
             setError("Passwords do not match");
             return;

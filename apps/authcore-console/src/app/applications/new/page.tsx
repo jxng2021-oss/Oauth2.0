@@ -324,6 +324,7 @@ export default function NewApplicationPage() {
                             {showSecret ? <EyeOff size={13} /> : <Eye size={13} />}
                             </button>
                             <button
+                            // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_secret -- copies the newly issued secret to the clipboard, nothing hardcoded
                             onClick={() => copyToClipboard(created.clientSecret!, "secret")}
                             className="shrink-0"
                             style={{ color: "var(--color-muted)" }}

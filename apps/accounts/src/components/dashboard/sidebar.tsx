@@ -34,7 +34,7 @@ const NAV_SECTIONS = [
     {
         label: "OAuth",
         items: [
-            { href: process.env.NEXT_PUBLIC_AUTHCORE_CONSOLE || "https://oauth-console.onrender.com", label: "Developer Console", icon: Key}
+            { href: process.env.NEXT_PUBLIC_AUTHCORE_CONSOLE || "http://localhost:3001", label: "Developer Console", icon: Key}
         ]
     }
 ];

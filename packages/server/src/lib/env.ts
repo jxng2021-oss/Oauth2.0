@@ -55,6 +55,13 @@ const envSchema = z.object({
     SMTP_USER: z.string().default(""),
     SMTP_PASS: z.string().default(""),
     SMTP_FROM: z.string().default("noreply@authcore.com"),
+    // Verify the SMTP server's TLS certificate (default). Emails carry password-reset and
+    // verification tokens, so an unverified connection would let anyone on the network path read
+    // them. Set to "false" only for a local mail server with a self-signed certificate.
+    SMTP_TLS_REJECT_UNAUTHORIZED: z.enum(["true", "false"]).default("true"),
+    // Bearer token a Prometheus scraper presents for GET /metrics/prometheus. Unset = that
+    // endpoint is disabled (404). Generate with: openssl rand -hex 32
+    METRICS_TOKEN: z.string().min(32).optional(),
 
     // "smtp" sends real email via the SMTP_* settings above. "console" (local dev only) prints
     // each email — including verification codes — to the server log instead of sending it.

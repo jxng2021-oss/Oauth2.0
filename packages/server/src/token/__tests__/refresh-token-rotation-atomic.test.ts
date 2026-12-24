@@ -98,6 +98,8 @@ function buildPrismaOps() {
             accessTokenCreates.push(data);
             return Promise.resolve(data);
         }),
+        findMany: vi.fn(() => Promise.resolve([])),
+        updateMany: vi.fn(() => Promise.resolve({ count: 0 })),
     };
 
     return { refreshToken, accessToken };

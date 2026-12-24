@@ -37,6 +37,9 @@ describe("authorize.validator.ts — no full-query console.log (SEC-016 / OAUTH-
             logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
             (clientRepository.findByPublicClientId as any).mockResolvedValue({
                 enabled: true,
+                clientType: "PUBLIC",
+                pkceRequired: true,
+                allowedScopes: "openid profile email offline_access",
                 application: { isActive: true },
             });
         });

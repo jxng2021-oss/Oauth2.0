@@ -45,6 +45,9 @@ oauthRoutes.post("/token", rateLimitByIp("auth"), oauthFormBody, tokenController
 
 // Resource endpoints
 oauthRoutes.get("/userinfo", authenticate, userinfoController.getUserInfo);
+// OpenID Connect Core 5.3.1: the UserInfo endpoint MUST support POST as well as GET. A Bearer
+// request is exempt from the CSRF checks (no ambient credentials), so clients can POST it as-is.
+oauthRoutes.post("/userinfo", authenticate, userinfoController.getUserInfo);
 oauthRoutes.get("/effective-access", authenticate, effectiveAccessController.getEffectiveAccess);
 
 // Revocation

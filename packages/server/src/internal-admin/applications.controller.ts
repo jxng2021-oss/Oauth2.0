@@ -162,6 +162,34 @@ export const internalAdminApplicationsController = {
         }
     },
 
+    async setOAuthClientPkceRequired(req: Request, res: Response, next: NextFunction) {
+        try {
+            const oauthClientId = req.params.id as string;
+            const { pkceRequired, reason } = req.body ?? {};
+
+            if (typeof pkceRequired !== "boolean") {
+                throw new AppError(400, "validation_error", "pkceRequired must be a boolean");
+            }
+
+            if (typeof reason !== "string" || reason.trim().length === 0) {
+                throw new AppError(400, "validation_error", "A reason is required to change the PKCE requirement for a client");
+            }
+
+            const client = await internalAdminApplicationsService.setOAuthClientPkceRequired(oauthClientId, pkceRequired);
+
+            await adminAuditService.logAdminEvent({
+                event: "OAUTH_CLIENT_PKCE_REQUIREMENT_UPDATED", actorId: req.user!.id,
+                targetResourceType: "OAUTH_CLIENT", targetResourceId: oauthClientId,
+                metadata: { pkceRequired, reason: reason.trim() },
+                ip: req.ip, userAgent: req.get("User-Agent"),
+            });
+
+            res.json({ message: "PKCE requirement updated", client });
+        } catch (err) {
+            next(err);
+        }
+    },
+
     async removeOAuthClient(req: Request, res: Response, next: NextFunction) {
         try {
             const oauthClientId = req.params.id as string;

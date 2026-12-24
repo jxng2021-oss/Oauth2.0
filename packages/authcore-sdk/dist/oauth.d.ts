@@ -1,5 +1,9 @@
 import type { DiscoveryDocument, PKCEPair, ResolvedConfig, TokenSet } from "./types.js";
-export declare function generatePkce(): PKCEPair;
+/**
+ * A PKCE pair. Pass `codeVerifier` to derive the challenge from a verifier you already hold
+ * (e.g. one you persisted); otherwise a random one is generated.
+ */
+export declare function generatePkce(codeVerifier?: string): PKCEPair;
 export declare function generateState(): string;
 export declare function generateNonce(): string;
 export declare function buildAuthorizationUrl(params: {

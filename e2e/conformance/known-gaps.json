@@ -1,0 +1,13 @@
+{
+  "$comment": "OIDF conformance modules that are expected to end FAILED, BLOCKED or UNKNOWN, each with the reason. run.ts fails the job for any other such module, and for a listed module that now passes (remove it here when its gap is fixed).",
+  "modules": {
+    "oidcc-discovery-endpoint-verification": "CI serves the issuer over plain HTTP (http://localhost:4000); jwks_uri appears only when discovery is asked with ?client_id= (signing keys are per client); claims_supported is not published.",
+    "oidcc-refresh-token": "Signing keys are per client: the suite checks the second client's (correctly signed) ID token against the JWKS of the first client's discovery document. Needs issuer-wide keys or a JWKS listing every client's key.",
+    "oidcc-server-rotate-keys": "The module waits for an operator to rotate the signing keys mid-test; the runner does not automate that step.",
+    "oidcc-prompt-none-not-logged-in": "prompt=none is not implemented: AuthCore shows the login page instead of returning error=login_required.",
+    "oidcc-max-age-1": "max_age is not implemented: no re-authentication and no auth_time claim in the ID token.",
+    "oidcc-max-age-10000": "max_age is not implemented: no auth_time claim in the ID token.",
+    "oidcc-ensure-request-without-nonce-succeeds-for-code-flow": "By design: AuthCore requires a nonce on every authorization request (stricter than OIDC Core for the code flow).",
+    "oidcc-unsigned-request-object-supported-correctly-or-rejected-as-unsupported": "Request objects (request=) are not supported; the parameters inside are ignored, so the request is refused as missing nonce/scope instead of with request_not_supported."
+  }
+}

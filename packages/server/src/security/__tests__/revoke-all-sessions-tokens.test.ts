@@ -65,6 +65,16 @@ function buildPrismaOps() {
                 return Promise.resolve(data);
             }),
             findMany: vi.fn(({ where }: any) => Promise.resolve([...accessTokens.values()].filter((t) => t.userId === where.userId))),
+            updateMany: vi.fn(({ where, data }: any) => {
+                let count = 0;
+                for (const t of accessTokens.values()) {
+                    if (t.userId === where.userId && t.revokedAt === null) {
+                        Object.assign(t, data);
+                        count++;
+                    }
+                }
+                return Promise.resolve({ count });
+            }),
         },
         refreshToken: {
             create: vi.fn(({ data }: any) => {

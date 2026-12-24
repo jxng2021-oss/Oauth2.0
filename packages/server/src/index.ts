@@ -50,6 +50,14 @@ app.use(
 );
 
 app.use(express.json());
+// Express 5 leaves req.body undefined when a request has no parseable body (Express 4 gave {}).
+// Controllers destructure req.body, so a body-less POST threw a TypeError and surfaced as a 500
+// (found by the ZAP API scan). Default to {} so those requests reach validation and get a 4xx.
+// Route-level parsers (e.g. the token endpoint's urlencoded parser) still run afterwards.
+app.use((req, _res, next) => {
+    if (req.body === undefined) req.body = {};
+    next();
+});
 app.use(cookieParser());
 app.use(metricsMiddleware);
 app.use(verifyOrigin);
@@ -73,10 +81,6 @@ app.use("/internal-admin/auth", adminAuthRoutes);
 app.use("/internal-admin", internalAdminRoutes);
 app.use("/workspaces", workspaceRoutes);
 app.use("/plans", plansRoutes);
-
-app.get("/health", (_req, res) => {
-    res.json({ status: "ok", timestamp: new Date().toISOString() });
-});
 
 app.use(errorMiddleware);
 

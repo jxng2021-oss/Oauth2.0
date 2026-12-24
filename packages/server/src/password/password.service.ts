@@ -76,6 +76,7 @@ export class PasswordValidator {
 
     private async checkPwned(password: string) {
 
+        // nosemgrep: ajinabraham.njsscan.crypto.crypto_node.node_sha1 -- HIBP's k-anonymity range API requires SHA-1; only a 5-character prefix leaves the server
         const hash = crypto.createHash("sha1").update(password).digest('hex').toUpperCase();
         const prefix = hash.slice(0, 5);
         const suffix = hash.slice(5);

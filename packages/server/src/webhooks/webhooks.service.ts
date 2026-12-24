@@ -114,8 +114,14 @@ export const webhookService = {
 
     async verifySignature(payload: string, signature: string, secret: string): Promise<boolean> {
 
-        const expected = crypto.createHmac("sha256", secret).update(payload).digest('hex');
+        const expected = Buffer.from(crypto.createHmac("sha256", secret).update(payload).digest('hex'));
+        const presented = Buffer.from(signature);
 
-        return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+        // timingSafeEqual throws on a length mismatch; a wrong-length signature is just invalid.
+        if (presented.length !== expected.length) {
+            return false;
+        }
+
+        return crypto.timingSafeEqual(presented, expected);
     }
 }
