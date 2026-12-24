@@ -3,7 +3,7 @@
 // and the conformance results. Written to the job summary of the "QA report" job.
 // Usage: node qa-report.mjs <artifacts dir>   (with NEEDS = toJSON(needs) in the environment)
 import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 const dir = process.argv[2] ?? "artifacts";
 
@@ -18,11 +18,17 @@ function* walk(d) {
 
 const files = [...walk(dir)];
 const read = (p) => JSON.parse(readFileSync(p, "utf8"));
+// Exact names only: the artifacts also hold files like coverage-summary.json, which are not test
+// summaries (reading one as a summary crashed this script).
 const summaries = files
-    .filter((p) => p.endsWith("summary.json"))
+    .filter((p) => basename(p) === "summary.json")
     .map(read)
+    .filter((s) => typeof s.title === "string" && Array.isArray(s.rows))
     .sort((a, b) => a.title.localeCompare(b.title));
-const conformance = files.filter((p) => p.endsWith("conformance.json")).map(read)[0];
+const conformance = files
+    .filter((p) => basename(p) === "conformance.json")
+    .map(read)
+    .find((c) => Array.isArray(c.results));
 
 const icon = { success: "✅", failure: "❌", cancelled: "⏹️", skipped: "⏭️" };
 const needs = JSON.parse(process.env.NEEDS ?? "{}");
@@ -59,7 +65,7 @@ if (conformance) {
     for (const r of conformance.results) count[r.result] = (count[r.result] ?? 0) + 1;
     md.push(
         "",
-        "### OpenID Connect conformance (report-only)",
+        "### OpenID Connect conformance (gate: known gaps in e2e/conformance/known-gaps.json)",
         "",
         Object.entries(count)
             .map(([k, v]) => `${k}: ${v}`)
