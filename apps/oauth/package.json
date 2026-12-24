@@ -10,7 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@simplewebauthn/browser": "^13.3.0",
+    "@simplewebauthn/browser": "^14.2.0",
     "axios": "^1.14.0",
     "clsx": "^2.1.1",
     "lucide-react": "^1.7.0",
