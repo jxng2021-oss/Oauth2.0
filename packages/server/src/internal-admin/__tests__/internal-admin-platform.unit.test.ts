@@ -498,13 +498,11 @@ describe("Plans", () => {
 
     it("update keeps the existing annual price when only the monthly price changes, upserts features, and audit-logs PLAN_UPDATED", async () => {
         grant("authcore.billing.manage");
-        prismaMock.plan.findUnique
-            .mockResolvedValueOnce(plan)
-            .mockResolvedValueOnce({
-                ...plan,
-                priceMonthly: 1500,
-                featureValues: [{ featureKey: "mau", value: "10k" }],
-            });
+        prismaMock.plan.findUnique.mockResolvedValueOnce(plan).mockResolvedValueOnce({
+            ...plan,
+            priceMonthly: 1500,
+            featureValues: [{ featureKey: "mau", value: "10k" }],
+        });
 
         const res = await asAdmin(
             request(buildApp())
