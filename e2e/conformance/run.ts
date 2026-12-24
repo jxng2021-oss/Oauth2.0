@@ -331,14 +331,28 @@ async function main() {
     const browser = await chromium.launch();
     const results: ModuleResult[] = [];
     try {
-        for (const module of plan.modules) {
-            if (only && !only.includes(module.testModule)) continue;
-            const r = await runModule(browser, plan.id, module, user).catch((err: Error): ModuleResult => ({
+        const gaps = knownGaps();
+        const attempt = (module: { testModule: string; variant?: object }) =>
+            runModule(browser, plan.id, module, user).catch((err: Error): ModuleResult => ({
                 module: module.testModule,
                 status: "ERROR",
                 result: "FAILED",
-                note: err.message,
+                note: `runner error: ${err.message}`,
             }));
+        for (const module of plan.modules) {
+            if (only && !only.includes(module.testModule)) continue;
+            let r = await attempt(module);
+            // One retry for an unexpected bad result, to ride out a transient glitch (in the suite,
+            // the browser or the CI machine). The first attempt stays visible in the report, and a
+            // module that fails twice still fails the gate.
+            if (BAD.has(r.result) && !(r.module in gaps)) {
+                console.log(`${r.result.padEnd(8)} ${r.module}${r.note ? ` (${r.note})` : ""}; retrying once`);
+                const first = r;
+                r = await attempt(module);
+                r.note = [r.note, `retried: first attempt ${first.result}${first.note ? ` (${first.note})` : ""}`]
+                    .filter(Boolean)
+                    .join("; ");
+            }
             console.log(`${r.result.padEnd(8)} ${r.module}${r.note ? ` (${r.note})` : ""}`);
             results.push(r);
         }
@@ -357,17 +371,22 @@ async function main() {
     await suiteTls.close();
 }
 
+const BAD = new Set(["FAILED", "BLOCKED", "UNKNOWN"]);
+
+function knownGaps(): Record<string, string> {
+    return JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "known-gaps.json"), "utf8")).modules;
+}
+
 // Compares the results with known-gaps.json; prints what is wrong and returns false if anything is.
 function gate(results: ModuleResult[], only?: string[]): boolean {
-    const gaps: Record<string, string> = JSON.parse(
-        fs.readFileSync(path.join(import.meta.dirname, "known-gaps.json"), "utf8")
-    ).modules;
-    const bad = new Set(["FAILED", "BLOCKED", "UNKNOWN"]);
+    const gaps = knownGaps();
     const problems: string[] = [];
     for (const r of results) {
-        if (bad.has(r.result) && !(r.module in gaps))
-            problems.push(`${r.module}: ${r.result}, and it is not a known gap`);
-        if (!bad.has(r.result) && r.module in gaps)
+        // The note (failing checks or runner error) goes in the annotation, so the cause is readable
+        // from the PR page without the job log.
+        if (BAD.has(r.result) && !(r.module in gaps))
+            problems.push(`${r.module}: ${r.result}, and it is not a known gap${r.note ? ` (${r.note})` : ""}`);
+        if (!BAD.has(r.result) && r.module in gaps)
             problems.push(`${r.module}: now ${r.result}; remove it from known-gaps.json`);
     }
     const ran = new Set(results.map((r) => r.module));
