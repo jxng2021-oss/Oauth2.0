@@ -19,7 +19,7 @@ export function AppIcon({ name, logoUri, size = 32 }: { name: string; logoUri?: 
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={logoUri} alt="" className="w-full h-full object-cover" />
             ) : (
-                name[0]?.toUpperCase() ?? "?"
+                (name[0]?.toUpperCase() ?? "?")
             )}
         </div>
     );

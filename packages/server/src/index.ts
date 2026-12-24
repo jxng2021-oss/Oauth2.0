@@ -1,32 +1,32 @@
-import "dotenv/config"
-import express from "express"
-import cors from "cors"
-import cookieParser from "cookie-parser"
-import helmetPkg from "helmet"
-import { env } from "./lib/env.js"
-import { prisma } from "./lib/prisma.js"
-import { redis } from "./lib/redis.js"
-import { errorMiddleware } from "./middleware/error.middleware.js"
-import { oauthRoutes } from "./oauth/oauth.routes.js"
-import { discoveryRoutes } from "./discovery/discovery.routes.js"
-import { userRoutes } from "./users/users.routes.js"
-import { passkeyRoutes } from "./passkeys/passkey.routes.js"
-import { clientRoutes } from "./clients/clients.routes.js"
-import { applicationRoutes } from "./applications/applications.routes.js"
-import { auditRoutes } from "./audit/audit.routes.js"
-import { healthRoutes } from "./health/health.routes.js"
-import { metricsRoute } from "./metrics/metrics.routes.js"
-import { sessionRoutes } from "./session/session.routes.js"
-import { internalAdminRoutes } from "./internal-admin/internal-admin.routes.js"
-import { adminAuthRoutes } from "./internal-admin/admin-auth.routes.js"
-import { workspaceRoutes } from "./workspaces/workspaces.routes.js"
-import { plansRoutes } from "./plans/plans.routes.js"
-import { metricsMiddleware } from "./metrics/metrics.middleware.js"
-import { sessionMiddleware } from "./session/session.middleware.js"
-import { startClientRetentionJob } from "./clients/client-retention.job.js"
-import { deriveKeyStatus } from "./keys/key.service.js"
-import { verifyOrigin } from "./middleware/csrf-origin.middleware.js"
-import { verifyCsrfToken } from "./middleware/csrf-token.middleware.js"
+import "dotenv/config";
+import express from "express";
+import cors from "cors";
+import cookieParser from "cookie-parser";
+import helmetPkg from "helmet";
+import { env } from "./lib/env.js";
+import { prisma } from "./lib/prisma.js";
+import { redis } from "./lib/redis.js";
+import { errorMiddleware } from "./middleware/error.middleware.js";
+import { oauthRoutes } from "./oauth/oauth.routes.js";
+import { discoveryRoutes } from "./discovery/discovery.routes.js";
+import { userRoutes } from "./users/users.routes.js";
+import { passkeyRoutes } from "./passkeys/passkey.routes.js";
+import { clientRoutes } from "./clients/clients.routes.js";
+import { applicationRoutes } from "./applications/applications.routes.js";
+import { auditRoutes } from "./audit/audit.routes.js";
+import { healthRoutes } from "./health/health.routes.js";
+import { metricsRoute } from "./metrics/metrics.routes.js";
+import { sessionRoutes } from "./session/session.routes.js";
+import { internalAdminRoutes } from "./internal-admin/internal-admin.routes.js";
+import { adminAuthRoutes } from "./internal-admin/admin-auth.routes.js";
+import { workspaceRoutes } from "./workspaces/workspaces.routes.js";
+import { plansRoutes } from "./plans/plans.routes.js";
+import { metricsMiddleware } from "./metrics/metrics.middleware.js";
+import { sessionMiddleware } from "./session/session.middleware.js";
+import { startClientRetentionJob } from "./clients/client-retention.job.js";
+import { deriveKeyStatus } from "./keys/key.service.js";
+import { verifyOrigin } from "./middleware/csrf-origin.middleware.js";
+import { verifyCsrfToken } from "./middleware/csrf-token.middleware.js";
 
 // helmet's dual CJS/ESM typings resolve inconsistently across build
 // environments, so cast through `any` rather than rely on whichever
@@ -85,16 +85,14 @@ app.use("/plans", plansRoutes);
 app.use(errorMiddleware);
 
 async function start() {
-
     try {
-
         await prisma.$connect();
         console.log("Postgres: connected");
 
         await redis.ping();
-        console.log("Redis: connected"); 
+        console.log("Redis: connected");
 
-        app.listen(env.PORT, '0.0.0.0', async () => {
+        app.listen(env.PORT, "0.0.0.0", async () => {
             console.log(`Server running on http://localhost:${env.PORT}`);
 
             await initializeServer();

@@ -1,14 +1,31 @@
-"use client"
+"use client";
 
-import Link from "next/link"
-import { usePathname } from "next/navigation"
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
-    LayoutDashboard, Users, AppWindow, Link2, Building2, ScrollText, ShieldAlert, Laptop,
-    KeySquare, KeyRound, Mail, Cog, BarChart3, HeartPulse, Settings, UserCog, CreditCard,
-    PanelLeftClose, PanelLeftOpen, type LucideIcon,
-} from "lucide-react"
-import { AdminLogo } from "./admin-logo"
-import { useAuth } from "@/hooks/use-auth"
+    LayoutDashboard,
+    Users,
+    AppWindow,
+    Link2,
+    Building2,
+    ScrollText,
+    ShieldAlert,
+    Laptop,
+    KeySquare,
+    KeyRound,
+    Mail,
+    Cog,
+    BarChart3,
+    HeartPulse,
+    Settings,
+    UserCog,
+    CreditCard,
+    PanelLeftClose,
+    PanelLeftOpen,
+    type LucideIcon,
+} from "lucide-react";
+import { AdminLogo } from "./admin-logo";
+import { useAuth } from "@/hooks/use-auth";
 
 interface NavLinkItem {
     href: string;
@@ -36,7 +53,12 @@ const NAV_SECTIONS: { label?: string; items: NavLinkItem[] }[] = [
         label: "Monitoring",
         items: [
             { href: "/audit-logs", label: "Audit Logs", icon: ScrollText, permission: "authcore.audit_logs.read" },
-            { href: "/security-events", label: "Security Events", icon: ShieldAlert, permission: "authcore.security.read" },
+            {
+                href: "/security-events",
+                label: "Security Events",
+                icon: ShieldAlert,
+                permission: "authcore.security.read",
+            },
             { href: "/sessions", label: "Sessions", icon: Laptop, permission: "authcore.sessions.read" },
         ],
     },
@@ -62,7 +84,6 @@ const NAV_SECTIONS: { label?: string; items: NavLinkItem[] }[] = [
 ];
 
 export function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
-
     const pathname = usePathname();
     const { hasPermission } = useAuth();
 
@@ -82,7 +103,11 @@ export function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onTo
             }}
         >
             <div
-                className={collapsed ? "px-0 py-5 flex flex-col items-center gap-2" : "px-5 py-5 flex items-center justify-between"}
+                className={
+                    collapsed
+                        ? "px-0 py-5 flex flex-col items-center gap-2"
+                        : "px-5 py-5 flex items-center justify-between"
+                }
                 style={{ borderBottom: "1px solid var(--color-hairline)" }}
             >
                 <Link href="/dashboard" title="Go to AuthCore Admin home">
@@ -101,8 +126,9 @@ export function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onTo
 
             <nav className="flex-1 px-2 py-4 space-y-4 overflow-y-auto overflow-x-hidden">
                 {NAV_SECTIONS.map((section, si) => {
-
-                    const visibleItems = section.items.filter((item) => !item.permission || hasPermission(item.permission));
+                    const visibleItems = section.items.filter(
+                        (item) => !item.permission || hasPermission(item.permission)
+                    );
                     if (visibleItems.length === 0) return null;
 
                     return (
@@ -116,26 +142,32 @@ export function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onTo
                                 </p>
                             )}
                             <div className="space-y-0.5">
-                            {visibleItems.map(({ href, label, icon: Icon }) => {
-                                const active = pathname === href || pathname.startsWith(`${href}/`);
-                                return (
-                                    <Link
-                                        key={href}
-                                        href={href}
-                                        title={collapsed ? label : undefined}
-                                        className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs transition-all"
-                                        style={{
-                                            background: active ? "var(--color-surface-soft)" : "transparent",
-                                            color: active ? "var(--color-ink)" : "var(--color-body)",
-                                            fontWeight: active ? 600 : 400,
-                                            justifyContent: collapsed ? "center" : "flex-start",
-                                        }}
-                                    >
-                                        <Icon size={14} style={{ color: active ? "var(--color-ink)" : "var(--color-muted-soft)", flexShrink: 0 }} />
-                                        {!collapsed && label}
-                                    </Link>
-                                );
-                            })}
+                                {visibleItems.map(({ href, label, icon: Icon }) => {
+                                    const active = pathname === href || pathname.startsWith(`${href}/`);
+                                    return (
+                                        <Link
+                                            key={href}
+                                            href={href}
+                                            title={collapsed ? label : undefined}
+                                            className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs transition-all"
+                                            style={{
+                                                background: active ? "var(--color-surface-soft)" : "transparent",
+                                                color: active ? "var(--color-ink)" : "var(--color-body)",
+                                                fontWeight: active ? 600 : 400,
+                                                justifyContent: collapsed ? "center" : "flex-start",
+                                            }}
+                                        >
+                                            <Icon
+                                                size={14}
+                                                style={{
+                                                    color: active ? "var(--color-ink)" : "var(--color-muted-soft)",
+                                                    flexShrink: 0,
+                                                }}
+                                            />
+                                            {!collapsed && label}
+                                        </Link>
+                                    );
+                                })}
                             </div>
                         </div>
                     );

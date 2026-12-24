@@ -19,9 +19,14 @@ export async function inbox(to: string): Promise<Set<string>> {
 export async function waitForCode(to: string, mark: Set<string>, timeoutMs = 20_000): Promise<string> {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
-        const fresh = (await list(to)).filter((m) => !mark.has(m.ID)).sort((a, b) => b.Created.localeCompare(a.Created));
+        const fresh = (await list(to))
+            .filter((m) => !mark.has(m.ID))
+            .sort((a, b) => b.Created.localeCompare(a.Created));
         if (fresh[0]) {
-            const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${fresh[0].ID}`)).json()) as { Text: string; HTML: string };
+            const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${fresh[0].ID}`)).json()) as {
+                Text: string;
+                HTML: string;
+            };
             const code = (msg.Text || msg.HTML.replace(/<[^>]+>/g, " ")).match(/\b(\d{6})\b/)?.[1];
             if (code) return code;
         }

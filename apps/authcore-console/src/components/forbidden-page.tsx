@@ -1,7 +1,7 @@
-"use client"
+"use client";
 
-import Link from "next/link"
-import { ConsoleLogo } from "./console-logo"
+import Link from "next/link";
+import { ConsoleLogo } from "./console-logo";
 
 // Full-viewport takeover shown when a request the page depends on comes back 403 — most
 // commonly requireApplication rejecting a cross-tenant access attempt (Finding TENANT-01 /
@@ -46,10 +46,7 @@ export function ForbiddenPage({
                 >
                     403
                 </p>
-                <h1
-                    className="text-[22px] font-medium tracking-tight mt-4 mb-2"
-                    style={{ color: "var(--color-ink)" }}
-                >
+                <h1 className="text-[22px] font-medium tracking-tight mt-4 mb-2" style={{ color: "var(--color-ink)" }}>
                     Forbidden
                 </h1>
                 <p className="text-sm max-w-sm mb-6" style={{ color: "var(--color-body)" }}>

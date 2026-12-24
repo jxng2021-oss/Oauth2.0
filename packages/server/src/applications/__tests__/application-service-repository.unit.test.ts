@@ -13,8 +13,13 @@ const { prismaMock, txMock } = vi.hoisted(() => {
         oAuthClient: { create: vi.fn() },
     };
     const model = () => ({
-        create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn(), delete: vi.fn(),
-        deleteMany: vi.fn(), updateMany: vi.fn(),
+        create: vi.fn(),
+        findUnique: vi.fn(),
+        findMany: vi.fn(),
+        update: vi.fn(),
+        delete: vi.fn(),
+        deleteMany: vi.fn(),
+        updateMany: vi.fn(),
     });
     return {
         txMock,
@@ -63,15 +68,23 @@ describe("applicationService.validateSignInMethods", () => {
     });
 
     it("rejects an empty method list", () => {
-        expect(() => applicationService.validateSignInMethods("   ")).toThrow(expect.objectContaining({
-            statusCode: 400, code: "invalid_sign_in_methods", message: "At least one sign-in method is required",
-        }));
+        expect(() => applicationService.validateSignInMethods("   ")).toThrow(
+            expect.objectContaining({
+                statusCode: 400,
+                code: "invalid_sign_in_methods",
+                message: "At least one sign-in method is required",
+            })
+        );
     });
 
     it("rejects unknown methods and names them", () => {
-        expect(() => applicationService.validateSignInMethods("email facebook sms")).toThrow(expect.objectContaining({
-            statusCode: 400, code: "invalid_sign_in_methods", message: "Invalid sign-in methods: facebook, sms",
-        }));
+        expect(() => applicationService.validateSignInMethods("email facebook sms")).toThrow(
+            expect.objectContaining({
+                statusCode: 400,
+                code: "invalid_sign_in_methods",
+                message: "Invalid sign-in methods: facebook, sms",
+            })
+        );
     });
 });
 
@@ -84,15 +97,29 @@ describe("applicationService.register", () => {
         expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
         expect(txMock.application.create).toHaveBeenCalledWith({
             data: {
-                name: "Acme", description: undefined, logoUri: undefined, websiteUri: undefined,
-                signInMethods: "email", appearance: "light", ownerId: "owner-1", workspaceId: "ws-1",
+                name: "Acme",
+                description: undefined,
+                logoUri: undefined,
+                websiteUri: undefined,
+                signInMethods: "email",
+                appearance: "light",
+                ownerId: "owner-1",
+                workspaceId: "ws-1",
             },
         });
         const clientData = txMock.oAuthClient.create.mock.calls[0][0].data;
         expect(clientData).toMatchObject({
-            applicationId: "app-1", name: "Web", platform: "web", clientType: "PUBLIC", allowedScopes: "",
-            clientSecretHash: undefined, grantTypes: ["AUTHORIZATION_CODE", "REFRESH_TOKEN"], responseTypes: ["CODE"],
-            tokenEndpointAuthMethod: "NONE", pkceRequired: true, redirectUris: { create: [] },
+            applicationId: "app-1",
+            name: "Web",
+            platform: "web",
+            clientType: "PUBLIC",
+            allowedScopes: "",
+            clientSecretHash: undefined,
+            grantTypes: ["AUTHORIZATION_CODE", "REFRESH_TOKEN"],
+            responseTypes: ["CODE"],
+            tokenEndpointAuthMethod: "NONE",
+            pkceRequired: true,
+            redirectUris: { create: [] },
         });
         expect(clientData.clientId).toMatch(/^[0-9a-f-]{36}$/);
         expect(application.id).toBe("app-1");
@@ -102,8 +129,13 @@ describe("applicationService.register", () => {
 
     it("for a CONFIDENTIAL client, stores only a bcrypt hash of the secret and returns the raw secret once", async () => {
         const { rawSecret } = await applicationService.register("owner-1", "ws-1", {
-            ...base, clientType: "CONFIDENTIAL", platform: "ios", allowedScopes: "openid email",
-            redirectUris: ["https://acme.example/cb"], signInMethods: "email google", appearance: "dark",
+            ...base,
+            clientType: "CONFIDENTIAL",
+            platform: "ios",
+            allowedScopes: "openid email",
+            redirectUris: ["https://acme.example/cb"],
+            signInMethods: "email google",
+            appearance: "dark",
         });
 
         const clientData = txMock.oAuthClient.create.mock.calls[0][0].data;
@@ -111,32 +143,43 @@ describe("applicationService.register", () => {
         expect(clientData.clientSecretHash).not.toBe(rawSecret);
         expect(await bcrypt.compare(rawSecret!, clientData.clientSecretHash)).toBe(true);
         expect(clientData).toMatchObject({
-            name: "iOS", platform: "ios", tokenEndpointAuthMethod: "CLIENT_SECRET_POST", allowedScopes: "openid email",
+            name: "iOS",
+            platform: "ios",
+            tokenEndpointAuthMethod: "CLIENT_SECRET_POST",
+            allowedScopes: "openid email",
             redirectUris: { create: [{ redirectUri: "https://acme.example/cb" }] },
         });
-        expect(txMock.application.create.mock.calls[0][0].data).toMatchObject({ signInMethods: "email google", appearance: "dark" });
+        expect(txMock.application.create.mock.calls[0][0].data).toMatchObject({
+            signInMethods: "email google",
+            appearance: "dark",
+        });
     });
 
     it("rejects an unknown scope before writing anything", async () => {
-        await expect(applicationService.register("owner-1", "ws-1", { ...base, allowedScopes: "openid admin" }))
-            .rejects.toMatchObject({ statusCode: 400, code: "invalid_scope" });
+        await expect(
+            applicationService.register("owner-1", "ws-1", { ...base, allowedScopes: "openid admin" })
+        ).rejects.toMatchObject({ statusCode: 400, code: "invalid_scope" });
         expect(prismaMock.$transaction).not.toHaveBeenCalled();
     });
 
     it("rejects a malformed redirect URI before writing anything", async () => {
-        await expect(applicationService.register("owner-1", "ws-1", { ...base, redirectUris: ["not a url"] }))
-            .rejects.toMatchObject({ statusCode: 400, code: "invalid_redirect_uri" });
+        await expect(
+            applicationService.register("owner-1", "ws-1", { ...base, redirectUris: ["not a url"] })
+        ).rejects.toMatchObject({ statusCode: 400, code: "invalid_redirect_uri" });
         expect(prismaMock.$transaction).not.toHaveBeenCalled();
     });
 
     it("rejects invalid sign-in methods before writing anything", async () => {
-        await expect(applicationService.register("owner-1", "ws-1", { ...base, signInMethods: "carrier-pigeon" }))
-            .rejects.toMatchObject({ statusCode: 400, code: "invalid_sign_in_methods" });
+        await expect(
+            applicationService.register("owner-1", "ws-1", { ...base, signInMethods: "carrier-pigeon" })
+        ).rejects.toMatchObject({ statusCode: 400, code: "invalid_sign_in_methods" });
         expect(prismaMock.$transaction).not.toHaveBeenCalled();
     });
 
     it.each([
-        ["android", "Android"], ["desktop", "Desktop"], ["other", "Other"],
+        ["android", "Android"],
+        ["desktop", "Desktop"],
+        ["other", "Other"],
     ] as const)("names the default client after the %s platform", async (platform, name) => {
         await applicationService.register("owner-1", "ws-1", { ...base, platform });
         expect(txMock.oAuthClient.create.mock.calls[0][0].data.name).toBe(name);
@@ -147,14 +190,18 @@ describe("applicationService.update", () => {
     it("rejects a caller who does not own the application with 403 and never writes", async () => {
         prismaMock.application.findUnique.mockResolvedValue({ ownerId: "someone-else" });
 
-        await expect(applicationService.update("app-1", "attacker", { name: "pwned" }))
-            .rejects.toMatchObject({ statusCode: 403, code: "forbidden" });
+        await expect(applicationService.update("app-1", "attacker", { name: "pwned" })).rejects.toMatchObject({
+            statusCode: 403,
+            code: "forbidden",
+        });
         expect(prismaMock.application.update).not.toHaveBeenCalled();
     });
 
     it("rejects with 403 when the application does not exist", async () => {
         prismaMock.application.findUnique.mockResolvedValue(null);
-        await expect(applicationService.update("nope", "owner-1", { name: "x" })).rejects.toMatchObject({ statusCode: 403 });
+        await expect(applicationService.update("nope", "owner-1", { name: "x" })).rejects.toMatchObject({
+            statusCode: 403,
+        });
     });
 
     it("normalises sign-in methods and writes the update for the owner", async () => {
@@ -163,14 +210,21 @@ describe("applicationService.update", () => {
 
         await applicationService.update("app-1", "owner-1", { name: "New", signInMethods: " email  github " });
 
-        expect(prismaMock.application.findUnique).toHaveBeenCalledWith({ where: { id: "app-1" }, select: { ownerId: true } });
-        expect(prismaMock.application.update).toHaveBeenCalledWith({ where: { id: "app-1" }, data: { name: "New", signInMethods: "email github" } });
+        expect(prismaMock.application.findUnique).toHaveBeenCalledWith({
+            where: { id: "app-1" },
+            select: { ownerId: true },
+        });
+        expect(prismaMock.application.update).toHaveBeenCalledWith({
+            where: { id: "app-1" },
+            data: { name: "New", signInMethods: "email github" },
+        });
     });
 
     it("rejects invalid sign-in methods on update", async () => {
         prismaMock.application.findUnique.mockResolvedValue({ ownerId: "owner-1" });
-        await expect(applicationService.update("app-1", "owner-1", { signInMethods: "fax" }))
-            .rejects.toMatchObject({ code: "invalid_sign_in_methods" });
+        await expect(applicationService.update("app-1", "owner-1", { signInMethods: "fax" })).rejects.toMatchObject({
+            code: "invalid_sign_in_methods",
+        });
         expect(prismaMock.application.update).not.toHaveBeenCalled();
     });
 
@@ -183,8 +237,14 @@ describe("applicationService.update", () => {
 describe("applicationRepository", () => {
     it("create writes exactly the supplied application fields", async () => {
         const data = {
-            name: "Acme", description: "d", logoUri: "https://l", websiteUri: "https://w",
-            signInMethods: "email", appearance: "light", ownerId: "owner-1", workspaceId: "ws-1",
+            name: "Acme",
+            description: "d",
+            logoUri: "https://l",
+            websiteUri: "https://w",
+            signInMethods: "email",
+            appearance: "light",
+            ownerId: "owner-1",
+            workspaceId: "ws-1",
         };
         prismaMock.application.create.mockResolvedValue({ id: "app-1", ...data });
         await applicationRepository.create(data);
@@ -198,27 +258,55 @@ describe("applicationRepository", () => {
     });
 
     it("findAllByOwnerSummary excludes the system app, scopes to owner+workspace, and flags missing provider credentials", async () => {
-        prismaMock.application.findMany.mockResolvedValue([{
-            id: "app-1", name: "Acme", description: null, logoUri: null, isActive: true, deactivatedAt: null,
-            createdAt: NOW, signInMethods: "email google github",
-            oauthProviders: [{ provider: "github" }], _count: { oauthClients: 2 },
-        }]);
+        prismaMock.application.findMany.mockResolvedValue([
+            {
+                id: "app-1",
+                name: "Acme",
+                description: null,
+                logoUri: null,
+                isActive: true,
+                deactivatedAt: null,
+                createdAt: NOW,
+                signInMethods: "email google github",
+                oauthProviders: [{ provider: "github" }],
+                _count: { oauthClients: 2 },
+            },
+        ]);
 
         const rows = await applicationRepository.findAllByOwnerSummary("owner-1", "ws-1");
 
-        expect(prismaMock.application.findMany.mock.calls[0][0].where).toEqual({ ownerId: "owner-1", workspaceId: "ws-1", name: { not: "system" } });
-        expect(rows).toEqual([{
-            id: "app-1", name: "Acme", description: null, logoUri: null, isActive: true, deactivatedAt: null,
-            createdAt: NOW, oauthClientCount: 2, missingOAuthProviders: ["google"],
-        }]);
+        expect(prismaMock.application.findMany.mock.calls[0][0].where).toEqual({
+            ownerId: "owner-1",
+            workspaceId: "ws-1",
+            name: { not: "system" },
+        });
+        expect(rows).toEqual([
+            {
+                id: "app-1",
+                name: "Acme",
+                description: null,
+                logoUri: null,
+                isActive: true,
+                deactivatedAt: null,
+                createdAt: NOW,
+                oauthClientCount: 2,
+                missingOAuthProviders: ["google"],
+            },
+        ]);
         expect(rows[0]).not.toHaveProperty("signInMethods");
     });
 
     it("deactivate stamps deactivatedAt; activate clears it", async () => {
         await applicationRepository.deactivate("app-1");
         await applicationRepository.activate("app-1");
-        expect(prismaMock.application.update).toHaveBeenNthCalledWith(1, { where: { id: "app-1" }, data: { isActive: false, deactivatedAt: NOW } });
-        expect(prismaMock.application.update).toHaveBeenNthCalledWith(2, { where: { id: "app-1" }, data: { isActive: true, deactivatedAt: null } });
+        expect(prismaMock.application.update).toHaveBeenNthCalledWith(1, {
+            where: { id: "app-1" },
+            data: { isActive: false, deactivatedAt: NOW },
+        });
+        expect(prismaMock.application.update).toHaveBeenNthCalledWith(2, {
+            where: { id: "app-1" },
+            data: { isActive: true, deactivatedAt: null },
+        });
     });
 
     it("isOwner is true only for the matching owner", async () => {
@@ -245,7 +333,10 @@ describe("applicationRepository", () => {
 
         await applicationRepository.purgeOne("app-1");
 
-        expect(prismaMock.oAuthClient.findMany).toHaveBeenCalledWith({ where: { applicationId: "app-1" }, select: { id: true } });
+        expect(prismaMock.oAuthClient.findMany).toHaveBeenCalledWith({
+            where: { applicationId: "app-1" },
+            select: { id: true },
+        });
         const ops = prismaMock.$transaction.mock.calls[0][0] as { op: string; args: any }[];
         const byClient = { where: { oauthClientId: { in: ["c-1", "c-2"] } } };
         expect(ops).toEqual([
@@ -273,7 +364,8 @@ describe("applicationRepository", () => {
         const ids = await applicationRepository.purgeDeactivatedBefore(cutoff);
 
         expect(prismaMock.application.findMany).toHaveBeenCalledWith({
-            where: { isActive: false, deactivatedAt: { lte: cutoff } }, select: { id: true },
+            where: { isActive: false, deactivatedAt: { lte: cutoff } },
+            select: { id: true },
         });
         expect(purge.mock.calls).toEqual([["app-1"], ["app-2"]]);
         expect(ids).toEqual(["app-1", "app-2"]);

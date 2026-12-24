@@ -2,11 +2,8 @@ import { Request, Response, NextFunction } from "express";
 import { healthService } from "./health.service.js";
 
 export const healthController = {
-
     async check(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const status = await healthService.getHealthStatus();
             const isHealthy = status.database && status.redis && status.keys;
 
@@ -23,9 +20,7 @@ export const healthController = {
     },
 
     async readiness(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const ready = await healthService.isReady();
             res.status(ready ? 200 : 503).json({ ready });
         } catch (err) {
@@ -35,5 +30,5 @@ export const healthController = {
 
     async liveness(req: Request, res: Response, next: NextFunction) {
         res.json({ status: "alive", timestamp: new Date().toISOString() });
-    }
-}
+    },
+};

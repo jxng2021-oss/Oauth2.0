@@ -32,7 +32,9 @@ export default function SiteNav() {
                 btnRef.current?.focus();
             }
         };
-        const onResize = () => { if (window.innerWidth > 760) setOpen(false); };
+        const onResize = () => {
+            if (window.innerWidth > 760) setOpen(false);
+        };
         window.addEventListener("keydown", onKey);
         window.addEventListener("resize", onResize);
         return () => {
@@ -52,9 +54,15 @@ export default function SiteNav() {
                 </Link>
 
                 <nav className={s.navLinks} aria-label="Primary">
-                    <a href="#how" className={`${s.navLink} ${s.navCollapse}`}>How it works</a>
-                    <a href="#features" className={`${s.navLink} ${s.navCollapse}`}>Features</a>
-                    <Link href="/docs" className={`${s.navLink} ${s.navCollapse}`}>Docs</Link>
+                    <a href="#how" className={`${s.navLink} ${s.navCollapse}`}>
+                        How it works
+                    </a>
+                    <a href="#features" className={`${s.navLink} ${s.navCollapse}`}>
+                        Features
+                    </a>
+                    <Link href="/docs" className={`${s.navLink} ${s.navCollapse}`}>
+                        Docs
+                    </Link>
                     <SignInLink className={`${s.navLink} ${s.navCollapse}`} />
                     <ThemeToggle />
                     <PrimaryCta short className={s.navCta} />
@@ -67,15 +75,24 @@ export default function SiteNav() {
                         aria-label={open ? "Close menu" : "Open menu"}
                         onClick={() => setOpen((v) => !v)}
                     >
-                        <span className={s.menuIcon} data-open={open || undefined} aria-hidden><i /><i /></span>
+                        <span className={s.menuIcon} data-open={open || undefined} aria-hidden>
+                            <i />
+                            <i />
+                        </span>
                     </button>
                 </nav>
             </div>
 
             <div id="lp-menu" ref={menuRef} className={s.menu} data-open={open || undefined} hidden={!open}>
-                <a href="#how" className={s.menuLink} onClick={close}>How it works</a>
-                <a href="#features" className={s.menuLink} onClick={close}>Features</a>
-                <Link href="/docs" className={s.menuLink} onClick={close}>Docs</Link>
+                <a href="#how" className={s.menuLink} onClick={close}>
+                    How it works
+                </a>
+                <a href="#features" className={s.menuLink} onClick={close}>
+                    Features
+                </a>
+                <Link href="/docs" className={s.menuLink} onClick={close}>
+                    Docs
+                </Link>
                 <SignInLink className={s.menuLink} />
             </div>
         </header>

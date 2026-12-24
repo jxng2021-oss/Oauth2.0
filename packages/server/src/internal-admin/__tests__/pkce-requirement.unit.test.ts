@@ -20,7 +20,13 @@ import { adminAuditService } from "../../admin-rbac/admin-audit.service.js";
 import { prisma } from "../../lib/prisma.js";
 
 function call(body: unknown) {
-    const req = { params: { id: "oc-1" }, body, user: { id: "admin-1" }, ip: "10.0.0.1", get: () => "ua" } as unknown as Request;
+    const req = {
+        params: { id: "oc-1" },
+        body,
+        user: { id: "admin-1" },
+        ip: "10.0.0.1",
+        get: () => "ua",
+    } as unknown as Request;
     const res = { json: vi.fn() } as unknown as Response;
     const next = vi.fn();
     return internalAdminApplicationsController.setOAuthClientPkceRequired(req, res, next).then(() => ({ res, next }));
@@ -29,7 +35,10 @@ function call(body: unknown) {
 describe("internal admin: set a client's PKCE requirement", () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        vi.mocked(prisma.oAuthClient.update).mockImplementation((async (args: { data: object }) => ({ id: "oc-1", ...args.data })) as never);
+        vi.mocked(prisma.oAuthClient.update).mockImplementation((async (args: { data: object }) => ({
+            id: "oc-1",
+            ...args.data,
+        })) as never);
     });
 
     it("exempts a confidential client, with the reason in the admin audit log", async () => {
@@ -37,7 +46,10 @@ describe("internal admin: set a client's PKCE requirement", () => {
         const { res, next } = await call({ pkceRequired: false, reason: "  OIDF conformance run  " });
 
         expect(next).not.toHaveBeenCalled();
-        expect(prisma.oAuthClient.update).toHaveBeenCalledWith({ where: { id: "oc-1" }, data: { pkceRequired: false } });
+        expect(prisma.oAuthClient.update).toHaveBeenCalledWith({
+            where: { id: "oc-1" },
+            data: { pkceRequired: false },
+        });
         expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(
             expect.objectContaining({
                 event: "OAUTH_CLIENT_PKCE_REQUIREMENT_UPDATED",
@@ -60,7 +72,9 @@ describe("internal admin: set a client's PKCE requirement", () => {
 
     it("lets PKCE be turned back on for any client", async () => {
         vi.mocked(prisma.oAuthClient.findUnique).mockResolvedValue({ id: "oc-1", clientType: "PUBLIC" } as never);
-        await expect(internalAdminApplicationsService.setOAuthClientPkceRequired("oc-1", true)).resolves.toMatchObject({ pkceRequired: true });
+        await expect(internalAdminApplicationsService.setOAuthClientPkceRequired("oc-1", true)).resolves.toMatchObject({
+            pkceRequired: true,
+        });
     });
 
     it("answers 404 for an unknown client", async () => {

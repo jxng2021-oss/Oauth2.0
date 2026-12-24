@@ -64,7 +64,9 @@ function buildPrismaOps() {
                 accessTokens.set(data.tokenHash, { ...data, revokedAt: null });
                 return Promise.resolve(data);
             }),
-            findMany: vi.fn(({ where }: any) => Promise.resolve([...accessTokens.values()].filter((t) => t.userId === where.userId))),
+            findMany: vi.fn(({ where }: any) =>
+                Promise.resolve([...accessTokens.values()].filter((t) => t.userId === where.userId))
+            ),
             updateMany: vi.fn(({ where, data }: any) => {
                 let count = 0;
                 for (const t of accessTokens.values()) {
@@ -83,10 +85,32 @@ function buildPrismaOps() {
             }),
             findUnique: vi.fn(({ where: { tokenHash } }: any) => {
                 const row = refreshTokens.get(tokenHash);
-                return Promise.resolve(row ? { ...row, user: { role: "USER" }, oauthClient: { id: OAUTH_CLIENT_ID, clientId: PUBLIC_CLIENT_ID, allowedScopes: "openid", accessTokenLifetimeSeconds: null, refreshTokenLifetimeSeconds: null, refreshRotationEnabled: true, offlineAccessRequired: false } } : null);
+                return Promise.resolve(
+                    row
+                        ? {
+                              ...row,
+                              user: { role: "USER" },
+                              oauthClient: {
+                                  id: OAUTH_CLIENT_ID,
+                                  clientId: PUBLIC_CLIENT_ID,
+                                  allowedScopes: "openid",
+                                  accessTokenLifetimeSeconds: null,
+                                  refreshTokenLifetimeSeconds: null,
+                                  refreshRotationEnabled: true,
+                                  offlineAccessRequired: false,
+                              },
+                          }
+                        : null
+                );
             }),
             findMany: vi.fn(({ where }: any) =>
-                Promise.resolve([...refreshTokens.values()].filter((t) => t.userId === where.userId && (where.revokedAt === undefined || t.revokedAt === where.revokedAt)))
+                Promise.resolve(
+                    [...refreshTokens.values()].filter(
+                        (t) =>
+                            t.userId === where.userId &&
+                            (where.revokedAt === undefined || t.revokedAt === where.revokedAt)
+                    )
+                )
             ),
             update: vi.fn(({ where: { tokenHash }, data }: any) => {
                 const row = refreshTokens.get(tokenHash);
@@ -166,9 +190,7 @@ describe("Shared revocation primitive: revoke_all_sessions also revokes refresh/
     beforeEach(() => {
         vi.clearAllMocks();
         redisStore.clear();
-        userSessions = new Map([
-            ["session-row-1", { id: "session-row-1", userId: USER_ID, revokedAt: null }],
-        ]);
+        userSessions = new Map([["session-row-1", { id: "session-row-1", userId: USER_ID, revokedAt: null }]]);
         accessTokens = new Map();
         refreshTokens = new Map();
     });
@@ -200,8 +222,13 @@ describe("Shared revocation primitive: revoke_all_sessions also revokes refresh/
 
     it("logs a single unified SECURITY_REVOCATION_CASCADE audit event with accurate counts", async () => {
         await tokenService.IssueTokenSet({
-            userId: USER_ID, oauthClientId: OAUTH_CLIENT_ID, publicClientId: PUBLIC_CLIENT_ID,
-            scope: "openid", role: "USER", email: "user@example.com", emailVerified: true,
+            userId: USER_ID,
+            oauthClientId: OAUTH_CLIENT_ID,
+            publicClientId: PUBLIC_CLIENT_ID,
+            scope: "openid",
+            role: "USER",
+            email: "user@example.com",
+            emailVerified: true,
         });
 
         await securityRevocationService.revokeAllForUser(USER_ID, "revoke_all_sessions", "203.0.113.1", "test-agent");

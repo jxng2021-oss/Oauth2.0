@@ -50,65 +50,78 @@ const workspacePaths = [
     ...(existsSync(join(root, "e2e", "package.json")) ? [{ dir: "", name: "e2e" }] : []),
 ];
 const workspaces = workspacePaths.map((d) => {
-            const path = d.dir ? `${d.dir}/${d.name}` : d.name;
-            const pkg = JSON.parse(readFileSync(join(root, path, "package.json"), "utf8"));
-            const has = (f) => existsSync(join(root, path, f));
-            return {
-                name: d.name,
-                path,
-                pkgName: pkg.name,
-                deps: Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }),
-                next: Boolean(pkg.dependencies?.next),
-                lint: ["eslint.config.mjs", "eslint.config.js", "eslint.config.ts"].some(has),
-                typecheck: has("tsconfig.json"),
-                build: Boolean(pkg.scripts?.build),
-                test: Boolean(pkg.scripts?.test),
-                docker: has("Dockerfile"),
-                prisma: has("prisma/schema.prisma"),
-            };
-        });
+    const path = d.dir ? `${d.dir}/${d.name}` : d.name;
+    const pkg = JSON.parse(readFileSync(join(root, path, "package.json"), "utf8"));
+    const has = (f) => existsSync(join(root, path, f));
+    return {
+        name: d.name,
+        path,
+        pkgName: pkg.name,
+        deps: Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }),
+        next: Boolean(pkg.dependencies?.next),
+        lint: ["eslint.config.mjs", "eslint.config.js", "eslint.config.ts"].some(has),
+        typecheck: has("tsconfig.json"),
+        build: Boolean(pkg.scripts?.build),
+        test: Boolean(pkg.scripts?.test),
+        docker: has("Dockerfile"),
+        prisma: has("prisma/schema.prisma"),
+    };
+});
 
 const base = process.argv[2];
 let changedFiles = null; // null = run everything
 let diffFiles = [];
 if (base) {
     diffFiles = execFileSync("git", ["diff", "--name-only", `${base}...HEAD`], { encoding: "utf8" })
-        .split("\n").filter(Boolean);
+        .split("\n")
+        .filter(Boolean);
     changedFiles = diffFiles;
     if (changedFiles.some((f) => SHARED.some((re) => re.test(f)))) changedFiles = null;
 }
 const fullCiLabel = prLabels().includes("full-ci");
 // Migration files added by this PR (squawk lints only these; old migrations already ran in prod).
 const newMigrations = base
-    ? execFileSync("git", ["diff", "--name-only", "--diff-filter=A", `${base}...HEAD`, "--", "*.sql"], { encoding: "utf8" })
-          .split("\n").filter((f) => /\/prisma\/migrations\/.+\.sql$/.test(f))
+    ? execFileSync("git", ["diff", "--name-only", "--diff-filter=A", `${base}...HEAD`, "--", "*.sql"], {
+          encoding: "utf8",
+      })
+          .split("\n")
+          .filter((f) => /\/prisma\/migrations\/.+\.sql$/.test(f))
     : [];
 
 let selected;
 if (changedFiles === null) {
     selected = new Set(workspaces.map((w) => w.name));
 } else {
-    selected = new Set(workspaces.filter((w) => changedFiles.some((f) => f.startsWith(w.path + "/"))).map((w) => w.name));
+    selected = new Set(
+        workspaces.filter((w) => changedFiles.some((f) => f.startsWith(w.path + "/"))).map((w) => w.name)
+    );
     // Pull in dependents until nothing new is added.
     for (let grew = true; grew;) {
         grew = false;
         for (const w of workspaces) {
             if (selected.has(w.name)) continue;
             const dependsOnSelected = workspaces.some((d) => selected.has(d.name) && w.deps.includes(d.pkgName));
-            if (dependsOnSelected) { selected.add(w.name); grew = true; }
+            if (dependsOnSelected) {
+                selected.add(w.name);
+                grew = true;
+            }
         }
     }
 }
 
-const pick = (flag) => workspaces
-    .filter((w) => selected.has(w.name) && w[flag])
-    .map(({ name, path, next, prisma }) => ({ name, path, next, prisma }));
+const pick = (flag) =>
+    workspaces
+        .filter((w) => selected.has(w.name) && w[flag])
+        .map(({ name, path, next, prisma }) => ({ name, path, next, prisma }));
 
 const server = workspaces.find((w) => w.prisma);
-const migrationsChanged = changedFiles === null || (server && changedFiles.some((f) => f.startsWith(`${server.path}/prisma/`)));
+const migrationsChanged =
+    changedFiles === null || (server && changedFiles.some((f) => f.startsWith(`${server.path}/prisma/`)));
 
 const outputs = {
-    check: JSON.stringify(pick("typecheck").map((w) => ({ ...w, lint: workspaces.find((x) => x.name === w.name).lint }))),
+    check: JSON.stringify(
+        pick("typecheck").map((w) => ({ ...w, lint: workspaces.find((x) => x.name === w.name).lint }))
+    ),
     lint: JSON.stringify(pick("lint")),
     test: JSON.stringify(pick("test")),
     build: JSON.stringify(pick("build")),

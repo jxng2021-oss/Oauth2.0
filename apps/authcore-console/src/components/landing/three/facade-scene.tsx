@@ -29,7 +29,16 @@ const FOV = 30;
 const BG = "#050505";
 const GROUP_ROT: [number, number, number] = [0.06, 0.42, 0.13]; // oblique, rows rising to the right
 
-type Panel = { x: number; y: number; z: number; base: number; amp: number; dur: number; phase: number; kind: 0 | 1 | 2 };
+type Panel = {
+    x: number;
+    y: number;
+    z: number;
+    base: number;
+    amp: number;
+    dur: number;
+    phase: number;
+    kind: 0 | 1 | 2;
+};
 
 function rng(seed: number) {
     let a = seed >>> 0;
@@ -94,14 +103,39 @@ function FacadeSurface() {
 
     const grain = useMemo(() => mottled([14, 3.5], 140, 34, 33), []);
     const graphite = useMemo(
-        () => new THREE.MeshStandardMaterial({ color: "#262626", metalness: 0.7, roughness: 0.48, roughnessMap: grain, bumpMap: grain, bumpScale: 0.0015 }),
-        [grain],
+        () =>
+            new THREE.MeshStandardMaterial({
+                color: "#262626",
+                metalness: 0.7,
+                roughness: 0.48,
+                roughnessMap: grain,
+                bumpMap: grain,
+                bumpScale: 0.0015,
+            }),
+        [grain]
     );
-    const alu = useBrushedMetal({ color: "#3d3d3d", roughness: 0.36, anisotropy: 0.9, repeat: [0.5, 0.12], bump: 0.002 });
-    const silver = useBrushedMetal({ color: "#a3a3a3", roughness: 0.24, anisotropy: 1, repeat: [0.5, 0.12], bump: 0.002, clearcoat: 0.2 });
+    const alu = useBrushedMetal({
+        color: "#3d3d3d",
+        roughness: 0.36,
+        anisotropy: 0.9,
+        repeat: [0.5, 0.12],
+        bump: 0.002,
+    });
+    const silver = useBrushedMetal({
+        color: "#a3a3a3",
+        roughness: 0.24,
+        anisotropy: 1,
+        repeat: [0.5, 0.12],
+        bump: 0.002,
+        clearcoat: 0.2,
+    });
     const mats = [graphite, alu, silver];
 
-    const refs = [useRef<THREE.InstancedMesh>(null), useRef<THREE.InstancedMesh>(null), useRef<THREE.InstancedMesh>(null)];
+    const refs = [
+        useRef<THREE.InstancedMesh>(null),
+        useRef<THREE.InstancedMesh>(null),
+        useRef<THREE.InstancedMesh>(null),
+    ];
     const tmp = useMemo(() => new THREE.Object3D(), []);
     const t0 = useRef<number | null>(null);
 
@@ -138,7 +172,14 @@ function FacadeSurface() {
         for (let k = 0; k < 3; k++) place(k, now, ramp);
     });
 
-    useCinematicCamera({ position: [0, 0, dist], target: [0, 0, 0], drift: [0.25, 0.08, 0], period: 18, parallax: [0.45, 0.25], rotateEnv: 0.25 });
+    useCinematicCamera({
+        position: [0, 0, dist],
+        target: [0, 0, 0],
+        drift: [0.25, 0.08, 0],
+        period: 18,
+        parallax: [0.45, 0.25],
+        rotateEnv: 0.25,
+    });
 
     const shadow = span * 0.5;
     return (
@@ -159,7 +200,13 @@ function FacadeSurface() {
             />
             <group rotation={GROUP_ROT}>
                 {groups.map((list, k) => (
-                    <instancedMesh key={`${k}:${list.length}`} ref={refs[k]} args={[geo, mats[k], list.length]} castShadow receiveShadow />
+                    <instancedMesh
+                        key={`${k}:${list.length}`}
+                        ref={refs[k]}
+                        args={[geo, mats[k], list.length]}
+                        castShadow
+                        receiveShadow
+                    />
                 ))}
                 <mesh position={[0, 0, -0.35]} receiveShadow>
                     <planeGeometry args={[span * 1.4, span * 1.4]} />
@@ -179,11 +226,35 @@ export default function FacadeScene() {
             <Environment resolution={256} frames={1}>
                 <color attach="background" args={["#141414"]} />
                 <Lightformer form="rect" intensity={0.7} position={[0, 0, 14]} scale={[40, 18, 1]} />
-                <Lightformer form="rect" intensity={3.2} position={[4, 9, 6]} rotation={[-Math.PI / 3, 0, 0]} scale={[34, 2.6, 1]} />
+                <Lightformer
+                    form="rect"
+                    intensity={3.2}
+                    position={[4, 9, 6]}
+                    rotation={[-Math.PI / 3, 0, 0]}
+                    scale={[34, 2.6, 1]}
+                />
                 <Lightformer form="rect" intensity={1.8} position={[0, 2.5, 10]} scale={[34, 1.2, 1]} />
-                <Lightformer form="rect" intensity={1.6} position={[10, 3, 5]} rotation-y={-Math.PI / 3} scale={[3, 16, 1]} />
-                <Lightformer form="rect" intensity={0.9} position={[-9, 1, 7]} rotation-y={Math.PI / 3} scale={[2, 12, 1]} />
-                <Lightformer form="rect" intensity={0.8} position={[0, -6, 8]} rotation-x={Math.PI / 2.5} scale={[30, 1.6, 1]} />
+                <Lightformer
+                    form="rect"
+                    intensity={1.6}
+                    position={[10, 3, 5]}
+                    rotation-y={-Math.PI / 3}
+                    scale={[3, 16, 1]}
+                />
+                <Lightformer
+                    form="rect"
+                    intensity={0.9}
+                    position={[-9, 1, 7]}
+                    rotation-y={Math.PI / 3}
+                    scale={[2, 12, 1]}
+                />
+                <Lightformer
+                    form="rect"
+                    intensity={0.8}
+                    position={[0, -6, 8]}
+                    rotation-x={Math.PI / 2.5}
+                    scale={[30, 1.6, 1]}
+                />
             </Environment>
             <hemisphereLight args={["#ffffff", "#000000", 0.35]} />
             <FacadeSurface />

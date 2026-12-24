@@ -43,7 +43,9 @@ function captureCallback(page: Page): Promise<URL> {
     });
 }
 
-test("confidential client: code + PKCE with consent, verified tokens, refresh, replay and revocation", async ({ page }) => {
+test("confidential client: code + PKCE with consent, verified tokens, refresh, replay and revocation", async ({
+    page,
+}) => {
     const { app, endUser, sdk } = await setup("CONFIDENTIAL");
     expect(app.clientSecret).toBeTruthy();
     const { url, state, nonce, codeVerifier } = await sdk.getAuthorizationUrl();

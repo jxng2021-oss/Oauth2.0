@@ -1,12 +1,11 @@
-"use client"
+"use client";
 
-import Link from "next/link"
-import { useParams, usePathname } from "next/navigation"
-import { AlertTriangle } from "lucide-react"
-import { useAppSummary } from "@/lib/app-summary"
+import Link from "next/link";
+import { useParams, usePathname } from "next/navigation";
+import { AlertTriangle } from "lucide-react";
+import { useAppSummary } from "@/lib/app-summary";
 
 export default function ApplicationLayout({ children }: { children: React.ReactNode }) {
-
     const params = useParams();
     const pathname = usePathname();
     const applicationId = params.id as string;
@@ -24,13 +23,20 @@ export default function ApplicationLayout({ children }: { children: React.ReactN
                     <div
                         role="status"
                         className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl px-4 py-3"
-                        style={{ background: "var(--color-warning-bg)", border: "1px solid var(--color-warning-border)" }}
+                        style={{
+                            background: "var(--color-warning-bg)",
+                            border: "1px solid var(--color-warning-border)",
+                        }}
                     >
                         <div className="flex items-center gap-2.5 min-w-0">
-                            <AlertTriangle size={15} style={{ color: "var(--color-warning-text)" }} className="shrink-0" />
+                            <AlertTriangle
+                                size={15}
+                                style={{ color: "var(--color-warning-text)" }}
+                                className="shrink-0"
+                            />
                             <p className="text-[13px]" style={{ color: "var(--color-body)" }}>
-                                <strong style={{ color: "var(--color-ink)", fontWeight: 500 }}>{app!.name}</strong> is deactivated.
-                                Sign-ins are paused until it&apos;s reactivated.
+                                <strong style={{ color: "var(--color-ink)", fontWeight: 500 }}>{app!.name}</strong> is
+                                deactivated. Sign-ins are paused until it&apos;s reactivated.
                             </p>
                         </div>
                         <Link href={`/applications/${applicationId}`} className="btn-secondary btn-sm shrink-0">

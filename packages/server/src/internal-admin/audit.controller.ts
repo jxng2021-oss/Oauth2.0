@@ -2,7 +2,6 @@ import type { Request, Response, NextFunction } from "express";
 import { internalAdminAuditService } from "./audit.service.js";
 
 export const internalAdminAuditController = {
-
     async listAuditLogs(req: Request, res: Response, next: NextFunction) {
         try {
             const { page = 1, limit = 50 } = req.query;

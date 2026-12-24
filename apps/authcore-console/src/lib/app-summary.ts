@@ -37,13 +37,14 @@ export function useAppSummary(id: string | undefined): AppSummary | null {
         };
     }, []);
 
-    const cached = id ? cache.get(id) ?? null : null;
+    const cached = id ? (cache.get(id) ?? null) : null;
 
     useEffect(() => {
         if (!id || cache.has(id)) return;
         let p = inflight.get(id);
         if (!p) {
-            p = api.get<AppSummary>(`/applications/${id}`)
+            p = api
+                .get<AppSummary>(`/applications/${id}`)
                 .then((res) => {
                     const { name, logoUri, isActive } = res.data;
                     const summary = { id, name, logoUri: logoUri ?? null, isActive };

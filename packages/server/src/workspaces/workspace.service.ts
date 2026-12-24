@@ -15,7 +15,6 @@ function slugify(input: string): string {
 }
 
 export const workspaceService = {
-
     validateStage(stage: string): string {
         if (!ALLOWED_STAGES.includes(stage)) {
             throw new AppError(400, "invalid_stage", `Invalid stage: ${stage}`);
@@ -30,8 +29,10 @@ export const workspaceService = {
         return workspaceRepository.create({ name: "Personal", slug, stage: "dev", ownerId });
     },
 
-    async create(ownerId: string, data: { name: string; slug?: string; logoUri?: string; stage?: string }): Promise<Workspace> {
-
+    async create(
+        ownerId: string,
+        data: { name: string; slug?: string; logoUri?: string; stage?: string }
+    ): Promise<Workspace> {
         const stage = data.stage ? this.validateStage(data.stage) : "dev";
 
         const baseSlug = slugify(data.slug || data.name);
@@ -72,8 +73,11 @@ export const workspaceService = {
         return workspace;
     },
 
-    async update(workspaceId: string, ownerId: string, data: { name?: string; logoUri?: string; stage?: string }): Promise<Workspace> {
-
+    async update(
+        workspaceId: string,
+        ownerId: string,
+        data: { name?: string; logoUri?: string; stage?: string }
+    ): Promise<Workspace> {
         await this.requireOwned(workspaceId, ownerId);
 
         if (data.stage) this.validateStage(data.stage);

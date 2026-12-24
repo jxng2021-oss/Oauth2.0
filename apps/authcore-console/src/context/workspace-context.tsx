@@ -1,6 +1,6 @@
-"use client"
+"use client";
 
-import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react"
+import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react";
 import { useApi } from "@/hooks/use-api";
 import { useAuth } from "./auth-context";
 
@@ -31,8 +31,16 @@ interface WorkspaceContextValue {
     active: WorkspaceSummary | null;
     loading: boolean;
     switchWorkspace: (id: string) => void;
-    createWorkspace: (data: { name: string; slug?: string; logoUri?: string; stage?: WorkspaceStage }) => Promise<Workspace>;
-    updateWorkspace: (id: string, data: { name?: string; logoUri?: string; stage?: WorkspaceStage }) => Promise<Workspace>;
+    createWorkspace: (data: {
+        name: string;
+        slug?: string;
+        logoUri?: string;
+        stage?: WorkspaceStage;
+    }) => Promise<Workspace>;
+    updateWorkspace: (
+        id: string,
+        data: { name?: string; logoUri?: string; stage?: WorkspaceStage }
+    ) => Promise<Workspace>;
     refresh: () => Promise<void>;
 }
 
@@ -41,7 +49,6 @@ const ACTIVE_WORKSPACE_KEY = "activeWorkspaceId";
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
-
     const api = useApi();
     const { user } = useAuth();
 
@@ -92,23 +99,39 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         }
     }, []);
 
-    const createWorkspace = useCallback(async (data: { name: string; slug?: string; logoUri?: string; stage?: WorkspaceStage }) => {
-        const res = await api.post<Workspace>("/workspaces", data);
-        await fetchWorkspaces();
-        switchWorkspace(res.data.id);
-        return res.data;
-    }, [api, fetchWorkspaces, switchWorkspace]);
+    const createWorkspace = useCallback(
+        async (data: { name: string; slug?: string; logoUri?: string; stage?: WorkspaceStage }) => {
+            const res = await api.post<Workspace>("/workspaces", data);
+            await fetchWorkspaces();
+            switchWorkspace(res.data.id);
+            return res.data;
+        },
+        [api, fetchWorkspaces, switchWorkspace]
+    );
 
-    const updateWorkspace = useCallback(async (id: string, data: { name?: string; logoUri?: string; stage?: WorkspaceStage }) => {
-        const res = await api.put<Workspace>(`/workspaces/${id}`, data);
-        await fetchWorkspaces();
-        return res.data;
-    }, [api, fetchWorkspaces]);
+    const updateWorkspace = useCallback(
+        async (id: string, data: { name?: string; logoUri?: string; stage?: WorkspaceStage }) => {
+            const res = await api.put<Workspace>(`/workspaces/${id}`, data);
+            await fetchWorkspaces();
+            return res.data;
+        },
+        [api, fetchWorkspaces]
+    );
 
     const active = workspaces.find((w) => w.id === activeId) ?? null;
 
     return (
-        <WorkspaceContext.Provider value={{ workspaces, active, loading, switchWorkspace, createWorkspace, updateWorkspace, refresh: fetchWorkspaces }}>
+        <WorkspaceContext.Provider
+            value={{
+                workspaces,
+                active,
+                loading,
+                switchWorkspace,
+                createWorkspace,
+                updateWorkspace,
+                refresh: fetchWorkspaces,
+            }}
+        >
             {children}
         </WorkspaceContext.Provider>
     );

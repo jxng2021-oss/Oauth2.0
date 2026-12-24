@@ -1,35 +1,29 @@
-import type { Request, Response, NextFunction } from "express"
-import { tokenService } from "../token/index.js"
-import { AppError } from "./error.middleware.js"
+import type { Request, Response, NextFunction } from "express";
+import { tokenService } from "../token/index.js";
+import { AppError } from "./error.middleware.js";
 import { prisma } from "../lib/prisma.js";
-import { sessionService } from "../session/session.service.js"
+import { sessionService } from "../session/session.service.js";
 import { resolveAppType, appCookieNames, appCookiePath } from "../lib/app-type.js";
 
-export const authenticate = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-): Promise<void> => {
-
+export const authenticate = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-
         const sessionToken = req.cookies?.session_token;
-            
+
         if (!sessionToken) {
-            throw new AppError(401, "missing_session", "Session token required")
+            throw new AppError(401, "missing_session", "Session token required");
         }
 
         const validSession = await sessionService.validateSession(sessionToken);
 
         if (!validSession.isValid) {
-            throw new AppError(401, "missing_session", "Session token required")
+            throw new AppError(401, "missing_session", "Session token required");
         }
 
         const session = await prisma.userSession.findUnique({
             where: { sessionToken },
             include: { user: true },
         });
-                
+
         if (session && !session.revokedAt && session.expiresAt > new Date()) {
             // Session is valid - authenticate using session's user
             req.user = {
@@ -38,14 +32,15 @@ export const authenticate = async (
                 scope: "openid profile email",
                 role: session.user.role,
             };
-                    
+
             // Update last active in background
-            prisma.userSession.update({
-                where: { id: session.id },
-                data: { lastActiveAt: new Date() },
-            }).catch(() => {});
+            prisma.userSession
+                .update({
+                    where: { id: session.id },
+                    data: { lastActiveAt: new Date() },
+                })
+                .catch(() => {});
         }
-        
 
         const appType = resolveAppType(req);
         const { accessTokenName, refreshTokenName } = appCookieNames(appType);
@@ -63,24 +58,20 @@ export const authenticate = async (
                 throw new AppError(401, "missing_token", "Bearer token required");
             }
 
-            const rotated = await tokenService.rotateCookieRefreshToken(
-                rawRefreshToken,
-                req.ip,
-                req.get("User-Agent")
-            );
+            const rotated = await tokenService.rotateCookieRefreshToken(rawRefreshToken, req.ip, req.get("User-Agent"));
 
             res.cookie(accessTokenName, rotated.accessToken, {
                 httpOnly: true,
-                secure: process.env.NODE_ENV === 'production',
-                sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+                secure: process.env.NODE_ENV === "production",
+                sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
                 path: cookiePath,
                 maxAge: 15 * 60 * 1000,
             });
 
             res.cookie(refreshTokenName, rotated.refreshToken, {
                 httpOnly: true,
-                secure: process.env.NODE_ENV === 'production',
-                sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+                secure: process.env.NODE_ENV === "production",
+                sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
                 path: cookiePath,
                 maxAge: 7 * 24 * 60 * 60 * 1000,
             });
@@ -118,7 +109,7 @@ export const authenticate = async (
 
         next();
     } catch (err) {
-        next(err)
+        next(err);
     }
 };
 
@@ -129,9 +120,7 @@ export const authenticate = async (
 // the AdminUserRole grant table instead of this unaudited field.
 
 export const requireScope = (...scopes: string[]) => {
-
     return (req: Request, _res: Response, next: NextFunction): void => {
-
         if (!req.user) {
             return next(new AppError(401, "unauthorized", "Authentication required"));
         }

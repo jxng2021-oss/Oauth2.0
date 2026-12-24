@@ -80,12 +80,18 @@ describe("authorize request", () => {
 
     it("rejects a request without PKCE from a public client, even one flagged as exempt", async () => {
         vi.mocked(clientRepository.findByPublicClientId).mockResolvedValue(client("PUBLIC", false) as never);
-        await expect(authorizeValidator.validate(query(noPkce))).rejects.toMatchObject({ statusCode: 400, code: "invalid_request" });
+        await expect(authorizeValidator.validate(query(noPkce))).rejects.toMatchObject({
+            statusCode: 400,
+            code: "invalid_request",
+        });
     });
 
     it("rejects a request without PKCE from a confidential client that requires it (the default)", async () => {
         vi.mocked(clientRepository.findByPublicClientId).mockResolvedValue(client("CONFIDENTIAL", true) as never);
-        await expect(authorizeValidator.validate(query(noPkce))).rejects.toMatchObject({ statusCode: 400, code: "invalid_request" });
+        await expect(authorizeValidator.validate(query(noPkce))).rejects.toMatchObject({
+            statusCode: 400,
+            code: "invalid_request",
+        });
     });
 
     it("accepts a request without PKCE from an exempt confidential client, storing no challenge", async () => {
@@ -104,7 +110,9 @@ describe("authorize request", () => {
 
     it("still requires a nonce from an exempt client (its replacement for PKCE)", async () => {
         vi.mocked(clientRepository.findByPublicClientId).mockResolvedValue(client("CONFIDENTIAL", false) as never);
-        await expect(authorizeValidator.validate(query({ ...noPkce, nonce: undefined }))).rejects.toMatchObject({ code: "invalid_request" });
+        await expect(authorizeValidator.validate(query({ ...noPkce, nonce: undefined }))).rejects.toMatchObject({
+            code: "invalid_request",
+        });
     });
 
     it.each([
@@ -113,7 +121,10 @@ describe("authorize request", () => {
         ["challenge without a method", { code_challenge_method: undefined }],
     ])("rejects a malformed PKCE request (%s), even from an exempt client", async (_label, overrides) => {
         vi.mocked(clientRepository.findByPublicClientId).mockResolvedValue(client("CONFIDENTIAL", false) as never);
-        await expect(authorizeValidator.validate(query(overrides))).rejects.toMatchObject({ statusCode: 400, code: "invalid_request" });
+        await expect(authorizeValidator.validate(query(overrides))).rejects.toMatchObject({
+            statusCode: 400,
+            code: "invalid_request",
+        });
     });
 });
 
@@ -130,7 +141,9 @@ describe("authorize request: scopes", () => {
 
     it("accepts a subset of the client's registered scopes", async () => {
         vi.mocked(clientRepository.findByPublicClientId).mockResolvedValue(client("CONFIDENTIAL", true) as never);
-        await expect(authorizeValidator.validate(query({ scope: "openid email" }))).resolves.toMatchObject({ scope: "openid email" });
+        await expect(authorizeValidator.validate(query({ scope: "openid email" }))).resolves.toMatchObject({
+            scope: "openid email",
+        });
     });
 });
 
@@ -159,7 +172,13 @@ describe("code redemption", () => {
     }
 
     const redeem = (codeVerifier: string | undefined, pkceRequired?: boolean) =>
-        authorizationCodeService.consumeCode({ rawCode: "c", clientId: "row-1", redirectUri: "https://rp.example/cb", codeVerifier, pkceRequired });
+        authorizationCodeService.consumeCode({
+            rawCode: "c",
+            clientId: "row-1",
+            redirectUri: "https://rp.example/cb",
+            codeVerifier,
+            pkceRequired,
+        });
 
     it("redeems a PKCE code with the matching verifier", async () => {
         stored(CHALLENGE);

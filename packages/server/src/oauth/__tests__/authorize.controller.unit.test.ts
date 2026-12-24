@@ -299,12 +299,16 @@ describe("authorizeController.consent", () => {
 
     it("never grants a scope the app did not request, even if the caller posts it", async () => {
         r.get.mockResolvedValue(JSON.stringify({ ...SESSION, scope: "openid email" }));
-        const { req, res, next } = rr({ body: { session_id: "s1", approved_scopes: "openid email offline_access write" } });
+        const { req, res, next } = rr({
+            body: { session_id: "s1", approved_scopes: "openid email offline_access write" },
+        });
 
         await authorizeController.consent(req, res, next);
 
         expect(next).not.toHaveBeenCalled();
-        expect(p.userConsent.upsert).toHaveBeenCalledWith(expect.objectContaining({ update: expect.objectContaining({ scopes: "openid email" }) }));
+        expect(p.userConsent.upsert).toHaveBeenCalledWith(
+            expect.objectContaining({ update: expect.objectContaining({ scopes: "openid email" }) })
+        );
         expect(p.authorizationCode.create.mock.calls[0][0].data.scope).toBe("openid email");
     });
 

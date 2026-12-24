@@ -36,8 +36,14 @@ describe("permissionService.getUserPermissionNames", () => {
 
         const names = await permissionService.getUserPermissionNames("u-1");
 
-        expect(prismaMock.adminUserRole.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: "u-1" } }));
-        expect([...names].sort()).toEqual(["authcore.audit_logs.read", "authcore.users.read", "authcore.users.suspend"]);
+        expect(prismaMock.adminUserRole.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({ where: { userId: "u-1" } })
+        );
+        expect([...names].sort()).toEqual([
+            "authcore.audit_logs.read",
+            "authcore.users.read",
+            "authcore.users.suspend",
+        ]);
     });
 
     it("returns an empty set for a user with no admin roles", async () => {
@@ -83,16 +89,25 @@ describe("permissionService.getUserAdminRoles", () => {
         const roles = await permissionService.getUserAdminRoles("u-1");
 
         expect(prismaMock.adminUserRole.findMany).toHaveBeenCalledWith({
-            where: { userId: "u-1" }, include: { role: true }, orderBy: { assignedAt: "asc" },
+            where: { userId: "u-1" },
+            include: { role: true },
+            orderBy: { assignedAt: "asc" },
         });
-        expect(roles).toEqual([{ id: "r-1", name: "SUPPORT_ADMIN" }, { id: "r-2", name: "SECURITY_ADMIN" }]);
+        expect(roles).toEqual([
+            { id: "r-1", name: "SUPPORT_ADMIN" },
+            { id: "r-2", name: "SECURITY_ADMIN" },
+        ]);
     });
 });
 
 describe("adminAuditService.logAdminEvent", () => {
     it("defaults outcome to SUCCESS and maps null optional fields to undefined", async () => {
         await adminAuditService.logAdminEvent({
-            event: "USER_SUSPENDED", actorId: "admin-1", targetUserId: null, ip: null, userAgent: null,
+            event: "USER_SUSPENDED",
+            actorId: "admin-1",
+            targetUserId: null,
+            ip: null,
+            userAgent: null,
         });
 
         expect(prismaMock.adminAuditLog.create).toHaveBeenCalledWith({
@@ -112,15 +127,24 @@ describe("adminAuditService.logAdminEvent", () => {
 
     it("persists an explicit FAILURE outcome, target resource, and metadata", async () => {
         await adminAuditService.logAdminEvent({
-            event: "SIGNING_KEY_REVOKED", outcome: "FAILURE", actorId: "admin-1",
-            targetResourceType: "OAUTH_CLIENT", targetResourceId: "c-1",
-            ip: "10.0.0.1", userAgent: "ua", metadata: { kid: "k-1" },
+            event: "SIGNING_KEY_REVOKED",
+            outcome: "FAILURE",
+            actorId: "admin-1",
+            targetResourceType: "OAUTH_CLIENT",
+            targetResourceId: "c-1",
+            ip: "10.0.0.1",
+            userAgent: "ua",
+            metadata: { kid: "k-1" },
         });
 
         expect(prismaMock.adminAuditLog.create).toHaveBeenCalledWith({
             data: expect.objectContaining({
-                outcome: "FAILURE", targetResourceType: "OAUTH_CLIENT", targetResourceId: "c-1",
-                ip: "10.0.0.1", userAgent: "ua", metadata: { kid: "k-1" },
+                outcome: "FAILURE",
+                targetResourceType: "OAUTH_CLIENT",
+                targetResourceId: "c-1",
+                ip: "10.0.0.1",
+                userAgent: "ua",
+                metadata: { kid: "k-1" },
             }),
         });
     });
@@ -157,7 +181,13 @@ describe("permissions catalog and default roles", () => {
 
     it("SUPPORT_ADMIN cannot delete users, manage admins, touch billing, or change system config", () => {
         const support = DEFAULT_ADMIN_ROLES.find((r) => r.name === "SUPPORT_ADMIN")!;
-        for (const forbidden of ["authcore.users.delete", "authcore.admins.manage", "authcore.billing.manage", "authcore.billing.read", "authcore.system.update"]) {
+        for (const forbidden of [
+            "authcore.users.delete",
+            "authcore.admins.manage",
+            "authcore.billing.manage",
+            "authcore.billing.read",
+            "authcore.system.update",
+        ]) {
             expect(support.permissions).not.toContain(forbidden);
         }
     });

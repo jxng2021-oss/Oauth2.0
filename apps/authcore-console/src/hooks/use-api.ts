@@ -10,7 +10,7 @@ const apiInstance = axios.create({
     baseURL: API_BASE_URL,
     withCredentials: true,
     headers: {
-        'x-app-type': 'console',  // Identify as console app
+        "x-app-type": "console", // Identify as console app
     },
 });
 
@@ -86,8 +86,7 @@ function isPublicPath(pathname: string): boolean {
 apiInstance.interceptors.response.use(
     (response) => response,
     async (error) => {
-
-        if (typeof window !== 'undefined' && isPublicPath(window.location.pathname)) {
+        if (typeof window !== "undefined" && isPublicPath(window.location.pathname)) {
             return Promise.reject(error);
         }
 

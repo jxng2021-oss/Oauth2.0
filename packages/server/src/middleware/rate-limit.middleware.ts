@@ -1,8 +1,8 @@
-import { RateLimiterRedis } from "rate-limiter-flexible"
-import { redis } from "../lib/redis.js"
-import type { Request, Response, NextFunction } from "express"
-import { AppError } from "./error.middleware.js"
-import { auditService } from "../audit/audit.service.js"
+import { RateLimiterRedis } from "rate-limiter-flexible";
+import { redis } from "../lib/redis.js";
+import type { Request, Response, NextFunction } from "express";
+import { AppError } from "./error.middleware.js";
+import { auditService } from "../audit/audit.service.js";
 
 // Limiters
 
@@ -10,9 +10,9 @@ import { auditService } from "../audit/audit.service.js"
 const authLimiter = new RateLimiterRedis({
     storeClient: redis,
     keyPrefix: "rl:auth",
-    points: 10,             // 10 requests
-    duration: 60,           // per 60 seconds
-    blockDuration: 60,      // block for 60 seconds if exceeded
+    points: 10, // 10 requests
+    duration: 60, // per 60 seconds
+    blockDuration: 60, // block for 60 seconds if exceeded
 });
 
 // Moderate, for general API endpoints
@@ -28,22 +28,15 @@ const sensitiveActionLimiter = new RateLimiterRedis({
     storeClient: redis,
     keyPrefix: "rl:sensitive",
     points: 5,
-    duration: 60 * 15,       // 5 requests per 15 mins
+    duration: 60 * 15, // 5 requests per 15 mins
     blockDuration: 60 * 15,
 });
 
 // Middleware factories
 
-const createLimiterMiddleware = (
-
-    limiter: RateLimiterRedis,
-    keyFn: (req: Request) => string
-) => {
-
+const createLimiterMiddleware = (limiter: RateLimiterRedis, keyFn: (req: Request) => string) => {
     return async (req: Request, res: Response, next: NextFunction) => {
-
         try {
-
             await limiter.consume(keyFn(req));
             next();
         } catch {
@@ -55,11 +48,10 @@ const createLimiterMiddleware = (
             next(new AppError(429, "rate_limit_exceeded", "Too many requests, please try again"));
         }
     };
-}
+};
 
 // Rate limit by IP
 export const rateLimitByIp = (type: "auth" | "api" | "sensitive") => {
-
     const limiter = type === "auth" ? authLimiter : type === "sensitive" ? sensitiveActionLimiter : apiLimiter;
 
     return createLimiterMiddleware(limiter, (req) => req.ip ?? "unknown");
@@ -78,15 +70,13 @@ export const rateLimitByIp = (type: "auth" | "api" | "sensitive") => {
 // repeated guesses/attempts at any one sensitive action) while letting a normal user add then
 // remove a passkey, or set up MFA, in the same session without exhausting a shared pool.
 export const rateLimitByUser = (type: "auth" | "api" | "sensitive") => {
-
     const limiter = type === "auth" ? authLimiter : type === "sensitive" ? sensitiveActionLimiter : apiLimiter;
 
     return createLimiterMiddleware(limiter, (req) => {
-
         const base = req.user?.id ?? req.ip ?? "unknown";
         const routePath = req.route?.path ?? req.path;
         const action = (req.body as { action?: string } | undefined)?.action;
 
         return action ? `${base}:${routePath}:${action}` : `${base}:${routePath}`;
     });
-}
+};

@@ -40,7 +40,6 @@ function originFromHeaderValue(value: string): string | null {
 }
 
 export const verifyOrigin = (req: Request, res: Response, next: NextFunction): void => {
-
     if (SAFE_METHODS.has(req.method)) {
         next();
         return;

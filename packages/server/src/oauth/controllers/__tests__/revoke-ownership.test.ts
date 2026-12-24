@@ -97,9 +97,7 @@ describe("POST /oauth/revoke — controller passes the authenticated caller's id
     });
 
     it("rejects an unauthenticated request before ever calling revokeToken", async () => {
-        const res = await request(buildApp())
-            .post("/oauth/revoke")
-            .send({ token: TOKEN_VALUE });
+        const res = await request(buildApp()).post("/oauth/revoke").send({ token: TOKEN_VALUE });
 
         expect(res.status).toBe(401);
         expect(tokenService.revokeToken).not.toHaveBeenCalled();

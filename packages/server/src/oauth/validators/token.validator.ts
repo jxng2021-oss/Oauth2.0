@@ -7,21 +7,19 @@ export interface AuthCodeGrantParams {
     client_secret?: string;
     code_verifier?: string;
     redirect_uri: string;
-};
+}
 
 export interface RefreshTokenGrantParams {
     grant_type: "refresh_token";
     refresh_token: string;
     client_id: string;
     client_secret?: string;
-};
+}
 
 export type TokenGrantParams = AuthCodeGrantParams | RefreshTokenGrantParams;
 
 export const tokenValidator = {
-
     validate(body: Record<string, unknown>): TokenGrantParams {
-
         const { grant_type } = body;
 
         if (!grant_type) {
@@ -29,7 +27,6 @@ export const tokenValidator = {
         }
 
         if (grant_type === "authorization_code") {
-            
             const { code, client_id, code_verifier, redirect_uri } = body;
 
             // code_verifier is checked against the stored code (authorization-code.service.ts):
@@ -49,7 +46,6 @@ export const tokenValidator = {
         }
 
         if (grant_type === "refresh_token") {
-
             const { refresh_token, client_id } = body;
 
             if (!refresh_token || !client_id) {

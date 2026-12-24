@@ -10,7 +10,6 @@ const assignRoleSchema = z.object({
 });
 
 export const internalAdminAdministratorsController = {
-
     async list(req: Request, res: Response, next: NextFunction) {
         try {
             res.json(await internalAdminAdministratorsService.listAdministrators());
@@ -43,9 +42,13 @@ export const internalAdminAdministratorsController = {
             await internalAdminAdministratorsService.assignRole(body.data.userId, body.data.roleId, req.user!.id);
 
             await adminAuditService.logAdminEvent({
-                event: "ROLE_ASSIGNED", actorId: req.user!.id, targetUserId: body.data.userId,
-                targetResourceType: "ADMIN_ROLE", targetResourceId: body.data.roleId,
-                ip: req.ip, userAgent: req.get("User-Agent"),
+                event: "ROLE_ASSIGNED",
+                actorId: req.user!.id,
+                targetUserId: body.data.userId,
+                targetResourceType: "ADMIN_ROLE",
+                targetResourceId: body.data.roleId,
+                ip: req.ip,
+                userAgent: req.get("User-Agent"),
             });
 
             res.json({ message: "Role assigned" });
@@ -62,9 +65,13 @@ export const internalAdminAdministratorsController = {
             await internalAdminAdministratorsService.removeRole(userId, roleId);
 
             await adminAuditService.logAdminEvent({
-                event: "ROLE_REMOVED", actorId: req.user!.id, targetUserId: userId,
-                targetResourceType: "ADMIN_ROLE", targetResourceId: roleId,
-                ip: req.ip, userAgent: req.get("User-Agent"),
+                event: "ROLE_REMOVED",
+                actorId: req.user!.id,
+                targetUserId: userId,
+                targetResourceType: "ADMIN_ROLE",
+                targetResourceId: roleId,
+                ip: req.ip,
+                userAgent: req.get("User-Agent"),
             });
 
             res.json({ message: "Role removed" });

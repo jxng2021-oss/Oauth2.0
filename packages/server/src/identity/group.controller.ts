@@ -24,7 +24,6 @@ async function loadOwnedGroup(applicationId: string, groupId: string) {
 }
 
 export const groupController = {
-
     async list(req: Request, res: Response, next: NextFunction) {
         try {
             const applicationId = req.params.id as string;
@@ -33,7 +32,13 @@ export const groupController = {
             const search = typeof req.query.search === "string" ? req.query.search : undefined;
             const includeArchived = req.query.includeArchived === "true";
 
-            const { groups, total } = await groupRepository.findMany({ applicationId, search, includeArchived, page, limit });
+            const { groups, total } = await groupRepository.findMany({
+                applicationId,
+                search,
+                includeArchived,
+                page,
+                limit,
+            });
 
             res.json({
                 groups: groups.map((g) => ({
@@ -62,8 +67,14 @@ export const groupController = {
             const group = await groupService.create(applicationId, data);
 
             await auditService.logIdentityEvent(
-                req.user!.id, "GROUP_CREATED", applicationId, "GROUP", group.id,
-                { name: group.name }, req.ip, req.get("User-Agent")
+                req.user!.id,
+                "GROUP_CREATED",
+                applicationId,
+                "GROUP",
+                group.id,
+                { name: group.name },
+                req.ip,
+                req.get("User-Agent")
             );
 
             res.status(201).json({ group });
@@ -98,8 +109,14 @@ export const groupController = {
             const group = await groupService.update(groupId, applicationId, data);
 
             await auditService.logIdentityEvent(
-                req.user!.id, "GROUP_UPDATED", applicationId, "GROUP", group.id,
-                { changes: data }, req.ip, req.get("User-Agent")
+                req.user!.id,
+                "GROUP_UPDATED",
+                applicationId,
+                "GROUP",
+                group.id,
+                { changes: data },
+                req.ip,
+                req.get("User-Agent")
             );
 
             res.json({ group });
@@ -116,7 +133,16 @@ export const groupController = {
             await loadOwnedGroup(applicationId, groupId);
             const group = await groupService.archive(groupId);
 
-            await auditService.logIdentityEvent(req.user!.id, "GROUP_ARCHIVED", applicationId, "GROUP", group.id, undefined, req.ip, req.get("User-Agent"));
+            await auditService.logIdentityEvent(
+                req.user!.id,
+                "GROUP_ARCHIVED",
+                applicationId,
+                "GROUP",
+                group.id,
+                undefined,
+                req.ip,
+                req.get("User-Agent")
+            );
 
             res.json({ group });
         } catch (err) {
@@ -132,7 +158,16 @@ export const groupController = {
             await loadOwnedGroup(applicationId, groupId);
             const group = await groupService.unarchive(groupId);
 
-            await auditService.logIdentityEvent(req.user!.id, "GROUP_UNARCHIVED", applicationId, "GROUP", group.id, undefined, req.ip, req.get("User-Agent"));
+            await auditService.logIdentityEvent(
+                req.user!.id,
+                "GROUP_UNARCHIVED",
+                applicationId,
+                "GROUP",
+                group.id,
+                undefined,
+                req.ip,
+                req.get("User-Agent")
+            );
 
             res.json({ group });
         } catch (err) {
@@ -149,8 +184,14 @@ export const groupController = {
             await groupService.delete(groupId);
 
             await auditService.logIdentityEvent(
-                req.user!.id, "GROUP_DELETED", applicationId, "GROUP", groupId,
-                { name: group.name }, req.ip, req.get("User-Agent")
+                req.user!.id,
+                "GROUP_DELETED",
+                applicationId,
+                "GROUP",
+                groupId,
+                { name: group.name },
+                req.ip,
+                req.get("User-Agent")
             );
 
             res.json({ message: "Group deleted" });
@@ -169,8 +210,14 @@ export const groupController = {
             await groupService.addMember(groupId, applicationId, userId, req.user!.id);
 
             await auditService.logIdentityEvent(
-                req.user!.id, "GROUP_MEMBER_ADDED", applicationId, "GROUP", groupId,
-                { userId }, req.ip, req.get("User-Agent")
+                req.user!.id,
+                "GROUP_MEMBER_ADDED",
+                applicationId,
+                "GROUP",
+                groupId,
+                { userId },
+                req.ip,
+                req.get("User-Agent")
             );
 
             res.status(201).json({ message: "Member added" });
@@ -189,8 +236,14 @@ export const groupController = {
             await groupService.removeMember(groupId, userId);
 
             await auditService.logIdentityEvent(
-                req.user!.id, "GROUP_MEMBER_REMOVED", applicationId, "GROUP", groupId,
-                { userId }, req.ip, req.get("User-Agent")
+                req.user!.id,
+                "GROUP_MEMBER_REMOVED",
+                applicationId,
+                "GROUP",
+                groupId,
+                { userId },
+                req.ip,
+                req.get("User-Agent")
             );
 
             res.json({ message: "Member removed" });
@@ -209,8 +262,14 @@ export const groupController = {
             await groupService.addRole(groupId, applicationId, roleId, req.user!.id);
 
             await auditService.logIdentityEvent(
-                req.user!.id, "GROUP_ROLE_ASSIGNED", applicationId, "GROUP", groupId,
-                { roleId }, req.ip, req.get("User-Agent")
+                req.user!.id,
+                "GROUP_ROLE_ASSIGNED",
+                applicationId,
+                "GROUP",
+                groupId,
+                { roleId },
+                req.ip,
+                req.get("User-Agent")
             );
 
             res.status(201).json({ message: "Role assigned" });
@@ -229,8 +288,14 @@ export const groupController = {
             await groupService.removeRole(groupId, applicationId, roleId);
 
             await auditService.logIdentityEvent(
-                req.user!.id, "GROUP_ROLE_REMOVED", applicationId, "GROUP", groupId,
-                { roleId }, req.ip, req.get("User-Agent")
+                req.user!.id,
+                "GROUP_ROLE_REMOVED",
+                applicationId,
+                "GROUP",
+                groupId,
+                { roleId },
+                req.ip,
+                req.get("User-Agent")
             );
 
             res.json({ message: "Role removed" });

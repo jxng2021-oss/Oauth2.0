@@ -15,9 +15,15 @@ const { prismaMock, txMock } = vi.hoisted(() => ({
         application: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn(), delete: vi.fn() },
         oAuthClient: { findMany: vi.fn(), deleteMany: vi.fn() },
         // Touched only by applicationRepository.purgeOne's transaction.
-        authorizationCode: { deleteMany: vi.fn() }, accessToken: { deleteMany: vi.fn() }, refreshToken: { deleteMany: vi.fn() },
-        userConsent: { deleteMany: vi.fn() }, redirectUri: { deleteMany: vi.fn() }, signingKey: { deleteMany: vi.fn() },
-        webhookSubscription: { deleteMany: vi.fn() }, apiKey: { deleteMany: vi.fn() }, auditLog: { updateMany: vi.fn() },
+        authorizationCode: { deleteMany: vi.fn() },
+        accessToken: { deleteMany: vi.fn() },
+        refreshToken: { deleteMany: vi.fn() },
+        userConsent: { deleteMany: vi.fn() },
+        redirectUri: { deleteMany: vi.fn() },
+        signingKey: { deleteMany: vi.fn() },
+        webhookSubscription: { deleteMany: vi.fn() },
+        apiKey: { deleteMany: vi.fn() },
+        auditLog: { updateMany: vi.fn() },
         applicationOAuthProvider: { deleteMany: vi.fn() },
     },
 }));
@@ -128,15 +134,25 @@ function app() {
     return a;
 }
 
-const as = (userId: string) => (req: request.Test) => req.set("x-test-user-id", userId).set("x-workspace-id", "ws-1").set("User-Agent", "tests");
+const as = (userId: string) => (req: request.Test) =>
+    req.set("x-test-user-id", userId).set("x-workspace-id", "ws-1").set("User-Agent", "tests");
 const asOwner = as(OWNER);
 const asOther = as(OTHER);
 const asAdmin = as(ADMIN);
 
 function application(overrides: Record<string, unknown> = {}) {
     return {
-        id: "app-1", name: "Acme", ownerId: OWNER, workspaceId: "ws-1", isActive: true, deactivatedAt: null,
-        signInMethods: "email", mfaEnabled: false, mfaPolicy: "OPTIONAL", passkeysEnabled: false, passkeysPolicy: "OPTIONAL",
+        id: "app-1",
+        name: "Acme",
+        ownerId: OWNER,
+        workspaceId: "ws-1",
+        isActive: true,
+        deactivatedAt: null,
+        signInMethods: "email",
+        mfaEnabled: false,
+        mfaPolicy: "OPTIONAL",
+        passkeysEnabled: false,
+        passkeysPolicy: "OPTIONAL",
         ...overrides,
     };
 }
@@ -176,22 +192,36 @@ describe("POST /applications — register", () => {
     });
 
     it("rejects provider credentials for a provider that is not a sign-in method", async () => {
-        const res = await asOwner(request(app()).post("/applications").send({
-            name: "Acme", clientType: "PUBLIC", signInMethods: "email",
-            oauthProviders: [{ provider: "google", providerClientId: "id", providerClientSecret: "secret" }],
-        }));
+        const res = await asOwner(
+            request(app())
+                .post("/applications")
+                .send({
+                    name: "Acme",
+                    clientType: "PUBLIC",
+                    signInMethods: "email",
+                    oauthProviders: [{ provider: "google", providerClientId: "id", providerClientSecret: "secret" }],
+                })
+        );
         expect(res.status).toBe(400);
         expect(res.body.error).toBe("unused_oauth_credentials");
         expect(prismaMock.$transaction).not.toHaveBeenCalled();
     });
 
     it("creates the application in the caller's workspace, stores provider credentials, audits, and flags still-missing providers", async () => {
-        (clientOAuthProviderService.listForClient as any).mockResolvedValue([{ provider: "google", callbackUrl: "https://cb" }]);
+        (clientOAuthProviderService.listForClient as any).mockResolvedValue([
+            { provider: "google", callbackUrl: "https://cb" },
+        ]);
 
-        const res = await asOwner(request(app()).post("/applications").send({
-            name: "Acme", clientType: "CONFIDENTIAL", signInMethods: "email google github",
-            oauthProviders: [{ provider: "google", providerClientId: "gid", providerClientSecret: "gsecret" }],
-        }));
+        const res = await asOwner(
+            request(app())
+                .post("/applications")
+                .send({
+                    name: "Acme",
+                    clientType: "CONFIDENTIAL",
+                    signInMethods: "email google github",
+                    oauthProviders: [{ provider: "google", providerClientId: "gid", providerClientSecret: "gsecret" }],
+                })
+        );
 
         expect(res.status).toBe(201);
         expect(txMock.application.create.mock.calls[0][0].data).toMatchObject({ ownerId: OWNER, workspaceId: "ws-1" });
@@ -199,7 +229,10 @@ describe("POST /applications — register", () => {
             { provider: "google", providerClientId: "gid", providerClientSecret: "gsecret" },
         ]);
         expect(auditService.logApplicationCreated).toHaveBeenCalledWith(OWNER, "app-new", expect.any(String), "tests");
-        expect(webhookService.deliverEventForClient).toHaveBeenCalledWith("application.created", "client-new", { applicationId: "app-new", name: "Acme" });
+        expect(webhookService.deliverEventForClient).toHaveBeenCalledWith("application.created", "client-new", {
+            applicationId: "app-new",
+            name: "Acme",
+        });
         expect(res.body.clientSecret).toMatch(/^[0-9a-f]{64}$/);
         expect(res.body.defaultClient).toEqual({ id: "client-new", name: "Web" });
         expect(res.body.missingOAuthProviders).toEqual(["github"]);
@@ -215,7 +248,10 @@ describe("POST /applications — register", () => {
     });
 
     it("requires a workspace", async () => {
-        const res = await request(app()).post("/applications").set("x-test-user-id", OWNER).send({ name: "Acme", clientType: "PUBLIC" });
+        const res = await request(app())
+            .post("/applications")
+            .set("x-test-user-id", OWNER)
+            .send({ name: "Acme", clientType: "PUBLIC" });
         expect(res.status).toBe(400);
         expect(res.body.error).toBe("missing_workspace");
     });
@@ -226,7 +262,11 @@ describe("GET /applications/mine", () => {
         prismaMock.application.findMany.mockResolvedValue([]);
         const res = await asOwner(request(app()).get("/applications/mine"));
         expect(res.status).toBe(200);
-        expect(prismaMock.application.findMany.mock.calls[0][0].where).toEqual({ ownerId: OWNER, workspaceId: "ws-1", name: { not: "system" } });
+        expect(prismaMock.application.findMany.mock.calls[0][0].where).toEqual({
+            ownerId: OWNER,
+            workspaceId: "ws-1",
+            name: { not: "system" },
+        });
     });
 
     it("forwards errors as 500", async () => {
@@ -273,17 +313,32 @@ describe("PUT /applications/:id", () => {
     });
 
     it("audits a security-policy change with only the fields that actually changed", async () => {
-        prismaMock.application.update.mockResolvedValue(application({ mfaEnabled: true, mfaPolicy: "REQUIRED", name: "Acme" }));
+        prismaMock.application.update.mockResolvedValue(
+            application({ mfaEnabled: true, mfaPolicy: "REQUIRED", name: "Acme" })
+        );
 
-        const res = await asOwner(request(app()).put("/applications/app-1").send({ mfaEnabled: true, mfaPolicy: "REQUIRED", passkeysEnabled: false }));
+        const res = await asOwner(
+            request(app())
+                .put("/applications/app-1")
+                .send({ mfaEnabled: true, mfaPolicy: "REQUIRED", passkeysEnabled: false })
+        );
 
         expect(res.status).toBe(200);
         expect(auditService.logApplicationUpdated).toHaveBeenCalledWith(OWNER, "app-1", expect.any(String), "tests");
-        expect(auditService.logApplicationSecurityPolicyUpdated).toHaveBeenCalledWith(OWNER, "app-1", {
-            mfaEnabled: { from: false, to: true },
-            mfaPolicy: { from: "OPTIONAL", to: "REQUIRED" },
-        }, expect.any(String), "tests");
-        expect(webhookService.deliverEventForApplication).toHaveBeenCalledWith("application.updated", "app-1", { applicationId: "app-1", name: "Acme" });
+        expect(auditService.logApplicationSecurityPolicyUpdated).toHaveBeenCalledWith(
+            OWNER,
+            "app-1",
+            {
+                mfaEnabled: { from: false, to: true },
+                mfaPolicy: { from: "OPTIONAL", to: "REQUIRED" },
+            },
+            expect.any(String),
+            "tests"
+        );
+        expect(webhookService.deliverEventForApplication).toHaveBeenCalledWith("application.updated", "app-1", {
+            applicationId: "app-1",
+            name: "Acme",
+        });
     });
 
     it("does not emit a security-policy audit event for a general-only update", async () => {
@@ -321,10 +376,15 @@ describe("DELETE /applications/:id — deactivate", () => {
         const res = await asOwner(request(app()).delete("/applications/app-1"));
 
         expect(res.status).toBe(200);
-        expect(prismaMock.application.update).toHaveBeenCalledWith({ where: { id: "app-1" }, data: { isActive: false, deactivatedAt: NOW } });
+        expect(prismaMock.application.update).toHaveBeenCalledWith({
+            where: { id: "app-1" },
+            data: { isActive: false, deactivatedAt: NOW },
+        });
         expect((tokenService.revokeAllTokensForClient as any).mock.calls).toEqual([["c-1"], ["c-2"]]);
         expect(auditService.logApplicationDeleted).toHaveBeenCalledWith(OWNER, "app-1", expect.any(String), "tests");
-        expect(webhookService.deliverEventForApplication).toHaveBeenCalledWith("application.deleted", "app-1", { applicationId: "app-1" });
+        expect(webhookService.deliverEventForApplication).toHaveBeenCalledWith("application.deleted", "app-1", {
+            applicationId: "app-1",
+        });
     });
 
     it("lets an internal admin deactivate an application they do not own", async () => {
@@ -401,28 +461,50 @@ describe("POST /applications/:id/activate", () => {
         const res = await asOwner(request(app()).post("/applications/app-1/activate"));
 
         expect(res.status).toBe(200);
-        expect(prismaMock.application.update).toHaveBeenCalledWith({ where: { id: "app-1" }, data: { isActive: true, deactivatedAt: null } });
+        expect(prismaMock.application.update).toHaveBeenCalledWith({
+            where: { id: "app-1" },
+            data: { isActive: true, deactivatedAt: null },
+        });
         expect(auditService.logApplicationUpdated).toHaveBeenCalledWith(OWNER, "app-1", expect.any(String), "tests");
-        expect(webhookService.deliverEventForApplication).toHaveBeenCalledWith("application.updated", "app-1", { applicationId: "app-1" });
+        expect(webhookService.deliverEventForApplication).toHaveBeenCalledWith("application.updated", "app-1", {
+            applicationId: "app-1",
+        });
     });
 });
 
 describe("OAuth clients under an application", () => {
     it("rejects a create request with no redirect URIs", async () => {
-        const res = await asOwner(request(app()).post("/applications/app-1/oauth-clients").send({
-            name: "iOS", platform: "ios", clientType: "PUBLIC", allowedScopes: "openid", redirectUris: [],
-        }));
+        const res = await asOwner(
+            request(app()).post("/applications/app-1/oauth-clients").send({
+                name: "iOS",
+                platform: "ios",
+                clientType: "PUBLIC",
+                allowedScopes: "openid",
+                redirectUris: [],
+            })
+        );
         expect(res.status).toBe(400);
         expect(res.body.error).toBe("validation_error");
         expect(clientService.createForApplication).not.toHaveBeenCalled();
     });
 
     it("creates a PUBLIC client without returning any secret and audits the application update", async () => {
-        (clientService.createForApplication as any).mockResolvedValue({ client: { id: "c-9", name: "iOS" }, rawSecret: undefined });
+        (clientService.createForApplication as any).mockResolvedValue({
+            client: { id: "c-9", name: "iOS" },
+            rawSecret: undefined,
+        });
 
-        const res = await asOwner(request(app()).post("/applications/app-1/oauth-clients").send({
-            name: "iOS", platform: "ios", clientType: "PUBLIC", allowedScopes: "openid", redirectUris: ["com.acme:/cb"],
-        }));
+        const res = await asOwner(
+            request(app())
+                .post("/applications/app-1/oauth-clients")
+                .send({
+                    name: "iOS",
+                    platform: "ios",
+                    clientType: "PUBLIC",
+                    allowedScopes: "openid",
+                    redirectUris: ["com.acme:/cb"],
+                })
+        );
 
         expect(res.status).toBe(201);
         expect(res.body).toEqual({ client: { id: "c-9", name: "iOS" } });
@@ -430,10 +512,21 @@ describe("OAuth clients under an application", () => {
     });
 
     it("returns the raw secret once for a CONFIDENTIAL client", async () => {
-        (clientService.createForApplication as any).mockResolvedValue({ client: { id: "c-9", name: "Backend" }, rawSecret: "raw-secret" });
-        const res = await asOwner(request(app()).post("/applications/app-1/oauth-clients").send({
-            name: "Backend", platform: "other", clientType: "CONFIDENTIAL", allowedScopes: "openid", redirectUris: ["https://a/cb"],
-        }));
+        (clientService.createForApplication as any).mockResolvedValue({
+            client: { id: "c-9", name: "Backend" },
+            rawSecret: "raw-secret",
+        });
+        const res = await asOwner(
+            request(app())
+                .post("/applications/app-1/oauth-clients")
+                .send({
+                    name: "Backend",
+                    platform: "other",
+                    clientType: "CONFIDENTIAL",
+                    allowedScopes: "openid",
+                    redirectUris: ["https://a/cb"],
+                })
+        );
         expect(res.status).toBe(201);
         expect(res.body.clientSecret).toBe("raw-secret");
     });
@@ -441,9 +534,17 @@ describe("OAuth clients under an application", () => {
     it("forwards a creation failure as 500", async () => {
         vi.spyOn(console, "error").mockImplementation(() => {});
         (clientService.createForApplication as any).mockRejectedValue(new Error("db down"));
-        const res = await asOwner(request(app()).post("/applications/app-1/oauth-clients").send({
-            name: "Backend", platform: "other", clientType: "CONFIDENTIAL", allowedScopes: "openid", redirectUris: ["https://a/cb"],
-        }));
+        const res = await asOwner(
+            request(app())
+                .post("/applications/app-1/oauth-clients")
+                .send({
+                    name: "Backend",
+                    platform: "other",
+                    clientType: "CONFIDENTIAL",
+                    allowedScopes: "openid",
+                    redirectUris: ["https://a/cb"],
+                })
+        );
         expect(res.status).toBe(500);
     });
 
@@ -478,36 +579,57 @@ describe("OAuth provider credentials", () => {
     });
 
     it("upsert rejects an unsupported provider", async () => {
-        const res = await asOwner(request(app()).put("/applications/app-1/oauth-providers/facebook").send({ providerClientId: "a", providerClientSecret: "b" }));
+        const res = await asOwner(
+            request(app())
+                .put("/applications/app-1/oauth-providers/facebook")
+                .send({ providerClientId: "a", providerClientSecret: "b" })
+        );
         expect(res.status).toBe(400);
         expect(res.body.error).toBe("invalid_provider");
         expect(clientOAuthProviderService.upsertForClient).not.toHaveBeenCalled();
     });
 
     it("upsert requires both the provider client id and secret", async () => {
-        const res = await asOwner(request(app()).put("/applications/app-1/oauth-providers/google").send({ providerClientId: "a" }));
+        const res = await asOwner(
+            request(app()).put("/applications/app-1/oauth-providers/google").send({ providerClientId: "a" })
+        );
         expect(res.status).toBe(400);
         expect(res.body.error).toBe("validation_error");
         expect(clientOAuthProviderService.upsertForClient).not.toHaveBeenCalled();
     });
 
     it("upsert adds the provider as a sign-in method when it was not one yet", async () => {
-        const res = await asOwner(request(app()).put("/applications/app-1/oauth-providers/google").send({ providerClientId: "gid", providerClientSecret: "gsec" }));
+        const res = await asOwner(
+            request(app())
+                .put("/applications/app-1/oauth-providers/google")
+                .send({ providerClientId: "gid", providerClientSecret: "gsec" })
+        );
         expect(res.status).toBe(200);
-        expect(prismaMock.application.update).toHaveBeenCalledWith({ where: { id: "app-1" }, data: { signInMethods: "email google" } });
+        expect(prismaMock.application.update).toHaveBeenCalledWith({
+            where: { id: "app-1" },
+            data: { signInMethods: "email google" },
+        });
         expect(auditService.logApplicationUpdated).toHaveBeenCalled();
     });
 
     it("upsert leaves sign-in methods untouched when the provider is already enabled", async () => {
         setApplication(application({ signInMethods: "email google" }));
-        await asOwner(request(app()).put("/applications/app-1/oauth-providers/google").send({ providerClientId: "gid", providerClientSecret: "gsec" }));
+        await asOwner(
+            request(app())
+                .put("/applications/app-1/oauth-providers/google")
+                .send({ providerClientId: "gid", providerClientSecret: "gsec" })
+        );
         expect(clientOAuthProviderService.upsertForClient).toHaveBeenCalledWith("app-1", "google", "gid", "gsec");
         expect(prismaMock.application.update).not.toHaveBeenCalled();
     });
 
     it("upsert returns 404 if the application disappears between the access check and the write", async () => {
         prismaMock.application.findUnique.mockResolvedValueOnce(application()).mockResolvedValueOnce(null);
-        const res = await asOwner(request(app()).put("/applications/app-1/oauth-providers/google").send({ providerClientId: "gid", providerClientSecret: "gsec" }));
+        const res = await asOwner(
+            request(app())
+                .put("/applications/app-1/oauth-providers/google")
+                .send({ providerClientId: "gid", providerClientSecret: "gsec" })
+        );
         expect(res.status).toBe(404);
         expect(clientOAuthProviderService.upsertForClient).not.toHaveBeenCalled();
     });
@@ -522,13 +644,19 @@ describe("OAuth provider credentials", () => {
         setApplication(application({ signInMethods: "github" }));
         const res = await asOwner(request(app()).delete("/applications/app-1/oauth-providers/github"));
         expect(res.status).toBe(200);
-        expect(prismaMock.application.update).toHaveBeenCalledWith({ where: { id: "app-1" }, data: { signInMethods: "email" } });
+        expect(prismaMock.application.update).toHaveBeenCalledWith({
+            where: { id: "app-1" },
+            data: { signInMethods: "email" },
+        });
     });
 
     it("remove keeps the other sign-in methods", async () => {
         setApplication(application({ signInMethods: "email google github" }));
         await asOwner(request(app()).delete("/applications/app-1/oauth-providers/google"));
-        expect(prismaMock.application.update).toHaveBeenCalledWith({ where: { id: "app-1" }, data: { signInMethods: "email github" } });
+        expect(prismaMock.application.update).toHaveBeenCalledWith({
+            where: { id: "app-1" },
+            data: { signInMethods: "email github" },
+        });
     });
 
     it("remove does not rewrite sign-in methods when the provider was not enabled", async () => {

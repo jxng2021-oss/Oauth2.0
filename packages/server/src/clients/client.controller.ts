@@ -1,12 +1,12 @@
-import type { Request, Response, NextFunction } from "express"
-import { clientService, validateScopes, validateRedirectUris } from "./client.service.js"
-import { clientRepository } from "./client.repository.js"
-import { AppError } from "../middleware/error.middleware.js"
-import { auditService } from "../audit/audit.service.js"
-import { webhookService } from "../webhooks/webhooks.service.js"
-import { permissionService } from "../admin-rbac/permission.service.js"
-import { tokenService } from "../token/index.js"
-import { z } from "zod"
+import type { Request, Response, NextFunction } from "express";
+import { clientService, validateScopes, validateRedirectUris } from "./client.service.js";
+import { clientRepository } from "./client.repository.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { auditService } from "../audit/audit.service.js";
+import { webhookService } from "../webhooks/webhooks.service.js";
+import { permissionService } from "../admin-rbac/permission.service.js";
+import { tokenService } from "../token/index.js";
+import { z } from "zod";
 
 // refreshRotationEnabled is deliberately NOT in this self-service schema (Finding OAUTH-03,
 // Ticket SEC-040) — disabling refresh-token reuse detection for a client is now an
@@ -23,7 +23,6 @@ const updateClientSchema = z.object({
 });
 
 export const clientController = {
-
     // Get a single OAuth client
     async getOne(req: Request, res: Response, next: NextFunction) {
         try {
@@ -93,7 +92,13 @@ export const clientController = {
                 revoked = await tokenService.revokeAllTokensForClient(clientId);
             }
 
-            await auditService.logApplicationUpdated(req.user!.id, updated.applicationId, req.ip, req.get("User-Agent"), revoked ? { revoked } : undefined);
+            await auditService.logApplicationUpdated(
+                req.user!.id,
+                updated.applicationId,
+                req.ip,
+                req.get("User-Agent"),
+                revoked ? { revoked } : undefined
+            );
             webhookService.deliverEventForClient("application.updated", clientId, { clientId, name: updated.name });
             res.json({ ...clientService.sanitize(updated), ...(revoked ? { revoked } : {}) });
         } catch (err) {
@@ -118,7 +123,7 @@ export const clientController = {
 
             res.json({
                 message: "Client secret rotated successfully",
-                clientSecret: rawSecret,  // Only shown once!
+                clientSecret: rawSecret, // Only shown once!
                 client: clientService.sanitize(client),
             });
         } catch (err) {
@@ -164,4 +169,4 @@ export const clientController = {
             next(err);
         }
     },
-}
+};

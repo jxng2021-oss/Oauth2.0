@@ -70,16 +70,18 @@ describe("Passkey registration challenge is single-use regardless of verificatio
     it("ticket's required test: a failed verification invalidates the challenge — a second attempt with the same challenge is rejected", async () => {
         verifyRegistrationResponse.mockResolvedValue({ verified: false });
 
-        await expect(
-            passkeyService.verifyRegistration(USER_ID, {} as any, "My Authenticator")
-        ).rejects.toMatchObject({ statusCode: 400, code: "verification_failed" });
+        await expect(passkeyService.verifyRegistration(USER_ID, {} as any, "My Authenticator")).rejects.toMatchObject({
+            statusCode: 400,
+            code: "verification_failed",
+        });
 
         // The challenge must be gone from the store now, before any second attempt is even made.
         expect(store.has(CHALLENGE_KEY)).toBe(false);
 
-        await expect(
-            passkeyService.verifyRegistration(USER_ID, {} as any, "My Authenticator")
-        ).rejects.toMatchObject({ statusCode: 400, code: "invalid_state" });
+        await expect(passkeyService.verifyRegistration(USER_ID, {} as any, "My Authenticator")).rejects.toMatchObject({
+            statusCode: 400,
+            code: "invalid_state",
+        });
     });
 
     it("a verification call that throws also invalidates the challenge (not just an explicit verified: false)", async () => {

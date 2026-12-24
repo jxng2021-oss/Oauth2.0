@@ -2,11 +2,8 @@ import { Request, Response, NextFunction } from "express";
 import { metricsService } from "./metrics.service.js";
 
 export const metricsController = {
-
     async getMetrics(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const metrics = metricsService.getMetrics();
             const requestCounts = metricsService.getRequestCounts();
             const errorCounts = metricsService.getErrorCounts();
@@ -22,9 +19,7 @@ export const metricsController = {
     },
 
     async getPrometheusMetrics(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const metrics = metricsService.getMetrics();
 
             const prometheusFormat = [
@@ -57,6 +52,6 @@ export const metricsController = {
             res.send(prometheusFormat);
         } catch (err) {
             next(err);
-        } 
+        }
     },
 };

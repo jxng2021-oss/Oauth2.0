@@ -1,7 +1,7 @@
-"use client"
+"use client";
 
-import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react"
-import { useRouter } from "next/navigation"
+import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { useApi } from "@/hooks/use-api";
 import { API_BASE_URL } from "@/lib/api-url";
 
@@ -28,7 +28,10 @@ interface AuthContextValue {
     // Authenticated as a real AuthCore user, but holds zero internal admin roles.
     isAuthenticatedNonAdmin: boolean;
     hasPermission: (name: string) => boolean;
-    login: (email: string, password: string) => Promise<{ mfaRequired: boolean; userId?: string; challengeToken?: string; hasPasskey?: boolean }>;
+    login: (
+        email: string,
+        password: string
+    ) => Promise<{ mfaRequired: boolean; userId?: string; challengeToken?: string; hasPasskey?: boolean }>;
     verifyMfa: (userId: string, totpCode: string, challengeToken: string) => Promise<void>;
     logout: () => void;
 }
@@ -36,7 +39,6 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-
     const router = useRouter();
     const api = useApi();
 
@@ -46,38 +48,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [loading, setLoading] = useState(true);
     const [isAuthenticatedNonAdmin, setIsAuthenticatedNonAdmin] = useState(false);
 
-    const fetchSession = useCallback(async (skipPathCheck = false) => {
-
-        if (!skipPathCheck && typeof window !== "undefined" && window.location.pathname === "/auth/login") {
-            return;
-        }
-
-        try {
-            // Finding SESSION-02 (part 2) / Ticket SEC-046 — the admin app's access/refresh
-            // cookies are now Path-scoped to /internal-admin, so this must call the
-            // /internal-admin/auth alias rather than the shared /users/me (which the browser
-            // would no longer attach the admin cookie to).
-            const userRes = await api.get(`${API_BASE_URL}/internal-admin/auth/me`);
-            setUser(userRes.data);
+    const fetchSession = useCallback(
+        async (skipPathCheck = false) => {
+            if (!skipPathCheck && typeof window !== "undefined" && window.location.pathname === "/auth/login") {
+                return;
+            }
 
             try {
-                const adminRes = await api.get(`${API_BASE_URL}/internal-admin/me`);
-                setRoles(adminRes.data.roles);
-                setPermissions(adminRes.data.permissions);
-                setIsAuthenticatedNonAdmin(false);
+                // Finding SESSION-02 (part 2) / Ticket SEC-046 — the admin app's access/refresh
+                // cookies are now Path-scoped to /internal-admin, so this must call the
+                // /internal-admin/auth alias rather than the shared /users/me (which the browser
+                // would no longer attach the admin cookie to).
+                const userRes = await api.get(`${API_BASE_URL}/internal-admin/auth/me`);
+                setUser(userRes.data);
+
+                try {
+                    const adminRes = await api.get(`${API_BASE_URL}/internal-admin/me`);
+                    setRoles(adminRes.data.roles);
+                    setPermissions(adminRes.data.permissions);
+                    setIsAuthenticatedNonAdmin(false);
+                } catch {
+                    // Valid AuthCore account, but no internal admin role granted.
+                    setRoles([]);
+                    setPermissions([]);
+                    setIsAuthenticatedNonAdmin(true);
+                }
             } catch {
-                // Valid AuthCore account, but no internal admin role granted.
+                setUser(null);
                 setRoles([]);
                 setPermissions([]);
-                setIsAuthenticatedNonAdmin(true);
+                setIsAuthenticatedNonAdmin(false);
             }
-        } catch {
-            setUser(null);
-            setRoles([]);
-            setPermissions([]);
-            setIsAuthenticatedNonAdmin(false);
-        }
-    }, [api]);
+        },
+        [api]
+    );
 
     useEffect(() => {
         (async () => {
@@ -91,7 +95,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const res = await api.post(`${API_BASE_URL}/internal-admin/auth/login`, { email, password });
 
         if (res.data.mfaRequired) {
-            return { mfaRequired: true, userId: res.data.userId as string, challengeToken: res.data.challengeToken as string, hasPasskey: !!res.data.hasPasskey };
+            return {
+                mfaRequired: true,
+                userId: res.data.userId as string,
+                challengeToken: res.data.challengeToken as string,
+                hasPasskey: !!res.data.hasPasskey,
+            };
         }
 
         await fetchSession(true);
@@ -119,7 +128,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return (
         <AuthContext.Provider
-            value={{ user, roles, permissions, loading, isAuthenticatedNonAdmin, hasPermission, login, verifyMfa, logout }}
+            value={{
+                user,
+                roles,
+                permissions,
+                loading,
+                isAuthenticatedNonAdmin,
+                hasPermission,
+                login,
+                verifyMfa,
+                logout,
+            }}
         >
             {children}
         </AuthContext.Provider>

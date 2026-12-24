@@ -24,24 +24,40 @@ vi.mock("../../lib/prisma.js", () => ({
         ssoSession: {
             deleteMany: vi.fn(({ where }: any) => {
                 const before = ssoSessions.length;
-                ssoSessions = ssoSessions.filter((s) => !(s.browserToken === where.browserToken && s.userId === where.userId));
+                ssoSessions = ssoSessions.filter(
+                    (s) => !(s.browserToken === where.browserToken && s.userId === where.userId)
+                );
                 return Promise.resolve({ count: before - ssoSessions.length });
             }),
             findMany: vi.fn(({ where }: any) =>
                 Promise.resolve(
                     ssoSessions
                         .filter((s) => s.browserToken === where.browserToken && s.expiresAt > new Date())
-                        .map((s) => ({ ...s, user: { email: `${s.userId}@example.com`, givenName: null, familyName: null, picture: null } }))
+                        .map((s) => ({
+                            ...s,
+                            user: {
+                                email: `${s.userId}@example.com`,
+                                givenName: null,
+                                familyName: null,
+                                picture: null,
+                            },
+                        }))
                 )
             ),
             upsert: vi.fn(({ where, create }: any) => {
                 const existing = ssoSessions.find(
-                    (s) => s.browserToken === where.browserToken_userId.browserToken && s.userId === where.browserToken_userId.userId
+                    (s) =>
+                        s.browserToken === where.browserToken_userId.browserToken &&
+                        s.userId === where.browserToken_userId.userId
                 );
                 if (existing) {
                     existing.expiresAt = create.expiresAt;
                 } else {
-                    ssoSessions.push({ browserToken: create.browserToken, userId: create.userId, expiresAt: create.expiresAt });
+                    ssoSessions.push({
+                        browserToken: create.browserToken,
+                        userId: create.userId,
+                        expiresAt: create.expiresAt,
+                    });
                 }
                 return Promise.resolve({});
             }),

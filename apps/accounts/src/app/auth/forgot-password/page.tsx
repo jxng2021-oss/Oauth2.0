@@ -1,15 +1,14 @@
-"use client"
+"use client";
 
-import React, { useState } from "react"
-import Link from "next/link"
-import { ArrowLeft, Loader2, CheckCircle } from "lucide-react"
-import { AuthCoreLogo } from "@/components/authcore-logo"
-import { useApi } from "@/hooks/use-api"
-import axios from "axios"
+import React, { useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, Loader2, CheckCircle } from "lucide-react";
+import { AuthCoreLogo } from "@/components/authcore-logo";
+import { useApi } from "@/hooks/use-api";
+import axios from "axios";
 import { API_BASE_URL } from "@/lib/api-url";
 
 export default function ForgotPasswordPage() {
-
     // Unlike axios's bare default export, this instance already carries withCredentials and the
     // CSRF double-submit header (see hooks/use-api.ts) — using the bare import here was silently
     // sending requests with no x-csrf-token header at all, rejected as csrf_token_mismatch.
@@ -20,20 +19,15 @@ export default function ForgotPasswordPage() {
     const [error, setError] = useState("");
 
     const handleSubmit = async (e: React.FormEvent) => {
-
         e.preventDefault();
         setLoading(true);
         setError("");
 
         try {
-
-            await api.post(
-                `${API_BASE_URL}/users/forgot-password`,
-                { email }
-            );
+            await api.post(`${API_BASE_URL}/users/forgot-password`, { email });
             setSubmitted(true);
         } catch (err) {
-             if (axios.isAxiosError(err)) {
+            if (axios.isAxiosError(err)) {
                 setError(err.response?.data?.message ?? "Something went wrong");
             } else {
                 setError("Something went wrong");
@@ -41,7 +35,7 @@ export default function ForgotPasswordPage() {
         } finally {
             setLoading(false);
         }
-    }
+    };
 
     if (submitted) {
         return (
@@ -53,16 +47,14 @@ export default function ForgotPasswordPage() {
                     <div className="w-12 h-12 rounded-full bg-green-500/10 flex items-center justify-center mx-auto mb-4">
                         <CheckCircle size={24} className="text-green-500" />
                     </div>
-                    <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>Check your email</h1>
+                    <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+                        Check your email
+                    </h1>
                     <p className="text-sm mb-6" style={{ color: "var(--text-secondary)" }}>
-                        If an account exists for <strong>{email}</strong>, you&apos;ll receive
-                        password reset instructions shortly.
+                        If an account exists for <strong>{email}</strong>, you&apos;ll receive password reset
+                        instructions shortly.
                     </p>
-                    <Link
-                        href="/auth/login"
-                        className="text-sm"
-                        style={{ color: "var(--accent)" }}
-                    >
+                    <Link href="/auth/login" className="text-sm" style={{ color: "var(--accent)" }}>
                         ← Back to sign in
                     </Link>
                 </div>
@@ -78,15 +70,15 @@ export default function ForgotPasswordPage() {
                 </div>
 
                 <div className="text-center mb-6">
-                    <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>Reset your password</h1>
+                    <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+                        Reset your password
+                    </h1>
                     <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
                         Enter your email address and we&apos;ll send you a link to reset your password.
                     </p>
                 </div>
 
-                {error && (
-                    <div className="error-msg mb-4">{error}</div>
-                )}
+                {error && <div className="error-msg mb-4">{error}</div>}
 
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div>

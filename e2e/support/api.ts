@@ -13,7 +13,12 @@ export const HOSTED_UI = "http://localhost:3002";
 export class ApiClient {
     private cookies = new Map<string, string>();
 
-    async call<T = unknown>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
+    async call<T = unknown>(
+        method: string,
+        path: string,
+        body?: unknown,
+        headers: Record<string, string> = {}
+    ): Promise<T> {
         const res = await fetch(API + path, {
             method,
             headers: {
@@ -97,7 +102,12 @@ export async function enableTotp(api: ApiClient, user: TestUser): Promise<() => 
 
 /** Clears the per-IP/per-user rate-limit counters: every test runs from the same IP. */
 export async function resetRateLimits(): Promise<void> {
-    const redis = new Redis({ host: "localhost", port: Number(process.env.CI_REDIS_PORT ?? 6379), lazyConnect: true, maxRetriesPerRequest: 1 });
+    const redis = new Redis({
+        host: "localhost",
+        port: Number(process.env.CI_REDIS_PORT ?? 6379),
+        lazyConnect: true,
+        maxRetriesPerRequest: 1,
+    });
     await redis.connect();
     const keys = await redis.keys("rl:*");
     if (keys.length) await redis.del(...keys);
@@ -116,7 +126,10 @@ export async function registerApp(
     allowedScopes = "openid profile email offline_access"
 ) {
     const tag = crypto.randomBytes(3).toString("hex");
-    const workspace = await developer.call<{ id: string }>("POST", "/workspaces", { name: `E2E ${tag}`, slug: `e2e-${tag}` });
+    const workspace = await developer.call<{ id: string }>("POST", "/workspaces", {
+        name: `E2E ${tag}`,
+        slug: `e2e-${tag}`,
+    });
     const created = await developer.call<{
         application: { id: string; name: string };
         defaultClient: { clientId: string };

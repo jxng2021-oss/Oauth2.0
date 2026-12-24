@@ -13,6 +13,6 @@
     "GHSA-7589-6fvf-x4pw|prisma>@prisma/config>effect",
     // mysql2: SQL injection under NO_BACKSLASH_ESCAPES. Bundled by the Prisma CLI for MySQL
     // support; AuthCore uses PostgreSQL and never loads mysql2. Fixed only in Prisma 8.
-    "GHSA-f763-mv98-7rv9|prisma>mysql2"
-  ]
+    "GHSA-f763-mv98-7rv9|prisma>mysql2",
+  ],
 }

@@ -7,13 +7,19 @@ import { redis } from "../lib/redis.js";
 export const sha256Hex = (value: string) => crypto.createHash("sha256").update(value).digest("hex");
 export const pkceChallenge = (verifier: string) => crypto.createHash("sha256").update(verifier).digest("base64url");
 
-export async function createClientFixture(opts: { allowedScopes?: string; offlineAccessRequired?: boolean; applicationName?: string } = {}) {
+export async function createClientFixture(
+    opts: { allowedScopes?: string; offlineAccessRequired?: boolean; applicationName?: string } = {}
+) {
     const tag = crypto.randomBytes(6).toString("hex");
     const user = await prisma.user.create({
         data: { email: `int-${tag}@example.test`, passwordHash: "not-a-real-hash", emailVerified: true },
     });
-    const workspace = await prisma.workspace.create({ data: { name: `int ${tag}`, slug: `int-${tag}`, ownerId: user.id } });
-    const application = await prisma.application.create({ data: { name: opts.applicationName ?? `int app ${tag}`, ownerId: user.id, workspaceId: workspace.id } });
+    const workspace = await prisma.workspace.create({
+        data: { name: `int ${tag}`, slug: `int-${tag}`, ownerId: user.id },
+    });
+    const application = await prisma.application.create({
+        data: { name: opts.applicationName ?? `int app ${tag}`, ownerId: user.id, workspaceId: workspace.id },
+    });
     const client = await prisma.oAuthClient.create({
         data: {
             applicationId: application.id,

@@ -36,7 +36,6 @@ async function getSatisfiedFeatures(sessionId: string): Promise<Set<SecurityFeat
 }
 
 export const consentFlowService = {
-
     /**
      * Given an already-authenticated user and the pending OAuth request, evaluates this
      * Application's MFA/Passkey security policy first, then either issues an authorization code
@@ -52,21 +51,27 @@ export const consentFlowService = {
         ip?: string;
         userAgent?: string;
     }): Promise<{ redirect: string }> {
-
         const { sessionId, oauthSession, userId, ip, userAgent } = params;
 
         const satisfiedThisSession = await getSatisfiedFeatures(sessionId);
-        const securityStep = await securityPolicyService.evaluate(userId, oauthSession.applicationId, satisfiedThisSession);
+        const securityStep = await securityPolicyService.evaluate(
+            userId,
+            oauthSession.applicationId,
+            satisfiedThisSession
+        );
 
         if (securityStep) {
-
             await markSecurityStepPending(sessionId, userId);
 
-            if (securityStep.type === "enroll" && await isPolicyRequired(oauthSession.applicationId, securityStep.feature)) {
-                await auditService.logSecurityEnrollmentRequired(
-                    userId, securityStep.feature, ip, userAgent,
-                    { applicationId: oauthSession.applicationId, oauthClientId: oauthSession.clientId, correlationId: sessionId }
-                );
+            if (
+                securityStep.type === "enroll" &&
+                (await isPolicyRequired(oauthSession.applicationId, securityStep.feature))
+            ) {
+                await auditService.logSecurityEnrollmentRequired(userId, securityStep.feature, ip, userAgent, {
+                    applicationId: oauthSession.applicationId,
+                    oauthClientId: oauthSession.clientId,
+                    correlationId: sessionId,
+                });
             }
 
             const displayData = await getApplicationDisplayData(oauthSession.clientId);
@@ -94,11 +99,11 @@ export const consentFlowService = {
             where: { userId_applicationId: { userId, applicationId: oauthSession.applicationId } },
         });
 
-        const hasFullConsent = existingConsent?.isActive &&
+        const hasFullConsent =
+            existingConsent?.isActive &&
             oauthSession.scope.split(" ").every((s) => existingConsent.scopes.split(" ").includes(s));
 
         if (!hasFullConsent) {
-
             const displayData = await getApplicationDisplayData(oauthSession.clientId);
 
             const consentUrl = new URL(`${env.OAUTH_URL}/consent`);
@@ -141,7 +146,9 @@ export const consentFlowService = {
 
 // Shared by the consent redirect and every security-step redirect — both need the same
 // name/appearance/logo branding for the hosted pages.
-async function getApplicationDisplayData(oauthClientId: string): Promise<{ name: string; appearance: string; logoUri: string | null }> {
+async function getApplicationDisplayData(
+    oauthClientId: string
+): Promise<{ name: string; appearance: string; logoUri: string | null }> {
     const oauthClient = await prisma.oAuthClient.findUnique({
         where: { id: oauthClientId },
         select: { application: { select: { name: true, appearance: true, logoUri: true } } },
@@ -166,7 +173,6 @@ async function isPolicyRequired(applicationId: string, feature: "mfa" | "passkey
 // enrolled, so a user with both TOTP and a passkey sees both options (passkey listed first, per
 // the passkey-satisfies-MFA priority).
 async function availableVerificationMethods(userId: string, feature: "mfa" | "passkey"): Promise<string[]> {
-
     const [user, passkeyCount] = await Promise.all([
         prisma.user.findUnique({ where: { id: userId }, select: { mfaEnabled: true } }),
         passkeyRepository.countByUserId(userId),

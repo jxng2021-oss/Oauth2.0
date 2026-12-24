@@ -73,7 +73,10 @@ describe("Session/token revocation cascade — wiring (SEC-024 / AUTH-03)", () =
 
         const currentHash = await bcrypt.hash(CURRENT_PASSWORD, 4);
         (userRepository.findById as any).mockResolvedValue({
-            id: USER_ID, email: USER_EMAIL, username: "victim", passwordHash: currentHash,
+            id: USER_ID,
+            email: USER_EMAIL,
+            username: "victim",
+            passwordHash: currentHash,
         });
         (userRepository.update as any).mockResolvedValue({});
 
@@ -97,7 +100,9 @@ describe("Session/token revocation cascade — wiring (SEC-024 / AUTH-03)", () =
             prisma: {
                 passwordReset: {
                     findUnique: vi.fn().mockResolvedValue({
-                        userId: USER_ID, used: false, expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+                        userId: USER_ID,
+                        used: false,
+                        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
                     }),
                     update: vi.fn().mockResolvedValue({}),
                     updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -209,7 +214,10 @@ describe("End-to-end: a pre-existing session is rejected after a password change
 
         const currentHash = await bcrypt.hash(CURRENT_PASSWORD, 4);
         (userRepository.findById as any).mockResolvedValue({
-            id: USER_ID, email: USER_EMAIL, username: "victim", passwordHash: currentHash,
+            id: USER_ID,
+            email: USER_EMAIL,
+            username: "victim",
+            passwordHash: currentHash,
         });
         (userRepository.update as any).mockResolvedValue({});
 

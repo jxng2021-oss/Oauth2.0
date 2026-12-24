@@ -65,16 +65,16 @@ describe("verifyAccessToken — explicit iss/aud validation (SEC-010 / OAUTH-10 
         // Signed for Client A, presented to an SDK instance configured for Client B.
         const token = await signAccessToken({ aud: CLIENT_A });
 
-        await expect(
-            verifyAccessToken(token, jwks, { issuer: ISSUER, audience: CLIENT_B })
-        ).rejects.toBeInstanceOf(InvalidTokenError);
+        await expect(verifyAccessToken(token, jwks, { issuer: ISSUER, audience: CLIENT_B })).rejects.toBeInstanceOf(
+            InvalidTokenError
+        );
     });
 
     it("rejects a validly-signed token from an unexpected issuer", async () => {
         const token = await signAccessToken({ iss: "https://attacker.example.com" });
 
-        await expect(
-            verifyAccessToken(token, jwks, { issuer: ISSUER, audience: CLIENT_A })
-        ).rejects.toBeInstanceOf(InvalidTokenError);
+        await expect(verifyAccessToken(token, jwks, { issuer: ISSUER, audience: CLIENT_A })).rejects.toBeInstanceOf(
+            InvalidTokenError
+        );
     });
 });

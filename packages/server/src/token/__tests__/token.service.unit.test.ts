@@ -209,7 +209,13 @@ describe("tokenService.IssueTokenSet", () => {
         expect(data.expiresAt).toEqual(new Date(NOW.getTime() + 3600 * 1000));
         expect(data.absoluteExpiresAt).toEqual(new Date(NOW.getTime() + 30 * DAY));
         expect(data.family).toMatch(/^[0-9a-f-]{36}$/);
-        expect(data).toMatchObject({ ipAddress: "203.0.113.1", userAgent: "ua", oauthClientId: "row-1", userId: "u1", scope: "openid" });
+        expect(data).toMatchObject({
+            ipAddress: "203.0.113.1",
+            userAgent: "ua",
+            oauthClientId: "row-1",
+            userId: "u1",
+            scope: "openid",
+        });
         expect(p.accessToken.create.mock.calls[0][0].data.expiresAt).toEqual(new Date(NOW.getTime() + 120 * 1000));
     });
 
@@ -374,14 +380,22 @@ describe("tokenService.rotateRefreshToken", () => {
         });
 
         it("refuses it even when the issuing client has rotation disabled", async () => {
-            p.refreshToken.findUnique.mockResolvedValue(storedRefresh({ oauthClient: { ...CLIENT, refreshRotationEnabled: false } }));
-            await expect(tokenService.rotateRefreshToken("raw-refresh", "another-client")).rejects.toMatchObject({ code: "invalid_grant" });
+            p.refreshToken.findUnique.mockResolvedValue(
+                storedRefresh({ oauthClient: { ...CLIENT, refreshRotationEnabled: false } })
+            );
+            await expect(tokenService.rotateRefreshToken("raw-refresh", "another-client")).rejects.toMatchObject({
+                code: "invalid_grant",
+            });
             expect(p.accessToken.create).not.toHaveBeenCalled();
         });
 
         it("accepts the token from the client it was issued to", async () => {
-            p.refreshToken.findUnique.mockResolvedValue(storedRefresh({ oauthClient: { ...CLIENT, refreshRotationEnabled: false } }));
-            await expect(tokenService.rotateRefreshToken("raw-refresh", "row-1")).resolves.toMatchObject({ tokenType: "Bearer" });
+            p.refreshToken.findUnique.mockResolvedValue(
+                storedRefresh({ oauthClient: { ...CLIENT, refreshRotationEnabled: false } })
+            );
+            await expect(tokenService.rotateRefreshToken("raw-refresh", "row-1")).resolves.toMatchObject({
+                tokenType: "Bearer",
+            });
         });
     });
 
@@ -516,7 +530,11 @@ describe("tokenService.rotateRefreshToken", () => {
             where: { family: "fam-1", revokedAt: null },
             data: { revokedAt: NOW },
         });
-        expect(pipe.setex.mock.calls.map((c: any[]) => c[0])).toEqual(["blacklist:h1", "blacklist:h2", "blacklist:at-1"]);
+        expect(pipe.setex.mock.calls.map((c: any[]) => c[0])).toEqual([
+            "blacklist:h1",
+            "blacklist:h2",
+            "blacklist:at-1",
+        ]);
         expect(r.setex).not.toHaveBeenCalledWith(
             `refresh_grace:${sha("raw-refresh")}`,
             expect.anything(),
@@ -596,7 +614,10 @@ describe("tokenService.rotateRefreshToken", () => {
 
         it("drops a granted scope the client is no longer allowed", async () => {
             p.refreshToken.findUnique.mockResolvedValue(
-                storedRefresh({ scope: "openid email write", oauthClient: { ...client, allowedScopes: "openid email" } })
+                storedRefresh({
+                    scope: "openid email write",
+                    oauthClient: { ...client, allowedScopes: "openid email" },
+                })
             );
             const set = await tokenService.rotateRefreshToken("raw-refresh");
             expect(set.scope).toBe("openid email");
@@ -611,7 +632,9 @@ describe("tokenService.rotateRefreshToken", () => {
         });
 
         it("falls back to allowedScopes only for a token issued before scopes were stored", () => {
-            expect(tokenService.refreshScope({ scope: null, oauthClient: { allowedScopes: "openid profile" } })).toBe("openid profile");
+            expect(tokenService.refreshScope({ scope: null, oauthClient: { allowedScopes: "openid profile" } })).toBe(
+                "openid profile"
+            );
         });
     });
 });
@@ -727,7 +750,10 @@ describe("tokenService.rotateCookieRefreshToken", () => {
             select: { tokenHash: true },
         });
         expect(pipe.setex).toHaveBeenCalledWith("blacklist:at-live", 86400, "1");
-        expect(p.accessToken.updateMany).toHaveBeenCalledWith({ where: { userId: "u1", revokedAt: null }, data: { revokedAt: NOW } });
+        expect(p.accessToken.updateMany).toHaveBeenCalledWith({
+            where: { userId: "u1", revokedAt: null },
+            data: { revokedAt: NOW },
+        });
         expect(pipe.setex).toHaveBeenCalledWith("blacklist:h1", 86400, "1");
         expect(auditService.logTokenReuseDetected).toHaveBeenCalledWith("u1", "203.0.113.9", "ua");
         expect(auditService.logTokenRefreshed).not.toHaveBeenCalled();

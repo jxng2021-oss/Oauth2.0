@@ -1,10 +1,10 @@
-"use client"
+"use client";
 
-import { useEffect, useState } from "react"
-import { useApi } from "@/hooks/use-api"
-import { useAuth } from "@/hooks/use-auth"
-import { PageHeader } from "@/components/page-header"
-import { Pagination, type PaginationInfo } from "@/components/pagination"
+import { useEffect, useState } from "react";
+import { useApi } from "@/hooks/use-api";
+import { useAuth } from "@/hooks/use-auth";
+import { PageHeader } from "@/components/page-header";
+import { Pagination, type PaginationInfo } from "@/components/pagination";
 
 interface SessionRow {
     id: string;
@@ -15,7 +15,6 @@ interface SessionRow {
 }
 
 export default function SessionsPage() {
-
     const api = useApi();
     const { hasPermission } = useAuth();
     const [sessions, setSessions] = useState<SessionRow[]>([]);
@@ -24,7 +23,10 @@ export default function SessionsPage() {
 
     const load = () => {
         api.get("/internal-admin/sessions", { params: { page, limit: 50 } })
-            .then((res) => { setSessions(res.data.sessions); setPagination(res.data.pagination); })
+            .then((res) => {
+                setSessions(res.data.sessions);
+                setPagination(res.data.pagination);
+            })
             .catch(() => {});
     };
 
@@ -43,27 +45,49 @@ export default function SessionsPage() {
                 <table className="w-full text-xs">
                     <thead>
                         <tr style={{ borderBottom: "1px solid var(--color-hairline)" }}>
-                            <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>Account</th>
-                            <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>IP</th>
-                            <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>Last active</th>
+                            <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>
+                                Account
+                            </th>
+                            <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>
+                                IP
+                            </th>
+                            <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>
+                                Last active
+                            </th>
                             {hasPermission("authcore.sessions.revoke") && <th className="p-3" />}
                         </tr>
                     </thead>
                     <tbody>
                         {sessions.map((s) => (
                             <tr key={s.id} style={{ borderBottom: "1px solid var(--color-hairline-soft)" }}>
-                                <td className="p-3" style={{ color: "var(--text-primary)" }}>{s.user.email}</td>
-                                <td className="p-3 mono" style={{ color: "var(--text-tertiary)" }}>{s.ipAddress ?? "—"}</td>
-                                <td className="p-3" style={{ color: "var(--text-tertiary)" }}>{new Date(s.lastActiveAt).toLocaleString()}</td>
+                                <td className="p-3" style={{ color: "var(--text-primary)" }}>
+                                    {s.user.email}
+                                </td>
+                                <td className="p-3 mono" style={{ color: "var(--text-tertiary)" }}>
+                                    {s.ipAddress ?? "—"}
+                                </td>
+                                <td className="p-3" style={{ color: "var(--text-tertiary)" }}>
+                                    {new Date(s.lastActiveAt).toLocaleString()}
+                                </td>
                                 {hasPermission("authcore.sessions.revoke") && (
                                     <td className="p-3">
-                                        <button className="btn-danger" style={{ padding: "4px 10px" }} onClick={() => revoke(s.id)}>Revoke</button>
+                                        <button
+                                            className="btn-danger"
+                                            style={{ padding: "4px 10px" }}
+                                            onClick={() => revoke(s.id)}
+                                        >
+                                            Revoke
+                                        </button>
                                     </td>
                                 )}
                             </tr>
                         ))}
                         {sessions.length === 0 && (
-                            <tr><td colSpan={4} className="p-6 text-center" style={{ color: "var(--text-tertiary)" }}>No active sessions.</td></tr>
+                            <tr>
+                                <td colSpan={4} className="p-6 text-center" style={{ color: "var(--text-tertiary)" }}>
+                                    No active sessions.
+                                </td>
+                            </tr>
                         )}
                     </tbody>
                 </table>

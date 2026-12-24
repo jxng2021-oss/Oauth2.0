@@ -1,15 +1,15 @@
-"use client"
+"use client";
 
-import { useState, useEffect } from "react"
-import { useParams } from "next/navigation"
-import { Loader2 } from "lucide-react"
-import { Page, PageHeader, Section, FormField } from "@/components/ui/page"
-import { SecretReveal, CopyField, OptionCard } from "@/components/ui/secret"
-import { AuthGuard } from "@/components/auth-guard"
-import { useApi } from "@/hooks/use-api"
-import { platformLabel } from "@/lib/oauth-client-options"
-import Link from "next/link"
-import axios from "axios"
+import { useState, useEffect } from "react";
+import { useParams } from "next/navigation";
+import { Loader2 } from "lucide-react";
+import { Page, PageHeader, Section, FormField } from "@/components/ui/page";
+import { SecretReveal, CopyField, OptionCard } from "@/components/ui/secret";
+import { AuthGuard } from "@/components/auth-guard";
+import { useApi } from "@/hooks/use-api";
+import { platformLabel } from "@/lib/oauth-client-options";
+import Link from "next/link";
+import axios from "axios";
 
 interface OAuthClientSummary {
     id: string;
@@ -26,7 +26,6 @@ const EXPIRY_OPTIONS = [
 ];
 
 export default function NewApplicationApiKeyPage() {
-
     const params = useParams();
     const api = useApi();
 
@@ -42,16 +41,14 @@ export default function NewApplicationApiKeyPage() {
     const [created, setCreated] = useState<{ id: string; key: string } | null>(null);
 
     useEffect(() => {
-        api.get<OAuthClientSummary[]>(`/applications/${applicationId}/oauth-clients`)
-            .then((res) => {
-                setClients(res.data);
-                if (res.data.length > 0) setClientId(res.data[0].id);
-            });
+        api.get<OAuthClientSummary[]>(`/applications/${applicationId}/oauth-clients`).then((res) => {
+            setClients(res.data);
+            if (res.data.length > 0) setClientId(res.data[0].id);
+        });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [applicationId]);
 
     const handleSubmit = async (e: React.FormEvent) => {
-
         e.preventDefault();
 
         if (!form.name.trim()) {
@@ -68,7 +65,6 @@ export default function NewApplicationApiKeyPage() {
         setError("");
 
         try {
-
             const res = await api.post<{ id: string; key: string }>(`/clients/${clientId}/api-keys`, {
                 name: form.name,
                 description: form.description || undefined,
@@ -90,80 +86,98 @@ export default function NewApplicationApiKeyPage() {
     if (created) {
         return (
             <AuthGuard>
-            <Page width="narrow">
-                <PageHeader back={back} title="New API key" />
-                <SecretReveal
-                    title="API key created"
-                    actions={<Link href={backHref} className="btn-primary">Done</Link>}
-                >
-                    <CopyField label="API key" value={created.key} />
-                </SecretReveal>
-            </Page>
+                <Page width="narrow">
+                    <PageHeader back={back} title="New API key" />
+                    <SecretReveal
+                        title="API key created"
+                        actions={
+                            <Link href={backHref} className="btn-primary">
+                                Done
+                            </Link>
+                        }
+                    >
+                        <CopyField label="API key" value={created.key} />
+                    </SecretReveal>
+                </Page>
             </AuthGuard>
         );
     }
 
     return (
         <AuthGuard>
-        <Page width="narrow">
-            <PageHeader
-                back={back}
-                title="New API key"
-                description="Generate a key for scripts and automation to call the AuthCore Management API."
-            />
+            <Page width="narrow">
+                <PageHeader
+                    back={back}
+                    title="New API key"
+                    description="Generate a key for scripts and automation to call the AuthCore Management API."
+                />
 
-            {error && <div className="error-msg mb-5">{error}</div>}
+                {error && <div className="error-msg mb-5">{error}</div>}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-                <Section title="Details">
-                    <div className="space-y-4">
-                        <FormField label="OAuth client" hint="The key acts on behalf of this client.">
-                            <select className="select-base w-full" value={clientId} onChange={(e) => setClientId(e.target.value)} required>
-                                {clients.map((c) => (
-                                    <option key={c.id} value={c.id}>{c.name} ({platformLabel(c.platform)})</option>
-                                ))}
-                            </select>
-                        </FormField>
-                        <FormField label="Name">
-                            <input
-                                type="text"
-                                className="input-base"
-                                placeholder="Production deploy"
-                                value={form.name}
-                                onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-                                required
-                                autoFocus
-                            />
-                        </FormField>
-                        <FormField label="Description" hint="Optional">
-                            <input
-                                type="text"
-                                className="input-base"
-                                placeholder="Used by GitHub Actions for production deployments."
-                                value={form.description}
-                                onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                            />
-                        </FormField>
+                <form onSubmit={handleSubmit} className="space-y-4">
+                    <Section title="Details">
+                        <div className="space-y-4">
+                            <FormField label="OAuth client" hint="The key acts on behalf of this client.">
+                                <select
+                                    className="select-base w-full"
+                                    value={clientId}
+                                    onChange={(e) => setClientId(e.target.value)}
+                                    required
+                                >
+                                    {clients.map((c) => (
+                                        <option key={c.id} value={c.id}>
+                                            {c.name} ({platformLabel(c.platform)})
+                                        </option>
+                                    ))}
+                                </select>
+                            </FormField>
+                            <FormField label="Name">
+                                <input
+                                    type="text"
+                                    className="input-base"
+                                    placeholder="Production deploy"
+                                    value={form.name}
+                                    onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+                                    required
+                                    autoFocus
+                                />
+                            </FormField>
+                            <FormField label="Description" hint="Optional">
+                                <input
+                                    type="text"
+                                    className="input-base"
+                                    placeholder="Used by GitHub Actions for production deployments."
+                                    value={form.description}
+                                    onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
+                                />
+                            </FormField>
+                        </div>
+                    </Section>
+
+                    <Section title="Expiration" description="Shorter-lived keys limit the damage if one leaks.">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                            {EXPIRY_OPTIONS.map(({ value, label }) => (
+                                <OptionCard
+                                    key={value}
+                                    selected={expiresIn === value}
+                                    onClick={() => setExpiresIn(value)}
+                                    title={label}
+                                />
+                            ))}
+                        </div>
+                    </Section>
+
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Link href={backHref} className="btn-secondary">
+                            Cancel
+                        </Link>
+                        <button type="submit" className="btn-primary" disabled={loading || !clientId}>
+                            {loading && <Loader2 size={14} className="animate-spin" />}
+                            {loading ? "Generating…" : "Generate key"}
+                        </button>
                     </div>
-                </Section>
-
-                <Section title="Expiration" description="Shorter-lived keys limit the damage if one leaks.">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                        {EXPIRY_OPTIONS.map(({ value, label }) => (
-                            <OptionCard key={value} selected={expiresIn === value} onClick={() => setExpiresIn(value)} title={label} />
-                        ))}
-                    </div>
-                </Section>
-
-                <div className="flex justify-end gap-2 pt-2">
-                    <Link href={backHref} className="btn-secondary">Cancel</Link>
-                    <button type="submit" className="btn-primary" disabled={loading || !clientId}>
-                        {loading && <Loader2 size={14} className="animate-spin" />}
-                        {loading ? "Generating…" : "Generate key"}
-                    </button>
-                </div>
-            </form>
-        </Page>
+                </form>
+            </Page>
         </AuthGuard>
     );
 }

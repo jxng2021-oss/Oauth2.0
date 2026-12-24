@@ -58,7 +58,9 @@ describe("/internal-admin/auth/* routes delegate to the shared auth controllers 
     });
 
     it("POST /internal-admin/auth/login reaches authController.login without requiring authentication first", async () => {
-        const res = await request(buildApp()).post("/internal-admin/auth/login").send({ email: "a@b.com", password: "pw" });
+        const res = await request(buildApp())
+            .post("/internal-admin/auth/login")
+            .send({ email: "a@b.com", password: "pw" });
 
         expect(res.status).toBe(200);
         expect(res.body.handler).toBe("login");
@@ -67,7 +69,9 @@ describe("/internal-admin/auth/* routes delegate to the shared auth controllers 
     });
 
     it("POST /internal-admin/auth/verify-mfa reaches authController.verifyMfa without requiring authentication first", async () => {
-        const res = await request(buildApp()).post("/internal-admin/auth/verify-mfa").send({ userId: "u", totpCode: "123456" });
+        const res = await request(buildApp())
+            .post("/internal-admin/auth/verify-mfa")
+            .send({ userId: "u", totpCode: "123456" });
 
         expect(res.status).toBe(200);
         expect(res.body.handler).toBe("verifyMfa");

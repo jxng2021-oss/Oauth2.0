@@ -195,7 +195,9 @@ describe("OAuth callback/consent/deny — authentication enforcement (SEC-006 / 
             );
             expect(prisma.userConsent.upsert).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    where: { userId_applicationId: { userId: ATTACKER_ID, applicationId: OAUTH_SESSION.applicationId } },
+                    where: {
+                        userId_applicationId: { userId: ATTACKER_ID, applicationId: OAUTH_SESSION.applicationId },
+                    },
                 })
             );
         });

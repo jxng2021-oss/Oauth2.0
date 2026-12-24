@@ -74,26 +74,60 @@ describe("GET /audit/mine", () => {
 
         expect(res.status).toBe(200);
         expect(res.body).toEqual([{ id: "l-1" }]);
-        expect(auditRepository.findMany).toHaveBeenCalledWith("u-1", expect.objectContaining({
-            limit: 50, offset: 0, from: undefined, to: undefined, action: undefined, search: undefined,
-        }), "ws-1");
+        expect(auditRepository.findMany).toHaveBeenCalledWith(
+            "u-1",
+            expect.objectContaining({
+                limit: 50,
+                offset: 0,
+                from: undefined,
+                to: undefined,
+                action: undefined,
+                search: undefined,
+            }),
+            "ws-1"
+        );
     });
 
     it("parses every query parameter into the repository filter", async () => {
         (auditRepository.findMany as any).mockResolvedValue([]);
 
-        await asUser(request(buildApp()).get("/audit/mine").query({
-            limit: "10", offset: "30", action: "LOGIN", status: "SUCCESS", category: "ACCOUNT", severity: "INFO",
-            resourceType: "OAUTH_CLIENT", correlationId: "corr-1", from: "2026-06-01T00:00:00Z", to: "2026-06-02T00:00:00Z",
-            search: "acme", clientId: "c-1", applicationId: "app-1",
-        }));
+        await asUser(
+            request(buildApp()).get("/audit/mine").query({
+                limit: "10",
+                offset: "30",
+                action: "LOGIN",
+                status: "SUCCESS",
+                category: "ACCOUNT",
+                severity: "INFO",
+                resourceType: "OAUTH_CLIENT",
+                correlationId: "corr-1",
+                from: "2026-06-01T00:00:00Z",
+                to: "2026-06-02T00:00:00Z",
+                search: "acme",
+                clientId: "c-1",
+                applicationId: "app-1",
+            })
+        );
 
-        expect(auditRepository.findMany).toHaveBeenCalledWith("u-1", {
-            clientId: "c-1", applicationId: "app-1", action: "LOGIN", status: "SUCCESS", category: "ACCOUNT",
-            severity: "INFO", resourceType: "OAUTH_CLIENT", correlationId: "corr-1",
-            from: new Date("2026-06-01T00:00:00Z"), to: new Date("2026-06-02T00:00:00Z"),
-            limit: 10, offset: 30, search: "acme",
-        }, "ws-1");
+        expect(auditRepository.findMany).toHaveBeenCalledWith(
+            "u-1",
+            {
+                clientId: "c-1",
+                applicationId: "app-1",
+                action: "LOGIN",
+                status: "SUCCESS",
+                category: "ACCOUNT",
+                severity: "INFO",
+                resourceType: "OAUTH_CLIENT",
+                correlationId: "corr-1",
+                from: new Date("2026-06-01T00:00:00Z"),
+                to: new Date("2026-06-02T00:00:00Z"),
+                limit: 10,
+                offset: 30,
+                search: "acme",
+            },
+            "ws-1"
+        );
     });
 
     it("forwards repository errors as 500", async () => {
@@ -117,7 +151,9 @@ describe("GET /audit/usage-summary", () => {
 
     it("ignores non-string (array) clientId/applicationId values", async () => {
         (auditRepository.getUsageSummary as any).mockResolvedValue({});
-        await asUser(request(buildApp()).get("/audit/usage-summary?clientId=a&clientId=b&applicationId=x&applicationId=y"));
+        await asUser(
+            request(buildApp()).get("/audit/usage-summary?clientId=a&clientId=b&applicationId=x&applicationId=y")
+        );
         expect(auditRepository.getUsageSummary).toHaveBeenCalledWith("u-1", "ws-1", undefined, undefined);
     });
 

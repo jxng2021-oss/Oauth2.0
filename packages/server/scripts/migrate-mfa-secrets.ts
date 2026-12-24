@@ -1,7 +1,7 @@
-import "dotenv/config"
-import { prisma } from "../src/lib/prisma.js"
-import { redis } from "../src/lib/redis.js"
-import { isEncryptedMfaSecret, packMfaSecret } from "../src/users/mfa.service.js"
+import "dotenv/config";
+import { prisma } from "../src/lib/prisma.js";
+import { redis } from "../src/lib/redis.js";
+import { isEncryptedMfaSecret, packMfaSecret } from "../src/users/mfa.service.js";
 
 // Backfills existing plaintext User.mfaSecret rows to the AES-256-GCM-encrypted format
 // introduced by Ticket SEC-017 (docs/security/SECURITY-REMEDIATION-BACKLOG.md,
@@ -20,7 +20,6 @@ import { isEncryptedMfaSecret, packMfaSecret } from "../src/users/mfa.service.js
 //   at a time, and re-run to confirm zero remaining legacy rows before removing the fallback.)
 
 async function main() {
-
     const usersWithMfaSecret = await prisma.user.findMany({
         where: { mfaSecret: { not: null } },
         select: { id: true, mfaSecret: true },
@@ -43,7 +42,6 @@ async function main() {
     let failed = 0;
 
     for (const user of legacy) {
-
         try {
             const encrypted = packMfaSecret(user.mfaSecret!);
 
@@ -68,7 +66,9 @@ async function main() {
     console.log(`Done. Migrated ${migrated}/${legacy.length} legacy row(s).`);
 
     if (failed > 0) {
-        console.error(`${failed} row(s) FAILED to migrate — re-run this script to retry them (already-migrated rows are safely skipped).`);
+        console.error(
+            `${failed} row(s) FAILED to migrate — re-run this script to retry them (already-migrated rows are safely skipped).`
+        );
         process.exitCode = 1;
     }
 }

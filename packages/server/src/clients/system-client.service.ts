@@ -14,11 +14,9 @@ const GLOBAL_SYSTEM_DESCRIPTION = "Internal AuthCore system application — sign
 let cachedId: string | null = null;
 
 export const systemClientService = {
-
     // Returns the singleton OAuthClient used to sign dashboard-login tokens (its .id for
     // internal FK/key lookups, its .clientId for the public value embedded in JWT claims).
     async getGlobalSystemClient(): Promise<OAuthClient> {
-
         if (cachedId) {
             const cached = await prisma.oAuthClient.findUnique({ where: { id: cachedId } });
             if (cached) return cached;
@@ -53,8 +51,9 @@ export const systemClientService = {
         // admin for tidiness but fall back to whichever user exists first — e.g. on a brand new
         // install, the very first person signing up won't be an admin yet, and there must still
         // be a system client for their own login to succeed.
-        const owner = await prisma.user.findFirst({ where: { role: "ADMIN" }, orderBy: { createdAt: "asc" } })
-            ?? await prisma.user.findFirst({ orderBy: { createdAt: "asc" } });
+        const owner =
+            (await prisma.user.findFirst({ where: { role: "ADMIN" }, orderBy: { createdAt: "asc" } })) ??
+            (await prisma.user.findFirst({ orderBy: { createdAt: "asc" } }));
 
         if (!owner) {
             throw new AppError(500, "system_error", "Cannot provision the global system client: no users exist yet");
@@ -63,7 +62,11 @@ export const systemClientService = {
         const workspace = await prisma.workspace.findFirst({ where: { ownerId: owner.id } });
 
         if (!workspace) {
-            throw new AppError(500, "system_error", "Cannot provision the global system client: owner has no workspace");
+            throw new AppError(
+                500,
+                "system_error",
+                "Cannot provision the global system client: owner has no workspace"
+            );
         }
 
         const application = await prisma.application.create({

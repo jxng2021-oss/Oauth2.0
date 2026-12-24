@@ -15,7 +15,6 @@ export interface UserProfile extends UserInfo {
  * at all when the corresponding feature is off, rather than being sent as `false`.
  */
 export async function userInfo(authcore: AuthCore, accessToken: string): Promise<UserProfile> {
-
     const [profile, endpoints] = await Promise.all([
         authcore.getUserInfo(accessToken),
         authcore.getDiscoveryDocument(),

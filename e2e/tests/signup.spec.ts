@@ -45,5 +45,7 @@ test("a wrong signup code is rejected and creates no account", async ({ page }) 
     await expect(page.getByText(/incorrect verification code/i)).toBeVisible();
     await expect(page).toHaveURL(/\/auth\/signup/);
     // No account exists: the password cannot be used to sign in.
-    await expect(new ApiClient().call("POST", "/users/login", { email: user.email, password: user.password })).rejects.toThrow(/-> 4\d\d/);
+    await expect(
+        new ApiClient().call("POST", "/users/login", { email: user.email, password: user.password })
+    ).rejects.toThrow(/-> 4\d\d/);
 });

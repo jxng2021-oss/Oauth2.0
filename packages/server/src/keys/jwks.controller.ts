@@ -6,9 +6,7 @@ import { AppError } from "../middleware/error.middleware.js";
 import { clientRepository } from "../clients/client.repository.js";
 
 export const jwksController = {
-
     async getJwks(req: Request, res: Response, next: NextFunction) {
-
         try {
             const clientId = req.params.id as string;
 
@@ -28,7 +26,6 @@ export const jwksController = {
     },
 
     async rotateKeys(req: Request, res: Response, next: NextFunction) {
-
         try {
             const clientId = req.params.id as string;
 
@@ -46,7 +43,6 @@ export const jwksController = {
     },
 
     async listKeys(req: Request, res: Response, next: NextFunction) {
-
         try {
             const clientId = req.params.id as string;
 
@@ -59,7 +55,6 @@ export const jwksController = {
     },
 
     async getHealth(req: Request, res: Response, next: NextFunction) {
-
         try {
             const clientId = req.params.id as string;
 
@@ -77,9 +72,7 @@ export const jwksController = {
     },
 
     async getKeyStatus(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const { kid, id: clientId } = req.params;
 
             // Defense-in-depth: don't let one client probe another client's key by kid.
@@ -98,5 +91,5 @@ export const jwksController = {
         } catch (err) {
             next(err);
         }
-    }
+    },
 };

@@ -3,9 +3,7 @@ import { AppError } from "../middleware/error.middleware.js";
 import { clientRepository } from "../clients/client.repository.js";
 
 export const internalAdminApplicationsService = {
-
     async list({ page, limit, search }: { page: number; limit: number; search?: string }) {
-
         const where = search ? { name: { contains: search, mode: "insensitive" as const } } : {};
 
         const [applications, total] = await Promise.all([
@@ -26,7 +24,6 @@ export const internalAdminApplicationsService = {
     },
 
     async getDetail(applicationId: string) {
-
         const application = await prisma.application.findUnique({
             where: { id: applicationId },
             include: {
@@ -56,7 +53,6 @@ export const internalAdminApplicationsService = {
     },
 
     async listOAuthClients({ page, limit }: { page: number; limit: number }) {
-
         const [clients, total] = await Promise.all([
             prisma.oAuthClient.findMany({
                 skip: (page - 1) * limit,

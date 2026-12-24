@@ -2,9 +2,7 @@ import { prisma } from "../lib/prisma.js";
 import { AppError } from "../middleware/error.middleware.js";
 
 export const internalAdminWorkspacesService = {
-
     async list({ page, limit, search }: { page: number; limit: number; search?: string }) {
-
         const where = search ? { name: { contains: search, mode: "insensitive" as const } } : {};
 
         const [workspaces, total] = await Promise.all([
@@ -22,7 +20,6 @@ export const internalAdminWorkspacesService = {
     },
 
     async getDetail(workspaceId: string) {
-
         const workspace = await prisma.workspace.findUnique({
             where: { id: workspaceId },
             include: {

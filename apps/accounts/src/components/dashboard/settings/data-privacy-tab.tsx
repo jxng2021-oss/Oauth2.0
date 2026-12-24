@@ -1,7 +1,7 @@
-"use client"
+"use client";
 
-import { Shield, Eye, Download, Trash2 } from "lucide-react"
-import Link from "next/link"
+import { Shield, Eye, Download, Trash2 } from "lucide-react";
+import Link from "next/link";
 
 function PrivacyCard({
     icon,
@@ -30,8 +30,12 @@ function PrivacyCard({
                     {icon}
                 </div>
                 <div>
-                    <p className="text-sm font-medium mb-1" style={{ color: "var(--text-primary)" }}>{title}</p>
-                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>{description}</p>
+                    <p className="text-sm font-medium mb-1" style={{ color: "var(--text-primary)" }}>
+                        {title}
+                    </p>
+                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                        {description}
+                    </p>
                 </div>
             </div>
             {href ? (
@@ -39,14 +43,20 @@ function PrivacyCard({
                     href={href}
                     onClick={onNavigate}
                     className="text-xs px-3 py-1.5 rounded-lg shrink-0 transition-colors"
-                    style={{ border: `1px solid ${danger ? "#fecaca" : "var(--color-hairline)"}`, color: danger ? "var(--color-error)" : "var(--accent)" }}
+                    style={{
+                        border: `1px solid ${danger ? "#fecaca" : "var(--color-hairline)"}`,
+                        color: danger ? "var(--color-error)" : "var(--accent)",
+                    }}
                 >
                     {action}
                 </Link>
             ) : (
                 <button
                     className="text-xs px-3 py-1.5 rounded-lg shrink-0 transition-colors"
-                    style={{ border: `1px solid ${danger ? "#fecaca" : "var(--color-hairline)"}`, color: danger ? "var(--color-error)" : "var(--accent)" }}
+                    style={{
+                        border: `1px solid ${danger ? "#fecaca" : "var(--color-hairline)"}`,
+                        color: danger ? "var(--color-error)" : "var(--accent)",
+                    }}
                 >
                     {action}
                 </button>
@@ -88,10 +98,14 @@ export function DataPrivacyTab({ onNavigate }: { onNavigate?: () => void }) {
                 />
             </div>
 
-            <div className="rounded-xl p-5 mt-6" style={{ background: "var(--color-surface-soft)", border: "1px solid var(--color-hairline)" }}>
+            <div
+                className="rounded-xl p-5 mt-6"
+                style={{ background: "var(--color-surface-soft)", border: "1px solid var(--color-hairline)" }}
+            >
                 <p className="text-xs" style={{ color: "var(--text-secondary)", lineHeight: 1.7 }}>
-                    AuthCore is built with privacy in mind. Your credentials are hashed and salted — we cannot see your password.
-                    OAuth tokens are stored as SHA-256 hashes. All security events are logged for your protection.
+                    AuthCore is built with privacy in mind. Your credentials are hashed and salted — we cannot see your
+                    password. OAuth tokens are stored as SHA-256 hashes. All security events are logged for your
+                    protection.
                 </p>
             </div>
         </div>

@@ -1,10 +1,10 @@
-"use client"
+"use client";
 
-import { useEffect, useRef, useState } from "react"
-import { ChevronsUpDown, Plus, Check, Settings } from "lucide-react"
-import { useWorkspace, type WorkspaceSummary, type WorkspaceStage } from "@/context/workspace-context"
-import { CreateWorkspaceModal } from "./create-workspace-modal"
-import { EditWorkspaceModal } from "./edit-workspace-modal"
+import { useEffect, useRef, useState } from "react";
+import { ChevronsUpDown, Plus, Check, Settings } from "lucide-react";
+import { useWorkspace, type WorkspaceSummary, type WorkspaceStage } from "@/context/workspace-context";
+import { CreateWorkspaceModal } from "./create-workspace-modal";
+import { EditWorkspaceModal } from "./edit-workspace-modal";
 
 const STAGE_META: Record<WorkspaceStage, { label: string; color: string }> = {
     dev: { label: "Dev", color: "var(--color-muted)" },
@@ -49,7 +49,6 @@ function StageTag({ stage }: { stage: WorkspaceStage }) {
 
 /** Lives at the top of the sidebar. `collapsed` shows just the avatar and opens the menu to the right. */
 export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }) {
-
     const { workspaces, active, switchWorkspace } = useWorkspace();
     const [open, setOpen] = useState(false);
     const [showCreate, setShowCreate] = useState(false);
@@ -60,7 +59,9 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
         const onClickOutside = (e: MouseEvent) => {
             if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
         };
-        const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === "Escape") setOpen(false);
+        };
         document.addEventListener("mousedown", onClickOutside);
         document.addEventListener("keydown", onKey);
         return () => {
@@ -92,7 +93,10 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
                 {!collapsed && (
                     <>
                         <span className="flex-1 min-w-0 text-left">
-                            <span className="block text-[13px] truncate" style={{ color: "var(--color-ink)", fontWeight: 500 }}>
+                            <span
+                                className="block text-[13px] truncate"
+                                style={{ color: "var(--color-ink)", fontWeight: 500 }}
+                            >
                                 {active.name}
                             </span>
                             <StageTag stage={active.stage} />
@@ -126,19 +130,30 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
                                 <button
                                     type="button"
                                     role="menuitem"
-                                    onClick={() => { setOpen(false); if (w.id !== active.id) switchWorkspace(w.id); }}
+                                    onClick={() => {
+                                        setOpen(false);
+                                        if (w.id !== active.id) switchWorkspace(w.id);
+                                    }}
                                     className="flex items-center gap-2.5 flex-1 min-w-0 text-left"
                                 >
                                     <WorkspaceAvatar workspace={w} size={22} />
                                     <span className="flex-1 min-w-0">
-                                        <span className="block text-[13px] truncate" style={{ color: "var(--color-ink)" }}>{w.name}</span>
+                                        <span
+                                            className="block text-[13px] truncate"
+                                            style={{ color: "var(--color-ink)" }}
+                                        >
+                                            {w.name}
+                                        </span>
                                         <StageTag stage={w.stage} />
                                     </span>
                                 </button>
                                 {w.id === active.id && <Check size={14} style={{ color: "var(--accent)" }} />}
                                 <button
                                     type="button"
-                                    onClick={() => { setOpen(false); setEditing(w); }}
+                                    onClick={() => {
+                                        setOpen(false);
+                                        setEditing(w);
+                                    }}
                                     aria-label={`Edit ${w.name}`}
                                     title="Edit workspace"
                                     className="shrink-0 p-1 rounded-md transition-colors hover:text-[var(--color-ink)]"
@@ -154,11 +169,17 @@ export function WorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean }
                         <button
                             type="button"
                             role="menuitem"
-                            onClick={() => { setOpen(false); setShowCreate(true); }}
+                            onClick={() => {
+                                setOpen(false);
+                                setShowCreate(true);
+                            }}
                             className="w-full flex items-center gap-2.5 px-2 py-2 rounded-lg text-left transition-colors hover:bg-[var(--color-surface-soft)]"
                             style={{ color: "var(--color-body)" }}
                         >
-                            <span className="w-[22px] h-[22px] rounded-md flex items-center justify-center" style={{ border: "1px dashed var(--color-surface-strong)" }}>
+                            <span
+                                className="w-[22px] h-[22px] rounded-md flex items-center justify-center"
+                                style={{ border: "1px dashed var(--color-surface-strong)" }}
+                            >
                                 <Plus size={12} />
                             </span>
                             <span className="text-[13px]">Create workspace</span>

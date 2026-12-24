@@ -1,17 +1,16 @@
-"use client"
+"use client";
 
-import { useState, useEffect, useRef, Suspense } from "react"
-import { useSearchParams, useRouter } from "next/navigation"
-import Link from "next/link"
-import { Eye, EyeOff, Loader2, CheckCircle } from "lucide-react"
-import { AuthCoreLogo } from "@/components/authcore-logo"
-import { Skeleton } from "@/components/ui/skeleton"
-import { applyAppearance } from "@/lib/appearance"
-import axios from "axios"
+import { useState, useEffect, useRef, Suspense } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import { Eye, EyeOff, Loader2, CheckCircle } from "lucide-react";
+import { AuthCoreLogo } from "@/components/authcore-logo";
+import { Skeleton } from "@/components/ui/skeleton";
+import { applyAppearance } from "@/lib/appearance";
+import axios from "axios";
 import { API_BASE_URL } from "@/lib/api-url";
 
 function OAuthSignupForm() {
-
     const searchParams = useSearchParams();
     const router = useRouter();
 
@@ -55,7 +54,6 @@ function OAuthSignupForm() {
         setError("");
 
         try {
-
             await axios.post(
                 `${API_BASE_URL}/users/signup/start`,
                 form,
@@ -76,12 +74,10 @@ function OAuthSignupForm() {
     };
 
     const handleVerify = async (code: string) => {
-
         setLoading(true);
         setError("");
 
         try {
-
             await axios.post(
                 `${API_BASE_URL}/users/signup/verify`,
                 { email: form.email, code },
@@ -92,9 +88,10 @@ function OAuthSignupForm() {
 
             // Redirect to login page after 2 seconds
             setTimeout(() => {
-                router.push(`/login?session_id=${sessionId}&client_name=${encodeURIComponent(clientName)}&scope=${encodeURIComponent(scope)}&appearance=${appearance}&logo_uri=${encodeURIComponent(logoUri)}&registered=true`);
+                router.push(
+                    `/login?session_id=${sessionId}&client_name=${encodeURIComponent(clientName)}&scope=${encodeURIComponent(scope)}&appearance=${appearance}&logo_uri=${encodeURIComponent(logoUri)}&registered=true`
+                );
             }, 2000);
-
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
                 setError(err.response?.data?.message ?? "Invalid code. Try again");
@@ -109,7 +106,6 @@ function OAuthSignupForm() {
     };
 
     const handleDigitChange = (index: number, value: string) => {
-
         if (!/^\d*$/.test(value)) return;
 
         const newDigits = [...digits];
@@ -141,7 +137,6 @@ function OAuthSignupForm() {
     };
 
     const handleResend = async () => {
-
         setResending(true);
         setError("");
 
@@ -167,11 +162,7 @@ function OAuthSignupForm() {
                     {logoUri && (
                         <div className="flex items-center justify-center gap-2.5 mb-6">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                                src={logoUri}
-                                alt=""
-                                className="w-8 h-8 rounded-lg object-cover shrink-0"
-                            />
+                            <img src={logoUri} alt="" className="w-8 h-8 rounded-lg object-cover shrink-0" />
                             <span className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
                                 {clientName}
                             </span>
@@ -193,7 +184,9 @@ function OAuthSignupForm() {
                         {digits.map((digit, i) => (
                             <input
                                 key={i}
-                                ref={(el) => { codeRefs.current[i] = el; }}
+                                ref={(el) => {
+                                    codeRefs.current[i] = el;
+                                }}
                                 type="text"
                                 inputMode="numeric"
                                 maxLength={1}
@@ -224,7 +217,11 @@ function OAuthSignupForm() {
                     <div className="flex items-center justify-between text-xs">
                         <button
                             type="button"
-                            onClick={() => { setStep("form"); setDigits(["", "", "", "", "", ""]); setError(""); }}
+                            onClick={() => {
+                                setStep("form");
+                                setDigits(["", "", "", "", "", ""]);
+                                setError("");
+                            }}
                             style={{ color: "var(--text-secondary)" }}
                         >
                             Use a different email
@@ -258,8 +255,7 @@ function OAuthSignupForm() {
                     </h1>
 
                     <p className="text-sm mb-6" style={{ color: "var(--text-secondary)" }}>
-                        Your account has been successfully created.
-                        Redirecting you to the login page...
+                        Your account has been successfully created. Redirecting you to the login page...
                     </p>
 
                     <div className="flex justify-center">
@@ -272,196 +268,179 @@ function OAuthSignupForm() {
 
     return (
         <div className="w-full max-w-120 animate-fade-up">
-        <div className="glass-card p-8">
-            <div className="text-center mb-6">
-            {logoUri && (
-                <div className="flex items-center justify-center gap-2.5 mb-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                        src={logoUri}
-                        alt=""
-                        className="w-8 h-8 rounded-lg object-cover shrink-0"
-                    />
-                    <span className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
-                        {clientName}
-                    </span>
+            <div className="glass-card p-8">
+                <div className="text-center mb-6">
+                    {logoUri && (
+                        <div className="flex items-center justify-center gap-2.5 mb-3">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={logoUri} alt="" className="w-8 h-8 rounded-lg object-cover shrink-0" />
+                            <span className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
+                                {clientName}
+                            </span>
+                        </div>
+                    )}
+                    <h1 className="text-lg font-semibold mb-1" style={{ color: "var(--text-primary)" }}>
+                        Create your account
+                    </h1>
+                    <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                        To continue to{" "}
+                        <span className="font-medium" style={{ color: "var(--text-primary)" }}>
+                            {clientName}
+                        </span>
+                    </p>
                 </div>
-            )}
-            <h1
-                className="text-lg font-semibold mb-1"
-                style={{ color: "var(--text-primary)" }}
-            >
-                Create your account
-            </h1>
-            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                To continue to{" "}
-                <span
-                className="font-medium"
-                style={{ color: "var(--text-primary)" }}
+
+                {error && <div className="error-msg mb-4">{error}</div>}
+
+                <form onSubmit={handleSubmit} className="space-y-3">
+                    <div className="grid grid-cols-2 gap-3">
+                        <div>
+                            <label
+                                className="block text-xs font-medium mb-1.5"
+                                style={{ color: "var(--text-secondary)" }}
+                            >
+                                First name
+                            </label>
+                            <input
+                                type="text"
+                                name="givenName"
+                                className="input-base"
+                                placeholder="Alex"
+                                value={form.givenName}
+                                onChange={handleChange}
+                                autoFocus
+                            />
+                        </div>
+                        <div>
+                            <label
+                                className="block text-xs font-medium mb-1.5"
+                                style={{ color: "var(--text-secondary)" }}
+                            >
+                                Last name
+                            </label>
+                            <input
+                                type="text"
+                                name="familyName"
+                                className="input-base"
+                                placeholder="Chen"
+                                value={form.familyName}
+                                onChange={handleChange}
+                            />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                            Username
+                        </label>
+                        <input
+                            type="text"
+                            name="username"
+                            className="input-base"
+                            placeholder="alexchen"
+                            value={form.username}
+                            onChange={handleChange}
+                            required
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                            Email
+                        </label>
+                        <input
+                            type="email"
+                            name="email"
+                            className="input-base"
+                            placeholder="you@example.com"
+                            value={form.email}
+                            onChange={handleChange}
+                            required
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                            Password
+                        </label>
+                        <div className="relative">
+                            <input
+                                type={showPassword ? "text" : "password"}
+                                name="password"
+                                className="input-base pr-10"
+                                placeholder="Min. 8 characters"
+                                value={form.password}
+                                onChange={handleChange}
+                                required
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setShowPassword(!showPassword)}
+                                className="absolute right-3 top-1/2 -translate-y-1/2"
+                                style={{ color: "var(--text-tertiary)" }}
+                            >
+                                {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="pt-1">
+                        <button
+                            type="submit"
+                            className="btn-primary flex items-center justify-center gap-2"
+                            disabled={loading}
+                        >
+                            {loading && <Loader2 size={14} className="animate-spin" />}
+                            {loading ? "Creating account..." : "Create account"}
+                        </button>
+                    </div>
+                </form>
+
+                <div className="divider my-5">already have an account?</div>
+
+                <Link
+                    href={`/login?session_id=${sessionId}&client_name=${encodeURIComponent(clientName)}&scope=${encodeURIComponent(scope)}&appearance=${appearance}&logo_uri=${encodeURIComponent(logoUri)}`}
+                    className="btn-ghost w-full block text-center"
                 >
-                {clientName}
-                </span>
-            </p>
+                    Sign in instead
+                </Link>
             </div>
 
-            {error && <div className="error-msg mb-4">{error}</div>}
-
-            <form onSubmit={handleSubmit} className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-                <div>
-                <label
-                    className="block text-xs font-medium mb-1.5"
-                    style={{ color: "var(--text-secondary)" }}
-                >
-                    First name
-                </label>
-                <input
-                    type="text"
-                    name="givenName"
-                    className="input-base"
-                    placeholder="Alex"
-                    value={form.givenName}
-                    onChange={handleChange}
-                    autoFocus
-                />
-                </div>
-                <div>
-                <label
-                    className="block text-xs font-medium mb-1.5"
-                    style={{ color: "var(--text-secondary)" }}
-                >
-                    Last name
-                </label>
-                <input
-                    type="text"
-                    name="familyName"
-                    className="input-base"
-                    placeholder="Chen"
-                    value={form.familyName}
-                    onChange={handleChange}
-                />
-                </div>
+            <div className="flex items-center justify-center gap-1.5 mt-4">
+                <AuthCoreLogo size="sm" iconOnly />
+                <p className="text-center text-xs" style={{ color: "var(--text-tertiary)" }}>
+                    Secured by AuthCore · Your credentials are never shared
+                </p>
             </div>
-
-            <div>
-                <label
-                className="block text-xs font-medium mb-1.5"
-                style={{ color: "var(--text-secondary)" }}
-                >
-                Username
-                </label>
-                <input
-                type="text"
-                name="username"
-                className="input-base"
-                placeholder="alexchen"
-                value={form.username}
-                onChange={handleChange}
-                required
-                />
-            </div>
-
-            <div>
-                <label
-                className="block text-xs font-medium mb-1.5"
-                style={{ color: "var(--text-secondary)" }}
-                >
-                Email
-                </label>
-                <input
-                type="email"
-                name="email"
-                className="input-base"
-                placeholder="you@example.com"
-                value={form.email}
-                onChange={handleChange}
-                required
-                />
-            </div>
-
-            <div>
-                <label
-                className="block text-xs font-medium mb-1.5"
-                style={{ color: "var(--text-secondary)" }}
-                >
-                Password
-                </label>
-                <div className="relative">
-                <input
-                    type={showPassword ? "text" : "password"}
-                    name="password"
-                    className="input-base pr-10"
-                    placeholder="Min. 8 characters"
-                    value={form.password}
-                    onChange={handleChange}
-                    required
-                />
-                <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2"
-                    style={{ color: "var(--text-tertiary)" }}
-                >
-                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                </button>
-                </div>
-            </div>
-
-            <div className="pt-1">
-                <button
-                type="submit"
-                className="btn-primary flex items-center justify-center gap-2"
-                disabled={loading}
-                >
-                {loading && <Loader2 size={14} className="animate-spin" />}
-                {loading ? "Creating account..." : "Create account"}
-                </button>
-            </div>
-            </form>
-
-            <div className="divider my-5">already have an account?</div>
-
-            <Link
-            href={`/login?session_id=${sessionId}&client_name=${encodeURIComponent(clientName)}&scope=${encodeURIComponent(scope)}&appearance=${appearance}&logo_uri=${encodeURIComponent(logoUri)}`}
-            className="btn-ghost w-full block text-center"
-            >
-            Sign in instead
-            </Link>
-        </div>
-
-        <div className="flex items-center justify-center gap-1.5 mt-4">
-            <AuthCoreLogo size="sm" iconOnly />
-            <p className="text-center text-xs" style={{ color: "var(--text-tertiary)" }}>
-                Secured by AuthCore · Your credentials are never shared
-            </p>
-        </div>
         </div>
     );
 }
 
 export default function OAuthSignupPage() {
     return (
-        <Suspense fallback={
-            <div className="min-h-screen flex items-center justify-center p-4">
-                <div className="w-full max-w-120">
-                    <div className="glass-card p-8">
-                        <div className="flex justify-center mb-6">
-                            <Skeleton className="h-10 w-10 rounded-full" />
-                        </div>
-                        <div className="flex flex-col items-center mb-6">
-                            <Skeleton className="h-4 w-48 mb-3" />
-                            <Skeleton className="h-3 w-40" />
-                        </div>
-                        <div className="space-y-3">
-                            <Skeleton className="h-10 w-full rounded-md" />
-                            <Skeleton className="h-10 w-full rounded-md" />
-                            <Skeleton className="h-10 w-full rounded-md" />
-                            <Skeleton className="h-10 w-full rounded-md" />
+        <Suspense
+            fallback={
+                <div className="min-h-screen flex items-center justify-center p-4">
+                    <div className="w-full max-w-120">
+                        <div className="glass-card p-8">
+                            <div className="flex justify-center mb-6">
+                                <Skeleton className="h-10 w-10 rounded-full" />
+                            </div>
+                            <div className="flex flex-col items-center mb-6">
+                                <Skeleton className="h-4 w-48 mb-3" />
+                                <Skeleton className="h-3 w-40" />
+                            </div>
+                            <div className="space-y-3">
+                                <Skeleton className="h-10 w-full rounded-md" />
+                                <Skeleton className="h-10 w-full rounded-md" />
+                                <Skeleton className="h-10 w-full rounded-md" />
+                                <Skeleton className="h-10 w-full rounded-md" />
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
-        }>
+            }
+        >
             <OAuthSignupForm />
         </Suspense>
     );

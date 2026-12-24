@@ -1,10 +1,10 @@
-"use client"
+"use client";
 
-import Link from "next/link"
-import { Fragment } from "react"
-import { usePathname, useParams } from "next/navigation"
-import { ChevronRight } from "lucide-react"
-import { useAppSummary } from "@/lib/app-summary"
+import Link from "next/link";
+import { Fragment } from "react";
+import { usePathname, useParams } from "next/navigation";
+import { ChevronRight } from "lucide-react";
+import { useAppSummary } from "@/lib/app-summary";
 
 const LABELS: Record<string, string> = {
     overview: "Overview",
@@ -66,9 +66,17 @@ export function Breadcrumbs() {
                 const last = i === crumbs.length - 1;
                 return (
                     <Fragment key={c.href}>
-                        {i > 0 && <ChevronRight size={13} className="shrink-0" style={{ color: "var(--color-muted-soft)" }} />}
+                        {i > 0 && (
+                            <ChevronRight size={13} className="shrink-0" style={{ color: "var(--color-muted-soft)" }} />
+                        )}
                         {last ? (
-                            <span aria-current="page" className="truncate" style={{ color: "var(--color-ink)", fontWeight: 500 }}>{c.label}</span>
+                            <span
+                                aria-current="page"
+                                className="truncate"
+                                style={{ color: "var(--color-ink)", fontWeight: 500 }}
+                            >
+                                {c.label}
+                            </span>
                         ) : (
                             <Link
                                 href={c.href}

@@ -1,6 +1,6 @@
-import { Mail, Phone, UserRound } from "lucide-react"
-import { GoogleIcon } from "@/components/google-icon"
-import { GitHubIcon } from "@/components/github-icon"
+import { Mail, Phone, UserRound } from "lucide-react";
+import { GoogleIcon } from "@/components/google-icon";
+import { GitHubIcon } from "@/components/github-icon";
 
 export type SignInOptionKey = "email" | "phone" | "username" | "google" | "github";
 
@@ -35,7 +35,6 @@ export const APPEARANCE_OPTIONS: { value: AppearanceKey; label: string; swatch: 
 
 /** Toggles `key` in a sign-in-methods set, keeping email/phone/username mutually exclusive. */
 export function toggleSignInOption(prev: Set<SignInOptionKey>, key: SignInOptionKey): Set<SignInOptionKey> {
-
     const next = new Set(prev);
 
     if (next.has(key)) {

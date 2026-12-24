@@ -1,12 +1,12 @@
-import crypto from "crypto"
-import { prisma } from "../lib/prisma.js"
-import { redis } from "../lib/redis.js"
-import { env } from "../lib/env.js"
-import { AppError } from "../middleware/error.middleware.js"
-import { userRepository } from "./user.repository.js"
-import { workspaceService } from "../workspaces/workspace.service.js"
-import { normalizeEmail } from "../lib/email.js"
-import type { User } from "../generated/prisma/client.js"
+import crypto from "crypto";
+import { prisma } from "../lib/prisma.js";
+import { redis } from "../lib/redis.js";
+import { env } from "../lib/env.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { userRepository } from "./user.repository.js";
+import { workspaceService } from "../workspaces/workspace.service.js";
+import { normalizeEmail } from "../lib/email.js";
+import type { User } from "../generated/prisma/client.js";
 
 const STATE_PREFIX = "google_oauth_state:";
 const STATE_TTL_SECONDS = 5 * 60;
@@ -48,13 +48,8 @@ interface GoogleUserInfo {
 }
 
 function requireGoogleConfig() {
-
     if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.GOOGLE_REDIRECT_URI) {
-        throw new AppError(
-            500,
-            "google_oauth_not_configured",
-            "Sign in with Google is not configured on this server"
-        );
+        throw new AppError(500, "google_oauth_not_configured", "Sign in with Google is not configured on this server");
     }
 
     return {
@@ -65,14 +60,18 @@ function requireGoogleConfig() {
 }
 
 export const googleAuthService = {
-
     /**
      * Builds the redirect URL to Google's consent screen, for an arbitrary client_id/redirect_uri
      * pair. Used both for AuthCore's own shared dashboard app (via getAuthUrl below) and for a
      * developer's own Google OAuth app (via the federated identity service).
      */
-    buildAuthUrl(params: { clientId: string; redirectUri: string; state: string; codeChallenge?: string; nonce?: string }): string {
-
+    buildAuthUrl(params: {
+        clientId: string;
+        redirectUri: string;
+        state: string;
+        codeChallenge?: string;
+        nonce?: string;
+    }): string {
         const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
         url.searchParams.set("client_id", params.clientId);
         url.searchParams.set("redirect_uri", params.redirectUri);
@@ -104,7 +103,6 @@ export const googleAuthService = {
      * back to and can't be tampered with.
      */
     async getAuthUrl(app: ConsoleApp): Promise<string> {
-
         const { clientId, redirectUri } = requireGoogleConfig();
 
         const state = crypto.randomBytes(24).toString("hex");
@@ -114,12 +112,17 @@ export const googleAuthService = {
 
         await redis.setex(`${STATE_PREFIX}${state}`, STATE_TTL_SECONDS, JSON.stringify(stateData));
 
-        return this.buildAuthUrl({ clientId, redirectUri, state, codeChallenge: codeChallengeFromVerifier(codeVerifier), nonce });
+        return this.buildAuthUrl({
+            clientId,
+            redirectUri,
+            state,
+            codeChallenge: codeChallengeFromVerifier(codeVerifier),
+            nonce,
+        });
     },
 
     /** Recovers which frontend app initiated the flow and the PKCE verifier, consuming the one-time state token. */
     async consumeState(state: string): Promise<StateData> {
-
         const key = `${STATE_PREFIX}${state}`;
         const raw = await redis.get(key);
 
@@ -143,7 +146,6 @@ export const googleAuthService = {
         code: string;
         codeVerifier?: string;
     }): Promise<GoogleUserInfo> {
-
         const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -189,7 +191,6 @@ export const googleAuthService = {
      * never get a developer workspace created for them.
      */
     async findOrCreateUser(profile: GoogleUserInfo, provisionWorkspace = true): Promise<User> {
-
         if (!profile.email_verified) {
             throw new AppError(403, "email_not_verified", "Your Google account's email is not verified");
         }

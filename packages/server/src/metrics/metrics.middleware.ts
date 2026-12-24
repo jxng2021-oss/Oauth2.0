@@ -1,16 +1,14 @@
-import { Request,Response, NextFunction } from "express";
+import { Request, Response, NextFunction } from "express";
 import { metricsService } from "./metrics.service.js";
 
 export const metricsMiddleware = (req: Request, res: Response, next: NextFunction) => {
-
     const start = Date.now();
 
-    // Track request count 
+    // Track request count
     metricsService.incrementRequest(req.path);
 
     // Track response time
     res.on("finish", () => {
-
         const duration = Date.now() - start;
         metricsService.recordResponseTime(duration);
 
@@ -21,4 +19,4 @@ export const metricsMiddleware = (req: Request, res: Response, next: NextFunctio
     });
 
     next();
-}
+};

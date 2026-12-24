@@ -1,17 +1,16 @@
 export interface UserClaims {
-  sub: string;
-  email?: string;
-  email_verified?: boolean;
-  name?: string;
-  given_name?: string;
-  family_name?: string;
-  picture?: string;
-  phone_number?: string;
-  address?: string;
+    sub: string;
+    email?: string;
+    email_verified?: boolean;
+    name?: string;
+    given_name?: string;
+    family_name?: string;
+    picture?: string;
+    phone_number?: string;
+    address?: string;
 }
 
 export const scopeService = {
-
     // Build userinfo claims based on approved scopes
     buildClaims(
         user: {
@@ -24,7 +23,6 @@ export const scopeService = {
         },
         scope: string
     ): UserClaims {
-
         const scopes = scope.split(" ");
         const claims: UserClaims = { sub: user.id };
 
@@ -44,11 +42,7 @@ export const scopeService = {
     },
 
     // Check if requested scopes are within what client is allowed
-    validateAgainstClient(
-        requestedScope: string,
-        clientAllowedScopes: string
-    ): string {
-
+    validateAgainstClient(requestedScope: string, clientAllowedScopes: string): string {
         const requested = requestedScope.split(" ");
         const allowed = clientAllowedScopes.split(" ");
         const granted = requested.filter((s) => allowed.includes(s));
@@ -60,4 +54,3 @@ export const scopeService = {
         return granted.join(" ");
     },
 };
-

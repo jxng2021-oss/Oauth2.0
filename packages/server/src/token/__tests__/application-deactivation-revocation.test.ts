@@ -37,7 +37,9 @@ let oauthClients: Array<{ id: string; applicationId: string; publicClientId: str
 // distinct clients in the same test.
 vi.mock("../../keys/key.service.js", () => ({
     keyService: {
-        getActiveKey: vi.fn((oauthClientId: string) => Promise.resolve({ kid: oauthClientId, decryptedPrivateKey: privateKey, publicKey })),
+        getActiveKey: vi.fn((oauthClientId: string) =>
+            Promise.resolve({ kid: oauthClientId, decryptedPrivateKey: privateKey, publicKey })
+        ),
         getKeyByKid: vi.fn((kid: string) => {
             const client = oauthClients.find((c) => c.id === kid);
             return Promise.resolve({ kid, publicKey, algorithm: "RS256", clientId: client?.publicClientId ?? "" });
@@ -59,7 +61,9 @@ vi.mock("../../lib/prisma.js", () => ({
             findMany: vi.fn(({ where }: any) =>
                 Promise.resolve(
                     [...accessTokens.values()].filter(
-                        (t) => t.oauthClientId === where.oauthClientId && (where.revokedAt === undefined || t.revokedAt === where.revokedAt)
+                        (t) =>
+                            t.oauthClientId === where.oauthClientId &&
+                            (where.revokedAt === undefined || t.revokedAt === where.revokedAt)
                     )
                 )
             ),
@@ -82,7 +86,9 @@ vi.mock("../../lib/prisma.js", () => ({
             findMany: vi.fn(({ where }: any) =>
                 Promise.resolve(
                     [...refreshTokens.values()].filter(
-                        (t) => t.oauthClientId === where.oauthClientId && (where.revokedAt === undefined || t.revokedAt === where.revokedAt)
+                        (t) =>
+                            t.oauthClientId === where.oauthClientId &&
+                            (where.revokedAt === undefined || t.revokedAt === where.revokedAt)
                     )
                 )
             ),
@@ -106,7 +112,9 @@ vi.mock("../../lib/prisma.js", () => ({
         },
         oAuthClient: {
             findMany: vi.fn(({ where }: any) =>
-                Promise.resolve(oauthClients.filter((c) => c.applicationId === where.applicationId).map((c) => ({ id: c.id })))
+                Promise.resolve(
+                    oauthClients.filter((c) => c.applicationId === where.applicationId).map((c) => ({ id: c.id }))
+                )
             ),
         },
     },
@@ -181,12 +189,22 @@ describe("Cascading token revocation on Application deactivation (SEC-047 / SESS
         oauthClients.push({ id: SECOND_CLIENT_ID, applicationId: APPLICATION_ID, publicClientId: "public-client-2" });
 
         await tokenService.IssueTokenSet({
-            userId: "user-1", oauthClientId: OAUTH_CLIENT_ID, publicClientId: PUBLIC_CLIENT_ID,
-            scope: "openid", role: "USER", email: "a@example.com", emailVerified: true,
+            userId: "user-1",
+            oauthClientId: OAUTH_CLIENT_ID,
+            publicClientId: PUBLIC_CLIENT_ID,
+            scope: "openid",
+            role: "USER",
+            email: "a@example.com",
+            emailVerified: true,
         });
         await tokenService.IssueTokenSet({
-            userId: "user-2", oauthClientId: SECOND_CLIENT_ID, publicClientId: "public-client-2",
-            scope: "openid", role: "USER", email: "b@example.com", emailVerified: true,
+            userId: "user-2",
+            oauthClientId: SECOND_CLIENT_ID,
+            publicClientId: "public-client-2",
+            scope: "openid",
+            role: "USER",
+            email: "b@example.com",
+            emailVerified: true,
         });
 
         const result = await tokenService.revokeAllTokensForApplication(APPLICATION_ID);
@@ -199,11 +217,20 @@ describe("Cascading token revocation on Application deactivation (SEC-047 / SESS
     it("a token under a DIFFERENT Application's client is unaffected", async () => {
         const OTHER_APPLICATION_ID = "application-2";
         const OTHER_CLIENT_ID = "oauth-client-row-other";
-        oauthClients.push({ id: OTHER_CLIENT_ID, applicationId: OTHER_APPLICATION_ID, publicClientId: "public-client-other" });
+        oauthClients.push({
+            id: OTHER_CLIENT_ID,
+            applicationId: OTHER_APPLICATION_ID,
+            publicClientId: "public-client-other",
+        });
 
         const otherTokens = await tokenService.IssueTokenSet({
-            userId: "user-3", oauthClientId: OTHER_CLIENT_ID, publicClientId: "public-client-other",
-            scope: "openid", role: "USER", email: "c@example.com", emailVerified: true,
+            userId: "user-3",
+            oauthClientId: OTHER_CLIENT_ID,
+            publicClientId: "public-client-other",
+            scope: "openid",
+            role: "USER",
+            email: "c@example.com",
+            emailVerified: true,
         });
 
         await tokenService.revokeAllTokensForApplication(APPLICATION_ID);

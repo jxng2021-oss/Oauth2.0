@@ -136,7 +136,9 @@ describe("authorizationCodeService.consumeCode — atomic single-use consumption
     });
 
     it("an expired code is rejected before the atomic update is even attempted", async () => {
-        (prisma.authorizationCode.findUnique as any).mockResolvedValue(storedRow({ expiresAt: new Date(Date.now() - 1000) }));
+        (prisma.authorizationCode.findUnique as any).mockResolvedValue(
+            storedRow({ expiresAt: new Date(Date.now() - 1000) })
+        );
 
         await expect(consume()).rejects.toMatchObject({ statusCode: 400, code: "invalid_grant" });
         expect(prisma.authorizationCode.updateMany).not.toHaveBeenCalled();

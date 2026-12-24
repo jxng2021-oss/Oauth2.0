@@ -10,7 +10,7 @@ const EXPIRY_DAYS: Record<string, number | null> = {
     "90d": 90,
     "180d": 180,
     "365d": 365,
-    "never": null,
+    never: null,
 };
 
 function hash(value: string): string {
@@ -48,11 +48,8 @@ export function serialize(key: {
 }
 
 export const apiKeyController = {
-
     async create(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const oauthClientId = req.params.id as string;
             const { name, description, expiresIn } = req.body as {
                 name?: string;
@@ -98,9 +95,7 @@ export const apiKeyController = {
     },
 
     async list(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const oauthClientId = req.params.id as string;
             const keys = await apiKeyRepository.findByClient(oauthClientId);
             res.json(keys.map(serialize));
@@ -110,9 +105,7 @@ export const apiKeyController = {
     },
 
     async revoke(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const oauthClientId = req.params.id as string;
             const { apiKeyId } = req.params;
             const apiKey = await apiKeyRepository.findById(apiKeyId as string);

@@ -40,22 +40,42 @@ userRoutes.post("/me/change-password", authenticate, rateLimitByUser("sensitive"
 // otherwise); /verify-email's token isn't brute-forceable (256-bit entropy, per
 // AUTHENTICATION-SESSION-REVIEW.md §13), but the route should still follow the same
 // never-leave-a-public-auth-adjacent-endpoint-unthrottled pattern as its siblings.
-userRoutes.post("/me/send-verification", authenticate, rateLimitByUser("sensitive"), verficationController.sendVerification);
+userRoutes.post(
+    "/me/send-verification",
+    authenticate,
+    rateLimitByUser("sensitive"),
+    verficationController.sendVerification
+);
 userRoutes.post("/me/onboarding-complete", authenticate, profileController.completeOnboarding);
 userRoutes.get("/verify-email", rateLimitByIp("sensitive"), verficationController.verifyEmail);
 
 // Gates enabling MFA / registering a passkey behind a 6-digit code emailed to the account
 // owner — request sends the code, confirm verifies it and unlocks the actual setup endpoint
 // (mfa/setup or passkeys/register/options) for a short window.
-userRoutes.post("/me/security-verification/request", authenticate, rateLimitByUser("sensitive"), securityVerificationController.request);
-userRoutes.post("/me/security-verification/confirm", authenticate, rateLimitByUser("sensitive"), securityVerificationController.confirm);
+userRoutes.post(
+    "/me/security-verification/request",
+    authenticate,
+    rateLimitByUser("sensitive"),
+    securityVerificationController.request
+);
+userRoutes.post(
+    "/me/security-verification/confirm",
+    authenticate,
+    rateLimitByUser("sensitive"),
+    securityVerificationController.confirm
+);
 
 // MFA
 userRoutes.get("/me/mfa/status", authenticate, profileController.getMfaStatus);
 userRoutes.post("/me/mfa/setup", authenticate, rateLimitByUser("sensitive"), profileController.setupMfa);
 userRoutes.post("/me/mfa/enable", authenticate, rateLimitByUser("sensitive"), profileController.enableMfa);
 userRoutes.post("/me/mfa/disable", authenticate, rateLimitByUser("sensitive"), profileController.disableMfa);
-userRoutes.post("/me/mfa/verify-backup", authenticate, rateLimitByUser("sensitive"), profileController.verifyBackupCode);
+userRoutes.post(
+    "/me/mfa/verify-backup",
+    authenticate,
+    rateLimitByUser("sensitive"),
+    profileController.verifyBackupCode
+);
 
 // Get consents for current user (used by dashboard home)
 userRoutes.get("/me/consents", authenticate, profileController.getConsents);

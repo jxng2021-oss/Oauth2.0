@@ -11,7 +11,6 @@ async function assertConsentedUser(applicationId: string, userId: string) {
 }
 
 export const groupService = {
-
     async create(applicationId: string, data: { name: string; description?: string }) {
         const existing = await groupRepository.findByName(applicationId, data.name);
         if (existing) {

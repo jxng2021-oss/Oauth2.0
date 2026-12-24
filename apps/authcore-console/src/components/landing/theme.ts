@@ -67,7 +67,10 @@ const phase = (ms: number, a: number, b: number) => clamp01((ms - a) / (b - a));
 function spline(p: [number, number][]) {
     let d = `M${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}`;
     for (let i = 0; i < p.length - 1; i++) {
-        const p0 = p[Math.max(0, i - 1)], p1 = p[i], p2 = p[i + 1], p3 = p[Math.min(p.length - 1, i + 2)];
+        const p0 = p[Math.max(0, i - 1)],
+            p1 = p[i],
+            p2 = p[i + 1],
+            p3 = p[Math.min(p.length - 1, i + 2)];
         const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
         const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
         d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
@@ -78,7 +81,10 @@ function spline(p: [number, number][]) {
 /** A gently curving channel: heading drifts with low-frequency noise (sum of slow sines). */
 function channel(x: number, y: number, angle: number, length: number, rnd: () => number, steps = 9) {
     const pts: [number, number][] = [[x, y]];
-    const f1 = 0.6 + rnd() * 0.8, f2 = 1.4 + rnd() * 1.2, ph1 = rnd() * 6.28, ph2 = rnd() * 6.28;
+    const f1 = 0.6 + rnd() * 0.8,
+        f2 = 1.4 + rnd() * 1.2,
+        ph1 = rnd() * 6.28,
+        ph2 = rnd() * 6.28;
     const bend = (rnd() - 0.5) * 0.9; // overall curvature
     const seg = length / steps;
     let a = angle;
@@ -164,7 +170,13 @@ function buildVeins(ox: number, oy: number, w: number, h: number) {
             const tangent = Math.atan2(q.y - p.y, q.x - p.x);
             const side = rnd() < 0.5 ? -1 : 1;
             const ka = tangent + side * (0.45 + rnd() * 0.5);
-            add(channel(p.x, p.y, ka, R * (0.18 + rnd() * 0.28), rnd, 6), start + grow * s + 40, 260 + rnd() * 200, (7 + rnd() * 3) * unit, (90 + rnd() * 60) * unit);
+            add(
+                channel(p.x, p.y, ka, R * (0.18 + rnd() * 0.28), rnd, 6),
+                start + grow * s + 40,
+                260 + rnd() * 200,
+                (7 + rnd() * 3) * unit,
+                (90 + rnd() * 60) * unit
+            );
         }
     }
 
@@ -172,7 +184,10 @@ function buildVeins(ox: number, oy: number, w: number, h: number) {
         /** Draw the mask for time ms since the transition started. */
         frame(ms: number) {
             // Phase 1 (0–200): a small liquid core emerges; it keeps swelling afterwards.
-            const r = 42 * unit * easeOut(phase(ms, 0, 200)) + R * 0.32 * easeInOut(phase(ms, 300, 1200)) + R * 0.85 * easeInOut(phase(ms, 1150, 1600));
+            const r =
+                42 * unit * easeOut(phase(ms, 0, 200)) +
+                R * 0.32 * easeInOut(phase(ms, 300, 1200)) +
+                R * 0.85 * easeInOut(phase(ms, 1150, 1600));
             core.setAttribute("r", r.toFixed(1));
             // Phases 2–4: branches grow along their paths, then thicken until they merge.
             const thicken = easeInOut(phase(ms, 600, 1250));
@@ -203,7 +218,9 @@ let current: { vt: VT; stop: () => void } | null = null;
 export function toggleTheme(origin?: { x: number; y: number }) {
     const next: LpTheme = getTheme() === "dark" ? "light" : "dark";
     const d = document.documentElement;
-    const start = (document as Document & { startViewTransition?: (cb: () => void) => VT }).startViewTransition?.bind(document);
+    const start = (document as Document & { startViewTransition?: (cb: () => void) => VT }).startViewTransition?.bind(
+        document
+    );
 
     // A switch already running finishes instantly; the new one starts from its end state.
     if (current) {
@@ -227,8 +244,10 @@ export function toggleTheme(origin?: { x: number; y: number }) {
         return;
     }
 
-    const w = window.innerWidth, h = window.innerHeight;
-    const ox = origin?.x ?? w - 40, oy = origin?.y ?? 30;
+    const w = window.innerWidth,
+        h = window.innerHeight;
+    const ox = origin?.x ?? w - 40,
+        oy = origin?.y ?? 30;
     const veins = buildVeins(ox, oy, w, h);
     veins.frame(0);
     d.classList.add("lp-veins");
@@ -249,7 +268,9 @@ export function toggleTheme(origin?: { x: number; y: number }) {
 
     const vt = start(() => apply(next));
     current = { vt, stop };
-    vt.ready.then(() => { raf = requestAnimationFrame(tick); }, stop);
+    vt.ready.then(() => {
+        raf = requestAnimationFrame(tick);
+    }, stop);
     vt.finished.finally(() => {
         if (current?.vt === vt) current = null;
         stop();

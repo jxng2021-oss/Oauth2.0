@@ -8,8 +8,22 @@ import { join } from "node:path";
 
 // Permissive licences, plus MPL-2.0 (file-level copyleft: fine for unmodified dependencies).
 const ALLOWED = new Set([
-    "MIT", "MIT-0", "ISC", "0BSD", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "BlueOak-1.0.0",
-    "CC0-1.0", "CC-BY-4.0", "Unlicense", "Python-2.0", "MPL-2.0", "WTFPL", "Zlib", "BSD-3-Clause-Clear",
+    "MIT",
+    "MIT-0",
+    "ISC",
+    "0BSD",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "Apache-2.0",
+    "BlueOak-1.0.0",
+    "CC0-1.0",
+    "CC-BY-4.0",
+    "Unlicense",
+    "Python-2.0",
+    "MPL-2.0",
+    "WTFPL",
+    "Zlib",
+    "BSD-3-Clause-Clear",
 ]);
 // name -> reason. Only for packages whose metadata is wrong or missing, or whose licence was
 // reviewed by hand and accepted for this specific use.
@@ -59,7 +73,9 @@ const allowed = (expr) =>
     expr
         .replace(/[()]/g, " ")
         .split(/\s+OR\s+/i)
-        .some((branch) => branch.split(/\s+AND\s+/i).every((term) => ALLOWED.has(term.trim().replace(/\s+WITH\s+.*/i, ""))));
+        .some((branch) =>
+            branch.split(/\s+AND\s+/i).every((term) => ALLOWED.has(term.trim().replace(/\s+WITH\s+.*/i, "")))
+        );
 
 const counts = {};
 const violations = [];
@@ -76,7 +92,9 @@ const md = [
     "",
     "| Licence | Packages |",
     "|---|---:|",
-    ...Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([l, n]) => `| ${l} | ${n} |`),
+    ...Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .map(([l, n]) => `| ${l} | ${n} |`),
     "",
 ];
 if (violations.length) md.push("**Not allowed by policy:**", "", ...violations.map((v) => `- ${v}`), "");

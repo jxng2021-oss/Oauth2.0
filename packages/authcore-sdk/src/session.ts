@@ -16,7 +16,6 @@ export function extractBearerToken(
     cookies?: Record<string, string | undefined>,
     cookieName = "authcore_access_token"
 ): string | null {
-
     const authHeader = headers.authorization;
 
     if (authHeader?.startsWith("Bearer ")) {
@@ -32,7 +31,6 @@ export function isExpired(claims: Pick<AccessTokenClaims, "exp">, skewSeconds = 
 }
 
 export function buildSessionCookieOptions(overrides: Partial<CookieOptions> = {}): CookieOptions {
-
     return {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
@@ -50,7 +48,6 @@ function deriveKey(secret: string): Buffer {
 
 /** Encrypts a session payload into an opaque string suitable for storing in a cookie. */
 export function encryptSession(secret: string, payload: SessionPayload): string {
-
     const key = deriveKey(secret);
     const iv = crypto.randomBytes(12);
     const cipher = crypto.createCipheriv(ENCRYPTION_ALGORITHM, key, iv);
@@ -64,7 +61,6 @@ export function encryptSession(secret: string, payload: SessionPayload): string 
 
 /** Decrypts a cookie value produced by {@link encryptSession}. Returns `null` if it's missing, malformed, or tampered with. */
 export function decryptSession(secret: string, cookieValue: string): SessionPayload | null {
-
     const parts = cookieValue.split(".");
     if (parts.length !== 3) return null;
 
@@ -89,7 +85,6 @@ export function decryptSession(secret: string, cookieValue: string): SessionPayl
 }
 
 export function requireSessionSecret(secret: string | undefined): string {
-
     if (!secret) {
         throw new ConfigurationError(
             "Session helpers require `sessionSecret` (or AUTHCORE_SESSION_SECRET) to be configured, at least 32 characters long"

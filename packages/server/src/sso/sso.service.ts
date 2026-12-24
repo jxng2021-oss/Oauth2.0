@@ -28,7 +28,6 @@ function cookieOptions() {
 }
 
 export const ssoService = {
-
     /** Reads the raw SSO cookie value from the request, if present. */
     getBrowserToken(req: Request): string | undefined {
         return req.cookies?.[SSO_COOKIE_NAME];
@@ -40,7 +39,6 @@ export const ssoService = {
      * valid for it.
      */
     async listAccounts(req: Request): Promise<SsoAccount[]> {
-
         const rawToken = this.getBrowserToken(req);
         if (!rawToken) return [];
 
@@ -66,7 +64,6 @@ export const ssoService = {
      * arbitrary user id that was never actually signed in on this browser).
      */
     async isRecognized(req: Request, userId: string): Promise<boolean> {
-
         const rawToken = this.getBrowserToken(req);
         if (!rawToken) return false;
 
@@ -83,7 +80,6 @@ export const ssoService = {
      * it so multiple accounts on the same browser share one browser token.
      */
     async recordLogin(req: Request, res: Response, userId: string): Promise<void> {
-
         let rawToken = this.getBrowserToken(req);
 
         if (!rawToken) {
@@ -113,7 +109,6 @@ export const ssoService = {
      * picker on this browser, or already expired).
      */
     async revokeAccount(req: Request, userId: string): Promise<boolean> {
-
         const rawToken = this.getBrowserToken(req);
         if (!rawToken) return false;
 

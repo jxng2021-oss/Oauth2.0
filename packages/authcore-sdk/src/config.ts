@@ -10,7 +10,6 @@ const DEFAULT_SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 const MIN_SESSION_SECRET_LENGTH = 32;
 
 export function resolveConfig(config: AuthCoreConfig = {}): ResolvedConfig {
-
     const issuer = config.issuer ?? process.env.AUTHCORE_ISSUER;
     const clientId = config.clientId ?? process.env.AUTHCORE_CLIENT_ID;
     const clientSecret = config.clientSecret ?? process.env.AUTHCORE_CLIENT_SECRET;
@@ -61,22 +60,17 @@ export async function discoverEndpoints(
     fetchImpl: typeof fetch,
     clientId: string
 ): Promise<DiscoveryDocument> {
-
     const discoveryUrl = `${issuer}/.well-known/openid-configuration?client_id=${encodeURIComponent(clientId)}`;
 
     let res: Response;
     try {
         res = await fetchImpl(discoveryUrl);
     } catch (err) {
-        throw new DiscoveryError(
-            `Failed to reach discovery endpoint at ${discoveryUrl}: ${(err as Error).message}`
-        );
+        throw new DiscoveryError(`Failed to reach discovery endpoint at ${discoveryUrl}: ${(err as Error).message}`);
     }
 
     if (!res.ok) {
-        throw new DiscoveryError(
-            `Discovery endpoint returned ${res.status} ${res.statusText} for ${discoveryUrl}`
-        );
+        throw new DiscoveryError(`Discovery endpoint returned ${res.status} ${res.statusText} for ${discoveryUrl}`);
     }
 
     const doc = (await parseJsonResponse(res)) as Partial<DiscoveryDocument>;

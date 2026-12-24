@@ -7,8 +7,18 @@ export const passkeyRoutes = Router();
 
 // Authenticated management (AuthCore dashboard account, not per-application)
 passkeyRoutes.get("/me/passkeys", authenticate, passkeyController.list);
-passkeyRoutes.post("/me/passkeys/register/options", authenticate, rateLimitByUser("sensitive"), passkeyController.registerOptions);
-passkeyRoutes.post("/me/passkeys/register/verify", authenticate, rateLimitByUser("sensitive"), passkeyController.registerVerify);
+passkeyRoutes.post(
+    "/me/passkeys/register/options",
+    authenticate,
+    rateLimitByUser("sensitive"),
+    passkeyController.registerOptions
+);
+passkeyRoutes.post(
+    "/me/passkeys/register/verify",
+    authenticate,
+    rateLimitByUser("sensitive"),
+    passkeyController.registerVerify
+);
 passkeyRoutes.delete("/me/passkeys/:id", authenticate, rateLimitByUser("sensitive"), passkeyController.remove);
 
 // Public login flow — usernameless/discoverable credential

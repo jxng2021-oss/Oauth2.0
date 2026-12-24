@@ -3,16 +3,17 @@ import { AppError } from "../middleware/error.middleware.js";
 import { ADMIN_PERMISSIONS } from "../admin-rbac/permissions.catalog.js";
 
 export const internalAdminAdministratorsService = {
-
     // Every user who holds at least one AdminRole, with their roles attached.
     async listAdministrators() {
-
         const grants = await prisma.adminUserRole.findMany({
             include: { user: { select: { id: true, email: true, givenName: true, familyName: true } }, role: true },
             orderBy: { assignedAt: "desc" },
         });
 
-        const byUser = new Map<string, { user: (typeof grants)[number]["user"]; roles: (typeof grants)[number]["role"][] }>();
+        const byUser = new Map<
+            string,
+            { user: (typeof grants)[number]["user"]; roles: (typeof grants)[number]["role"][] }
+        >();
 
         for (const grant of grants) {
             const existing = byUser.get(grant.user.id);
@@ -38,7 +39,6 @@ export const internalAdminAdministratorsService = {
     },
 
     async assignRole(userId: string, roleId: string, assignedBy: string) {
-
         const [user, role] = await Promise.all([
             prisma.user.findUnique({ where: { id: userId } }),
             prisma.adminRole.findUnique({ where: { id: roleId } }),

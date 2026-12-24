@@ -15,7 +15,6 @@ const updateSchema = z.object({
 });
 
 export const permissionController = {
-
     async list(req: Request, res: Response, next: NextFunction) {
         try {
             const applicationId = req.params.id as string;
@@ -24,7 +23,13 @@ export const permissionController = {
             const search = typeof req.query.search === "string" ? req.query.search : undefined;
             const resource = typeof req.query.resource === "string" ? req.query.resource : undefined;
 
-            const { permissions, total } = await permissionRepository.findMany({ applicationId, search, resource, page, limit });
+            const { permissions, total } = await permissionRepository.findMany({
+                applicationId,
+                search,
+                resource,
+                page,
+                limit,
+            });
 
             res.json({
                 permissions: permissions.map((p) => ({
@@ -52,8 +57,14 @@ export const permissionController = {
             const permission = await permissionService.create(applicationId, data);
 
             await auditService.logIdentityEvent(
-                req.user!.id, "PERMISSION_CREATED", applicationId, "PERMISSION", permission.id,
-                { key: permission.key }, req.ip, req.get("User-Agent")
+                req.user!.id,
+                "PERMISSION_CREATED",
+                applicationId,
+                "PERMISSION",
+                permission.id,
+                { key: permission.key },
+                req.ip,
+                req.get("User-Agent")
             );
 
             res.status(201).json({ permission });
@@ -92,8 +103,14 @@ export const permissionController = {
             const permission = await permissionService.update(permissionId as string, data);
 
             await auditService.logIdentityEvent(
-                req.user!.id, "PERMISSION_UPDATED", applicationId, "PERMISSION", permission.id,
-                { changes: data }, req.ip, req.get("User-Agent")
+                req.user!.id,
+                "PERMISSION_UPDATED",
+                applicationId,
+                "PERMISSION",
+                permission.id,
+                { changes: data },
+                req.ip,
+                req.get("User-Agent")
             );
 
             res.json({ permission });
@@ -115,8 +132,14 @@ export const permissionController = {
             await permissionService.delete(permissionId as string);
 
             await auditService.logIdentityEvent(
-                req.user!.id, "PERMISSION_DELETED", applicationId, "PERMISSION", permissionId as string,
-                { key: existing.key }, req.ip, req.get("User-Agent")
+                req.user!.id,
+                "PERMISSION_DELETED",
+                applicationId,
+                "PERMISSION",
+                permissionId as string,
+                { key: existing.key },
+                req.ip,
+                req.get("User-Agent")
             );
 
             res.json({ message: "Permission deleted" });

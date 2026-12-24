@@ -9,7 +9,9 @@ async function purgeExpiredApplications(): Promise<void> {
         const purged = await applicationRepository.purgeDeactivatedBefore(cutoff);
 
         if (purged.length > 0) {
-            console.log(`Client retention job: purged ${purged.length} application(s) past the ${CLIENT_RETENTION_DAYS}-day retention window`);
+            console.log(
+                `Client retention job: purged ${purged.length} application(s) past the ${CLIENT_RETENTION_DAYS}-day retention window`
+            );
         }
     } catch (err) {
         console.error("Client retention job failed:", err);

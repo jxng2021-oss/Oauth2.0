@@ -8,7 +8,11 @@ export default defineConfig({
     retries: process.env.CI ? 1 : 0,
     timeout: 60_000,
     expect: { timeout: 15_000 },
-    reporter: [["list"], ["junit", { outputFile: "reports/e2e.xml" }], ["html", { outputFolder: "playwright-report", open: "never" }]],
+    reporter: [
+        ["list"],
+        ["junit", { outputFile: "reports/e2e.xml" }],
+        ["html", { outputFolder: "playwright-report", open: "never" }],
+    ],
     use: {
         ...devices["Desktop Chrome"],
         trace: "retain-on-failure",

@@ -25,21 +25,22 @@ export interface OAuthClientSummary {
 }
 
 export const clientRepository = {
-
     // Creates one OAuthClient row under an existing Application — used both by
     // applications/application.service.ts (the app's default "Web" client, created in the
     // same transaction as the Application itself) and by this module's own createForApplication
     // (the "+ Create OAuth Client" flow for additional platforms).
-    async create(data: {
-        applicationId: string;
-        name: string;
-        platform: string;
-        clientType: "PUBLIC" | "CONFIDENTIAL";
-        allowedScopes: string;
-        clientSecretHash?: string;
-        redirectUris: string[];
-    }, tx: Prisma.TransactionClient = prisma): Promise<OAuthClientWithApplication> {
-
+    async create(
+        data: {
+            applicationId: string;
+            name: string;
+            platform: string;
+            clientType: "PUBLIC" | "CONFIDENTIAL";
+            allowedScopes: string;
+            clientSecretHash?: string;
+            redirectUris: string[];
+        },
+        tx: Prisma.TransactionClient = prisma
+    ): Promise<OAuthClientWithApplication> {
         return tx.oAuthClient.create({
             data: {
                 applicationId: data.applicationId,
@@ -84,7 +85,15 @@ export const clientRepository = {
     async findAllByApplication(applicationId: string): Promise<OAuthClientSummary[]> {
         const rows = await prisma.oAuthClient.findMany({
             where: { applicationId },
-            select: { id: true, name: true, platform: true, clientId: true, enabled: true, clientType: true, createdAt: true },
+            select: {
+                id: true,
+                name: true,
+                platform: true,
+                clientId: true,
+                enabled: true,
+                clientType: true,
+                createdAt: true,
+            },
             orderBy: { createdAt: "asc" },
         });
         return rows;
@@ -106,7 +115,6 @@ export const clientRepository = {
             refreshRotationEnabled?: boolean;
         }
     ): Promise<OAuthClientWithApplication> {
-
         const { redirectUris, ...rest } = data;
 
         if (redirectUris) {

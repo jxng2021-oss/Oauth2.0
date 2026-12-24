@@ -1,7 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LogIn, LogOut, ShieldAlert, ShieldCheck, KeyRound, AppWindow, Lock, Unlock, ScrollText, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import {
+    LogIn,
+    LogOut,
+    ShieldAlert,
+    ShieldCheck,
+    KeyRound,
+    AppWindow,
+    Lock,
+    Unlock,
+    ScrollText,
+    ChevronLeft,
+    ChevronRight,
+    Loader2,
+} from "lucide-react";
 import { AuthGuard } from "@/components/dashboard/auth-guard";
 import { useAuth } from "@/hooks/use-auth";
 import { useApi } from "@/hooks/use-api";
@@ -106,7 +119,11 @@ export default function ActivityLogPage() {
                 {loading ? (
                     <div className="space-y-2">
                         {[1, 2, 3, 4].map((i) => (
-                            <div key={i} className="h-14 rounded-xl animate-pulse" style={{ background: "var(--color-hairline-soft)" }} />
+                            <div
+                                key={i}
+                                className="h-14 rounded-xl animate-pulse"
+                                style={{ background: "var(--color-hairline-soft)" }}
+                            />
                         ))}
                     </div>
                 ) : visible.length === 0 ? (
@@ -129,8 +146,14 @@ export default function ActivityLogPage() {
                                         <div
                                             className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
                                             style={{
-                                                background: log.status === "SUCCESS" ? "var(--color-surface-card)" : "var(--color-error-bg)",
-                                                color: log.status === "SUCCESS" ? "var(--color-ink)" : "var(--color-error)",
+                                                background:
+                                                    log.status === "SUCCESS"
+                                                        ? "var(--color-surface-card)"
+                                                        : "var(--color-error-bg)",
+                                                color:
+                                                    log.status === "SUCCESS"
+                                                        ? "var(--color-ink)"
+                                                        : "var(--color-error)",
                                             }}
                                         >
                                             {ACTIVITY_ICONS[log.action] ?? <ScrollText size={14} />}
@@ -167,7 +190,10 @@ export default function ActivityLogPage() {
                                 >
                                     <ChevronLeft size={14} />
                                 </button>
-                                <span className="text-xs px-2 flex items-center gap-1.5" style={{ color: "var(--text-secondary)" }}>
+                                <span
+                                    className="text-xs px-2 flex items-center gap-1.5"
+                                    style={{ color: "var(--text-secondary)" }}
+                                >
                                     {fetchingMore && <Loader2 size={11} className="animate-spin" />}
                                     Page {currentPage}
                                 </span>

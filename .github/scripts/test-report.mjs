@@ -69,4 +69,8 @@ const text = md.join("\n");
 console.log(text);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, text + "\n");
 const first = args.find(existsSync);
-if (first) writeFileSync(join(dirname(first), "summary.json"), JSON.stringify({ title, rows, failures, coverage, target }, null, 2));
+if (first)
+    writeFileSync(
+        join(dirname(first), "summary.json"),
+        JSON.stringify({ title, rows, failures, coverage, target }, null, 2)
+    );

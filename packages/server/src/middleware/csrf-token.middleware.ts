@@ -58,7 +58,6 @@ function ensureCsrfToken(req: Request, res: Response): string {
 }
 
 export const verifyCsrfToken = (req: Request, res: Response, next: NextFunction): void => {
-
     const cookieToken = ensureCsrfToken(req, res);
 
     if (SAFE_METHODS.has(req.method)) {

@@ -23,9 +23,7 @@ export interface KeyForVerification {
 }
 
 export const keyRepository = {
-
     async create(data: CreateKeyData): Promise<SigningKey> {
-
         // Encrypt private key before storing
         const { encrypted, iv, authTag } = encryptionService.encrypt(data.privateKey);
 
@@ -50,7 +48,6 @@ export const keyRepository = {
     },
 
     async findActive(oauthClientId: string): Promise<SigningKey | null> {
-
         const now = new Date();
 
         return prisma.signingKey.findFirst({
@@ -61,7 +58,6 @@ export const keyRepository = {
 
     // Find key that is still valid for verification (includes deprecated)
     async findValidForVerification(kid: string): Promise<KeyForVerification | null> {
-
         const now = new Date();
 
         const key = await prisma.signingKey.findFirst({
@@ -69,8 +65,8 @@ export const keyRepository = {
                 kid,
                 expiresAt: { gt: now }, // Not expired yet
                 isRevoked: false, // Emergency-revoked keys are never valid for verification,
-                                  // independent of the routine rotation/expiry window (Finding
-                                  // OAUTH-09, Ticket SEC-019).
+                // independent of the routine rotation/expiry window (Finding
+                // OAUTH-09, Ticket SEC-019).
             },
             include: { oauthClient: { select: { clientId: true } } },
         });
@@ -87,7 +83,6 @@ export const keyRepository = {
     },
 
     async findAllValid(oauthClientId: string): Promise<SigningKey[]> {
-
         const now = new Date();
 
         return prisma.signingKey.findMany({
@@ -100,27 +95,25 @@ export const keyRepository = {
     },
 
     async findActiveWithDecryptedKey(oauthClientId: string): Promise<KeyWithPrivateKey | null> {
-
         const now = new Date();
 
         const key = await prisma.signingKey.findFirst({
             where: { oauthClientId, isActive: true, activeUntil: { gt: now } },
-            orderBy: { createdAt: 'desc' },
+            orderBy: { createdAt: "desc" },
         });
 
         if (!key || !key.encryptionIv) return null;
 
-        const [iv, authTag] = key.encryptionIv.split(':');
+        const [iv, authTag] = key.encryptionIv.split(":");
         const decryptedPrivateKey = encryptionService.decrypt(key.privateKey, iv, authTag);
 
         return {
             ...key,
-            decryptedPrivateKey
-        }
+            decryptedPrivateKey,
+        };
     },
 
     async deleteExpiredKeys(): Promise<number> {
-
         const now = new Date();
 
         const result = await prisma.signingKey.deleteMany({
@@ -136,22 +129,20 @@ export const keyRepository = {
     },
 
     async findByKidWithDecryptedKey(kid: string): Promise<KeyWithPrivateKey | null> {
-
         const key = await prisma.signingKey.findUnique({ where: { kid } });
 
         if (!key || !key.encryptionIv) return null;
 
-        const [iv,  authTag] = key.encryptionIv!.split(':');
+        const [iv, authTag] = key.encryptionIv!.split(":");
         const decryptedPrivateKey = encryptionService.decrypt(key.privateKey, iv, authTag);
 
         return {
             ...key,
-            decryptedPrivateKey
+            decryptedPrivateKey,
         };
     },
 
     async findAllActive(oauthClientId: string): Promise<SigningKey[]> {
-
         return prisma.signingKey.findMany({
             where: { oauthClientId, isActive: true },
             orderBy: { createdAt: "desc" },
@@ -159,7 +150,6 @@ export const keyRepository = {
     },
 
     async deactivateAll(oauthClientId: string): Promise<void> {
-
         await prisma.signingKey.updateMany({
             where: { oauthClientId, isActive: true },
             data: { isActive: false, rotatedAt: new Date() },
@@ -167,7 +157,6 @@ export const keyRepository = {
     },
 
     async deactivateById(id: string): Promise<void> {
-
         await prisma.signingKey.update({
             where: { id },
             data: { isActive: false, rotatedAt: new Date() },
@@ -180,7 +169,6 @@ export const keyRepository = {
     // shape of the other find*/verification helpers rather than throwing here — the caller
     // (keyService.revokeKey) decides what a "not found" outcome means.
     async revokeByKid(kid: string): Promise<SigningKey | null> {
-
         const key = await prisma.signingKey.findUnique({ where: { kid } });
 
         if (!key) return null;

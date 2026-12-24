@@ -1,4 +1,4 @@
-"use client"
+"use client";
 
 import { useEffect } from "react";
 import axios from "axios";
@@ -23,7 +23,6 @@ let csrfToken: string | null = null;
 let initialized = false;
 
 function initCsrf() {
-
     if (initialized) return;
     initialized = true;
 

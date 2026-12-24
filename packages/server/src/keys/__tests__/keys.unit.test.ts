@@ -484,7 +484,11 @@ describe("jwksController", () => {
         sk.findUnique.mockResolvedValue(null);
         const { req, res, next } = rr({ id: "client-row-1", kid: "no-such-kid" });
         await jwksController.getKeyStatus(req, res, next);
-        expect(next.mock.calls[0][0]).toMatchObject({ statusCode: 404, code: "key_not_found", message: "No key found for kid no-such-kid" });
+        expect(next.mock.calls[0][0]).toMatchObject({
+            statusCode: 404,
+            code: "key_not_found",
+            message: "No key found for kid no-such-kid",
+        });
         expect(res.json).not.toHaveBeenCalled();
     });
 

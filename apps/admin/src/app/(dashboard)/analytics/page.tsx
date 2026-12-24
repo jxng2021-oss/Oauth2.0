@@ -1,8 +1,8 @@
-"use client"
+"use client";
 
-import { useEffect, useState } from "react"
-import { useApi } from "@/hooks/use-api"
-import { PageHeader } from "@/components/page-header"
+import { useEffect, useState } from "react";
+import { useApi } from "@/hooks/use-api";
+import { PageHeader } from "@/components/page-header";
 
 interface Analytics {
     signupsLast30d: number;
@@ -14,19 +14,24 @@ interface Analytics {
 function Card({ label, value }: { label: string; value: number }) {
     return (
         <div className="card p-5">
-            <p className="text-xs mb-1.5" style={{ color: "var(--text-tertiary)" }}>{label}</p>
-            <p className="text-lg font-semibold" style={{ color: "var(--text-primary)" }}>{value}</p>
+            <p className="text-xs mb-1.5" style={{ color: "var(--text-tertiary)" }}>
+                {label}
+            </p>
+            <p className="text-lg font-semibold" style={{ color: "var(--text-primary)" }}>
+                {value}
+            </p>
         </div>
     );
 }
 
 export default function AnalyticsPage() {
-
     const api = useApi();
     const [data, setData] = useState<Analytics | null>(null);
 
     useEffect(() => {
-        api.get<Analytics>("/internal-admin/analytics").then((res) => setData(res.data)).catch(() => {});
+        api.get<Analytics>("/internal-admin/analytics")
+            .then((res) => setData(res.data))
+            .catch(() => {});
     }, [api]);
 
     return (

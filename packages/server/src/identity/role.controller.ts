@@ -24,7 +24,6 @@ async function loadOwnedRole(applicationId: string, roleId: string) {
 }
 
 export const roleController = {
-
     async list(req: Request, res: Response, next: NextFunction) {
         try {
             const applicationId = req.params.id as string;
@@ -33,7 +32,13 @@ export const roleController = {
             const search = typeof req.query.search === "string" ? req.query.search : undefined;
             const includeArchived = req.query.includeArchived === "true";
 
-            const { roles, total } = await roleRepository.findMany({ applicationId, search, includeArchived, page, limit });
+            const { roles, total } = await roleRepository.findMany({
+                applicationId,
+                search,
+                includeArchived,
+                page,
+                limit,
+            });
 
             res.json({
                 roles: roles.map((r) => ({
@@ -63,8 +68,14 @@ export const roleController = {
             const role = await roleService.create(applicationId, data);
 
             await auditService.logIdentityEvent(
-                req.user!.id, "ROLE_CREATED", applicationId, "ROLE", role.id,
-                { name: role.name }, req.ip, req.get("User-Agent")
+                req.user!.id,
+                "ROLE_CREATED",
+                applicationId,
+                "ROLE",
+                role.id,
+                { name: role.name },
+                req.ip,
+                req.get("User-Agent")
             );
 
             res.status(201).json({ role });
@@ -100,8 +111,14 @@ export const roleController = {
             const role = await roleService.update(roleId, applicationId, data);
 
             await auditService.logIdentityEvent(
-                req.user!.id, "ROLE_UPDATED", applicationId, "ROLE", role.id,
-                { changes: data }, req.ip, req.get("User-Agent")
+                req.user!.id,
+                "ROLE_UPDATED",
+                applicationId,
+                "ROLE",
+                role.id,
+                { changes: data },
+                req.ip,
+                req.get("User-Agent")
             );
 
             res.json({ role });
@@ -118,7 +135,16 @@ export const roleController = {
             await loadOwnedRole(applicationId, roleId);
             const role = await roleService.archive(roleId);
 
-            await auditService.logIdentityEvent(req.user!.id, "ROLE_ARCHIVED", applicationId, "ROLE", role.id, undefined, req.ip, req.get("User-Agent"));
+            await auditService.logIdentityEvent(
+                req.user!.id,
+                "ROLE_ARCHIVED",
+                applicationId,
+                "ROLE",
+                role.id,
+                undefined,
+                req.ip,
+                req.get("User-Agent")
+            );
 
             res.json({ role });
         } catch (err) {
@@ -134,7 +160,16 @@ export const roleController = {
             await loadOwnedRole(applicationId, roleId);
             const role = await roleService.unarchive(roleId);
 
-            await auditService.logIdentityEvent(req.user!.id, "ROLE_UNARCHIVED", applicationId, "ROLE", role.id, undefined, req.ip, req.get("User-Agent"));
+            await auditService.logIdentityEvent(
+                req.user!.id,
+                "ROLE_UNARCHIVED",
+                applicationId,
+                "ROLE",
+                role.id,
+                undefined,
+                req.ip,
+                req.get("User-Agent")
+            );
 
             res.json({ role });
         } catch (err) {
@@ -151,8 +186,14 @@ export const roleController = {
             await roleService.delete(roleId);
 
             await auditService.logIdentityEvent(
-                req.user!.id, "ROLE_DELETED", applicationId, "ROLE", roleId,
-                { name: role.name }, req.ip, req.get("User-Agent")
+                req.user!.id,
+                "ROLE_DELETED",
+                applicationId,
+                "ROLE",
+                roleId,
+                { name: role.name },
+                req.ip,
+                req.get("User-Agent")
             );
 
             res.json({ message: "Role deleted" });
@@ -171,8 +212,14 @@ export const roleController = {
             await roleService.attachPermission(roleId, applicationId, permissionId);
 
             await auditService.logIdentityEvent(
-                req.user!.id, "ROLE_PERMISSION_ASSIGNED", applicationId, "ROLE", roleId,
-                { permissionId }, req.ip, req.get("User-Agent")
+                req.user!.id,
+                "ROLE_PERMISSION_ASSIGNED",
+                applicationId,
+                "ROLE",
+                roleId,
+                { permissionId },
+                req.ip,
+                req.get("User-Agent")
             );
 
             res.status(201).json({ message: "Permission attached" });
@@ -191,8 +238,14 @@ export const roleController = {
             await roleService.detachPermission(roleId, applicationId, permissionId);
 
             await auditService.logIdentityEvent(
-                req.user!.id, "ROLE_PERMISSION_REMOVED", applicationId, "ROLE", roleId,
-                { permissionId }, req.ip, req.get("User-Agent")
+                req.user!.id,
+                "ROLE_PERMISSION_REMOVED",
+                applicationId,
+                "ROLE",
+                roleId,
+                { permissionId },
+                req.ip,
+                req.get("User-Agent")
             );
 
             res.json({ message: "Permission removed" });

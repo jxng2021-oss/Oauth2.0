@@ -19,17 +19,28 @@ export function Hero() {
             <div className={s.heroText}>
                 <Eyebrow className={s.heroEyebrow}>OAuth 2.0 · OpenID Connect · Self-hosted</Eyebrow>
                 <h1 id="hero-title" className={s.heroTitle}>
-                    <span className={s.ln}><span className={s.heroLine1}>Sign<span className={s.hy}>-</span>in,</span></span>
-                    <span className={s.ln}><span className={s.heroLine2}>handled.</span></span>
+                    <span className={s.ln}>
+                        <span className={s.heroLine1}>
+                            Sign<span className={s.hy}>-</span>in,
+                        </span>
+                    </span>
+                    <span className={s.ln}>
+                        <span className={s.heroLine2}>handled.</span>
+                    </span>
                 </h1>
                 <p className={`${s.lead} ${s.heroLead}`}>
-                    AuthCore stands between your users and your apps. It checks who they are on
-                    its own hosted pages, then hands your app a signed token. You write the
-                    product, not the login screen.
+                    AuthCore stands between your users and your apps. It checks who they are on its own hosted pages,
+                    then hands your app a signed token. You write the product, not the login screen.
                 </p>
                 <div className={`${s.actions} ${s.heroActions}`}>
-                    <PrimaryCta className={s.btnPrimary}><span className={s.arrow} aria-hidden>→</span></PrimaryCta>
-                    <a href="#how" className={s.btnGhost}>See how it works</a>
+                    <PrimaryCta className={s.btnPrimary}>
+                        <span className={s.arrow} aria-hidden>
+                            →
+                        </span>
+                    </PrimaryCta>
+                    <a href="#how" className={s.btnGhost}>
+                        See how it works
+                    </a>
                 </div>
             </div>
             <HeroVisual />
@@ -44,10 +55,14 @@ export function StandardsStrip() {
         <Reveal as="section" className={s.strip} aria-label="Standards AuthCore implements" margin="0px 0px -6% 0px">
             <span className={`${s.rule} ${s.stripTop}`} aria-hidden />
             <div className={s.stripInner}>
-                <span className={`${s.stripLabel} ${s.rvFade}`} style={d(0.1)}>Built on open standards</span>
+                <span className={`${s.stripLabel} ${s.rvFade}`} style={d(0.1)}>
+                    Built on open standards
+                </span>
                 <ul className={s.stripList}>
                     {STANDARDS.map((x, i) => (
-                        <li key={x} className={s.rvSm} style={d(0.15 + i * 0.055)}>{x}</li>
+                        <li key={x} className={s.rvSm} style={d(0.15 + i * 0.055)}>
+                            {x}
+                        </li>
                     ))}
                 </ul>
             </div>
@@ -64,7 +79,14 @@ export function WhySection() {
             <Reveal className={s.sectionHead}>
                 <Eyebrow className={s.rvFade}>Why AuthCore</Eyebrow>
                 <h2 id="why-title" className={s.title}>
-                    <Lines lines={["The part every app needs,", <em key="e" className={s.dimEm}>and nobody should build twice.</em>]} />
+                    <Lines
+                        lines={[
+                            "The part every app needs,",
+                            <em key="e" className={s.dimEm}>
+                                and nobody should build twice.
+                            </em>,
+                        ]}
+                    />
                 </h2>
             </Reveal>
             <div className={s.whyGrid}>
@@ -73,9 +95,15 @@ export function WhySection() {
                     return (
                         <Reveal as="article" key={w.k} className={s.whyCol} margin="0px 0px -12% 0px">
                             {i > 0 && <span className={s.vrule} style={d(0.1 + i * 0.1)} aria-hidden />}
-                            <span className={`${s.num} ${s.rvFade}`} style={d(t, 0.3)}>{w.k}</span>
-                            <h3 className={`${s.whyTitle} ${s.rv}`} style={d(t + 0.05, 0.6)}>{w.title}</h3>
-                            <p className={`${s.whyBody} ${s.rvFade}`} style={d(t + 0.18, 0.5)}>{w.body}</p>
+                            <span className={`${s.num} ${s.rvFade}`} style={d(t, 0.3)}>
+                                {w.k}
+                            </span>
+                            <h3 className={`${s.whyTitle} ${s.rv}`} style={d(t + 0.05, 0.6)}>
+                                {w.title}
+                            </h3>
+                            <p className={`${s.whyBody} ${s.rvFade}`} style={d(t + 0.18, 0.5)}>
+                                {w.body}
+                            </p>
                         </Reveal>
                     );
                 })}
@@ -91,7 +119,9 @@ export function FeaturesSection() {
         <section id="features" className={`${s.section} ${s.anchor}`} aria-labelledby="features-title">
             <Reveal className={s.sectionHead}>
                 <Eyebrow className={s.rvFade}>What&apos;s inside</Eyebrow>
-                <h2 id="features-title" className={s.title}><Lines lines={["What’s inside."]} /></h2>
+                <h2 id="features-title" className={s.title}>
+                    <Lines lines={["What’s inside."]} />
+                </h2>
                 <p className={`${s.intro} ${s.rv}`} style={d(0.15, 0.55)}>
                     Everything between the click and the dashboard.
                 </p>
@@ -102,8 +132,12 @@ export function FeaturesSection() {
                     return (
                         <Reveal as="article" key={f.t} className={s.feat} margin="0px 0px -15% 0px">
                             <span className={`${s.rule} ${s.featRule}`} style={d(t, 0.5)} aria-hidden />
-                            <h3 className={`${s.featTitle} ${s.rv}`} style={d(t, 0.55)}>{f.t}</h3>
-                            <p className={`${s.featBody} ${s.rvFade}`} style={d(t + 0.12, 0.45)}>{f.d}</p>
+                            <h3 className={`${s.featTitle} ${s.rv}`} style={d(t, 0.55)}>
+                                {f.t}
+                            </h3>
+                            <p className={`${s.featBody} ${s.rvFade}`} style={d(t + 0.12, 0.45)}>
+                                {f.d}
+                            </p>
                         </Reveal>
                     );
                 })}
@@ -119,7 +153,14 @@ export function SecuritySection() {
         <section className={s.section} aria-labelledby="security-title">
             <Reveal className={s.sectionHead}>
                 <h2 id="security-title" className={s.title}>
-                    <Lines lines={["Secure by default.", <em key="e" className={s.dimEm}>The safe choice is the only choice.</em>]} />
+                    <Lines
+                        lines={[
+                            "Secure by default.",
+                            <em key="e" className={s.dimEm}>
+                                The safe choice is the only choice.
+                            </em>,
+                        ]}
+                    />
                 </h2>
             </Reveal>
             <Reveal className={s.secGrid} margin="0px 0px -12% 0px">
@@ -127,8 +168,16 @@ export function SecuritySection() {
                 {SECURITY.map((x, i) => (
                     <div key={x.n} className={s.sec}>
                         {i > 0 && <span className={s.vrule} style={d(0.15 + i * 0.1)} aria-hidden />}
-                        <b className={s.secValue}><span className={s.ln}><span className={s.lnIn} style={d(0.1 + i * 0.1, 0.65)}>{x.n}</span></span></b>
-                        <span className={`${s.secLabel} ${s.rvFade}`} style={d(0.25 + i * 0.1, 0.45)}>{x.l}</span>
+                        <b className={s.secValue}>
+                            <span className={s.ln}>
+                                <span className={s.lnIn} style={d(0.1 + i * 0.1, 0.65)}>
+                                    {x.n}
+                                </span>
+                            </span>
+                        </b>
+                        <span className={`${s.secLabel} ${s.rvFade}`} style={d(0.25 + i * 0.1, 0.45)}>
+                            {x.l}
+                        </span>
                     </div>
                 ))}
                 <span className={`${s.rule} ${s.secBottom}`} aria-hidden style={d(0.2)} />
@@ -136,5 +185,3 @@ export function SecuritySection() {
         </section>
     );
 }
-
-

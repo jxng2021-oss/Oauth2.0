@@ -98,9 +98,7 @@ describe("Failed passkey registration is audit-logged (SEC-037 / PASSKEY-05)", (
     });
 
     it("a request-validation error (never reaching verifyRegistration) does not emit a failure audit event", async () => {
-        const res = await request(buildApp())
-            .post("/users/me/passkeys/register/verify")
-            .send({}); // missing required `response` field
+        const res = await request(buildApp()).post("/users/me/passkeys/register/verify").send({}); // missing required `response` field
 
         expect(res.status).toBe(400);
         expect(passkeyService.verifyRegistration).not.toHaveBeenCalled();

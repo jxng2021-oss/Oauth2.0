@@ -1,5 +1,4 @@
 export class AuthCoreError extends Error {
-
     code: string;
 
     constructor(code: string, message: string) {
@@ -38,7 +37,6 @@ export class InvalidTokenError extends AuthCoreError {
 }
 
 export class TokenExchangeError extends AuthCoreError {
-
     status?: number;
     responseBody?: unknown;
 
@@ -82,7 +80,6 @@ export class WebhookVerificationError extends AuthCoreError {
  * fixed codes, since these endpoints cover a wider range of failures than the other helpers.
  */
 export class AccountActionError extends AuthCoreError {
-
     status: number;
 
     constructor(code: string, message: string, status: number) {

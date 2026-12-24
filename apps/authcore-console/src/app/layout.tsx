@@ -2,15 +2,15 @@ import type { Metadata } from "next";
 import { AuthProvider } from "@/context/auth-context";
 import { WorkspaceProvider } from "@/context/workspace-context";
 import { MOTION_INIT, THEME_INIT as LANDING_THEME_INIT } from "@/components/landing/landing-scripts";
-import "./globals.css"
+import "./globals.css";
 
 export const metadata: Metadata = {
     title: "Authcore Console",
     description: "AuthCore developer console",
     icons: [
         {
-            url: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQWwSM5nh0DHghs0h8dF1rsxLP77MTvKsjCtjMMcP4oCx2ZfK3NVDanGKY&s=10',
-            href: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQWwSM5nh0DHghs0h8dF1rsxLP77MTvKsjCtjMMcP4oCx2ZfK3NVDanGKY&s=10',
+            url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQWwSM5nh0DHghs0h8dF1rsxLP77MTvKsjCtjMMcP4oCx2ZfK3NVDanGKY&s=10",
+            href: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQWwSM5nh0DHghs0h8dF1rsxLP77MTvKsjCtjMMcP4oCx2ZfK3NVDanGKY&s=10",
         },
     ],
 };
@@ -32,21 +32,20 @@ const THEME_INIT_SCRIPT = `
 `;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-
     return (
         <html lang="en" suppressHydrationWarning>
-        <head>
-            <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-            {/* Marketing + sign-in pages: their light/dark theme and reveal-motion flags, set before
+            <head>
+                <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+                {/* Marketing + sign-in pages: their light/dark theme and reveal-motion flags, set before
                 first paint (see components/landing/landing-scripts.ts). */}
-            <script dangerouslySetInnerHTML={{ __html: LANDING_THEME_INIT }} />
-            <script dangerouslySetInnerHTML={{ __html: MOTION_INIT }} />
-        </head>
-        <body>
-            <AuthProvider>
-                <WorkspaceProvider>{children}</WorkspaceProvider>
-            </AuthProvider>
-        </body>
+                <script dangerouslySetInnerHTML={{ __html: LANDING_THEME_INIT }} />
+                <script dangerouslySetInnerHTML={{ __html: MOTION_INIT }} />
+            </head>
+            <body>
+                <AuthProvider>
+                    <WorkspaceProvider>{children}</WorkspaceProvider>
+                </AuthProvider>
+            </body>
         </html>
     );
 }

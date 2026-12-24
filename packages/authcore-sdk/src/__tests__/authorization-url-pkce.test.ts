@@ -10,18 +10,19 @@ const s256 = (v: string) => crypto.createHash("sha256").update(v).digest("base64
 function sdk() {
     vi.stubGlobal(
         "fetch",
-        vi.fn(async () =>
-            new Response(
-                JSON.stringify({
-                    issuer: ISSUER,
-                    authorization_endpoint: `${ISSUER}/oauth/authorize`,
-                    token_endpoint: `${ISSUER}/oauth/token`,
-                    userinfo_endpoint: `${ISSUER}/oauth/userinfo`,
-                    revocation_endpoint: `${ISSUER}/oauth/revoke`,
-                    jwks_uri: `${ISSUER}/jwks.json`,
-                }),
-                { headers: { "content-type": "application/json" } }
-            )
+        vi.fn(
+            async () =>
+                new Response(
+                    JSON.stringify({
+                        issuer: ISSUER,
+                        authorization_endpoint: `${ISSUER}/oauth/authorize`,
+                        token_endpoint: `${ISSUER}/oauth/token`,
+                        userinfo_endpoint: `${ISSUER}/oauth/userinfo`,
+                        revocation_endpoint: `${ISSUER}/oauth/revoke`,
+                        jwks_uri: `${ISSUER}/jwks.json`,
+                    }),
+                    { headers: { "content-type": "application/json" } }
+                )
         )
     );
     return new AuthCore({ issuer: ISSUER, clientId: "client-1", redirectUri: "https://rp.example/cb" });
@@ -45,9 +46,15 @@ describe("getAuthorizationUrl PKCE", () => {
     });
 
     it("rejects a caller-supplied verifier that RFC 7636 does not allow", async () => {
-        await expect(sdk().getAuthorizationUrl({ codeVerifier: "too-short" })).rejects.toBeInstanceOf(ConfigurationError);
-        await expect(sdk().getAuthorizationUrl({ codeVerifier: "x".repeat(42) + "!" })).rejects.toBeInstanceOf(ConfigurationError);
-        await expect(sdk().getAuthorizationUrl({ codeVerifier: "x".repeat(129) })).rejects.toBeInstanceOf(ConfigurationError);
+        await expect(sdk().getAuthorizationUrl({ codeVerifier: "too-short" })).rejects.toBeInstanceOf(
+            ConfigurationError
+        );
+        await expect(sdk().getAuthorizationUrl({ codeVerifier: "x".repeat(42) + "!" })).rejects.toBeInstanceOf(
+            ConfigurationError
+        );
+        await expect(sdk().getAuthorizationUrl({ codeVerifier: "x".repeat(129) })).rejects.toBeInstanceOf(
+            ConfigurationError
+        );
     });
 });
 

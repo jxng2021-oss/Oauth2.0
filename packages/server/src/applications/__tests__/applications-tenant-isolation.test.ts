@@ -219,7 +219,10 @@ describe("Application OAuth-client / OAuth-provider routes — tenant isolation 
                 request(buildApp()).post(`/applications/${APPLICATION_ID}/oauth-clients`).send(payload)
             );
             expect(res.status).toBe(201);
-            expect(clientService.createForApplication).toHaveBeenCalledWith(APPLICATION_ID, expect.objectContaining(payload));
+            expect(clientService.createForApplication).toHaveBeenCalledWith(
+                APPLICATION_ID,
+                expect.objectContaining(payload)
+            );
         });
     });
 
@@ -286,7 +289,7 @@ describe("Application OAuth-client / OAuth-provider routes — tenant isolation 
         });
     });
 
-    describe("SEC-003 / TENANT-02: legacy role===\"ADMIN\" checks migrated to permissionService.isInternalAdmin", () => {
+    describe('SEC-003 / TENANT-02: legacy role==="ADMIN" checks migrated to permissionService.isInternalAdmin', () => {
         it("GET /applications/:id — a non-owning internal admin (AdminUserRole-backed) is allowed through application.controller.ts's inline isOwner||isAdmin check", async () => {
             const res = await asAdmin(request(buildApp()).get(`/applications/${APPLICATION_ID}`));
             expect(res.status).toBe(200);

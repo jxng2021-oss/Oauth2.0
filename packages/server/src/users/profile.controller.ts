@@ -3,7 +3,7 @@ import { userServices } from "./user.service.js";
 import { mfaService } from "./mfa.service.js";
 import { userRepository } from "./user.repository.js";
 import { AppError } from "../middleware/error.middleware.js";
-import { z } from "zod"
+import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { tokenService } from "../token/index.js";
 import { auditService } from "../audit/audit.service.js";
@@ -26,17 +26,14 @@ const resetPasswordSchema = z.object({
 });
 
 export const profileController = {
-
     async getMe(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const user = await userRepository.findById(req.user!.id);
 
             if (!user) {
                 throw new AppError(404, "user_not_found", "User not found");
             }
-            
+
             res.json(userServices.sanitize(user));
         } catch (err) {
             next(err);
@@ -44,9 +41,7 @@ export const profileController = {
     },
 
     async updateMe(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const body = updateProfileSchema.safeParse(req.body);
 
             if (!body.success) {
@@ -61,9 +56,7 @@ export const profileController = {
     },
 
     async changePassword(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const body = changePasswordSchema.safeParse(req.body);
 
             if (!body.success) {
@@ -87,9 +80,7 @@ export const profileController = {
     },
 
     async forgotPassword(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const body = resetPasswordSchema.safeParse(req.body);
 
             if (!body.success) {
@@ -109,9 +100,7 @@ export const profileController = {
     },
 
     async resetPassword(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const { token, newPassword } = req.body as {
                 token: string;
                 newPassword: string;
@@ -131,9 +120,7 @@ export const profileController = {
     // MFA
 
     async setupMfa(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             await securityVerificationService.consumeVerification(req.user!.id, "mfa_enable");
 
             const { qrCode, secret } = await mfaService.setupMfa(req.user!.id);
@@ -143,7 +130,7 @@ export const profileController = {
             res.json({
                 qrCode,
                 secret,
-                message: "Scan QR code with your authenticator app, then call /enable with the code"
+                message: "Scan QR code with your authenticator app, then call /enable with the code",
             });
         } catch (err) {
             next(err);
@@ -178,9 +165,7 @@ export const profileController = {
     },
 
     async disableMfa(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const { totpCode } = req.body as { totpCode: string };
 
             if (!totpCode) {
@@ -203,9 +188,7 @@ export const profileController = {
     },
 
     async getMfaStatus(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const user = await userRepository.findById(req.user!.id);
             if (!user) throw new AppError(404, "user_not_found", "User not found");
 
@@ -218,9 +201,7 @@ export const profileController = {
     },
 
     async verifyBackupCode(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const { code } = req.body as { code: string };
             if (!code) {
                 throw new AppError(400, "validation_error", "code required");
@@ -241,9 +222,7 @@ export const profileController = {
     },
 
     async completeOnboarding(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const updated = await userRepository.update(req.user!.id, { onboardingCompletedAt: new Date() });
             res.json(userServices.sanitize(updated));
         } catch (err) {
@@ -252,9 +231,7 @@ export const profileController = {
     },
 
     async getConsents(req: Request, res: Response, next: NextFunction) {
-    
         try {
-    
             // Lean projection — this page only ever renders id/scopes/createdAt plus the
             // owning application's id/name/websiteUri, not the full UserConsent row or logoUri.
             const consents = await prisma.userConsent.findMany({
@@ -268,26 +245,26 @@ export const profileController = {
                 },
             });
 
-            res.json(consents.map((c) => ({
-                id: c.id,
-                scopes: c.scopes,
-                createdAt: c.createdAt,
-                clientId: c.applicationId,
-                client: c.application,
-            })));
+            res.json(
+                consents.map((c) => ({
+                    id: c.id,
+                    scopes: c.scopes,
+                    createdAt: c.createdAt,
+                    clientId: c.applicationId,
+                    client: c.application,
+                }))
+            );
         } catch (err) {
             next(err);
         }
     },
 
     async revokeConsent(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             // Route param is still named :clientId for wire-compatibility with the accounts
             // app's existing DELETE /users/me/consents/:clientId call, but consent (and thus
             // this revoke) is Application-scoped — see prisma/schema.prisma's UserConsent.
-            const applicationId = req.params.clientId as string
+            const applicationId = req.params.clientId as string;
 
             await prisma.userConsent.updateMany({
                 where: {
@@ -301,11 +278,14 @@ export const profileController = {
             await tokenService.revokeAllUserTokensForApplication(req.user!.id, applicationId);
 
             await auditService.logConsentRevoked(req.user!.id, applicationId, req.ip, req.get("User-Agent"));
-            webhookService.deliverEventForApplication("consent.revoked", applicationId, { applicationId, userId: req.user!.id });
+            webhookService.deliverEventForApplication("consent.revoked", applicationId, {
+                applicationId,
+                userId: req.user!.id,
+            });
 
             res.json({ message: "Access revoked successfully" });
         } catch (err) {
             next(err);
         }
     },
-}
+};

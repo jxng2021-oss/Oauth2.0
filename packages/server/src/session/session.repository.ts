@@ -17,7 +17,6 @@ function hashToken(raw: string): string {
 }
 
 async function resolveByRawToken(rawToken: string): Promise<UserSession | null> {
-
     const byHash = await prisma.userSession.findUnique({ where: { sessionToken: hashToken(rawToken) } });
 
     if (byHash) {
@@ -35,7 +34,6 @@ async function resolveByRawToken(rawToken: string): Promise<UserSession | null> 
 }
 
 export const sessionRepository = {
-
     async create(data: {
         userId: string;
         sessionToken: string; // raw value — hashed before storage, see hashToken above
@@ -57,7 +55,6 @@ export const sessionRepository = {
     // the session_token cookie value — `id` was never a secret and needs no hashing, unrelated
     // to this ticket's scope.
     async findByToken(sessionToken: string): Promise<UserSession | null> {
-
         return prisma.userSession.findUnique({
             where: { id: sessionToken },
             include: { user: true },
@@ -65,7 +62,6 @@ export const sessionRepository = {
     },
 
     async findAllByUser(userId: string): Promise<UserSession[]> {
-
         return prisma.userSession.findMany({
             where: {
                 userId,
@@ -78,7 +74,6 @@ export const sessionRepository = {
     },
 
     async updateLastActive(sessionToken: string): Promise<void> {
-
         const session = await resolveByRawToken(sessionToken);
         if (!session) return;
 
@@ -89,7 +84,6 @@ export const sessionRepository = {
     },
 
     async revokeAllExcept(userId: string, sessionToken: string): Promise<void> {
-
         const current = await resolveByRawToken(sessionToken);
 
         await prisma.userSession.updateMany({
@@ -104,7 +98,6 @@ export const sessionRepository = {
 
     // Looked up by the row's own `id`, same as findByToken above — unrelated to this ticket.
     async revoke(sessionToken: string): Promise<void> {
-
         await prisma.userSession.update({
             where: { id: sessionToken },
             data: { revokedAt: new Date() },
@@ -114,7 +107,6 @@ export const sessionRepository = {
     // Unlike revoke() above, this looks up by the actual session_token cookie
     // value (not the row id) - used for revoking the caller's own session on logout.
     async revokeByToken(sessionToken: string): Promise<void> {
-
         const session = await resolveByRawToken(sessionToken);
         if (!session) return;
 
@@ -125,7 +117,6 @@ export const sessionRepository = {
     },
 
     async revokeAllUserSessions(userId: string): Promise<number> {
-
         const result = await prisma.userSession.updateMany({
             where: { userId, revokedAt: null },
             data: { revokedAt: new Date() },
@@ -135,7 +126,6 @@ export const sessionRepository = {
     },
 
     async cleanupExpired(): Promise<void> {
-
         await prisma.userSession.deleteMany({
             where: { expiresAt: { lt: new Date() } },
         });

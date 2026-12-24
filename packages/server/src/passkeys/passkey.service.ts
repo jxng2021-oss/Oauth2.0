@@ -37,9 +37,7 @@ const CHALLENGE_TTL_SECONDS = 300;
 const SUPPORTED_ALGORITHM_IDS = [-8, -7, -257];
 
 export const passkeyService = {
-
     async generateRegistrationOptionsFor(userId: string, userEmail: string) {
-
         const existing = await passkeyRepository.findByUserId(userId);
 
         const options = await generateRegistrationOptions({
@@ -64,7 +62,6 @@ export const passkeyService = {
     },
 
     async verifyRegistration(userId: string, response: RegistrationResponseJSON, name: string) {
-
         const expectedChallenge = await redis.get(`${REG_CHALLENGE_PREFIX}${userId}`);
 
         if (!expectedChallenge) {
@@ -105,8 +102,10 @@ export const passkeyService = {
 
     // Usernameless — no allowCredentials passed, so the browser presents a picker of whatever
     // discoverable credentials it has for this RP rather than requiring an email/username first.
-    async generateLoginOptions(): Promise<{ options: Awaited<ReturnType<typeof generateAuthenticationOptions>>; stateId: string }> {
-
+    async generateLoginOptions(): Promise<{
+        options: Awaited<ReturnType<typeof generateAuthenticationOptions>>;
+        stateId: string;
+    }> {
         const options = await generateAuthenticationOptions({
             rpID: RP_ID,
             // See the matching comment in generateRegistrationOptionsFor above — SEC-033.
@@ -120,7 +119,6 @@ export const passkeyService = {
     },
 
     async verifyLogin(stateId: string, response: AuthenticationResponseJSON): Promise<User> {
-
         const expectedChallenge = await redis.get(`${AUTH_CHALLENGE_PREFIX}${stateId}`);
 
         if (!expectedChallenge) {
@@ -144,7 +142,9 @@ export const passkeyService = {
                 id: stored.credentialId,
                 publicKey: isoBase64URL.toBuffer(stored.publicKey),
                 counter: Number(stored.counter),
-                transports: stored.transports ? (stored.transports.split(",") as AuthenticatorTransportFuture[]) : undefined,
+                transports: stored.transports
+                    ? (stored.transports.split(",") as AuthenticatorTransportFuture[])
+                    : undefined,
             },
         });
 

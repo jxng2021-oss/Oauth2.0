@@ -1,21 +1,12 @@
-import bcrypt from "bcrypt"
-import crypto from "crypto"
-import { clientRepository } from "./client.repository.js"
-import { AppError } from "../middleware/error.middleware.js"
-import type { OAuthClientWithApplication } from "./client.repository.js"
+import bcrypt from "bcrypt";
+import crypto from "crypto";
+import { clientRepository } from "./client.repository.js";
+import { AppError } from "../middleware/error.middleware.js";
+import type { OAuthClientWithApplication } from "./client.repository.js";
 
 const SECRET_ROUNDS = 12;
 
-export const ALLOWED_SCOPES = [
-    "openid",
-    "profile",
-    "email",
-    "phone",
-    "address",
-    "offline_access",
-    "read",
-    "write",
-];
+export const ALLOWED_SCOPES = ["openid", "profile", "email", "phone", "address", "offline_access", "read", "write"];
 
 export const ALLOWED_PLATFORMS = ["web", "ios", "android", "desktop", "other"];
 
@@ -51,7 +42,9 @@ export function validatePlatform(platform: string): void {
 // Builds the clientSecretHash (CONFIDENTIAL only) + returns the raw secret to show once.
 // Shared by application.service.ts (the app's default client) and this module's own
 // createForApplication (additional OAuth clients).
-export async function buildSecret(clientType: "PUBLIC" | "CONFIDENTIAL"): Promise<{ rawSecret?: string; clientSecretHash?: string }> {
+export async function buildSecret(
+    clientType: "PUBLIC" | "CONFIDENTIAL"
+): Promise<{ rawSecret?: string; clientSecretHash?: string }> {
     if (clientType !== "CONFIDENTIAL") return {};
     const rawSecret = crypto.randomBytes(32).toString("hex");
     const clientSecretHash = await bcrypt.hash(rawSecret, SECRET_ROUNDS);
@@ -59,7 +52,6 @@ export async function buildSecret(clientType: "PUBLIC" | "CONFIDENTIAL"): Promis
 }
 
 export const clientService = {
-
     // Add an additional OAuth Client (e.g. iOS, after the app already has a default Web
     // client) under an existing Application — the "+ Create OAuth Client" action.
     async createForApplication(
@@ -72,7 +64,6 @@ export const clientService = {
             redirectUris: string[];
         }
     ): Promise<{ client: OAuthClientWithApplication; rawSecret?: string }> {
-
         validateScopes(data.allowedScopes);
         validateRedirectUris(data.redirectUris);
         validatePlatform(data.platform);
@@ -97,7 +88,6 @@ export const clientService = {
         clientId: string,
         userId: string
     ): Promise<{ rawSecret: string; client: OAuthClientWithApplication }> {
-
         const isOwner = await clientRepository.isOwner(clientId, userId);
 
         if (!isOwner) {
@@ -127,11 +117,7 @@ export const clientService = {
     // it's individually enabled AND its owning Application hasn't been deactivated — a
     // deactivated Application blocks every one of its clients even if a given client's own
     // `enabled` flag is still true.
-    async validateCredentials(
-        clientId: string,
-        clientSecret: string
-    ): Promise<OAuthClientWithApplication> {
-
+    async validateCredentials(clientId: string, clientSecret: string): Promise<OAuthClientWithApplication> {
         const client = await clientRepository.findByPublicClientId(clientId);
 
         if (!client || !client.enabled || !client.application.isActive) {
@@ -154,10 +140,7 @@ export const clientService = {
     },
 
     // Validate redirect URI
-    validateRedirectUri(
-        client: OAuthClientWithApplication,
-        redirectUri: string
-    ): void {
+    validateRedirectUri(client: OAuthClientWithApplication, redirectUri: string): void {
         const registered = client.redirectUris.map((r) => r.redirectUri);
 
         if (!registered.includes(redirectUri)) {
@@ -169,5 +152,5 @@ export const clientService = {
     sanitize(client: OAuthClientWithApplication) {
         const { clientSecretHash, ...safe } = client;
         return safe;
-    }
-}
+    },
+};

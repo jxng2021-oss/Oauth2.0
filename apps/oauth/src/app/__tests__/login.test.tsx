@@ -36,7 +36,12 @@ describe("hosted login screen", () => {
             { withCredentials: true }
         );
         // The OAuth callback identifies the user from the session cookie, never from a client-supplied id.
-        expect(post).toHaveBeenNthCalledWith(2, "http://api.test/oauth/callback", { session_id: "sess-123" }, { withCredentials: true });
+        expect(post).toHaveBeenNthCalledWith(
+            2,
+            "http://api.test/oauth/callback",
+            { session_id: "sess-123" },
+            { withCredentials: true }
+        );
         expect(routerPush).toHaveBeenCalledWith("/consent?x=1");
     });
 
@@ -54,7 +59,10 @@ describe("hosted login screen", () => {
     });
 
     it("shows the server's error and does not navigate on bad credentials", async () => {
-        const err = Object.assign(new Error("401"), { isAxiosError: true, response: { data: { message: "Invalid email or password" } } });
+        const err = Object.assign(new Error("401"), {
+            isAxiosError: true,
+            response: { data: { message: "Invalid email or password" } },
+        });
         post.mockRejectedValueOnce(err);
         render(<OAuthLoginPage />);
         await fillAndSubmit();

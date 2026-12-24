@@ -1,8 +1,8 @@
-import crypto from "crypto"
-import { prisma } from "../lib/prisma.js"
-import { webhookRepository } from "./webhooks.repository.js"
-import type { WebhookEvent, WebhookPayload } from "./webhooks.types.js"
-import { encryptionService } from "../lib/encryption.service.js"
+import crypto from "crypto";
+import { prisma } from "../lib/prisma.js";
+import { webhookRepository } from "./webhooks.repository.js";
+import type { WebhookEvent, WebhookPayload } from "./webhooks.types.js";
+import { encryptionService } from "../lib/encryption.service.js";
 
 const MAX_RETRIES = 3;
 const RETRY_DELAYS = [1000, 5000, 15000]; // 1s, 5s, 15s
@@ -39,7 +39,6 @@ export function unpackWebhookSecret(stored: string): string {
 }
 
 export const webhookService = {
-
     // Consent events are Application-scoped now (one consent covers every OAuth client under
     // an app), but webhook subscriptions stay OAuthClient-scoped — deliver to every client
     // under the application so a webhook registered on any of Web/iOS/Android sees the event.
@@ -54,9 +53,7 @@ export const webhookService = {
     // Scoped to the one application the event happened on — an application only ever
     // receives its own events, never another application's in the same workspace.
     async deliverEventForClient(event: WebhookEvent, oauthClientId: string, data: Record<string, unknown>) {
-
         try {
-
             const subscriptions = await webhookRepository.findByEventForClient(event, oauthClientId);
 
             const payload: WebhookPayload = {
@@ -69,7 +66,9 @@ export const webhookService = {
             const payloadString = JSON.stringify(payload);
 
             await Promise.all(
-                subscriptions.map((sub) => this.sendToWebhook(sub.id, sub.url, payloadString, unpackWebhookSecret(sub.secret)))
+                subscriptions.map((sub) =>
+                    this.sendToWebhook(sub.id, sub.url, payloadString, unpackWebhookSecret(sub.secret))
+                )
             );
         } catch (err) {
             console.error(`Webhook delivery failed for event ${event}:`, err);
@@ -77,13 +76,10 @@ export const webhookService = {
     },
 
     async sendToWebhook(subscriptionId: string, url: string, payload: string, secret: string): Promise<void> {
-
-        const signature = crypto.createHmac("sha256", secret).update(payload).digest('hex');
+        const signature = crypto.createHmac("sha256", secret).update(payload).digest("hex");
 
         for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-
             try {
-
                 const response = await fetch(url, {
                     method: "POST",
                     headers: {
@@ -104,7 +100,7 @@ export const webhookService = {
                 console.error(`Webhook attempt ${attempt} failed for ${url}:`, err);
 
                 if (attempt < MAX_RETRIES) {
-                    await new Promise(resolve => setTimeout(resolve, RETRY_DELAYS[attempt - 1]));
+                    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS[attempt - 1]));
                 } else {
                     await webhookRepository.recordDelivery(subscriptionId, null);
                 }
@@ -113,8 +109,7 @@ export const webhookService = {
     },
 
     async verifySignature(payload: string, signature: string, secret: string): Promise<boolean> {
-
-        const expected = Buffer.from(crypto.createHmac("sha256", secret).update(payload).digest('hex'));
+        const expected = Buffer.from(crypto.createHmac("sha256", secret).update(payload).digest("hex"));
         const presented = Buffer.from(signature);
 
         // timingSafeEqual throws on a length mismatch; a wrong-length signature is just invalid.
@@ -123,5 +118,5 @@ export const webhookService = {
         }
 
         return crypto.timingSafeEqual(presented, expected);
-    }
-}
+    },
+};

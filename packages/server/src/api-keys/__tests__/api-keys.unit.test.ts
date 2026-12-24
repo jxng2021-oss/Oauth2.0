@@ -65,8 +65,17 @@ const asOwner = (req: request.Test) => req.set("x-test-user-id", OWNER).set("Use
 
 function keyRow(overrides: Record<string, unknown> = {}) {
     return {
-        id: "k-1", name: "CI", description: null, keyPrefix: "ak_live_ab12", keyHash: "hash",
-        lastUsedAt: null, expiresAt: null, revokedAt: null, createdAt: NOW, ownerId: OWNER, oauthClientId: "c-1",
+        id: "k-1",
+        name: "CI",
+        description: null,
+        keyPrefix: "ak_live_ab12",
+        keyHash: "hash",
+        lastUsedAt: null,
+        expiresAt: null,
+        revokedAt: null,
+        createdAt: NOW,
+        ownerId: OWNER,
+        oauthClientId: "c-1",
         ...overrides,
     };
 }
@@ -75,10 +84,20 @@ beforeEach(() => {
     vi.resetAllMocks();
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
-    (clientRepository.findByClientId as any).mockImplementation(async (id: string) => id === "c-1"
-        ? { id: "c-1", application: { name: "Acme", ownerId: OWNER, workspaceId: "ws-1" } }
-        : id === "c-system" ? { id: "c-system", application: { name: "system", ownerId: OWNER, workspaceId: "ws-1" } } : null);
-    prismaMock.apiKey.create.mockImplementation(async ({ data }: any) => ({ id: "k-new", lastUsedAt: null, revokedAt: null, createdAt: NOW, ...data }));
+    (clientRepository.findByClientId as any).mockImplementation(async (id: string) =>
+        id === "c-1"
+            ? { id: "c-1", application: { name: "Acme", ownerId: OWNER, workspaceId: "ws-1" } }
+            : id === "c-system"
+              ? { id: "c-system", application: { name: "system", ownerId: OWNER, workspaceId: "ws-1" } }
+              : null
+    );
+    prismaMock.apiKey.create.mockImplementation(async ({ data }: any) => ({
+        id: "k-new",
+        lastUsedAt: null,
+        revokedAt: null,
+        createdAt: NOW,
+        ...data,
+    }));
 });
 
 afterEach(() => {
@@ -159,7 +178,10 @@ describe("POST /clients/:id/api-keys", () => {
     });
 
     it.each([
-        ["30d", 30], ["90d", 90], ["180d", 180], ["365d", 365],
+        ["30d", 30],
+        ["90d", 90],
+        ["180d", 180],
+        ["365d", 365],
     ])("expiresIn=%s sets expiresAt %i days out", async (expiresIn, days) => {
         await asOwner(request(app()).post(BASE).send({ name: "CI", expiresIn }));
         expect(prismaMock.apiKey.create.mock.calls[0][0].data.expiresAt).toEqual(new Date(NOW.getTime() + days * DAY));
@@ -195,8 +217,15 @@ describe("GET /clients/:id/api-keys", () => {
         const res = await asOwner(request(app()).get(BASE));
 
         expect(res.status).toBe(200);
-        expect(prismaMock.apiKey.findMany).toHaveBeenCalledWith({ where: { oauthClientId: "c-1" }, orderBy: { createdAt: "desc" } });
-        expect(res.body.map((k: any) => [k.id, k.status])).toEqual([["k-active", "ACTIVE"], ["k-revoked", "REVOKED"], ["k-expired", "EXPIRED"]]);
+        expect(prismaMock.apiKey.findMany).toHaveBeenCalledWith({
+            where: { oauthClientId: "c-1" },
+            orderBy: { createdAt: "desc" },
+        });
+        expect(res.body.map((k: any) => [k.id, k.status])).toEqual([
+            ["k-active", "ACTIVE"],
+            ["k-revoked", "REVOKED"],
+            ["k-expired", "EXPIRED"],
+        ]);
         for (const k of res.body) expect(k).not.toHaveProperty("keyHash");
     });
 

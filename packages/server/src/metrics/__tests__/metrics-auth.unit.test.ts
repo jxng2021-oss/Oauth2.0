@@ -11,7 +11,9 @@ import { requireMetricsToken } from "../metrics-auth.middleware.js";
 const TOKEN = "t".repeat(40);
 
 function run(authorization?: string) {
-    const req = { get: (h: string) => (h.toLowerCase() === "authorization" ? authorization : undefined) } as unknown as Request;
+    const req = {
+        get: (h: string) => (h.toLowerCase() === "authorization" ? authorization : undefined),
+    } as unknown as Request;
     const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis(), set: vi.fn().mockReturnThis() };
     const next = vi.fn();
     requireMetricsToken(req, res as unknown as Response, next);

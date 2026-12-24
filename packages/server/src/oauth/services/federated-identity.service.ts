@@ -2,7 +2,11 @@ import crypto from "crypto";
 import { redis } from "../../lib/redis.js";
 import { env } from "../../lib/env.js";
 import { AppError } from "../../middleware/error.middleware.js";
-import { clientOAuthProviderService, SUPPORTED_OAUTH_PROVIDERS, type SupportedOAuthProvider } from "../../clients/client-oauth-provider.service.js";
+import {
+    clientOAuthProviderService,
+    SUPPORTED_OAUTH_PROVIDERS,
+    type SupportedOAuthProvider,
+} from "../../clients/client-oauth-provider.service.js";
 import { clientRepository } from "../../clients/client.repository.js";
 import { authorizationCodeService } from "./authorization-code.service.js";
 import { googleAuthService } from "../../users/google-auth.service.js";
@@ -51,14 +55,12 @@ async function resolveApplicationId(oauthClientId: string): Promise<string> {
 }
 
 export const federatedIdentityService = {
-
     /**
      * Given the in-flight /oauth/authorize session, builds the URL to redirect the browser to
      * the developer's own Google/GitHub OAuth app. The session id is never exposed to the
      * provider directly — it's stored server-side under a one-time state token instead.
      */
     async buildStartUrl(provider: string, sessionId: string): Promise<string> {
-
         assertSupportedProvider(provider);
 
         // Confirms the session actually exists/hasn't expired before sending the user off to
@@ -95,11 +97,14 @@ export const federatedIdentityService = {
      * signed-in AuthCore User (creating one if this is their first time signing in anywhere on
      * AuthCore via this provider identity).
      */
-    async completeCallback(provider: string, code: string, state: string): Promise<{
+    async completeCallback(
+        provider: string,
+        code: string,
+        state: string
+    ): Promise<{
         user: User;
         sessionId: string;
     }> {
-
         assertSupportedProvider(provider);
 
         const stateKey = `${STATE_PREFIX}${state}`;

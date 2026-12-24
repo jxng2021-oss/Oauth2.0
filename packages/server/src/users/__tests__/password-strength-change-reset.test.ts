@@ -86,7 +86,10 @@ describe("Password strength/breach screening on change and reset (SEC-022 / AUTH
         it("rejects a known-banned-pattern new password", async () => {
             const currentHash = await bcrypt.hash(CURRENT_PASSWORD, 4);
             (userRepository.findById as any).mockResolvedValue({
-                id: USER_ID, email: USER_EMAIL, username: USER_USERNAME, passwordHash: currentHash,
+                id: USER_ID,
+                email: USER_EMAIL,
+                username: USER_USERNAME,
+                passwordHash: currentHash,
             });
 
             await expect(
@@ -99,7 +102,10 @@ describe("Password strength/breach screening on change and reset (SEC-022 / AUTH
         it("accepts a genuinely strong new password", async () => {
             const currentHash = await bcrypt.hash(CURRENT_PASSWORD, 4);
             (userRepository.findById as any).mockResolvedValue({
-                id: USER_ID, email: USER_EMAIL, username: USER_USERNAME, passwordHash: currentHash,
+                id: USER_ID,
+                email: USER_EMAIL,
+                username: USER_USERNAME,
+                passwordHash: currentHash,
             });
             (userRepository.update as any).mockResolvedValue({});
 
@@ -123,18 +129,27 @@ describe("Password strength/breach screening on change and reset (SEC-022 / AUTH
         });
 
         it("rejects a known-banned-pattern new password", async () => {
-            (userRepository.findById as any).mockResolvedValue({ id: USER_ID, email: USER_EMAIL, username: USER_USERNAME });
+            (userRepository.findById as any).mockResolvedValue({
+                id: USER_ID,
+                email: USER_EMAIL,
+                username: USER_USERNAME,
+            });
 
-            await expect(
-                userService.resetPassword(RAW_TOKEN, KNOWN_BANNED_PATTERN_PASSWORD)
-            ).rejects.toMatchObject({ statusCode: 400, code: "weak_password" });
+            await expect(userService.resetPassword(RAW_TOKEN, KNOWN_BANNED_PATTERN_PASSWORD)).rejects.toMatchObject({
+                statusCode: 400,
+                code: "weak_password",
+            });
 
             expect(userRepository.update).not.toHaveBeenCalled();
             expect(prisma.passwordReset.updateMany).not.toHaveBeenCalled();
         });
 
         it("accepts a genuinely strong new password", async () => {
-            (userRepository.findById as any).mockResolvedValue({ id: USER_ID, email: USER_EMAIL, username: USER_USERNAME });
+            (userRepository.findById as any).mockResolvedValue({
+                id: USER_ID,
+                email: USER_EMAIL,
+                username: USER_USERNAME,
+            });
             (userRepository.update as any).mockResolvedValue({});
 
             await userService.resetPassword(RAW_TOKEN, "Tr0ub4dor&9284Zebra!");

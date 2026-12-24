@@ -140,7 +140,9 @@ afterEach(() => {
 describe("GET /internal-admin/me", () => {
     it("returns the caller's roles and flattened permission names and logs ADMIN_LOGIN", async () => {
         (permissionService.getUserAdminRoles as any).mockResolvedValue([{ id: "r-1", name: "SUPER_ADMIN" }]);
-        (permissionService.getUserPermissionNames as any).mockResolvedValue(new Set(["authcore.users.read", "authcore.users.update"]));
+        (permissionService.getUserPermissionNames as any).mockResolvedValue(
+            new Set(["authcore.users.read", "authcore.users.update"])
+        );
 
         const res = await asAdmin(request(buildApp()).get("/internal-admin/me"));
 
@@ -149,9 +151,13 @@ describe("GET /internal-admin/me", () => {
             roles: [{ id: "r-1", name: "SUPER_ADMIN" }],
             permissions: ["authcore.users.read", "authcore.users.update"],
         });
-        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(expect.objectContaining({
-            event: "ADMIN_LOGIN", actorId: ADMIN_ID, userAgent: "admin-tests",
-        }));
+        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                event: "ADMIN_LOGIN",
+                actorId: ADMIN_ID,
+                userAgent: "admin-tests",
+            })
+        );
     });
 
     it("is unreachable for a non-admin user", async () => {
@@ -170,7 +176,9 @@ describe("GET /internal-admin/me", () => {
 });
 
 describe("Applications", () => {
-    beforeEach(() => grant("authcore.applications.read", "authcore.applications.update", "authcore.applications.delete"));
+    beforeEach(() =>
+        grant("authcore.applications.read", "authcore.applications.update", "authcore.applications.delete")
+    );
 
     it("list paginates and applies a case-insensitive name search to both rows and count", async () => {
         prismaMock.application.findMany.mockResolvedValue([{ id: "app-1" }]);
@@ -180,9 +188,14 @@ describe("Applications", () => {
 
         expect(res.status).toBe(200);
         const where = { name: { contains: "Acme", mode: "insensitive" } };
-        expect(prismaMock.application.findMany).toHaveBeenCalledWith(expect.objectContaining({ where, skip: 20, take: 20 }));
+        expect(prismaMock.application.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({ where, skip: 20, take: 20 })
+        );
         expect(prismaMock.application.count).toHaveBeenCalledWith({ where });
-        expect(res.body).toEqual({ applications: [{ id: "app-1" }], pagination: { page: 2, limit: 20, total: 41, pages: 3 } });
+        expect(res.body).toEqual({
+            applications: [{ id: "app-1" }],
+            pagination: { page: 2, limit: 20, total: 41, pages: 3 },
+        });
     });
 
     it("list without search uses an empty filter", async () => {
@@ -204,7 +217,9 @@ describe("Applications", () => {
         const res = await asAdmin(request(buildApp()).get("/internal-admin/applications/app-1"));
         expect(res.status).toBe(200);
         expect(res.body).toEqual({ id: "app-1", name: "Acme" });
-        expect(prismaMock.application.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "app-1" } }));
+        expect(prismaMock.application.findUnique).toHaveBeenCalledWith(
+            expect.objectContaining({ where: { id: "app-1" } })
+        );
     });
 
     it("enable sets isActive and clears deactivatedAt, audit-logged as APPLICATION_ENABLED", async () => {
@@ -213,10 +228,17 @@ describe("Applications", () => {
         const res = await asAdmin(request(buildApp()).post("/internal-admin/applications/app-1/enable"));
 
         expect(res.status).toBe(200);
-        expect(prismaMock.application.update).toHaveBeenCalledWith({ where: { id: "app-1" }, data: { isActive: true, deactivatedAt: null } });
-        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(expect.objectContaining({
-            event: "APPLICATION_ENABLED", targetResourceType: "APPLICATION", targetResourceId: "app-1",
-        }));
+        expect(prismaMock.application.update).toHaveBeenCalledWith({
+            where: { id: "app-1" },
+            data: { isActive: true, deactivatedAt: null },
+        });
+        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                event: "APPLICATION_ENABLED",
+                targetResourceType: "APPLICATION",
+                targetResourceId: "app-1",
+            })
+        );
         expect(tokenService.revokeAllTokensForApplication).not.toHaveBeenCalled();
     });
 
@@ -226,7 +248,10 @@ describe("Applications", () => {
 
         await asAdmin(request(buildApp()).post("/internal-admin/applications/app-1/disable"));
 
-        expect(prismaMock.application.update).toHaveBeenCalledWith({ where: { id: "app-1" }, data: { isActive: false, deactivatedAt: NOW } });
+        expect(prismaMock.application.update).toHaveBeenCalledWith({
+            where: { id: "app-1" },
+            data: { isActive: false, deactivatedAt: NOW },
+        });
     });
 
     it("delete removes the application and records it with metadata.deleted", async () => {
@@ -236,9 +261,13 @@ describe("Applications", () => {
 
         expect(res.status).toBe(200);
         expect(prismaMock.application.delete).toHaveBeenCalledWith({ where: { id: "app-1" } });
-        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(expect.objectContaining({
-            targetResourceId: "app-1", metadata: { deleted: true }, outcome: "SUCCESS",
-        }));
+        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                targetResourceId: "app-1",
+                metadata: { deleted: true },
+                outcome: "SUCCESS",
+            })
+        );
     });
 
     it("delete is denied without authcore.applications.delete", async () => {
@@ -268,7 +297,9 @@ describe("Applications", () => {
 });
 
 describe("OAuth clients", () => {
-    beforeEach(() => grant("authcore.oauth_clients.read", "authcore.oauth_clients.update", "authcore.oauth_clients.delete"));
+    beforeEach(() =>
+        grant("authcore.oauth_clients.read", "authcore.oauth_clients.update", "authcore.oauth_clients.delete")
+    );
 
     it("list paginates across every client platform-wide", async () => {
         prismaMock.oAuthClient.findMany.mockResolvedValue([{ id: "c-1" }]);
@@ -307,7 +338,9 @@ describe("OAuth clients", () => {
     it("refresh-rotation returns 404 client_not_found for an unknown client and never updates", async () => {
         prismaMock.oAuthClient.findUnique.mockResolvedValue(null);
         const res = await asAdmin(
-            request(buildApp()).post("/internal-admin/oauth-clients/c-x/refresh-rotation").send({ refreshRotationEnabled: true, reason: "incident" })
+            request(buildApp())
+                .post("/internal-admin/oauth-clients/c-x/refresh-rotation")
+                .send({ refreshRotationEnabled: true, reason: "incident" })
         );
         expect(res.status).toBe(404);
         expect(res.body.error).toBe("client_not_found");
@@ -320,9 +353,13 @@ describe("OAuth clients", () => {
         const res = await asAdmin(request(buildApp()).delete("/internal-admin/oauth-clients/c-1"));
         expect(res.status).toBe(200);
         expect(prismaMock.oAuthClient.delete).toHaveBeenCalledWith({ where: { id: "c-1" } });
-        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(expect.objectContaining({
-            event: "OAUTH_CLIENT_DELETED", targetResourceType: "OAUTH_CLIENT", targetResourceId: "c-1",
-        }));
+        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                event: "OAUTH_CLIENT_DELETED",
+                targetResourceType: "OAUTH_CLIENT",
+                targetResourceId: "c-1",
+            })
+        );
     });
 
     it.each([
@@ -354,7 +391,9 @@ describe("Workspaces", () => {
 
         expect(res.status).toBe(200);
         const where = { name: { contains: "ops", mode: "insensitive" } };
-        expect(prismaMock.workspace.findMany).toHaveBeenCalledWith(expect.objectContaining({ where, skip: 10, take: 10 }));
+        expect(prismaMock.workspace.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({ where, skip: 10, take: 10 })
+        );
         expect(res.body.pagination).toEqual({ page: 2, limit: 10, total: 0, pages: 0 });
     });
 
@@ -384,9 +423,13 @@ describe("Workspaces", () => {
         const res = await asAdmin(request(buildApp()).delete("/internal-admin/workspaces/ws-1"));
         expect(res.status).toBe(200);
         expect(prismaMock.workspace.delete).toHaveBeenCalledWith({ where: { id: "ws-1" } });
-        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(expect.objectContaining({
-            event: "WORKSPACE_DELETED", targetResourceType: "WORKSPACE", targetResourceId: "ws-1",
-        }));
+        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                event: "WORKSPACE_DELETED",
+                targetResourceType: "WORKSPACE",
+                targetResourceId: "ws-1",
+            })
+        );
     });
 
     it.each([
@@ -420,7 +463,10 @@ describe("Plans", () => {
         prismaMock.plan.findMany.mockResolvedValue([{ ...plan, featureValues: [] }]);
         const res = await asAdmin(request(buildApp()).get("/internal-admin/plans"));
         expect(res.status).toBe(200);
-        expect(prismaMock.plan.findMany).toHaveBeenCalledWith({ orderBy: { sortOrder: "asc" }, include: { featureValues: true } });
+        expect(prismaMock.plan.findMany).toHaveBeenCalledWith({
+            orderBy: { sortOrder: "asc" },
+            include: { featureValues: true },
+        });
         expect(res.body).toEqual([{ ...plan, featureValues: [] }]);
     });
 
@@ -433,7 +479,9 @@ describe("Plans", () => {
 
     it("update rejects a non-integer price with 400 validation_error", async () => {
         grant("authcore.billing.manage");
-        const res = await asAdmin(request(buildApp()).put("/internal-admin/plans/plan-pro").send({ priceMonthly: 9.99 }));
+        const res = await asAdmin(
+            request(buildApp()).put("/internal-admin/plans/plan-pro").send({ priceMonthly: 9.99 })
+        );
         expect(res.status).toBe(400);
         expect(res.body.error).toBe("validation_error");
         expect(prismaMock.plan.findUnique).not.toHaveBeenCalled();
@@ -452,23 +500,36 @@ describe("Plans", () => {
         grant("authcore.billing.manage");
         prismaMock.plan.findUnique
             .mockResolvedValueOnce(plan)
-            .mockResolvedValueOnce({ ...plan, priceMonthly: 1500, featureValues: [{ featureKey: "mau", value: "10k" }] });
+            .mockResolvedValueOnce({
+                ...plan,
+                priceMonthly: 1500,
+                featureValues: [{ featureKey: "mau", value: "10k" }],
+            });
 
         const res = await asAdmin(
-            request(buildApp()).put("/internal-admin/plans/plan-pro").send({ priceMonthly: 1500, features: { mau: "10k", sso: "yes" } })
+            request(buildApp())
+                .put("/internal-admin/plans/plan-pro")
+                .send({ priceMonthly: 1500, features: { mau: "10k", sso: "yes" } })
         );
 
         expect(res.status).toBe(200);
-        expect(prismaMock.plan.update).toHaveBeenCalledWith({ where: { id: "plan-pro" }, data: { priceMonthly: 1500, priceAnnual: 10000 } });
+        expect(prismaMock.plan.update).toHaveBeenCalledWith({
+            where: { id: "plan-pro" },
+            data: { priceMonthly: 1500, priceAnnual: 10000 },
+        });
         expect(prismaMock.planFeatureValue.upsert).toHaveBeenCalledTimes(2);
         expect(prismaMock.planFeatureValue.upsert).toHaveBeenCalledWith({
             where: { planId_featureKey: { planId: "plan-pro", featureKey: "sso" } },
             update: { value: "yes" },
             create: { planId: "plan-pro", featureKey: "sso", value: "yes" },
         });
-        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(expect.objectContaining({
-            event: "PLAN_UPDATED", targetResourceType: "PLAN", targetResourceId: "plan-pro",
-        }));
+        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                event: "PLAN_UPDATED",
+                targetResourceType: "PLAN",
+                targetResourceId: "plan-pro",
+            })
+        );
         expect(res.body.priceMonthly).toBe(1500);
     });
 
@@ -476,13 +537,20 @@ describe("Plans", () => {
         grant("authcore.billing.manage");
         prismaMock.plan.findUnique.mockResolvedValueOnce(plan).mockResolvedValueOnce(plan);
         await asAdmin(request(buildApp()).put("/internal-admin/plans/plan-pro").send({ priceAnnual: null }));
-        expect(prismaMock.plan.update).toHaveBeenCalledWith({ where: { id: "plan-pro" }, data: { priceMonthly: 1000, priceAnnual: null } });
+        expect(prismaMock.plan.update).toHaveBeenCalledWith({
+            where: { id: "plan-pro" },
+            data: { priceMonthly: 1000, priceAnnual: null },
+        });
     });
 
     it("update with only features never touches pricing", async () => {
         grant("authcore.billing.manage");
         prismaMock.plan.findUnique.mockResolvedValueOnce(plan).mockResolvedValueOnce(plan);
-        await asAdmin(request(buildApp()).put("/internal-admin/plans/plan-pro").send({ features: { mau: "1k" } }));
+        await asAdmin(
+            request(buildApp())
+                .put("/internal-admin/plans/plan-pro")
+                .send({ features: { mau: "1k" } })
+        );
         expect(prismaMock.plan.update).not.toHaveBeenCalled();
         expect(prismaMock.planFeatureValue.upsert).toHaveBeenCalledTimes(1);
     });
@@ -512,7 +580,13 @@ describe("Administrators", () => {
 
         expect(res.status).toBe(200);
         expect(res.body).toEqual([
-            { user: alice, roles: [{ id: "r-1", name: "SUPER_ADMIN" }, { id: "r-3", name: "READ_ONLY_ADMIN" }] },
+            {
+                user: alice,
+                roles: [
+                    { id: "r-1", name: "SUPER_ADMIN" },
+                    { id: "r-3", name: "READ_ONLY_ADMIN" },
+                ],
+            },
             { user: bob, roles: [{ id: "r-2", name: "SUPPORT_ADMIN" }] },
         ]);
     });
@@ -521,7 +595,9 @@ describe("Administrators", () => {
         prismaMock.adminRole.findMany.mockResolvedValue([{ id: "r-1", name: "SUPER_ADMIN", permissions: [] }]);
         const res = await asAdmin(request(buildApp()).get("/internal-admin/administrators/roles"));
         expect(res.status).toBe(200);
-        expect(prismaMock.adminRole.findMany).toHaveBeenCalledWith(expect.objectContaining({ orderBy: { name: "asc" } }));
+        expect(prismaMock.adminRole.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({ orderBy: { name: "asc" } })
+        );
         expect(res.body[0].name).toBe("SUPER_ADMIN");
     });
 
@@ -532,7 +608,9 @@ describe("Administrators", () => {
     });
 
     it("assign rejects a body missing roleId with 400", async () => {
-        const res = await asAdmin(request(buildApp()).post("/internal-admin/administrators/roles/assign").send({ userId: "u-1" }));
+        const res = await asAdmin(
+            request(buildApp()).post("/internal-admin/administrators/roles/assign").send({ userId: "u-1" })
+        );
         expect(res.status).toBe(400);
         expect(res.body.error).toBe("validation_error");
         expect(prismaMock.adminUserRole.upsert).not.toHaveBeenCalled();
@@ -541,7 +619,11 @@ describe("Administrators", () => {
     it("assign returns 404 user_not_found for an unknown user", async () => {
         prismaMock.user.findUnique.mockResolvedValue(null);
         prismaMock.adminRole.findUnique.mockResolvedValue({ id: "r-1" });
-        const res = await asAdmin(request(buildApp()).post("/internal-admin/administrators/roles/assign").send({ userId: "u-x", roleId: "r-1" }));
+        const res = await asAdmin(
+            request(buildApp())
+                .post("/internal-admin/administrators/roles/assign")
+                .send({ userId: "u-x", roleId: "r-1" })
+        );
         expect(res.status).toBe(404);
         expect(res.body.error).toBe("user_not_found");
         expect(prismaMock.adminUserRole.upsert).not.toHaveBeenCalled();
@@ -550,7 +632,11 @@ describe("Administrators", () => {
     it("assign returns 404 role_not_found for an unknown role", async () => {
         prismaMock.user.findUnique.mockResolvedValue({ id: "u-1" });
         prismaMock.adminRole.findUnique.mockResolvedValue(null);
-        const res = await asAdmin(request(buildApp()).post("/internal-admin/administrators/roles/assign").send({ userId: "u-1", roleId: "r-x" }));
+        const res = await asAdmin(
+            request(buildApp())
+                .post("/internal-admin/administrators/roles/assign")
+                .send({ userId: "u-1", roleId: "r-x" })
+        );
         expect(res.status).toBe(404);
         expect(res.body.error).toBe("role_not_found");
     });
@@ -559,7 +645,11 @@ describe("Administrators", () => {
         prismaMock.user.findUnique.mockResolvedValue({ id: "u-1" });
         prismaMock.adminRole.findUnique.mockResolvedValue({ id: "r-1" });
 
-        const res = await asAdmin(request(buildApp()).post("/internal-admin/administrators/roles/assign").send({ userId: "u-1", roleId: "r-1" }));
+        const res = await asAdmin(
+            request(buildApp())
+                .post("/internal-admin/administrators/roles/assign")
+                .send({ userId: "u-1", roleId: "r-1" })
+        );
 
         expect(res.status).toBe(200);
         expect(prismaMock.adminUserRole.upsert).toHaveBeenCalledWith({
@@ -567,14 +657,24 @@ describe("Administrators", () => {
             update: {},
             create: { userId: "u-1", roleId: "r-1", assignedBy: ADMIN_ID },
         });
-        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(expect.objectContaining({
-            event: "ROLE_ASSIGNED", actorId: ADMIN_ID, targetUserId: "u-1", targetResourceType: "ADMIN_ROLE", targetResourceId: "r-1",
-        }));
+        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                event: "ROLE_ASSIGNED",
+                actorId: ADMIN_ID,
+                targetUserId: "u-1",
+                targetResourceType: "ADMIN_ROLE",
+                targetResourceId: "r-1",
+            })
+        );
     });
 
     it("assign is denied to an admin with only authcore.admins.read", async () => {
         granted.delete("authcore.admins.manage");
-        const res = await asAdmin(request(buildApp()).post("/internal-admin/administrators/roles/assign").send({ userId: "u-1", roleId: "r-1" }));
+        const res = await asAdmin(
+            request(buildApp())
+                .post("/internal-admin/administrators/roles/assign")
+                .send({ userId: "u-1", roleId: "r-1" })
+        );
         expect(res.status).toBe(403);
         expect(prismaMock.adminUserRole.upsert).not.toHaveBeenCalled();
     });
@@ -582,10 +682,16 @@ describe("Administrators", () => {
     it("remove deletes exactly the (user, role) grant and audit-logs ROLE_REMOVED", async () => {
         const res = await asAdmin(request(buildApp()).delete("/internal-admin/administrators/u-1/roles/r-1"));
         expect(res.status).toBe(200);
-        expect(prismaMock.adminUserRole.delete).toHaveBeenCalledWith({ where: { userId_roleId: { userId: "u-1", roleId: "r-1" } } });
-        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(expect.objectContaining({
-            event: "ROLE_REMOVED", targetUserId: "u-1", targetResourceId: "r-1",
-        }));
+        expect(prismaMock.adminUserRole.delete).toHaveBeenCalledWith({
+            where: { userId_roleId: { userId: "u-1", roleId: "r-1" } },
+        });
+        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                event: "ROLE_REMOVED",
+                targetUserId: "u-1",
+                targetResourceId: "r-1",
+            })
+        );
     });
 
     it.each([
@@ -656,14 +762,19 @@ describe("Emails", () => {
         prismaMock.auditLog.findMany.mockResolvedValue([{ id: "log-1" }]);
         const res = await asAdmin(request(buildApp()).get("/internal-admin/emails"));
         expect(res.status).toBe(200);
-        expect(prismaMock.auditLog.findMany).toHaveBeenCalledWith(expect.objectContaining({
-            where: { action: { in: ["PASSWORD_RESET_REQUESTED", "MFA_SETUP"] } }, take: 100,
-        }));
+        expect(prismaMock.auditLog.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: { action: { in: ["PASSWORD_RESET_REQUESTED", "MFA_SETUP"] } },
+                take: 100,
+            })
+        );
         expect(res.body).toEqual({ logs: [{ id: "log-1" }] });
     });
 
     it("send rejects an empty subject with 400 and sends nothing", async () => {
-        const res = await asAdmin(request(buildApp()).post("/internal-admin/emails/send").send({ userId: "u-1", subject: "", message: "hi" }));
+        const res = await asAdmin(
+            request(buildApp()).post("/internal-admin/emails/send").send({ userId: "u-1", subject: "", message: "hi" })
+        );
         expect(res.status).toBe(400);
         expect(res.body.error).toBe("validation_error");
         expect(emailService.sendManualAdminEmail).not.toHaveBeenCalled();
@@ -671,7 +782,9 @@ describe("Emails", () => {
 
     it("send returns 404 for an unknown recipient", async () => {
         prismaMock.user.findUnique.mockResolvedValue(null);
-        const res = await asAdmin(request(buildApp()).post("/internal-admin/emails/send").send({ userId: "u-x", subject: "s", message: "m" }));
+        const res = await asAdmin(
+            request(buildApp()).post("/internal-admin/emails/send").send({ userId: "u-x", subject: "s", message: "m" })
+        );
         expect(res.status).toBe(404);
         expect(res.body.error).toBe("user_not_found");
         expect(emailService.sendManualAdminEmail).not.toHaveBeenCalled();
@@ -680,13 +793,21 @@ describe("Emails", () => {
     it("send emails the user's address and audit-logs EMAIL_SENT with only the subject in metadata", async () => {
         prismaMock.user.findUnique.mockResolvedValue({ email: "u1@example.com" });
 
-        const res = await asAdmin(request(buildApp()).post("/internal-admin/emails/send").send({ userId: "u-1", subject: "Hello", message: "Body text" }));
+        const res = await asAdmin(
+            request(buildApp())
+                .post("/internal-admin/emails/send")
+                .send({ userId: "u-1", subject: "Hello", message: "Body text" })
+        );
 
         expect(res.status).toBe(200);
         expect(emailService.sendManualAdminEmail).toHaveBeenCalledWith("u1@example.com", "Hello", "Body text");
-        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(expect.objectContaining({
-            event: "EMAIL_SENT", targetUserId: "u-1", metadata: { subject: "Hello" },
-        }));
+        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                event: "EMAIL_SENT",
+                targetUserId: "u-1",
+                metadata: { subject: "Hello" },
+            })
+        );
     });
 
     it("recent forwards errors as 500", async () => {
@@ -708,7 +829,9 @@ describe("Sessions", () => {
 
         expect(res.status).toBe(200);
         const where = { revokedAt: null, expiresAt: { gt: NOW } };
-        expect(prismaMock.userSession.findMany).toHaveBeenCalledWith(expect.objectContaining({ where, skip: 25, take: 25 }));
+        expect(prismaMock.userSession.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({ where, skip: 25, take: 25 })
+        );
         expect(prismaMock.userSession.count).toHaveBeenCalledWith({ where });
     });
 
@@ -719,9 +842,14 @@ describe("Sessions", () => {
 
         expect(res.status).toBe(200);
         expect(sessionService.revokeSessionByToken).toHaveBeenCalledWith("tok-1");
-        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(expect.objectContaining({
-            event: "SESSIONS_REVOKED", targetUserId: "u-9", targetResourceType: "SESSION", targetResourceId: "s-1",
-        }));
+        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                event: "SESSIONS_REVOKED",
+                targetUserId: "u-9",
+                targetResourceType: "SESSION",
+                targetResourceId: "s-1",
+            })
+        );
     });
 
     it("revoke of an unknown session fails without revoking or auditing", async () => {
@@ -765,9 +893,13 @@ describe("Signing keys", () => {
         expect(res.status).toBe(200);
         expect(keyService.rotateKeys).toHaveBeenCalledWith("c-1");
         expect(res.body).toEqual({ message: "Key rotated", kid: "kid-new" });
-        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(expect.objectContaining({
-            event: "SIGNING_KEY_ROTATED", targetResourceId: "c-1", metadata: { kid: "kid-new" },
-        }));
+        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                event: "SIGNING_KEY_ROTATED",
+                targetResourceId: "c-1",
+                metadata: { kid: "kid-new" },
+            })
+        );
     });
 
     it("rotate-all rotates once per distinct client and writes one audit entry each", async () => {
@@ -777,8 +909,14 @@ describe("Signing keys", () => {
         const res = await asAdmin(request(buildApp()).post("/internal-admin/signing-keys/rotate-all"));
 
         expect(res.status).toBe(200);
-        expect(prismaMock.signingKey.findMany).toHaveBeenCalledWith({ distinct: ["oauthClientId"], select: { oauthClientId: true } });
-        expect(res.body.rotated).toEqual([{ oauthClientId: "c-1", kid: "kid-c-1" }, { oauthClientId: "c-2", kid: "kid-c-2" }]);
+        expect(prismaMock.signingKey.findMany).toHaveBeenCalledWith({
+            distinct: ["oauthClientId"],
+            select: { oauthClientId: true },
+        });
+        expect(res.body.rotated).toEqual([
+            { oauthClientId: "c-1", kid: "kid-c-1" },
+            { oauthClientId: "c-2", kid: "kid-c-2" },
+        ]);
         expect(adminAuditService.logAdminEvent).toHaveBeenCalledTimes(2);
     });
 
@@ -826,7 +964,9 @@ describe("Audit logs and security events", () => {
 
         expect(res.status).toBe(200);
         const where = prismaMock.auditLog.findMany.mock.calls[0][0].where;
-        expect(where.action.in).toEqual(expect.arrayContaining(["FAILED_LOGIN", "TOKEN_REUSE_DETECTED", "ACCOUNT_LOCKED", "MFA_FAILED"]));
+        expect(where.action.in).toEqual(
+            expect.arrayContaining(["FAILED_LOGIN", "TOKEN_REUSE_DETECTED", "ACCOUNT_LOCKED", "MFA_FAILED"])
+        );
         expect(where.action.in).not.toContain("LOGIN");
         expect(prismaMock.auditLog.count).toHaveBeenCalledWith({ where });
         expect(res.body).toEqual({ events: [], pagination: { page: 1, limit: 10, total: 0, pages: 0 } });
@@ -849,19 +989,18 @@ describe("Audit logs and security events", () => {
         expect(res.status).toBe(403);
     });
 
-    it.each([
-        "/internal-admin/audit-logs",
-        "/internal-admin/security-events",
-        "/internal-admin/admin-audit-logs",
-    ])("%s forwards errors as 500", async (path) => {
-        silenceConsoleError();
-        prismaMock.auditLog.findMany.mockRejectedValue(new Error("db down"));
-        prismaMock.auditLog.count.mockResolvedValue(0);
-        prismaMock.adminAuditLog.findMany.mockRejectedValue(new Error("db down"));
-        prismaMock.adminAuditLog.count.mockResolvedValue(0);
-        const res = await asAdmin(request(buildApp()).get(path));
-        expect(res.status).toBe(500);
-    });
+    it.each(["/internal-admin/audit-logs", "/internal-admin/security-events", "/internal-admin/admin-audit-logs"])(
+        "%s forwards errors as 500",
+        async (path) => {
+            silenceConsoleError();
+            prismaMock.auditLog.findMany.mockRejectedValue(new Error("db down"));
+            prismaMock.auditLog.count.mockResolvedValue(0);
+            prismaMock.adminAuditLog.findMany.mockRejectedValue(new Error("db down"));
+            prismaMock.adminAuditLog.count.mockResolvedValue(0);
+            const res = await asAdmin(request(buildApp()).get(path));
+            expect(res.status).toBe(500);
+        }
+    );
 });
 
 describe("Dashboard, analytics and system", () => {
@@ -879,7 +1018,11 @@ describe("Dashboard, analytics and system", () => {
         expect(res.status).toBe(200);
         expect(prismaMock.user.count).toHaveBeenCalledWith({ where: { isActive: true } });
         expect(res.body).toEqual({
-            users: { total: 10, active: 7 }, applications: 3, oauthClients: 4, tokens: 5, auditLogs: 6,
+            users: { total: 10, active: 7 },
+            applications: 3,
+            oauthClients: 4,
+            tokens: 5,
+            auditLogs: 6,
             metrics: { requests: 42 },
         });
     });
@@ -891,7 +1034,11 @@ describe("Dashboard, analytics and system", () => {
         process.env.TZ = "Pacific/Kiritimati";
         try {
             const daysBack = (n: number) => new Date(NOW.getTime() - n * 86_400_000);
-            prismaMock.user.findMany.mockResolvedValue([{ createdAt: NOW }, { createdAt: NOW }, { createdAt: daysBack(13) }]);
+            prismaMock.user.findMany.mockResolvedValue([
+                { createdAt: NOW },
+                { createdAt: NOW },
+                { createdAt: daysBack(13) },
+            ]);
             prismaMock.auditLog.findMany.mockResolvedValue([{ createdAt: daysBack(1) }, { createdAt: daysBack(40) }]);
             prismaMock.application.findMany.mockResolvedValue([]);
 
@@ -899,10 +1046,15 @@ describe("Dashboard, analytics and system", () => {
 
             expect(res.status).toBe(200);
             const since = new Date("2026-06-02T00:00:00Z");
-            expect(prismaMock.user.findMany).toHaveBeenCalledWith({ where: { createdAt: { gte: since } }, select: { createdAt: true } });
-            expect(prismaMock.auditLog.findMany).toHaveBeenCalledWith(expect.objectContaining({
-                where: { action: "LOGIN", createdAt: { gte: since } },
-            }));
+            expect(prismaMock.user.findMany).toHaveBeenCalledWith({
+                where: { createdAt: { gte: since } },
+                select: { createdAt: true },
+            });
+            expect(prismaMock.auditLog.findMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: { action: "LOGIN", createdAt: { gte: since } },
+                })
+            );
             expect(res.body.days[0]).toBe("2026-06-02");
             expect(res.body.days[13]).toBe("2026-06-15");
 
@@ -930,10 +1082,18 @@ describe("Dashboard, analytics and system", () => {
 
         const since30d = new Date(NOW.getTime() - 30 * 86_400_000);
         expect(prismaMock.user.count).toHaveBeenCalledWith({ where: { createdAt: { gte: since30d } } });
-        expect(prismaMock.auditLog.count).toHaveBeenCalledWith({ where: { action: "LOGIN", createdAt: { gte: since30d } } });
+        expect(prismaMock.auditLog.count).toHaveBeenCalledWith({
+            where: { action: "LOGIN", createdAt: { gte: since30d } },
+        });
         expect(prismaMock.application.count).toHaveBeenCalledWith({ where: { isActive: true } });
         expect(prismaMock.oAuthClient.count).toHaveBeenCalledWith({ where: { enabled: true } });
-        expect(res.body).toEqual({ signupsLast30d: 8, loginsLast30d: 20, activeApplications: 2, activeOAuthClients: 3, metrics: { requests: 42 } });
+        expect(res.body).toEqual({
+            signupsLast30d: 8,
+            loginsLast30d: 20,
+            activeApplications: 2,
+            activeOAuthClients: 3,
+            metrics: { requests: 42 },
+        });
     });
 
     it("jobs lists the client-retention purge job", async () => {
@@ -951,7 +1111,12 @@ describe("Dashboard, analytics and system", () => {
 
         expect(res.status).toBe(200);
         expect(prismaMock.signingKey.count).toHaveBeenCalledWith({ where: { isActive: true } });
-        expect(res.body).toEqual({ database: "healthy", redis: "healthy", activeSigningKeys: 4, checkedAt: NOW.toISOString() });
+        expect(res.body).toEqual({
+            database: "healthy",
+            redis: "healthy",
+            activeSigningKeys: 4,
+            checkedAt: NOW.toISOString(),
+        });
     });
 
     it("system-health reports unreachable dependencies instead of failing the request", async () => {

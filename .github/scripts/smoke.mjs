@@ -27,7 +27,11 @@ async function get(path, init) {
     const res = await fetch(base + path, { redirect: "manual", ...init });
     const text = await res.text();
     let json;
-    try { json = JSON.parse(text); } catch { /* not JSON */ }
+    try {
+        json = JSON.parse(text);
+    } catch {
+        /* not JSON */
+    }
     return { res, json, text };
 }
 
@@ -37,7 +41,9 @@ async function waitForServer(timeoutMs = 90_000) {
         try {
             const res = await fetch(`${base}/health/liveness`);
             if (res.ok) return;
-        } catch { /* not listening yet */ }
+        } catch {
+            /* not listening yet */
+        }
         await new Promise((r) => setTimeout(r, 1000));
     }
     throw new Error(`server at ${base} did not come up within ${timeoutMs / 1000}s`);
@@ -63,7 +69,13 @@ console.log("OpenID Connect discovery");
 await check("discovery document is complete and requires PKCE S256", async () => {
     const { res, json } = await get("/.well-known/openid-configuration");
     expect(res.status === 200, `status ${res.status}`);
-    for (const key of ["issuer", "authorization_endpoint", "token_endpoint", "userinfo_endpoint", "revocation_endpoint"]) {
+    for (const key of [
+        "issuer",
+        "authorization_endpoint",
+        "token_endpoint",
+        "userinfo_endpoint",
+        "revocation_endpoint",
+    ]) {
         expect(typeof json?.[key] === "string" && json[key].length > 0, `missing ${key}`);
     }
     expect(json.response_types_supported?.includes("code"), "response_types_supported lacks code");

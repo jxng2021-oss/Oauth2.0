@@ -4,7 +4,6 @@ import { sessionService } from "../session/session.service.js";
 import { adminAuditService } from "../admin-rbac/admin-audit.service.js";
 
 export const internalAdminSessionsController = {
-
     async list(req: Request, res: Response, next: NextFunction) {
         try {
             const page = Number(req.query.page ?? 1);
@@ -35,9 +34,13 @@ export const internalAdminSessionsController = {
             await sessionService.revokeSessionByToken(session.sessionToken);
 
             await adminAuditService.logAdminEvent({
-                event: "SESSIONS_REVOKED", actorId: req.user!.id, targetUserId: session.userId,
-                targetResourceType: "SESSION", targetResourceId: sessionId,
-                ip: req.ip, userAgent: req.get("User-Agent"),
+                event: "SESSIONS_REVOKED",
+                actorId: req.user!.id,
+                targetUserId: session.userId,
+                targetResourceType: "SESSION",
+                targetResourceId: sessionId,
+                ip: req.ip,
+                userAgent: req.get("User-Agent"),
             });
 
             res.json({ message: "Session revoked" });

@@ -1,7 +1,7 @@
-"use client"
+"use client";
 
-import { useEffect, useId, useState } from "react"
-import { AreaChart, Area, ResponsiveContainer, Tooltip, CartesianGrid } from "recharts"
+import { useEffect, useId, useState } from "react";
+import { AreaChart, Area, ResponsiveContainer, Tooltip, CartesianGrid } from "recharts";
 
 export interface SparklineProps {
     label: string;
@@ -22,7 +22,6 @@ const GRID_COLOR = { light: "#e1e0d9", dark: "#2c2c2a" };
 const INK_COLOR = { light: "#0b0b0b", dark: "#ffffff" };
 
 function useIsDarkTheme(): boolean {
-
     const [isDark, setIsDark] = useState(false);
 
     useEffect(() => {
@@ -43,7 +42,6 @@ function formatDay(iso: string): string {
 }
 
 function ChartTooltip(props: { active?: boolean; payload?: readonly unknown[]; label?: unknown; ink: string }) {
-
     const { active, payload, label, ink } = props;
 
     if (!active || !payload?.length || typeof label !== "string") return null;
@@ -63,7 +61,6 @@ function ChartTooltip(props: { active?: boolean; payload?: readonly unknown[]; l
 // A single-series trend line — no legend (the title names the one series), a rounded end/active
 // dot, and a hover crosshair + tooltip (Recharts' Tooltip + activeDot), animated on mount.
 export function Sparkline({ label, days, data, colorKey }: SparklineProps) {
-
     const isDark = useIsDarkTheme();
     const gradientId = useId();
 
@@ -77,10 +74,16 @@ export function Sparkline({ label, days, data, colorKey }: SparklineProps) {
     return (
         <div className="card p-4">
             <div className="flex items-baseline justify-between mb-1">
-                <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>{label}</p>
-                <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>Last {data.length} days</p>
+                <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
+                    {label}
+                </p>
+                <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
+                    Last {data.length} days
+                </p>
             </div>
-            <p className="text-2xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>{total}</p>
+            <p className="text-2xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+                {total}
+            </p>
 
             <div style={{ width: "100%", height: 140 }}>
                 <ResponsiveContainer>

@@ -3,23 +3,17 @@ import { ZodError } from "zod";
 import { env } from "../lib/env.js";
 
 export class AppError extends Error {
-
     constructor(
         public statusCode: number,
         public code: string,
-        message: string,
+        message: string
     ) {
         super(message);
         this.name = "AppError";
     }
 }
 
-export function errorMiddleware(
-    err: unknown,
-    _req: Request,
-    res: Response,
-    _next: NextFunction,
-): void {
+export function errorMiddleware(err: unknown, _req: Request, res: Response, _next: NextFunction): void {
     if (err instanceof AppError) {
         res.status(err.statusCode).json({
             error: err.code,
@@ -45,7 +39,7 @@ export function errorMiddleware(
             error: "internal_server_error",
             message: env.NODE_ENV === "development" ? err.message : "Something went wrong",
         });
-        return
+        return;
     }
 
     res.status(500).json({

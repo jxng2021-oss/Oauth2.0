@@ -38,7 +38,12 @@ describe("authorization code redemption (real Postgres)", () => {
         });
 
     const redeem = (rawCode: string, codeVerifier = verifier) =>
-        authorizationCodeService.consumeCode({ rawCode, clientId: fixture.client.id, redirectUri: REDIRECT_URI, codeVerifier });
+        authorizationCodeService.consumeCode({
+            rawCode,
+            clientId: fixture.client.id,
+            redirectUri: REDIRECT_URI,
+            codeVerifier,
+        });
 
     it(`exactly one of ${PARALLEL} parallel redemptions succeeds`, async () => {
         const rawCode = await issueCode();

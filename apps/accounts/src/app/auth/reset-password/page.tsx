@@ -1,17 +1,16 @@
-"use client"
+"use client";
 
-import { useState, useEffect, Suspense } from "react"
-import { useSearchParams, useRouter } from "next/navigation"
-import Link from "next/link"
-import { Eye, EyeOff, Loader2, CheckCircle, XCircle } from "lucide-react"
-import { AuthCoreLogo } from "@/components/authcore-logo"
-import { Skeleton } from "@/components/ui/skeleton"
-import { useApi } from "@/hooks/use-api"
-import axios from "axios"
+import { useState, useEffect, Suspense } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import { Eye, EyeOff, Loader2, CheckCircle, XCircle } from "lucide-react";
+import { AuthCoreLogo } from "@/components/authcore-logo";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useApi } from "@/hooks/use-api";
+import axios from "axios";
 import { API_BASE_URL } from "@/lib/api-url";
 
 function ResetPasswordForm() {
-
     const searchParams = useSearchParams();
     const router = useRouter();
     const token = searchParams.get("token");
@@ -34,7 +33,6 @@ function ResetPasswordForm() {
     }, [token]);
 
     const handleSubmit = async (e: React.FormEvent) => {
-
         e.preventDefault();
 
         // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- compares the user's two typed fields in their own browser, not a secret
@@ -43,20 +41,16 @@ function ResetPasswordForm() {
             return;
         }
 
-         if (password.length < 8) {
+        if (password.length < 8) {
             setError("Password must be at least 8 characters");
             return;
         }
-        
+
         setLoading(true);
         setError("");
 
         try {
-
-            await api.post(
-                `${API_BASE_URL}/users/reset-password`,
-                { token, newPassword: password }
-            );
+            await api.post(`${API_BASE_URL}/users/reset-password`, { token, newPassword: password });
             setSuccess(true);
             setTimeout(() => {
                 router.push("/auth/login?reset=true");
@@ -70,14 +64,16 @@ function ResetPasswordForm() {
         } finally {
             setLoading(false);
         }
-    }
+    };
 
     if (!token && !success) {
         return (
             <div className="min-h-screen flex items-center justify-center p-4">
                 <div className="glass-card p-8 max-w-md w-full text-center">
                     <XCircle size={40} className="mx-auto mb-4" style={{ color: "var(--color-error)" }} />
-                    <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>Invalid Reset Link</h1>
+                    <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+                        Invalid Reset Link
+                    </h1>
                     <p className="text-sm mb-6" style={{ color: "var(--text-secondary)" }}>
                         This password reset link is invalid or has expired.
                     </p>
@@ -94,14 +90,13 @@ function ResetPasswordForm() {
             <div className="min-h-screen flex items-center justify-center p-4">
                 <div className="glass-card p-8 max-w-md w-full text-center animate-fade-up">
                     <CheckCircle size={48} className="mx-auto mb-4 text-green-500" />
-                    <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>Password Reset!</h1>
+                    <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+                        Password Reset!
+                    </h1>
                     <p className="text-sm mb-6" style={{ color: "var(--text-secondary)" }}>
                         Your password has been successfully reset.
                     </p>
-                    <Link
-                        href="/auth/login?reset=true"
-                        className="btn-primary"
-                    >
+                    <Link href="/auth/login?reset=true" className="btn-primary">
                         Sign in with new password
                     </Link>
                 </div>
@@ -117,15 +112,15 @@ function ResetPasswordForm() {
                 </div>
 
                 <div className="text-center mb-6">
-                    <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>Create new password</h1>
+                    <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+                        Create new password
+                    </h1>
                     <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
                         Enter your new password below.
                     </p>
                 </div>
 
-                {error && (
-                    <div className="error-msg mb-4">{error}</div>
-                )}
+                {error && <div className="error-msg mb-4">{error}</div>}
 
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div>
@@ -181,11 +176,7 @@ function ResetPasswordForm() {
                 </form>
 
                 <div className="mt-6 text-center">
-                    <Link
-                        href="/auth/login"
-                        className="text-sm"
-                        style={{ color: "var(--text-secondary)" }}
-                    >
+                    <Link href="/auth/login" className="text-sm" style={{ color: "var(--text-secondary)" }}>
                         ← Back to sign in
                     </Link>
                 </div>
@@ -196,24 +187,26 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
     return (
-        <Suspense fallback={
-            <div className="min-h-screen flex items-center justify-center p-4">
-                <div className="glass-card p-8 max-w-md w-full">
-                    <div className="flex justify-center mb-6">
-                        <Skeleton className="h-10 w-10 rounded-full" />
-                    </div>
-                    <div className="flex flex-col items-center mb-6">
-                        <Skeleton className="h-5 w-48 mb-2" />
-                        <Skeleton className="h-4 w-56" />
-                    </div>
-                    <div className="space-y-4">
-                        <Skeleton className="h-10 w-full rounded-md" />
-                        <Skeleton className="h-10 w-full rounded-md" />
-                        <Skeleton className="h-10 w-full rounded-md" />
+        <Suspense
+            fallback={
+                <div className="min-h-screen flex items-center justify-center p-4">
+                    <div className="glass-card p-8 max-w-md w-full">
+                        <div className="flex justify-center mb-6">
+                            <Skeleton className="h-10 w-10 rounded-full" />
+                        </div>
+                        <div className="flex flex-col items-center mb-6">
+                            <Skeleton className="h-5 w-48 mb-2" />
+                            <Skeleton className="h-4 w-56" />
+                        </div>
+                        <div className="space-y-4">
+                            <Skeleton className="h-10 w-full rounded-md" />
+                            <Skeleton className="h-10 w-full rounded-md" />
+                            <Skeleton className="h-10 w-full rounded-md" />
+                        </div>
                     </div>
                 </div>
-            </div>
-        }>
+            }
+        >
             <ResetPasswordForm />
         </Suspense>
     );

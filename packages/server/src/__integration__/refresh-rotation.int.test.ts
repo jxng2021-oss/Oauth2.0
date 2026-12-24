@@ -47,11 +47,15 @@ describe("refresh token rotation (real Postgres + Redis)", () => {
     it(`${PARALLEL} parallel rotations mint exactly one successor, shared by every caller`, async () => {
         const { raw, family } = await seedRefreshToken();
 
-        const results = await Promise.allSettled(Array.from({ length: PARALLEL }, () => tokenService.rotateRefreshToken(raw)));
+        const results = await Promise.allSettled(
+            Array.from({ length: PARALLEL }, () => tokenService.rotateRefreshToken(raw))
+        );
 
         const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
         expect(rejected.map((r) => String(r.reason?.message ?? r.reason))).toEqual([]);
-        const successors = new Set(results.map((r) => (r as PromiseFulfilledResult<{ refreshToken?: string }>).value.refreshToken));
+        const successors = new Set(
+            results.map((r) => (r as PromiseFulfilledResult<{ refreshToken?: string }>).value.refreshToken)
+        );
         expect(successors.size).toBe(1);
         const [successor] = [...successors];
         expect(successor).toBeTruthy();
@@ -71,12 +75,17 @@ describe("refresh token rotation (real Postgres + Redis)", () => {
         // Simulate the 10-second grace window elapsing instead of sleeping through it.
         await redis.del(`refresh_grace:${sha256Hex(raw)}`);
 
-        await expect(tokenService.rotateRefreshToken(raw)).rejects.toMatchObject({ statusCode: 401, code: "invalid_grant" });
+        await expect(tokenService.rotateRefreshToken(raw)).rejects.toMatchObject({
+            statusCode: 401,
+            code: "invalid_grant",
+        });
 
         const live = await prisma.refreshToken.count({ where: { family, revokedAt: null } });
         expect(live).toBe(0);
         // The successor issued by the first rotation is dead too: it can no longer be used.
-        await expect(tokenService.rotateRefreshToken(first.refreshToken!)).rejects.toMatchObject({ code: "invalid_grant" });
+        await expect(tokenService.rotateRefreshToken(first.refreshToken!)).rejects.toMatchObject({
+            code: "invalid_grant",
+        });
     });
 
     it("cookie path: reuse after the grace window revokes the family and the user's access tokens", async () => {
@@ -88,7 +97,10 @@ describe("refresh token rotation (real Postgres + Redis)", () => {
             expect(first.refreshToken).toBeTruthy();
 
             await redis.del(`refresh_grace:${sha256Hex(raw)}`);
-            await expect(tokenService.rotateCookieRefreshToken(raw)).rejects.toMatchObject({ statusCode: 401, code: "invalid_grant" });
+            await expect(tokenService.rotateCookieRefreshToken(raw)).rejects.toMatchObject({
+                statusCode: 401,
+                code: "invalid_grant",
+            });
 
             expect(await prisma.refreshToken.count({ where: { family, revokedAt: null } })).toBe(0);
             expect(await prisma.accessToken.count({ where: { userId: system.user.id, revokedAt: null } })).toBe(0);

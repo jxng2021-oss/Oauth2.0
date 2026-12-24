@@ -15,7 +15,9 @@ export function ConsoleMark({ size = 20 }: { size?: number }) {
                 justifyContent: "center",
             }}
         >
-            <span style={{ width: size * 0.28, height: size * 0.28, borderRadius: "50%", background: "var(--brand)" }} />
+            <span
+                style={{ width: size * 0.28, height: size * 0.28, borderRadius: "50%", background: "var(--brand)" }}
+            />
         </span>
     );
 }

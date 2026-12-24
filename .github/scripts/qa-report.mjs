@@ -18,7 +18,10 @@ function* walk(d) {
 
 const files = [...walk(dir)];
 const read = (p) => JSON.parse(readFileSync(p, "utf8"));
-const summaries = files.filter((p) => p.endsWith("summary.json")).map(read).sort((a, b) => a.title.localeCompare(b.title));
+const summaries = files
+    .filter((p) => p.endsWith("summary.json"))
+    .map(read)
+    .sort((a, b) => a.title.localeCompare(b.title));
 const conformance = files.filter((p) => p.endsWith("conformance.json")).map(read)[0];
 
 const icon = { success: "✅", failure: "❌", cancelled: "⏹️", skipped: "⏭️" };
@@ -41,7 +44,13 @@ md.push(`| **All** | **${total}** | **${failed}** | |`);
 const withCoverage = summaries.find((s) => s.coverage);
 if (withCoverage) {
     const { coverage, target } = withCoverage;
-    md.push("", `### Coverage (${withCoverage.title}, target ${target}%)`, "", "| Lines | Statements | Branches | Functions |", "|---:|---:|---:|---:|");
+    md.push(
+        "",
+        `### Coverage (${withCoverage.title}, target ${target}%)`,
+        "",
+        "| Lines | Statements | Branches | Functions |",
+        "|---:|---:|---:|---:|"
+    );
     md.push(`| ${coverage.lines}% | ${coverage.statements}% | ${coverage.branches}% | ${coverage.functions}% |`);
 }
 

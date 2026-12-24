@@ -52,17 +52,35 @@ describe("GET /plans", () => {
 
     it("returns pricing per plan and a plan-key -> featureKey -> value map, without internal ids", async () => {
         prismaMock.plan.findMany.mockResolvedValue([
-            { id: "p-free", key: "free", priceMonthly: 0, priceAnnual: 0, sortOrder: 0,
-                featureValues: [{ featureKey: "mau", value: "1k" }, { featureKey: "sso", value: "no" }] },
-            { id: "p-pro", key: "pro", priceMonthly: 2900, priceAnnual: null, sortOrder: 1,
-                featureValues: [{ featureKey: "mau", value: "50k" }] },
+            {
+                id: "p-free",
+                key: "free",
+                priceMonthly: 0,
+                priceAnnual: 0,
+                sortOrder: 0,
+                featureValues: [
+                    { featureKey: "mau", value: "1k" },
+                    { featureKey: "sso", value: "no" },
+                ],
+            },
+            {
+                id: "p-pro",
+                key: "pro",
+                priceMonthly: 2900,
+                priceAnnual: null,
+                sortOrder: 1,
+                featureValues: [{ featureKey: "mau", value: "50k" }],
+            },
             { id: "p-ent", key: "enterprise", priceMonthly: null, priceAnnual: null, sortOrder: 2, featureValues: [] },
         ]);
 
         const res = await request(app()).get("/plans").set("x-test-user-id", "u-1");
 
         expect(res.status).toBe(200);
-        expect(prismaMock.plan.findMany).toHaveBeenCalledWith({ orderBy: { sortOrder: "asc" }, include: { featureValues: true } });
+        expect(prismaMock.plan.findMany).toHaveBeenCalledWith({
+            orderBy: { sortOrder: "asc" },
+            include: { featureValues: true },
+        });
         expect(res.body).toEqual({
             plans: [
                 { key: "free", priceMonthly: 0, priceAnnual: 0 },
@@ -95,12 +113,18 @@ describe("plansRepository", () => {
 
     it("findByIdWithFeatures includes feature values", async () => {
         await plansRepository.findByIdWithFeatures("p-pro");
-        expect(prismaMock.plan.findUnique).toHaveBeenCalledWith({ where: { id: "p-pro" }, include: { featureValues: true } });
+        expect(prismaMock.plan.findUnique).toHaveBeenCalledWith({
+            where: { id: "p-pro" },
+            include: { featureValues: true },
+        });
     });
 
     it("updatePricing writes both price fields", async () => {
         await plansRepository.updatePricing("p-pro", { priceMonthly: 100, priceAnnual: null });
-        expect(prismaMock.plan.update).toHaveBeenCalledWith({ where: { id: "p-pro" }, data: { priceMonthly: 100, priceAnnual: null } });
+        expect(prismaMock.plan.update).toHaveBeenCalledWith({
+            where: { id: "p-pro" },
+            data: { priceMonthly: 100, priceAnnual: null },
+        });
     });
 
     it("upsertFeatureValue upserts on the (planId, featureKey) compound key", async () => {

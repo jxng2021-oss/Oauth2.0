@@ -4,7 +4,6 @@ import type { Plan, PlanFeatureValue } from "../generated/prisma/client.js";
 export type PlanWithFeatures = Plan & { featureValues: PlanFeatureValue[] };
 
 export const plansRepository = {
-
     async findAllWithFeatures(): Promise<PlanWithFeatures[]> {
         return prisma.plan.findMany({
             orderBy: { sortOrder: "asc" },

@@ -48,13 +48,22 @@ let accessTokenCreates: any[];
 let refreshTokenCreates: any[];
 
 const USER = {
-    id: USER_ID, email: "user@example.com", role: "USER",
-    givenName: "Ada", familyName: "Lovelace", picture: null, emailVerified: true,
+    id: USER_ID,
+    email: "user@example.com",
+    role: "USER",
+    givenName: "Ada",
+    familyName: "Lovelace",
+    picture: null,
+    emailVerified: true,
 };
 const OAUTH_CLIENT = {
-    id: OAUTH_CLIENT_ID, clientId: PUBLIC_CLIENT_ID, allowedScopes: "openid profile",
-    accessTokenLifetimeSeconds: null, refreshTokenLifetimeSeconds: null,
-    offlineAccessRequired: false, refreshRotationEnabled: true,
+    id: OAUTH_CLIENT_ID,
+    clientId: PUBLIC_CLIENT_ID,
+    allowedScopes: "openid profile",
+    accessTokenLifetimeSeconds: null,
+    refreshTokenLifetimeSeconds: null,
+    offlineAccessRequired: false,
+    refreshRotationEnabled: true,
 };
 
 function hashToken(v: string): string {
@@ -75,7 +84,10 @@ function buildPrismaOps() {
         updateMany: vi.fn(({ where, data }: any) => {
             let count = 0;
             for (const row of refreshTokens.values()) {
-                if (row.family === where.family && (where.revokedAt === undefined || row.revokedAt === where.revokedAt)) {
+                if (
+                    row.family === where.family &&
+                    (where.revokedAt === undefined || row.revokedAt === where.revokedAt)
+                ) {
                     Object.assign(row, data);
                     count++;
                 }

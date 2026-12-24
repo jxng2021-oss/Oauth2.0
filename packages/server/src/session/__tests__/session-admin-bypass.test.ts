@@ -40,7 +40,12 @@ const OTHER_USER_ID = "other-user-1";
 const SESSION_TOKEN = "session-token-1";
 
 function buildReqRes(userId: string) {
-    const req: any = { params: { sessionToken: SESSION_TOKEN }, user: { id: userId }, ip: "127.0.0.1", get: () => undefined };
+    const req: any = {
+        params: { sessionToken: SESSION_TOKEN },
+        user: { id: userId },
+        ip: "127.0.0.1",
+        get: () => undefined,
+    };
     const res: any = { json: vi.fn() };
     const next = vi.fn();
     return { req, res, next };

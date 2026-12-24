@@ -1,18 +1,17 @@
-"use client"
+"use client";
 
-import { useRef, useState } from "react"
-import { useRouter } from "next/navigation"
-import Link from "next/link"
-import { Eye, EyeOff, Loader2, Fingerprint } from "lucide-react"
-import { GoogleIcon } from "@/components/google-icon"
-import { GitHubIcon } from "@/components/github-icon"
-import { useAuth } from "@/hooks/use-auth"
-import { useApi } from "@/hooks/use-api"
-import axios from "axios"
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Eye, EyeOff, Loader2, Fingerprint } from "lucide-react";
+import { GoogleIcon } from "@/components/google-icon";
+import { GitHubIcon } from "@/components/github-icon";
+import { useAuth } from "@/hooks/use-auth";
+import { useApi } from "@/hooks/use-api";
+import axios from "axios";
 import { API_BASE_URL } from "@/lib/api-url";
 
 export default function ConsoleLoginPage() {
-
     const router = useRouter();
     const { login, loginWithPasskey, refreshUser } = useAuth();
     // Unlike axios's bare default export, this instance already carries withCredentials and the
@@ -41,13 +40,11 @@ export default function ConsoleLoginPage() {
     const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
     const handleSubmit = async (e: React.FormEvent) => {
-
         e.preventDefault();
         setLoading(true);
         setError("");
 
         try {
-
             const result = await login(email, password);
 
             if (result.mfaRequired) {
@@ -109,9 +106,8 @@ export default function ConsoleLoginPage() {
     };
 
     const handleMfaDigit = (index: number, value: string) => {
-
         if (!/^\d*$/.test(value)) return;
-        
+
         const newDigits = [...digits];
         newDigits[index] = value.slice(-1);
 
@@ -128,16 +124,11 @@ export default function ConsoleLoginPage() {
     };
 
     const submitMfa = async (credential: { totpCode?: string; backupCode?: string }) => {
-
         setLoading(true);
         setError("");
 
         try {
-
-            await api.post(
-                `${API_BASE_URL}/users/verify-mfa`,
-                { userId, ...credential, challengeToken }
-            );
+            await api.post(`${API_BASE_URL}/users/verify-mfa`, { userId, ...credential, challengeToken });
 
             const refreshed = await refreshUser(true);
             router.push(refreshed?.onboardingCompletedAt ? "/overview" : "/onboarding");
@@ -154,248 +145,263 @@ export default function ConsoleLoginPage() {
 
     if (mfaRequired && mfaHasPasskey && !useTotpFallback) {
         return (
-        <div>
-            <div className="w-full animate-fade-up">
-            <div className="glass-card p-8">
-                <div className="text-center mb-6">
-                <h1
-                    className="text-[22px] font-medium tracking-tight mb-1"
-                    style={{ color: "var(--color-ink)" }}
-                >
-                    Use your passkey
-                </h1>
-                <p className="text-sm" style={{ color: "var(--color-body)" }}>
-                    Your passkey replaces the 6-digit code for this account
-                </p>
+            <div>
+                <div className="w-full animate-fade-up">
+                    <div className="glass-card p-8">
+                        <div className="text-center mb-6">
+                            <h1
+                                className="text-[22px] font-medium tracking-tight mb-1"
+                                style={{ color: "var(--color-ink)" }}
+                            >
+                                Use your passkey
+                            </h1>
+                            <p className="text-sm" style={{ color: "var(--color-body)" }}>
+                                Your passkey replaces the 6-digit code for this account
+                            </p>
+                        </div>
+                        {error && <div className="error-msg mb-4">{error}</div>}
+                        <button
+                            onClick={handlePasskeyMfaStep}
+                            disabled={passkeyLoading}
+                            className="btn-primary w-full flex items-center justify-center gap-2"
+                        >
+                            {passkeyLoading ? (
+                                <Loader2 size={14} className="animate-spin" />
+                            ) : (
+                                <Fingerprint size={14} />
+                            )}
+                            Continue with passkey
+                        </button>
+                        <button
+                            onClick={() => {
+                                setUseTotpFallback(true);
+                                setError("");
+                            }}
+                            className="w-full text-center text-xs mt-4"
+                            style={{ color: "var(--color-muted)" }}
+                        >
+                            Use a 6-digit code instead
+                        </button>
+                    </div>
                 </div>
-                {error && <div className="error-msg mb-4">{error}</div>}
-                <button
-                onClick={handlePasskeyMfaStep}
-                disabled={passkeyLoading}
-                className="btn-primary w-full flex items-center justify-center gap-2"
-                >
-                {passkeyLoading ? <Loader2 size={14} className="animate-spin" /> : <Fingerprint size={14} />}
-                Continue with passkey
-                </button>
-                <button
-                onClick={() => { setUseTotpFallback(true); setError(""); }}
-                className="w-full text-center text-xs mt-4"
-                style={{ color: "var(--color-muted)" }}
-                >
-                Use a 6-digit code instead
-                </button>
             </div>
-            </div>
-        </div>
         );
     }
 
     if (mfaRequired) {
         return (
-        <div>
-            <div className="w-full animate-fade-up">
-            <div className="glass-card p-8">
-                <div className="text-center mb-6">
-                <h1
-                    className="text-[22px] font-medium tracking-tight mb-1"
-                    style={{ color: "var(--color-ink)" }}
-                >
-                    Two-factor authentication
-                </h1>
-                <p className="text-sm" style={{ color: "var(--color-body)" }}>
-                    {useBackupCode
-                        ? "Enter one of the backup codes you saved when you enabled two-factor authentication"
-                        : "Enter the code from your authenticator app"}
-                </p>
+            <div>
+                <div className="w-full animate-fade-up">
+                    <div className="glass-card p-8">
+                        <div className="text-center mb-6">
+                            <h1
+                                className="text-[22px] font-medium tracking-tight mb-1"
+                                style={{ color: "var(--color-ink)" }}
+                            >
+                                Two-factor authentication
+                            </h1>
+                            <p className="text-sm" style={{ color: "var(--color-body)" }}>
+                                {useBackupCode
+                                    ? "Enter one of the backup codes you saved when you enabled two-factor authentication"
+                                    : "Enter the code from your authenticator app"}
+                            </p>
+                        </div>
+                        {error && <div className="error-msg mb-4">{error}</div>}
+                        {useBackupCode ? (
+                            <div className="mb-6">
+                                <input
+                                    type="text"
+                                    autoFocus
+                                    autoCapitalize="off"
+                                    autoCorrect="off"
+                                    placeholder="Backup code"
+                                    value={backupCode}
+                                    onChange={(e) => setBackupCode(e.target.value.trim())}
+                                    disabled={loading}
+                                    className="input-base text-center text-lg font-semibold tracking-widest"
+                                />
+                            </div>
+                        ) : (
+                            <div className="flex gap-2 justify-center mb-6">
+                                {digits.map((digit, i) => (
+                                    <input
+                                        key={i}
+                                        ref={(el) => {
+                                            inputRefs.current[i] = el;
+                                        }}
+                                        type="text"
+                                        inputMode="numeric"
+                                        maxLength={1}
+                                        value={digit}
+                                        onChange={(e) => handleMfaDigit(i, e.target.value)}
+                                        disabled={loading}
+                                        className="w-11 h-12 text-center text-lg font-semibold rounded-xl transition-all"
+                                        style={{
+                                            background: "var(--color-canvas)",
+                                            border: `1px solid ${digit ? "var(--color-ink)" : "var(--color-hairline)"}`,
+                                            color: "var(--color-ink)",
+                                            outline: "none",
+                                        }}
+                                    />
+                                ))}
+                            </div>
+                        )}
+                        <button
+                            onClick={() =>
+                                useBackupCode ? submitMfa({ backupCode }) : submitMfa({ totpCode: digits.join("") })
+                            }
+                            className="btn-primary flex items-center justify-center gap-2"
+                            disabled={
+                                loading || (useBackupCode ? backupCode.length === 0 : digits.join("").length !== 6)
+                            }
+                        >
+                            {loading && <Loader2 size={14} className="animate-spin" />}
+                            Verify
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setUseBackupCode(!useBackupCode);
+                                setError("");
+                                setDigits(["", "", "", "", "", ""]);
+                                setBackupCode("");
+                            }}
+                            className="w-full text-center text-xs mt-4"
+                            style={{ color: "var(--color-muted)" }}
+                        >
+                            {useBackupCode ? "Use your authenticator app instead" : "Use a backup code instead"}
+                        </button>
+                    </div>
                 </div>
-                {error && <div className="error-msg mb-4">{error}</div>}
-                {useBackupCode ? (
-                <div className="mb-6">
-                    <input
-                    type="text"
-                    autoFocus
-                    autoCapitalize="off"
-                    autoCorrect="off"
-                    placeholder="Backup code"
-                    value={backupCode}
-                    onChange={(e) => setBackupCode(e.target.value.trim())}
-                    disabled={loading}
-                    className="input-base text-center text-lg font-semibold tracking-widest"
-                    />
-                </div>
-                ) : (
-                <div className="flex gap-2 justify-center mb-6">
-                {digits.map((digit, i) => (
-                    <input
-                    key={i}
-                    ref={(el) => { inputRefs.current[i] = el; }}
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={1}
-                    value={digit}
-                    onChange={(e) => handleMfaDigit(i, e.target.value)}
-                    disabled={loading}
-                    className="w-11 h-12 text-center text-lg font-semibold rounded-xl transition-all"
-                    style={{
-                        background: "var(--color-canvas)",
-                        border: `1px solid ${digit ? "var(--color-ink)" : "var(--color-hairline)"}`,
-                        color: "var(--color-ink)",
-                        outline: "none",
-                    }}
-                    />
-                ))}
-                </div>
-                )}
-                <button
-                onClick={() => useBackupCode ? submitMfa({ backupCode }) : submitMfa({ totpCode: digits.join("") })}
-                className="btn-primary flex items-center justify-center gap-2"
-                disabled={loading || (useBackupCode ? backupCode.length === 0 : digits.join("").length !== 6)}
-                >
-                {loading && <Loader2 size={14} className="animate-spin" />}
-                Verify
-                </button>
-                <button
-                type="button"
-                onClick={() => {
-                    setUseBackupCode(!useBackupCode);
-                    setError("");
-                    setDigits(["", "", "", "", "", ""]);
-                    setBackupCode("");
-                }}
-                className="w-full text-center text-xs mt-4"
-                style={{ color: "var(--color-muted)" }}
-                >
-                {useBackupCode ? "Use your authenticator app instead" : "Use a backup code instead"}
-                </button>
             </div>
-            </div>
-        </div>
         );
     }
 
-
-
     return (
-    <div>
-
-      <div className="w-full fade-up">
-
-        {/* The form, then every "Sign in with ..." provider stacked under an "or" rule; adding
+        <div>
+            <div className="w-full fade-up">
+                {/* The form, then every "Sign in with ..." provider stacked under an "or" rule; adding
             providers grows that list. The surrounding frame is app/auth/layout.tsx. */}
-        <div className="glass-card p-7 md:p-9">
-          <div className="mb-7 text-center">
-            <h1
-              className="text-[22px] font-medium tracking-tight mb-1.5"
-              style={{ color: "var(--color-ink)", letterSpacing: "-0.01em" }}
-            >
-              Sign in to Console
-            </h1>
-            <p className="text-sm" style={{ color: "var(--color-body)" }}>
-              Manage your OAuth clients and API credentials
-            </p>
-          </div>
+                <div className="glass-card p-7 md:p-9">
+                    <div className="mb-7 text-center">
+                        <h1
+                            className="text-[22px] font-medium tracking-tight mb-1.5"
+                            style={{ color: "var(--color-ink)", letterSpacing: "-0.01em" }}
+                        >
+                            Sign in to Console
+                        </h1>
+                        <p className="text-sm" style={{ color: "var(--color-body)" }}>
+                            Manage your OAuth clients and API credentials
+                        </p>
+                    </div>
 
-          {error && <div className="error-msg mb-4">{error}</div>}
+                    {error && <div className="error-msg mb-4">{error}</div>}
 
-          <div className="flex flex-col gap-6">
-            {/* Email/password */}
-            <div className="flex-1 min-w-0">
-              <form onSubmit={handleSubmit} className="space-y-3">
-                <div>
-                  <label
-                    className="block text-xs font-medium mb-1.5"
-                    style={{ color: "var(--color-body)" }}
-                  >
-                    Email
-                  </label>
-                  <input
-                    type="email"
-                    className="input-base"
-                    placeholder="you@example.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    autoFocus
-                  />
+                    <div className="flex flex-col gap-6">
+                        {/* Email/password */}
+                        <div className="flex-1 min-w-0">
+                            <form onSubmit={handleSubmit} className="space-y-3">
+                                <div>
+                                    <label
+                                        className="block text-xs font-medium mb-1.5"
+                                        style={{ color: "var(--color-body)" }}
+                                    >
+                                        Email
+                                    </label>
+                                    <input
+                                        type="email"
+                                        className="input-base"
+                                        placeholder="you@example.com"
+                                        value={email}
+                                        onChange={(e) => setEmail(e.target.value)}
+                                        required
+                                        autoFocus
+                                    />
+                                </div>
+                                <div>
+                                    <label
+                                        className="block text-xs font-medium mb-1.5"
+                                        style={{ color: "var(--color-body)" }}
+                                    >
+                                        Password
+                                    </label>
+                                    <div className="relative">
+                                        <input
+                                            type={showPassword ? "text" : "password"}
+                                            className="input-base pr-9"
+                                            placeholder="••••••••"
+                                            value={password}
+                                            onChange={(e) => setPassword(e.target.value)}
+                                            required
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowPassword(!showPassword)}
+                                            className="absolute right-3 top-1/2 -translate-y-1/2"
+                                            style={{ color: "var(--color-muted)" }}
+                                        >
+                                            {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                                        </button>
+                                    </div>
+                                </div>
+                                <div className="pt-1">
+                                    <button type="submit" className="btn-primary w-full" disabled={loading}>
+                                        {loading && <Loader2 size={13} className="animate-spin" />}
+                                        {loading ? "Signing in..." : "Sign in"}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        {/* "or" rule */}
+                        <div className="flex items-center gap-3">
+                            <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
+                            <span className="text-xs" style={{ color: "var(--color-muted)" }}>
+                                or
+                            </span>
+                            <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
+                        </div>
+
+                        {/* Every social/passwordless provider — add new ones here, this list just grows */}
+                        <div className="flex-1 min-w-0 flex flex-col justify-center gap-2">
+                            <a
+                                href={`${API_BASE_URL}/users/auth/google?app=console`}
+                                className="btn-secondary w-full flex items-center justify-center gap-2"
+                            >
+                                <GoogleIcon size={15} />
+                                Sign in with Google
+                            </a>
+                            <a
+                                href={`${API_BASE_URL}/users/auth/github?app=console`}
+                                className="btn-secondary w-full flex items-center justify-center gap-2"
+                            >
+                                <GitHubIcon size={15} />
+                                Sign in with GitHub
+                            </a>
+                            <button
+                                type="button"
+                                onClick={handlePasskeyLogin}
+                                disabled={passkeyLoading}
+                                className="btn-secondary w-full flex items-center justify-center gap-2"
+                            >
+                                {passkeyLoading ? (
+                                    <Loader2 size={15} className="animate-spin" />
+                                ) : (
+                                    <Fingerprint size={15} />
+                                )}
+                                Sign in with Passkey
+                            </button>
+                        </div>
+                    </div>
+
+                    <p className="text-center text-xs mt-5" style={{ color: "var(--color-muted)" }}>
+                        Don&apos;t have an account?{" "}
+                        <Link href="/auth/signup" style={{ color: "var(--color-ink)", fontWeight: 500 }}>
+                            Sign up
+                        </Link>
+                    </p>
                 </div>
-                <div>
-                  <label
-                    className="block text-xs font-medium mb-1.5"
-                    style={{ color: "var(--color-body)" }}
-                  >
-                    Password
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      className="input-base pr-9"
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2"
-                      style={{ color: "var(--color-muted)" }}
-                    >
-                      {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
-                    </button>
-                  </div>
-                </div>
-                <div className="pt-1">
-                  <button type="submit" className="btn-primary w-full" disabled={loading}>
-                    {loading && <Loader2 size={13} className="animate-spin" />}
-                    {loading ? "Signing in..." : "Sign in"}
-                  </button>
-                </div>
-              </form>
             </div>
-
-            {/* "or" rule */}
-            <div className="flex items-center gap-3">
-              <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
-              <span className="text-xs" style={{ color: "var(--color-muted)" }}>or</span>
-              <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
-            </div>
-
-            {/* Every social/passwordless provider — add new ones here, this list just grows */}
-            <div className="flex-1 min-w-0 flex flex-col justify-center gap-2">
-              <a
-                href={`${API_BASE_URL}/users/auth/google?app=console`}
-                className="btn-secondary w-full flex items-center justify-center gap-2"
-              >
-                <GoogleIcon size={15} />
-                Sign in with Google
-              </a>
-              <a
-                href={`${API_BASE_URL}/users/auth/github?app=console`}
-                className="btn-secondary w-full flex items-center justify-center gap-2"
-              >
-                <GitHubIcon size={15} />
-                Sign in with GitHub
-              </a>
-              <button
-                type="button"
-                onClick={handlePasskeyLogin}
-                disabled={passkeyLoading}
-                className="btn-secondary w-full flex items-center justify-center gap-2"
-              >
-                {passkeyLoading ? <Loader2 size={15} className="animate-spin" /> : <Fingerprint size={15} />}
-                Sign in with Passkey
-              </button>
-            </div>
-          </div>
-
-          <p className="text-center text-xs mt-5" style={{ color: "var(--color-muted)" }}>
-            Don&apos;t have an account?{" "}
-            <Link href="/auth/signup" style={{ color: "var(--color-ink)", fontWeight: 500 }}>
-              Sign up
-            </Link>
-          </p>
         </div>
-      </div>
-    </div>
-  );
+    );
 }

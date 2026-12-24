@@ -1,7 +1,7 @@
-"use client"
+"use client";
 
-import { useLocalPreference } from "@/hooks/use-local-preference"
-import { Section } from "./settings-ui"
+import { useLocalPreference } from "@/hooks/use-local-preference";
+import { Section } from "./settings-ui";
 
 const TIMEZONES = [
     "UTC",
@@ -33,7 +33,6 @@ function detectTimezone() {
 }
 
 export function LanguageRegionTab() {
-
     const [timezone, setTimezone] = useLocalPreference<string>("authcore:pref:timezone", detectTimezone());
     const [dateFormat, setDateFormat] = useLocalPreference<string>("authcore:pref:dateFormat", "MM/DD/YYYY");
     const [timeFormat, setTimeFormat] = useLocalPreference<"12h" | "24h">("authcore:pref:timeFormat", "12h");
@@ -51,7 +50,9 @@ export function LanguageRegionTab() {
             <Section title="Timezone" description="Used to display dates and times, including in audit logs">
                 <select className="input-base" value={timezone} onChange={(e) => setTimezone(e.target.value)}>
                     {timezoneList.map((tz) => (
-                        <option key={tz} value={tz}>{tz}</option>
+                        <option key={tz} value={tz}>
+                            {tz}
+                        </option>
                     ))}
                 </select>
             </Section>
@@ -71,8 +72,15 @@ export function LanguageRegionTab() {
                                     border: `1px solid ${selected ? "var(--color-ink)" : "var(--border)"}`,
                                 }}
                             >
-                                <p className="text-xs font-medium mb-0.5" style={{ color: selected ? "var(--text-primary)" : "var(--text-secondary)" }}>{label}</p>
-                                <p className="text-xs" style={{ color: "var(--text-tertiary)", fontSize: 10 }}>{example}</p>
+                                <p
+                                    className="text-xs font-medium mb-0.5"
+                                    style={{ color: selected ? "var(--text-primary)" : "var(--text-secondary)" }}
+                                >
+                                    {label}
+                                </p>
+                                <p className="text-xs" style={{ color: "var(--text-tertiary)", fontSize: 10 }}>
+                                    {example}
+                                </p>
                             </button>
                         );
                     })}
@@ -94,7 +102,10 @@ export function LanguageRegionTab() {
                                     border: `1px solid ${selected ? "var(--color-ink)" : "var(--border)"}`,
                                 }}
                             >
-                                <p className="text-xs font-medium mb-0.5" style={{ color: selected ? "var(--text-primary)" : "var(--text-secondary)" }}>
+                                <p
+                                    className="text-xs font-medium mb-0.5"
+                                    style={{ color: selected ? "var(--text-primary)" : "var(--text-secondary)" }}
+                                >
                                     {fmt === "12h" ? "12-hour" : "24-hour"}
                                 </p>
                                 <p className="text-xs" style={{ color: "var(--text-tertiary)", fontSize: 10 }}>

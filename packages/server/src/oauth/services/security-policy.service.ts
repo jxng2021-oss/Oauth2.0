@@ -15,9 +15,11 @@ export interface SecurityStep {
 // auto-enrolls any user — enrollment stays a per-User credential (see mfa.service.ts /
 // passkey.service.ts), this only decides whether this login demands it.
 export const securityPolicyService = {
-
-    async evaluate(userId: string, applicationId: string, satisfiedThisSession?: Set<SecurityFeature>): Promise<SecurityStep | null> {
-
+    async evaluate(
+        userId: string,
+        applicationId: string,
+        satisfiedThisSession?: Set<SecurityFeature>
+    ): Promise<SecurityStep | null> {
         const [application, user, passkeyCount, dismissals] = await Promise.all([
             prisma.application.findUnique({
                 where: { id: applicationId },
@@ -36,13 +38,17 @@ export const securityPolicyService = {
         const hasPasskey = passkeyCount > 0;
         const dismissedFeatures = new Set(dismissals.map((d) => d.feature));
 
-        const passkeyStep: SecurityStep | null = application.passkeysEnabled && !satisfiedThisSession?.has("passkey")
-            ? wrap("passkey", evaluateFeature({
-                enrolled: hasPasskey,
-                policy: application.passkeysPolicy,
-                dismissed: dismissedFeatures.has("PASSKEY"),
-            }))
-            : null;
+        const passkeyStep: SecurityStep | null =
+            application.passkeysEnabled && !satisfiedThisSession?.has("passkey")
+                ? wrap(
+                      "passkey",
+                      evaluateFeature({
+                          enrolled: hasPasskey,
+                          policy: application.passkeysPolicy,
+                          dismissed: dismissedFeatures.has("PASSKEY"),
+                      })
+                  )
+                : null;
 
         // Passkey-satisfies-MFA: once the user already has a passkey enrolled, verifying it this
         // login is treated as strong-enough auth to also cover the app's MFA requirement — no
@@ -51,13 +57,17 @@ export const securityPolicyService = {
         // not-yet-enrolled passkey prompt silently skip a Required MFA enrollment.
         const passkeySatisfiesMfa = application.passkeysEnabled && hasPasskey;
 
-        const mfaStep: SecurityStep | null = application.mfaEnabled && !passkeySatisfiesMfa && !satisfiedThisSession?.has("mfa")
-            ? wrap("mfa", evaluateFeature({
-                enrolled: user.mfaEnabled,
-                policy: application.mfaPolicy,
-                dismissed: dismissedFeatures.has("MFA"),
-            }))
-            : null;
+        const mfaStep: SecurityStep | null =
+            application.mfaEnabled && !passkeySatisfiesMfa && !satisfiedThisSession?.has("mfa")
+                ? wrap(
+                      "mfa",
+                      evaluateFeature({
+                          enrolled: user.mfaEnabled,
+                          policy: application.mfaPolicy,
+                          dismissed: dismissedFeatures.has("MFA"),
+                      })
+                  )
+                : null;
 
         // "enroll"/"verify" are mandatory for this login (Required, or Optional-but-already-
         // enrolled); "prompt" is the only skippable/soft step. Mandatory steps always win over a
@@ -111,7 +121,6 @@ function evaluateFeature(params: {
     policy: "OPTIONAL" | "REQUIRED";
     dismissed: boolean;
 }): SecurityStepType | null {
-
     const { enrolled, policy, dismissed } = params;
 
     if (policy === "REQUIRED") {

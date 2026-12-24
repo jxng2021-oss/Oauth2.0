@@ -13,11 +13,7 @@ export {
     AuthCoreError,
 } from "./errors.js";
 
-export {
-    extractBearerToken,
-    isExpired,
-    buildSessionCookieOptions,
-} from "./session.js";
+export { extractBearerToken, isExpired, buildSessionCookieOptions } from "./session.js";
 
 export { verifyWebhookSignature } from "./webhooks.js";
 
@@ -28,12 +24,7 @@ export { requestSecurityVerification, confirmSecurityVerification } from "./secu
 
 export { addMFA, enableMFA, disableMFA } from "./mfa.js";
 
-export {
-    listPasskeys,
-    getPasskeyRegistrationOptions,
-    verifyPasskeyRegistration,
-    removePasskey,
-} from "./passkeys.js";
+export { listPasskeys, getPasskeyRegistrationOptions, verifyPasskeyRegistration, removePasskey } from "./passkeys.js";
 
 export type {
     AuthCoreConfig,

@@ -91,9 +91,19 @@ describe("POST /workspaces", () => {
     });
 
     it("uses an explicit slug and stage when given", async () => {
-        await asOwner(request(app()).post("/workspaces").send({ name: "Acme", slug: "My_Team", stage: "prod", logoUri: "https://logo.example/a.png" }));
+        await asOwner(
+            request(app())
+                .post("/workspaces")
+                .send({ name: "Acme", slug: "My_Team", stage: "prod", logoUri: "https://logo.example/a.png" })
+        );
         expect(prismaMock.workspace.create).toHaveBeenCalledWith({
-            data: { name: "Acme", slug: "my-team", logoUri: "https://logo.example/a.png", stage: "prod", ownerId: OWNER },
+            data: {
+                name: "Acme",
+                slug: "my-team",
+                logoUri: "https://logo.example/a.png",
+                stage: "prod",
+                ownerId: OWNER,
+            },
         });
     });
 
@@ -114,7 +124,11 @@ describe("POST /workspaces", () => {
     });
 
     it("truncates derived slugs to 50 characters", async () => {
-        await asOwner(request(app()).post("/workspaces").send({ name: "a".repeat(80) }));
+        await asOwner(
+            request(app())
+                .post("/workspaces")
+                .send({ name: "a".repeat(80) })
+        );
         expect(prismaMock.workspace.create.mock.calls[0][0].data.slug).toBe("a".repeat(50));
     });
 });
@@ -127,7 +141,9 @@ describe("GET /workspaces/mine", () => {
 
         expect(res.status).toBe(200);
         expect(prismaMock.workspace.findMany).toHaveBeenCalledWith({
-            where: { ownerId: OWNER }, select: { id: true, name: true, logoUri: true, stage: true }, orderBy: { createdAt: "asc" },
+            where: { ownerId: OWNER },
+            select: { id: true, name: true, logoUri: true, stage: true },
+            orderBy: { createdAt: "asc" },
         });
         expect(res.body).toEqual([{ id: "ws-1", name: "Acme", logoUri: null, stage: "dev" }]);
     });
@@ -176,24 +192,33 @@ describe("PUT /workspaces/:id", () => {
         const res = await asOwner(request(app()).put("/workspaces/ws-1").send({ name: "Renamed", stage: "staging" }));
 
         expect(res.status).toBe(200);
-        expect(prismaMock.workspace.update).toHaveBeenCalledWith({ where: { id: "ws-1" }, data: { name: "Renamed", stage: "staging" } });
+        expect(prismaMock.workspace.update).toHaveBeenCalledWith({
+            where: { id: "ws-1" },
+            data: { name: "Renamed", stage: "staging" },
+        });
         expect(res.body.name).toBe("Renamed");
     });
 });
 
 describe("workspaceService (direct)", () => {
     it("validateStage rejects unknown stages with 400 invalid_stage", () => {
-        expect(() => workspaceService.validateStage("qa")).toThrow(expect.objectContaining({ statusCode: 400, code: "invalid_stage" }));
+        expect(() => workspaceService.validateStage("qa")).toThrow(
+            expect.objectContaining({ statusCode: 400, code: "invalid_stage" })
+        );
         expect(workspaceService.validateStage("prod")).toBe("prod");
     });
 
     it("create validates the stage even when called outside the HTTP schema", async () => {
-        await expect(workspaceService.create(OWNER, { name: "Acme", stage: "qa" })).rejects.toMatchObject({ code: "invalid_stage" });
+        await expect(workspaceService.create(OWNER, { name: "Acme", stage: "qa" })).rejects.toMatchObject({
+            code: "invalid_stage",
+        });
         expect(prismaMock.workspace.create).not.toHaveBeenCalled();
     });
 
     it("update validates the stage even when called outside the HTTP schema", async () => {
-        await expect(workspaceService.update("ws-1", OWNER, { stage: "qa" })).rejects.toMatchObject({ code: "invalid_stage" });
+        await expect(workspaceService.update("ws-1", OWNER, { stage: "qa" })).rejects.toMatchObject({
+            code: "invalid_stage",
+        });
         expect(prismaMock.workspace.update).not.toHaveBeenCalled();
     });
 

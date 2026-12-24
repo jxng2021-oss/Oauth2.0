@@ -95,7 +95,9 @@ describe("POST /internal-admin/applications/:id/disable cascades token revocatio
 
     it("revocation runs even when there is nothing to revoke (zero counts, no error)", async () => {
         (tokenService.revokeAllTokensForApplication as any).mockResolvedValue({
-            accessTokensBlacklisted: 0, refreshTokensRevoked: 0, clientsAffected: 0,
+            accessTokensBlacklisted: 0,
+            refreshTokensRevoked: 0,
+            clientsAffected: 0,
         });
 
         const res = await request(buildApp()).post(`/internal-admin/applications/${APPLICATION_ID}/disable`);

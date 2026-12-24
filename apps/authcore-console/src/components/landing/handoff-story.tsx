@@ -35,7 +35,12 @@ const PAGES: Page[] = [
         host: "northwind.app",
         path: "/login",
         Screen: AppSignInPage,
-        body: <>Alex clicks <b>Continue with AuthCore</b>. Northwind redirects to AuthCore&apos;s hosted page with a PKCE challenge, so passwords never touch your code.</>,
+        body: (
+            <>
+                Alex clicks <b>Continue with AuthCore</b>. Northwind redirects to AuthCore&apos;s hosted page with a
+                PKCE challenge, so passwords never touch your code.
+            </>
+        ),
     },
     {
         stage: 1,
@@ -51,7 +56,12 @@ const PAGES: Page[] = [
         host: "auth.authcore.dev",
         path: "/security/verify",
         Screen: HostedVerifyPage,
-        body: <>Two-factor is on for Alex&apos;s account, so AuthCore asks for the code from their authenticator app. A passkey or a backup code works too.</>,
+        body: (
+            <>
+                Two-factor is on for Alex&apos;s account, so AuthCore asks for the code from their authenticator app. A
+                passkey or a backup code works too.
+            </>
+        ),
     },
     {
         stage: 2,
@@ -59,7 +69,12 @@ const PAGES: Page[] = [
         host: "auth.authcore.dev",
         path: "/consent",
         Screen: HostedConsentPage,
-        body: <>Alex sees exactly what Northwind is asking for and allows it. AuthCore signs short-lived tokens with Northwind&apos;s own RS256 key.</>,
+        body: (
+            <>
+                Alex sees exactly what Northwind is asking for and allows it. AuthCore signs short-lived tokens with
+                Northwind&apos;s own RS256 key.
+            </>
+        ),
     },
     {
         stage: 3,
@@ -67,7 +82,12 @@ const PAGES: Page[] = [
         host: "northwind.app",
         path: "/dashboard",
         Screen: AppDashboardPage,
-        body: <>AuthCore sends Alex back with a one-time code. Northwind exchanges it for tokens, checks them with <code>authcore.verifyAccessToken(token)</code>, and Alex is in.</>,
+        body: (
+            <>
+                AuthCore sends Alex back with a one-time code. Northwind exchanges it for tokens, checks them with{" "}
+                <code>authcore.verifyAccessToken(token)</code>, and Alex is in.
+            </>
+        ),
     },
 ];
 
@@ -122,7 +142,9 @@ export default function HandoffStory() {
             const p = span > 0 ? Math.min(1, Math.max(0, -r.top / span)) : 0;
             go(Math.min(N - 1, Math.floor(p * N)));
         };
-        const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+        const onScroll = () => {
+            if (!raf) raf = requestAnimationFrame(update);
+        };
         onScroll();
         window.addEventListener("scroll", onScroll, { passive: true });
         window.addEventListener("resize", onScroll);
@@ -152,12 +174,18 @@ export default function HandoffStory() {
 
     return (
         <section className={h.story} aria-labelledby="how-title" data-mode={scrollMode ? "scroll" : "flow"}>
-            <div ref={trackRef} className={h.track} style={scrollMode ? { height: `calc(100vh + ${(N - 1) * 52}vh)` } : undefined}>
+            <div
+                ref={trackRef}
+                className={h.track}
+                style={scrollMode ? { height: `calc(100vh + ${(N - 1) * 52}vh)` } : undefined}
+            >
                 <div className={h.stick}>
                     <div className={h.grid}>
                         <div className={h.text}>
                             <p className={h.eyebrow}>How it works</p>
-                            <h2 id="how-title" className={h.title}>One sign-in, start&nbsp;to&nbsp;finish.</h2>
+                            <h2 id="how-title" className={h.title}>
+                                One sign-in, start&nbsp;to&nbsp;finish.
+                            </h2>
 
                             <ol className={h.stages} aria-label="Stages">
                                 {STAGES.map((st, k) => {
@@ -175,7 +203,9 @@ export default function HandoffStory() {
                                                 <span className={h.stageTitle}>{st.title}</span>
                                                 {pagesInStage.length > 1 && (
                                                     <span className={h.dots} aria-hidden>
-                                                        {pagesInStage.map(({ i }) => <i key={i} data-on={i === selected ? "" : undefined} />)}
+                                                        {pagesInStage.map(({ i }) => (
+                                                            <i key={i} data-on={i === selected ? "" : undefined} />
+                                                        ))}
                                                     </span>
                                                 )}
                                             </button>
@@ -185,15 +215,33 @@ export default function HandoffStory() {
                             </ol>
 
                             <div className={h.caption} aria-live="polite">
-                                <p key={`t${shown}`} className={h.capTitle} data-phase={phase}>{STAGES[page.stage].title}</p>
-                                <p key={`b${shown}`} className={h.capBody} data-phase={phase}>{page.body}</p>
+                                <p key={`t${shown}`} className={h.capTitle} data-phase={phase}>
+                                    {STAGES[page.stage].title}
+                                </p>
+                                <p key={`b${shown}`} className={h.capBody} data-phase={phase}>
+                                    {page.body}
+                                </p>
                             </div>
 
                             {!scrollMode && (
                                 <div className={h.pager}>
-                                    <button type="button" onClick={() => go(target.current - 1)} disabled={selected === 0}>Previous</button>
-                                    <span className={h.pagerCount}>{selected + 1} / {N}</span>
-                                    <button type="button" onClick={() => go(target.current + 1)} disabled={selected === N - 1}>Next page</button>
+                                    <button
+                                        type="button"
+                                        onClick={() => go(target.current - 1)}
+                                        disabled={selected === 0}
+                                    >
+                                        Previous
+                                    </button>
+                                    <span className={h.pagerCount}>
+                                        {selected + 1} / {N}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => go(target.current + 1)}
+                                        disabled={selected === N - 1}
+                                    >
+                                        Next page
+                                    </button>
                                 </div>
                             )}
                         </div>
@@ -201,11 +249,16 @@ export default function HandoffStory() {
                         <div className={h.browserWrap}>
                             <div className={h.browser} role="img" aria-label={`Browser showing ${page.url}`}>
                                 <div className={h.chrome}>
-                                    <span className={h.lights}><i /><i /><i /></span>
+                                    <span className={h.lights}>
+                                        <i />
+                                        <i />
+                                        <i />
+                                    </span>
                                     <span className={h.url}>
                                         <Lock size={11} aria-hidden />
                                         <span key={`u${shown}`} data-phase={phase} className={h.urlText}>
-                                            <b>{page.host}</b>{page.path}
+                                            <b>{page.host}</b>
+                                            {page.path}
                                         </span>
                                     </span>
                                     <span className={h.chromeSpacer} />
@@ -216,7 +269,9 @@ export default function HandoffStory() {
                                     </div>
                                 </div>
                             </div>
-                            <p className={h.note}>Northwind is an example app. The screens replicate AuthCore&apos;s hosted sign-in pages.</p>
+                            <p className={h.note}>
+                                Northwind is an example app. The screens replicate AuthCore&apos;s hosted sign-in pages.
+                            </p>
                         </div>
                     </div>
                 </div>

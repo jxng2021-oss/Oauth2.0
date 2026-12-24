@@ -138,7 +138,11 @@ describe("Webhook creation — CSRF regression (SEC-021 / API-01)", () => {
             .post(`/clients/${CLIENT_ID}/webhooks`)
             .set("x-test-user-id", OWNER_ID)
             .set("Authorization", "Bearer some-valid-token")
-            .send({ name: "server webhook", url: "https://legit-developer.example.com/hook", events: ["user.created"] });
+            .send({
+                name: "server webhook",
+                url: "https://legit-developer.example.com/hook",
+                events: ["user.created"],
+            });
 
         expect(res.status).toBe(201);
         expect(webhookRepository.create).toHaveBeenCalled();

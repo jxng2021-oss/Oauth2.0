@@ -1,16 +1,16 @@
-import bcrypt from "bcrypt"
-import crypto from "crypto"
-import { userRepository } from "./user.repository.js"
-import { AppError } from "../middleware/error.middleware.js"
-import { prisma } from "../lib/prisma.js"
-import { redis } from "../lib/redis.js"
-import type { User } from "../generated/prisma/client.js"
-import { auditService } from "../audit/audit.service.js"
-import { emailService } from "../email/email.service.js"
-import { passwordValidator } from "../password/password.service.js"
-import { workspaceService } from "../workspaces/workspace.service.js"
-import { metricsService } from "../metrics/metrics.service.js"
-import { securityRevocationService } from "../security/security-revocation.service.js"
+import bcrypt from "bcrypt";
+import crypto from "crypto";
+import { userRepository } from "./user.repository.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { prisma } from "../lib/prisma.js";
+import { redis } from "../lib/redis.js";
+import type { User } from "../generated/prisma/client.js";
+import { auditService } from "../audit/audit.service.js";
+import { emailService } from "../email/email.service.js";
+import { passwordValidator } from "../password/password.service.js";
+import { workspaceService } from "../workspaces/workspace.service.js";
+import { metricsService } from "../metrics/metrics.service.js";
+import { securityRevocationService } from "../security/security-revocation.service.js";
 
 const SALT_ROUNDS = 12;
 const MAX_FAILED_ATTEMPTS = 5;
@@ -64,7 +64,6 @@ function hashSignupCode(code: string): string {
 }
 
 export const userServices = {
-
     // Step 1 of signup: validate everything up front (uniqueness, password strength), hash
     // the password, and stash it all in Redis under the pending signup key — nothing is
     // written to the database yet. Emails a 6-digit code the user must confirm via
@@ -76,7 +75,6 @@ export const userServices = {
         givenName?: string;
         familyName?: string;
     }): Promise<void> {
-
         const [existingEmail, existingUsername] = await Promise.all([
             userRepository.findByEmail(data.email),
             userRepository.findByUserName(data.username),
@@ -115,12 +113,15 @@ export const userServices = {
     // Re-sends a fresh code for an in-progress signup (e.g. the first email got lost or
     // expired), resetting the attempt counter. The pending account data itself is untouched.
     async resendSignupCode(email: string): Promise<void> {
-
         const key = pendingSignupKey(email);
         const raw = await redis.get(key);
 
         if (!raw) {
-            throw new AppError(400, "signup_not_found", "No pending signup found for this email — please sign up again");
+            throw new AppError(
+                400,
+                "signup_not_found",
+                "No pending signup found for this email — please sign up again"
+            );
         }
 
         const pending = JSON.parse(raw) as PendingSignup;
@@ -136,7 +137,6 @@ export const userServices = {
     // Step 2 of signup: confirm the code and only now create the User row (already
     // email-verified, since the code just proved they control this inbox).
     async verifySignupCode(email: string, code: string): Promise<User> {
-
         const key = pendingSignupKey(email);
         const raw = await redis.get(key);
 
@@ -147,7 +147,6 @@ export const userServices = {
         const pending = JSON.parse(raw) as PendingSignup;
 
         if (hashSignupCode(code) !== pending.codeHash) {
-
             pending.attempts += 1;
 
             if (pending.attempts >= MAX_SIGNUP_CODE_ATTEMPTS) {
@@ -196,13 +195,7 @@ export const userServices = {
     },
 
     // Login
-    async validateCredentials(
-        email: string,
-        password: string,
-        ip?: string,
-        userAgent?: string
-    ): Promise<User> {
-
+    async validateCredentials(email: string, password: string, ip?: string, userAgent?: string): Promise<User> {
         const user = await userRepository.findByEmail(email);
 
         if (!user) {
@@ -218,20 +211,16 @@ export const userServices = {
             throw new AppError(403, "account_locked", "Account is deactivated");
         }
 
-        // Check if account is locked 
+        // Check if account is locked
         if (user.lockedUntil && user.lockedUntil > new Date()) {
-
-            const minutesLeft = Math.ceil(
-                (user.lockedUntil.getTime() - Date.now()) / 1000 / 60
-            );
+            const minutesLeft = Math.ceil((user.lockedUntil.getTime() - Date.now()) / 1000 / 60);
 
             throw new AppError(423, "account_locked", `Account locked. Try again in ${minutesLeft} minutes`);
-        };
+        }
 
         const passwordMatch = await bcrypt.compare(password, user.passwordHash);
 
         if (!passwordMatch) {
-
             const updated = await userRepository.incrementFailedLogins(user.id, ip);
 
             // Device/IP-consistency signal (Finding AUTH-05, Ticket SEC-025) — see
@@ -241,10 +230,7 @@ export const userServices = {
             const effectiveThreshold = isDistributedPattern ? DISTRIBUTED_ATTEMPT_THRESHOLD : MAX_FAILED_ATTEMPTS;
 
             if (updated.failedLoginAttempts >= effectiveThreshold) {
-
-                const lockedUntil = new Date(
-                    Date.now() + LOCK_DURATION_MINUTES * 60 * 1000
-                );
+                const lockedUntil = new Date(Date.now() + LOCK_DURATION_MINUTES * 60 * 1000);
 
                 await userRepository.lockAccount(user.id, lockedUntil);
 
@@ -255,7 +241,11 @@ export const userServices = {
                     failedAttempts: updated.failedLoginAttempts,
                 });
                 metricsService.incrementAccountLockout(pattern);
-                throw new AppError(423, "account_locked", `Too many failed attempts. Account locked for ${LOCK_DURATION_MINUTES} minutes`);
+                throw new AppError(
+                    423,
+                    "account_locked",
+                    `Too many failed attempts. Account locked for ${LOCK_DURATION_MINUTES} minutes`
+                );
             }
 
             auditService.logLoginFailed(user?.id, ip, userAgent, "invalid_password");
@@ -299,7 +289,6 @@ export const userServices = {
         ip?: string,
         userAgent?: string
     ): Promise<void> {
-
         const user = await userRepository.findById(userId);
 
         if (!user) {
@@ -309,7 +298,7 @@ export const userServices = {
         const match = await bcrypt.compare(currentPassword, user.passwordHash);
 
         if (!match) {
-            throw new AppError(401, "invalid_credentials", "Current password is incorrect   ")
+            throw new AppError(401, "invalid_credentials", "Current password is incorrect   ");
         }
 
         // Same strength/breach screening as startSignup (Finding AUTH-01, Ticket SEC-022) — a
@@ -349,7 +338,6 @@ export const userServices = {
 
     // Password reset
     async requestPasswordReset(email: string, ip?: string, userAgent?: string): Promise<string> {
-
         const user = await userRepository.findByEmail(email);
 
         auditService.logPasswordResetRequested(user?.id, ip, userAgent);
@@ -358,19 +346,17 @@ export const userServices = {
         if (!user) return "ok";
 
         if (!user.emailVerified) {
-
             const verificationToken = await this.createVerificationToken(user.id);
-        
+
             // Send the VERIFICATION email instead of a RESET email
             await emailService.SendVerificationEmail(user.email, verificationToken);
-            
+
             // Return a dummy value so the controller thinks a "reset" was initiated
             return "unverified_process_triggered";
-
         }
 
         const crypto = await import("crypto");
-        const rawToken = crypto.randomBytes(32).toString('hex');
+        const rawToken = crypto.randomBytes(32).toString("hex");
         const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
 
         await prisma.passwordReset.create({
@@ -385,16 +371,16 @@ export const userServices = {
         // For now return it for testing
 
         await emailService.sendPasswordResetEmail(user.email, rawToken);
-        
+
         return rawToken;
     },
 
     async createVerificationToken(userId: string): Promise<string> {
         const crypto = await import("crypto");
         // 1. Generate a secure random token
-        const rawToken = crypto.randomBytes(32).toString('hex');
+        const rawToken = crypto.randomBytes(32).toString("hex");
         const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
-        
+
         // 2. Expires in 1 hour: what the verification email tells the user, and the same
         // lifetime as tokens from the verification controller.
         const expires = new Date(Date.now() + 60 * 60 * 1000);
@@ -412,8 +398,7 @@ export const userServices = {
     },
 
     async resetPassword(token: string, newPassword: string, ip?: string, userAgent?: string): Promise<void> {
-
-        const crypto = await import("crypto");;
+        const crypto = await import("crypto");
         const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
 
         const reset = await prisma.passwordReset.findUnique({

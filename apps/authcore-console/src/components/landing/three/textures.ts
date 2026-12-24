@@ -56,7 +56,12 @@ export function brushed(repeat: [number, number] = [1, 1], base = 150, spread = 
         g.moveTo(x, y);
         g.lineTo(x + len, y + (r() - 0.5) * 0.8);
         g.stroke();
-        if (x + len > 1024) { g.beginPath(); g.moveTo(x - 1024, y); g.lineTo(x + len - 1024, y); g.stroke(); }
+        if (x + len > 1024) {
+            g.beginPath();
+            g.moveTo(x - 1024, y);
+            g.lineTo(x + len - 1024, y);
+            g.stroke();
+        }
     }
     return finish(key, c, repeat);
 }
@@ -71,7 +76,9 @@ export function mottled(repeat: [number, number] = [1, 1], base = 140, spread = 
     g.fillStyle = `rgb(${base},${base},${base})`;
     g.fillRect(0, 0, 512, 512);
     for (let i = 0; i < 1400; i++) {
-        const x = r() * 512, y = r() * 512, rad = 6 + r() * 60;
+        const x = r() * 512,
+            y = r() * 512,
+            rad = 6 + r() * 60;
         const v = Math.round(base + (r() - 0.5) * spread);
         const grd = g.createRadialGradient(x, y, 0, x, y, rad);
         grd.addColorStop(0, `rgba(${v},${v},${v},0.35)`);
@@ -122,7 +129,9 @@ export function floorTiles(repeat: [number, number] = [1, 1]) {
     g.fillStyle = "rgb(172,172,172)";
     g.fillRect(0, 0, 512, 512);
     for (let i = 0; i < 900; i++) {
-        const x = r() * 512, y = r() * 512, rad = 10 + r() * 70;
+        const x = r() * 512,
+            y = r() * 512,
+            rad = 10 + r() * 70;
         const v = Math.round(172 + (r() - 0.5) * 26);
         const grd = g.createRadialGradient(x, y, 0, x, y, rad);
         grd.addColorStop(0, `rgba(${v},${v},${v},0.45)`);

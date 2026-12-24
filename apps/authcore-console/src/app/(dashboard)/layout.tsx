@@ -1,4 +1,4 @@
-"use client"
+"use client";
 
 import { useEffect, useState } from "react";
 import { BookOpen, Menu } from "lucide-react";
@@ -10,7 +10,6 @@ import { DOCS_URL } from "@/lib/links";
 const COLLAPSE_KEY = "authcore-sidebar-collapsed";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-
     const [collapsed, setCollapsed] = useState(false);
     // Below this width the sidebar becomes a slide-in drawer over the content instead of an
     // always-visible column — there isn't room for both a sidebar and a usable content area.
@@ -46,7 +45,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const offset = !isDesktop ? 0 : sidebarCollapsed ? "var(--sidebar-w-collapsed)" : "var(--sidebar-w)";
 
     return (
-        <div className="min-h-screen flex" style={{ position: "relative", zIndex: 1, background: "var(--color-canvas)" }}>
+        <div
+            className="min-h-screen flex"
+            style={{ position: "relative", zIndex: 1, background: "var(--color-canvas)" }}
+        >
             <ConsoleSidebar
                 collapsed={sidebarCollapsed}
                 onToggle={toggle}

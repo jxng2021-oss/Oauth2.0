@@ -7,7 +7,6 @@ export async function getUserInfo(
     endpoints: DiscoveryDocument,
     accessToken: string
 ): Promise<UserInfo> {
-
     const res = await config.fetch(endpoints.userinfo_endpoint, {
         headers: { Authorization: `Bearer ${accessToken}` },
     });

@@ -203,12 +203,19 @@ describe("GET /internal-admin/users — list", () => {
         const lastLogin = new Date("2026-06-14T08:00:00Z");
         prismaMock.user.findMany.mockResolvedValue([
             userRow({
-                id: "u-locked", givenName: "Ada", familyName: "Lovelace",
+                id: "u-locked",
+                givenName: "Ada",
+                familyName: "Lovelace",
                 lockedUntil: new Date("2026-06-15T13:00:00Z"),
                 adminRoles: [{ role: { name: "READ_ONLY_ADMIN" } }, { role: { name: "SECURITY_ADMIN" } }],
                 _count: { applications: 2, workspaces: 1 },
             }),
-            userRow({ id: "u-suspended", username: "bob", isActive: false, lockedUntil: new Date("2026-06-01T00:00:00Z") }),
+            userRow({
+                id: "u-suspended",
+                username: "bob",
+                isActive: false,
+                lockedUntil: new Date("2026-06-01T00:00:00Z"),
+            }),
             userRow({ id: "u-active", givenName: "Cy" }),
         ]);
         prismaMock.user.count.mockResolvedValue(3);
@@ -217,14 +224,21 @@ describe("GET /internal-admin/users — list", () => {
         const res = await asAdmin(request(buildApp()).get("/internal-admin/users"));
 
         expect(res.status).toBe(200);
-        expect(prismaMock.auditLog.groupBy).toHaveBeenCalledWith(expect.objectContaining({
-            where: { action: "LOGIN", actorId: { in: ["u-locked", "u-suspended", "u-active"] } },
-        }));
+        expect(prismaMock.auditLog.groupBy).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: { action: "LOGIN", actorId: { in: ["u-locked", "u-suspended", "u-active"] } },
+            })
+        );
 
         const [locked, suspended, active] = res.body.users;
         expect(locked).toMatchObject({
-            id: "u-locked", name: "Ada Lovelace", status: "locked", role: "SECURITY_ADMIN",
-            appsCount: 2, workspacesCount: 1, lastLoginAt: lastLogin.toISOString(),
+            id: "u-locked",
+            name: "Ada Lovelace",
+            status: "locked",
+            role: "SECURITY_ADMIN",
+            appsCount: 2,
+            workspacesCount: 1,
+            lastLoginAt: lastLogin.toISOString(),
         });
         // Expired lock + inactive -> suspended; falls back to username for the name.
         expect(suspended).toMatchObject({ name: "bob", status: "suspended", role: "DEVELOPER", lastLoginAt: null });
@@ -281,9 +295,11 @@ describe("GET /internal-admin/users — list", () => {
     });
 
     it("createdRange=custom uses createdFrom/createdTo as inclusive bounds", async () => {
-        await asAdmin(request(buildApp()).get(
-            "/internal-admin/users?createdRange=custom&createdFrom=2026-01-01&createdTo=2026-02-01"
-        ));
+        await asAdmin(
+            request(buildApp()).get(
+                "/internal-admin/users?createdRange=custom&createdFrom=2026-01-01&createdTo=2026-02-01"
+            )
+        );
         expect(andClauses()).toEqual([{ createdAt: { gte: new Date("2026-01-01"), lte: new Date("2026-02-01") } }]);
     });
 
@@ -306,9 +322,11 @@ describe("GET /internal-admin/users — list", () => {
 
         await asAdmin(request(buildApp()).get("/internal-admin/users?lastLoginRange=inactive30"));
 
-        expect(prismaMock.auditLog.groupBy).toHaveBeenCalledWith(expect.objectContaining({
-            where: { action: "LOGIN", actorId: { not: null } },
-        }));
+        expect(prismaMock.auditLog.groupBy).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: { action: "LOGIN", actorId: { not: null } },
+            })
+        );
         expect(andClauses()).toEqual([{ id: { notIn: ["recent"] } }]);
     });
 
@@ -352,17 +370,30 @@ describe("GET /internal-admin/users/:id — detail", () => {
 
     it("assembles the detail tabs and never exposes passwordHash or mfaSecret", async () => {
         prismaMock.user.findUnique.mockResolvedValue({
-            id: "u-1", email: "u1@example.com", username: "u1", givenName: "Ada", familyName: "Lovelace",
-            emailVerified: true, createdAt: new Date("2026-01-01T00:00:00Z"), isActive: true,
-            mfaEnabled: true, failedLoginAttempts: 2, lockedUntil: null,
-            passwordHash: "$2b$12$secret-hash", mfaSecret: "iv:tag:cipher",
+            id: "u-1",
+            email: "u1@example.com",
+            username: "u1",
+            givenName: "Ada",
+            familyName: "Lovelace",
+            emailVerified: true,
+            createdAt: new Date("2026-01-01T00:00:00Z"),
+            isActive: true,
+            mfaEnabled: true,
+            failedLoginAttempts: 2,
+            lockedUntil: null,
+            passwordHash: "$2b$12$secret-hash",
+            mfaSecret: "iv:tag:cipher",
             passkeys: [{ id: "pk-1" }],
             applications: [{ id: "app-1" }],
             workspaces: [{ id: "ws-1" }],
-            consents: [{
-                applicationId: "app-9", application: { id: "app-9", name: "Other App" },
-                scopes: "openid", createdAt: new Date("2026-02-01T00:00:00Z"),
-            }],
+            consents: [
+                {
+                    applicationId: "app-9",
+                    application: { id: "app-9", name: "Other App" },
+                    scopes: "openid",
+                    createdAt: new Date("2026-02-01T00:00:00Z"),
+                },
+            ],
         });
         (sessionService.getUserSessions as any).mockResolvedValue([{ id: "s-1" }]);
 
@@ -371,11 +402,21 @@ describe("GET /internal-admin/users/:id — detail", () => {
         expect(res.status).toBe(200);
         expect(sessionService.getUserSessions).toHaveBeenCalledWith("u-1");
         expect(res.body.overview).toMatchObject({ id: "u-1", name: "Ada Lovelace", isActive: true });
-        expect(res.body.security).toEqual({ mfaEnabled: true, passkeys: [{ id: "pk-1" }], failedLoginAttempts: 2, lockedUntil: null });
+        expect(res.body.security).toEqual({
+            mfaEnabled: true,
+            passkeys: [{ id: "pk-1" }],
+            failedLoginAttempts: 2,
+            lockedUntil: null,
+        });
         expect(res.body.sessions).toEqual([{ id: "s-1" }]);
-        expect(res.body.applications.consents).toEqual([{
-            applicationId: "app-9", applicationName: "Other App", scopes: "openid", grantedAt: "2026-02-01T00:00:00.000Z",
-        }]);
+        expect(res.body.applications.consents).toEqual([
+            {
+                applicationId: "app-9",
+                applicationName: "Other App",
+                scopes: "openid",
+                grantedAt: "2026-02-01T00:00:00.000Z",
+            },
+        ]);
         expect(res.body.workspaceOwnership).toEqual([{ id: "ws-1" }]);
         expect(res.body.raw).not.toHaveProperty("passwordHash");
         expect(res.body.raw).not.toHaveProperty("mfaSecret");
@@ -384,8 +425,14 @@ describe("GET /internal-admin/users/:id — detail", () => {
 
     it("reports a null name unless both given and family name are set", async () => {
         prismaMock.user.findUnique.mockResolvedValue({
-            id: "u-2", email: "x@example.com", givenName: "Solo", familyName: null,
-            passkeys: [], applications: [], workspaces: [], consents: [],
+            id: "u-2",
+            email: "x@example.com",
+            givenName: "Solo",
+            familyName: null,
+            passkeys: [],
+            applications: [],
+            workspaces: [],
+            consents: [],
         });
         (sessionService.getUserSessions as any).mockResolvedValue([]);
         const res = await asAdmin(request(buildApp()).get("/internal-admin/users/u-2"));
@@ -399,14 +446,21 @@ describe("POST /internal-admin/users/:id/suspend and /unsuspend", () => {
     it("suspend deactivates the user and runs the shared revocation cascade with trigger admin_suspend", async () => {
         prismaMock.user.update.mockResolvedValue({ id: "u-1", isActive: false });
         (securityRevocationService.revokeAllForUser as any).mockResolvedValue({
-            sessionsRevoked: 1, refreshTokensRevoked: 2, accessTokensBlacklisted: 3,
+            sessionsRevoked: 1,
+            refreshTokensRevoked: 2,
+            accessTokensBlacklisted: 3,
         });
 
         const res = await asAdmin(request(buildApp()).post("/internal-admin/users/u-1/suspend"));
 
         expect(res.status).toBe(200);
         expect(prismaMock.user.update).toHaveBeenCalledWith({ where: { id: "u-1" }, data: { isActive: false } });
-        expect(securityRevocationService.revokeAllForUser).toHaveBeenCalledWith("u-1", "admin_suspend", expect.any(String), "admin-tests");
+        expect(securityRevocationService.revokeAllForUser).toHaveBeenCalledWith(
+            "u-1",
+            "admin_suspend",
+            expect.any(String),
+            "admin-tests"
+        );
         expect(res.body).toMatchObject({ sessionsRevoked: 1, refreshTokensRevoked: 2, accessTokensBlacklisted: 3 });
     });
 
@@ -420,9 +474,14 @@ describe("POST /internal-admin/users/:id/suspend and /unsuspend", () => {
             where: { id: "u-1" },
             data: { isActive: true, failedLoginAttempts: 0, lockedUntil: null },
         });
-        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(expect.objectContaining({
-            event: "USER_UNSUSPENDED", actorId: ADMIN_ID, targetUserId: "u-1", userAgent: "admin-tests",
-        }));
+        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                event: "USER_UNSUSPENDED",
+                actorId: ADMIN_ID,
+                targetUserId: "u-1",
+                userAgent: "admin-tests",
+            })
+        );
         expect(res.body.message).toBe("User unsuspended");
     });
 
@@ -448,9 +507,13 @@ describe("DELETE /internal-admin/users/:id", () => {
             where: { id: "u-1" },
             data: { isActive: false, email: `deleted_${NOW.getTime()}_u-1` },
         });
-        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(expect.objectContaining({
-            event: "USER_DELETED", actorId: ADMIN_ID, targetUserId: "u-1",
-        }));
+        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                event: "USER_DELETED",
+                actorId: ADMIN_ID,
+                targetUserId: "u-1",
+            })
+        );
     });
 });
 
@@ -473,10 +536,17 @@ describe("POST /internal-admin/users/:id/force-password-reset", () => {
 
         expect(res.status).toBe(200);
         expect(prismaMock.user.findUnique).toHaveBeenCalledWith({ where: { id: "u-1" }, select: { email: true } });
-        expect(userServices.requestPasswordReset).toHaveBeenCalledWith("u1@example.com", expect.any(String), "admin-tests");
-        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(expect.objectContaining({
-            event: "FORCE_PASSWORD_RESET", targetUserId: "u-1",
-        }));
+        expect(userServices.requestPasswordReset).toHaveBeenCalledWith(
+            "u1@example.com",
+            expect.any(String),
+            "admin-tests"
+        );
+        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                event: "FORCE_PASSWORD_RESET",
+                targetUserId: "u-1",
+            })
+        );
     });
 });
 
@@ -510,9 +580,12 @@ describe("POST /internal-admin/users/:id/require-email-verification", () => {
         expect(created.token).not.toBe(rawToken);
         expect(created.expiresAt).toEqual(new Date(NOW.getTime() + 60 * 60 * 1000));
 
-        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(expect.objectContaining({
-            event: "EMAIL_VERIFICATION_REQUIRED", targetUserId: "u-1",
-        }));
+        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                event: "EMAIL_VERIFICATION_REQUIRED",
+                targetUserId: "u-1",
+            })
+        );
     });
 });
 
@@ -529,8 +602,12 @@ describe("POST /internal-admin/users/:id/revoke-sessions", () => {
         const res = await asAdmin(request(buildApp()).post("/internal-admin/users/u-1/revoke-sessions"));
         expect(res.status).toBe(200);
         expect(sessionService.revokeAllUserSessions).toHaveBeenCalledWith("u-1");
-        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(expect.objectContaining({
-            event: "SESSIONS_REVOKED", actorId: ADMIN_ID, targetUserId: "u-1",
-        }));
+        expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                event: "SESSIONS_REVOKED",
+                actorId: ADMIN_ID,
+                targetUserId: "u-1",
+            })
+        );
     });
 });

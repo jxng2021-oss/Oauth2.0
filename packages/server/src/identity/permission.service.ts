@@ -11,16 +11,22 @@ function splitKey(key: string): { resource: string; action: string } {
 }
 
 export const permissionService = {
-
     async create(applicationId: string, data: { key: string; description?: string }) {
-
         if (!KEY_PATTERN.test(data.key)) {
-            throw new AppError(400, "invalid_permission_key", "Permission key must look like \"resource.action\" (lowercase, e.g. \"users.read\")");
+            throw new AppError(
+                400,
+                "invalid_permission_key",
+                'Permission key must look like "resource.action" (lowercase, e.g. "users.read")'
+            );
         }
 
         const existing = await permissionRepository.findByKey(applicationId, data.key);
         if (existing) {
-            throw new AppError(409, "permission_exists", `Permission "${data.key}" already exists for this application`);
+            throw new AppError(
+                409,
+                "permission_exists",
+                `Permission "${data.key}" already exists for this application`
+            );
         }
 
         const { resource, action } = splitKey(data.key);
@@ -39,11 +45,14 @@ export const permissionService = {
     },
 
     async delete(id: string): Promise<void> {
-
         const attachedCount = await permissionRepository.countRoleAttachments(id);
 
         if (attachedCount > 0) {
-            throw new AppError(409, "permission_in_use", `Still attached to ${attachedCount} role${attachedCount === 1 ? "" : "s"} — remove it from ${attachedCount === 1 ? "that role" : "those roles"} first`);
+            throw new AppError(
+                409,
+                "permission_in_use",
+                `Still attached to ${attachedCount} role${attachedCount === 1 ? "" : "s"} — remove it from ${attachedCount === 1 ? "that role" : "those roles"} first`
+            );
         }
 
         await permissionRepository.delete(id);

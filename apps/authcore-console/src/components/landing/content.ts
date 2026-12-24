@@ -8,7 +8,16 @@
 // - SDK: client.ts exposes getAuthorizationUrl, exchangeCodeForTokens, verifyIdToken, verifyAccessToken;
 //   verify.ts pins RS256 and checks issuer + audience.
 
-export const STANDARDS = ["OAuth 2.0", "OpenID Connect", "PKCE · S256 only", "RS256 JWT", "JWKS", "WebAuthn", "TOTP", "HMAC webhooks"];
+export const STANDARDS = [
+    "OAuth 2.0",
+    "OpenID Connect",
+    "PKCE · S256 only",
+    "RS256 JWT",
+    "JWKS",
+    "WebAuthn",
+    "TOTP",
+    "HMAC webhooks",
+];
 
 export const WHY = [
     {
@@ -29,10 +38,16 @@ export const WHY = [
 ];
 
 export const FEATURES = [
-    { t: "Hosted login & consent", d: "Sign-in, sign-up, account picker and consent screens, branded per application." },
+    {
+        t: "Hosted login & consent",
+        d: "Sign-in, sign-up, account picker and consent screens, branded per application.",
+    },
     { t: "Passkeys", d: "WebAuthn with discoverable keys, so users can sign in without typing an email." },
     { t: "Authenticator codes", d: "TOTP two-step verification with ten single-use backup codes." },
-    { t: "Google & GitHub sign-in", d: "Bring your own OAuth apps. Credentials are encrypted at rest with AES-256-GCM." },
+    {
+        t: "Google & GitHub sign-in",
+        d: "Bring your own OAuth apps. Credentials are encrypted at rest with AES-256-GCM.",
+    },
     { t: "Breached-password check", d: "Passwords are checked against known breaches at sign-up, using k-anonymity." },
     { t: "Refresh token rotation", d: "Every refresh issues a new token. A replayed one revokes the whole chain." },
     { t: "Signed webhooks", d: "Subscribe to sign-in events per app, signed with HMAC-SHA256 and retried on failure." },
@@ -100,7 +115,13 @@ export const SECURITY = [
 
 // Illustrative sample rows for the console preview. Not live data.
 export const APPS = [
-    { name: "Northwind", type: "Confidential", methods: "Password · Passkey · Google", users: "12,408", shade: "#171717" },
+    {
+        name: "Northwind",
+        type: "Confidential",
+        methods: "Password · Passkey · Google",
+        users: "12,408",
+        shade: "#171717",
+    },
     { name: "Acme Billing", type: "Confidential", methods: "Passkey · GitHub", users: "3,112", shade: "#5f5f5f" },
     { name: "Field app", type: "Public", methods: "Password · Code", users: "961", shade: "#bdbdbd" },
 ];

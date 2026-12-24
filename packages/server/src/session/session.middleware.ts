@@ -12,15 +12,15 @@ declare module "express" {
 
 export const sessionMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     const sessionToken = req.cookies?.session_token;
-    
+
     if (sessionToken) {
         const { userId, isValid } = await sessionService.validateSession(sessionToken);
-        
+
         if (isValid && userId) {
             // Attach session info to request for optional use
             req.session = { userId, sessionToken };
         }
     }
-    
+
     next();
 };

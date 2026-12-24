@@ -19,8 +19,24 @@ function highlight(line: string): ReactNode[] {
     while ((m = TOKEN.exec(line))) {
         if (m.index > last) out.push(line.slice(last, m.index));
         const [text, comment, str, word] = m;
-        const cls = comment ? s.tkComment : str ? s.tkString : word && KEYWORDS.has(word) ? s.tkKeyword : word && /^[A-Z]/.test(word) ? s.tkType : null;
-        out.push(cls ? <span key={m.index} className={cls}>{text}</span> : text);
+        const cls = comment
+            ? s.tkComment
+            : str
+              ? s.tkString
+              : word && KEYWORDS.has(word)
+                ? s.tkKeyword
+                : word && /^[A-Z]/.test(word)
+                  ? s.tkType
+                  : null;
+        out.push(
+            cls ? (
+                <span key={m.index} className={cls}>
+                    {text}
+                </span>
+            ) : (
+                text
+            )
+        );
         last = m.index + text.length;
     }
     if (last < line.length) out.push(line.slice(last));
@@ -41,7 +57,10 @@ export default function CodeTabs() {
     const choose = (i: number) => {
         setTab(i);
         window.clearTimeout(timer.current); // rapid changes cancel the pending swap
-        if (i === shown) { setPhase("in"); return; }
+        if (i === shown) {
+            setPhase("in");
+            return;
+        }
         if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
             setShown(i);
             return;
@@ -68,12 +87,20 @@ export default function CodeTabs() {
 
     return (
         <div className={s.codeWin} style={{ "--lines": MAX_LINES } as CSSProperties}>
-            <div className={s.termBar} aria-hidden><span className={s.lights}><i /><i /><i /></span></div>
+            <div className={s.termBar} aria-hidden>
+                <span className={s.lights}>
+                    <i />
+                    <i />
+                    <i />
+                </span>
+            </div>
             <div className={s.codeTabs} role="tablist" aria-label="Express integration steps" onKeyDown={onKey}>
                 {CODE.map((c, i) => (
                     <button
                         key={c.label}
-                        ref={(el) => { tabs.current[i] = el; }}
+                        ref={(el) => {
+                            tabs.current[i] = el;
+                        }}
                         id={`code-tab-${i}`}
                         type="button"
                         role="tab"
@@ -83,7 +110,8 @@ export default function CodeTabs() {
                         className={s.codeTab}
                         onClick={() => choose(i)}
                     >
-                        <span className={s.codeTabNum}>{i + 1}</span>{c.label}
+                        <span className={s.codeTabNum}>{i + 1}</span>
+                        {c.label}
                     </button>
                 ))}
                 <span className={s.codeTabBar} style={{ transform: `translateX(${tab * 100}%)` }} aria-hidden />
@@ -99,8 +127,13 @@ export default function CodeTabs() {
             >
                 <code key={shown}>
                     {lines.map((line, i) => (
-                        <span key={i} className={s.codeLine} style={{ "--d": `${Math.floor(i / 3) * 0.05}s` } as CSSProperties}>
-                            {highlight(line)}{"\n"}
+                        <span
+                            key={i}
+                            className={s.codeLine}
+                            style={{ "--d": `${Math.floor(i / 3) * 0.05}s` } as CSSProperties}
+                        >
+                            {highlight(line)}
+                            {"\n"}
                         </span>
                     ))}
                 </code>

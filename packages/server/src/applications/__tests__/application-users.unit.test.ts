@@ -93,22 +93,38 @@ let currentApp: Record<string, unknown> | null;
 
 function application(overrides: Record<string, unknown> = {}) {
     return {
-        id: "app-1", name: "Acme", ownerId: OWNER, workspaceId: "ws-1", signInMethods: "email username google github",
-        mfaEnabled: true, passkeysEnabled: true, ...overrides,
+        id: "app-1",
+        name: "Acme",
+        ownerId: OWNER,
+        workspaceId: "ws-1",
+        signInMethods: "email username google github",
+        mfaEnabled: true,
+        passkeysEnabled: true,
+        ...overrides,
     };
 }
 
 function consentUser(overrides: Record<string, unknown> = {}) {
     return {
-        id: "u-1", email: "u1@example.com", username: null, givenName: null, familyName: null,
-        picture: null, googleId: null, githubId: null, mfaEnabled: false, ...overrides,
+        id: "u-1",
+        email: "u1@example.com",
+        username: null,
+        givenName: null,
+        familyName: null,
+        picture: null,
+        googleId: null,
+        githubId: null,
+        mfaEnabled: false,
+        ...overrides,
     };
 }
 
 beforeEach(() => {
     vi.resetAllMocks();
     currentApp = application();
-    prismaMock.application.findUnique.mockImplementation(async (args: any) => (currentApp && args.where.id === currentApp.id ? currentApp : null));
+    prismaMock.application.findUnique.mockImplementation(async (args: any) =>
+        currentApp && args.where.id === currentApp.id ? currentApp : null
+    );
     prismaMock.userConsent.findMany.mockResolvedValue([]);
     vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -152,10 +168,30 @@ describe("GET /applications/:id/users", () => {
     it("builds each row: display name, status, providers, MFA/passkey, effective roles and last sign-in", async () => {
         const created = new Date("2026-01-01T00:00:00Z");
         prismaMock.userConsent.findMany.mockResolvedValue([
-            { id: "con-1", userId: "u-1", isActive: true, createdAt: created, scopes: "openid", expiresAt: null,
-                user: consentUser({ givenName: "Ada", familyName: "Lovelace", username: "ada", googleId: "g-1", mfaEnabled: true }) },
-            { id: "con-2", userId: "u-2", isActive: false, createdAt: created, scopes: "openid", expiresAt: null,
-                user: consentUser({ id: "u-2", email: "u2@example.com", githubId: "gh-2" }) },
+            {
+                id: "con-1",
+                userId: "u-1",
+                isActive: true,
+                createdAt: created,
+                scopes: "openid",
+                expiresAt: null,
+                user: consentUser({
+                    givenName: "Ada",
+                    familyName: "Lovelace",
+                    username: "ada",
+                    googleId: "g-1",
+                    mfaEnabled: true,
+                }),
+            },
+            {
+                id: "con-2",
+                userId: "u-2",
+                isActive: false,
+                createdAt: created,
+                scopes: "openid",
+                expiresAt: null,
+                user: consentUser({ id: "u-2", email: "u2@example.com", githubId: "gh-2" }),
+            },
         ]);
         prismaMock.passkeyCredential.findMany.mockResolvedValue([{ userId: "u-2" }]);
         const lastSignIn = new Date("2026-06-10T00:00:00Z");
@@ -172,31 +208,59 @@ describe("GET /applications/:id/users", () => {
         const res = await asOwner(request(app()).get(BASE));
 
         expect(res.status).toBe(200);
-        expect(prismaMock.userConsent.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { applicationId: "app-1" } }));
-        expect(prismaMock.auditLog.findMany).toHaveBeenCalledWith(expect.objectContaining({
-            where: { oauthClient: { applicationId: "app-1" }, action: "TOKEN_ISSUED", actorId: { in: ["u-1", "u-2"] } },
-        }));
-        expect(prismaMock.applicationGroupMember.findMany).toHaveBeenCalledWith(expect.objectContaining({
-            where: { userId: { in: ["u-1", "u-2"] }, group: { applicationId: "app-1" } },
-        }));
+        expect(prismaMock.userConsent.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({ where: { applicationId: "app-1" } })
+        );
+        expect(prismaMock.auditLog.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    oauthClient: { applicationId: "app-1" },
+                    action: "TOKEN_ISSUED",
+                    actorId: { in: ["u-1", "u-2"] },
+                },
+            })
+        );
+        expect(prismaMock.applicationGroupMember.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: { userId: { in: ["u-1", "u-2"] }, group: { applicationId: "app-1" } },
+            })
+        );
 
         const [ada, second] = res.body.users;
         expect(ada).toMatchObject({
-            consentId: "con-1", userId: "u-1", name: "Ada Lovelace", status: "active",
-            providers: ["email", "username", "google"], mfaEnabled: true, passkeyEnabled: false,
-            roles: ["admin", "editor"], lastSignInAt: lastSignIn.toISOString(),
+            consentId: "con-1",
+            userId: "u-1",
+            name: "Ada Lovelace",
+            status: "active",
+            providers: ["email", "username", "google"],
+            mfaEnabled: true,
+            passkeyEnabled: false,
+            roles: ["admin", "editor"],
+            lastSignInAt: lastSignIn.toISOString(),
         });
         expect(second).toMatchObject({
-            name: "u2@example.com", status: "suspended", providers: ["email", "github"],
-            mfaEnabled: false, passkeyEnabled: true, roles: [], lastSignInAt: null,
+            name: "u2@example.com",
+            status: "suspended",
+            providers: ["email", "github"],
+            mfaEnabled: false,
+            passkeyEnabled: true,
+            roles: [],
+            lastSignInAt: null,
         });
     });
 
     it("reports MFA/passkey as null (not applicable) when the application has them disabled", async () => {
         currentApp = application({ mfaEnabled: false, passkeysEnabled: false, signInMethods: "google" });
         prismaMock.userConsent.findMany.mockResolvedValue([
-            { id: "con-1", userId: "u-1", isActive: true, createdAt: new Date(), scopes: "", expiresAt: null,
-                user: consentUser({ username: "solo", mfaEnabled: true }) },
+            {
+                id: "con-1",
+                userId: "u-1",
+                isActive: true,
+                createdAt: new Date(),
+                scopes: "",
+                expiresAt: null,
+                user: consentUser({ username: "solo", mfaEnabled: true }),
+            },
         ]);
         prismaMock.passkeyCredential.findMany.mockResolvedValue([{ userId: "u-1" }]);
         prismaMock.auditLog.findMany.mockResolvedValue([]);
@@ -205,7 +269,12 @@ describe("GET /applications/:id/users", () => {
 
         const res = await asOwner(request(app()).get(BASE));
 
-        expect(res.body.users[0]).toMatchObject({ name: "solo", mfaEnabled: null, passkeyEnabled: null, providers: [] });
+        expect(res.body.users[0]).toMatchObject({
+            name: "solo",
+            mfaEnabled: null,
+            passkeyEnabled: null,
+            providers: [],
+        });
     });
 
     it("forwards errors as 500", async () => {
@@ -230,11 +299,25 @@ describe("POST /applications/:id/users/:userId/suspend", () => {
         const res = await asOwner(request(app()).post(`${BASE}/u-1/suspend`));
 
         expect(res.status).toBe(200);
-        expect(prismaMock.userConsent.findUnique).toHaveBeenCalledWith({ where: { userId_applicationId: { userId: "u-1", applicationId: "app-1" } } });
-        expect(prismaMock.userConsent.update).toHaveBeenCalledWith({ where: { id: "con-1" }, data: { isActive: false } });
+        expect(prismaMock.userConsent.findUnique).toHaveBeenCalledWith({
+            where: { userId_applicationId: { userId: "u-1", applicationId: "app-1" } },
+        });
+        expect(prismaMock.userConsent.update).toHaveBeenCalledWith({
+            where: { id: "con-1" },
+            data: { isActive: false },
+        });
         expect(tokenService.revokeAllUserTokensForApplication).toHaveBeenCalledWith("u-1", "app-1");
-        expect(auditService.logConsentSuspended).toHaveBeenCalledWith(OWNER, "u-1", "app-1", expect.any(String), "tests");
-        expect(webhookService.deliverEventForApplication).toHaveBeenCalledWith("consent.suspended", "app-1", { applicationId: "app-1", userId: "u-1" });
+        expect(auditService.logConsentSuspended).toHaveBeenCalledWith(
+            OWNER,
+            "u-1",
+            "app-1",
+            expect.any(String),
+            "tests"
+        );
+        expect(webhookService.deliverEventForApplication).toHaveBeenCalledWith("consent.suspended", "app-1", {
+            applicationId: "app-1",
+            userId: "u-1",
+        });
     });
 });
 
@@ -258,10 +341,22 @@ describe("POST /applications/:id/users/:userId/unsuspend", () => {
         const res = await asOwner(request(app()).post(`${BASE}/u-1/unsuspend`));
 
         expect(res.status).toBe(200);
-        expect(prismaMock.userConsent.update).toHaveBeenCalledWith({ where: { id: "con-1" }, data: { isActive: true } });
+        expect(prismaMock.userConsent.update).toHaveBeenCalledWith({
+            where: { id: "con-1" },
+            data: { isActive: true },
+        });
         expect(tokenService.revokeAllUserTokensForApplication).not.toHaveBeenCalled();
-        expect(auditService.logConsentUnsuspended).toHaveBeenCalledWith(OWNER, "u-1", "app-1", expect.any(String), "tests");
-        expect(webhookService.deliverEventForApplication).toHaveBeenCalledWith("consent.unsuspended", "app-1", { applicationId: "app-1", userId: "u-1" });
+        expect(auditService.logConsentUnsuspended).toHaveBeenCalledWith(
+            OWNER,
+            "u-1",
+            "app-1",
+            expect.any(String),
+            "tests"
+        );
+        expect(webhookService.deliverEventForApplication).toHaveBeenCalledWith("consent.unsuspended", "app-1", {
+            applicationId: "app-1",
+            userId: "u-1",
+        });
     });
 });
 
@@ -284,7 +379,10 @@ describe("DELETE /applications/:id/users/:userId", () => {
         expect(revokeOrder).toBeLessThan(deleteOrder);
         expect(prismaMock.userConsent.delete).toHaveBeenCalledWith({ where: { id: "con-1" } });
         expect(auditService.logConsentDeleted).toHaveBeenCalledWith(OWNER, "u-1", "app-1", expect.any(String), "tests");
-        expect(webhookService.deliverEventForApplication).toHaveBeenCalledWith("consent.deleted", "app-1", { applicationId: "app-1", userId: "u-1" });
+        expect(webhookService.deliverEventForApplication).toHaveBeenCalledWith("consent.deleted", "app-1", {
+            applicationId: "app-1",
+            userId: "u-1",
+        });
     });
 
     it("forwards errors as 500", async () => {
@@ -312,22 +410,38 @@ describe("GET /applications/:id/users/:userId", () => {
 
     it("returns profile, direct roles, groups and effective access for the user within this application", async () => {
         prismaMock.userConsent.findUnique.mockResolvedValue({
-            id: "con-1", userId: "u-1", isActive: false, createdAt: new Date("2026-01-01T00:00:00Z"), scopes: "openid", expiresAt: null,
+            id: "con-1",
+            userId: "u-1",
+            isActive: false,
+            createdAt: new Date("2026-01-01T00:00:00Z"),
+            scopes: "openid",
+            expiresAt: null,
             user: consentUser({ givenName: "Ada", githubId: "gh-1", mfaEnabled: true }),
         });
         prismaMock.passkeyCredential.count.mockResolvedValue(1);
         prismaMock.applicationUserRole.findMany.mockResolvedValue([{ role: { id: "r-1", name: "editor" } }]);
         (groupRepository.findGroupsForUser as any).mockResolvedValue([{ id: "g-1" }]);
-        (identityResolutionService.getEffectiveAccess as any).mockResolvedValue({ roles: [], permissions: ["docs:read"] });
+        (identityResolutionService.getEffectiveAccess as any).mockResolvedValue({
+            roles: [],
+            permissions: ["docs:read"],
+        });
 
         const res = await asOwner(request(app()).get(`${BASE}/u-1`));
 
         expect(res.status).toBe(200);
-        expect(prismaMock.applicationUserRole.findMany).toHaveBeenCalledWith({ where: { applicationId: "app-1", userId: "u-1" }, include: { role: true } });
+        expect(prismaMock.applicationUserRole.findMany).toHaveBeenCalledWith({
+            where: { applicationId: "app-1", userId: "u-1" },
+            include: { role: true },
+        });
         expect(groupRepository.findGroupsForUser).toHaveBeenCalledWith("app-1", "u-1");
         expect(identityResolutionService.getEffectiveAccess).toHaveBeenCalledWith("app-1", "u-1");
         expect(res.body.user).toMatchObject({
-            consentId: "con-1", name: "Ada", status: "suspended", providers: ["email", "github"], mfaEnabled: true, passkeyEnabled: true,
+            consentId: "con-1",
+            name: "Ada",
+            status: "suspended",
+            providers: ["email", "github"],
+            mfaEnabled: true,
+            passkeyEnabled: true,
         });
         expect(res.body.directRoles).toEqual([{ id: "r-1", name: "editor" }]);
         expect(res.body.groups).toEqual([{ id: "g-1" }]);
@@ -337,7 +451,12 @@ describe("GET /applications/:id/users/:userId", () => {
     it("reports MFA/passkey as null when the application has them disabled", async () => {
         currentApp = application({ mfaEnabled: false, passkeysEnabled: false });
         prismaMock.userConsent.findUnique.mockResolvedValue({
-            id: "con-1", userId: "u-1", isActive: true, createdAt: new Date(), scopes: "", expiresAt: null,
+            id: "con-1",
+            userId: "u-1",
+            isActive: true,
+            createdAt: new Date(),
+            scopes: "",
+            expiresAt: null,
             user: consentUser({ username: "solo" }),
         });
         prismaMock.passkeyCredential.count.mockResolvedValue(0);
@@ -402,7 +521,14 @@ describe("POST /applications/:id/users/:userId/roles/:roleId", () => {
             data: { applicationId: "app-1", userId: "u-1", roleId: "r-1", assignedBy: OWNER },
         });
         expect(auditService.logIdentityEvent).toHaveBeenCalledWith(
-            OWNER, "USER_ROLE_ASSIGNED", "app-1", "ROLE", "r-1", { userId: "u-1" }, expect.any(String), "tests"
+            OWNER,
+            "USER_ROLE_ASSIGNED",
+            "app-1",
+            "ROLE",
+            "r-1",
+            { userId: "u-1" },
+            expect.any(String),
+            "tests"
         );
     });
 });
@@ -412,9 +538,18 @@ describe("DELETE /applications/:id/users/:userId/roles/:roleId", () => {
         const res = await asOwner(request(app()).delete(`${BASE}/u-1/roles/r-1`));
 
         expect(res.status).toBe(200);
-        expect(prismaMock.applicationUserRole.deleteMany).toHaveBeenCalledWith({ where: { applicationId: "app-1", userId: "u-1", roleId: "r-1" } });
+        expect(prismaMock.applicationUserRole.deleteMany).toHaveBeenCalledWith({
+            where: { applicationId: "app-1", userId: "u-1", roleId: "r-1" },
+        });
         expect(auditService.logIdentityEvent).toHaveBeenCalledWith(
-            OWNER, "USER_ROLE_REMOVED", "app-1", "ROLE", "r-1", { userId: "u-1" }, expect.any(String), "tests"
+            OWNER,
+            "USER_ROLE_REMOVED",
+            "app-1",
+            "ROLE",
+            "r-1",
+            { userId: "u-1" },
+            expect.any(String),
+            "tests"
         );
     });
 

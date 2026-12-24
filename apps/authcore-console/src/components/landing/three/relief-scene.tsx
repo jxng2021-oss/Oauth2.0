@@ -76,7 +76,14 @@ export default function ReliefScene() {
     const geometry = useMemo(() => new RoundedBoxGeometry(TILE, TILE, DEPTH, 3, 0.05), []);
     const material = useMemo(() => {
         const grain = mottled([1, 1], 150, 70, 41);
-        return new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.82, metalness: 0, roughnessMap: grain, bumpMap: grain, bumpScale: 0.6 });
+        return new THREE.MeshStandardMaterial({
+            color: "#ffffff",
+            roughness: 0.82,
+            metalness: 0,
+            roughnessMap: grain,
+            bumpMap: grain,
+            bumpScale: 0.6,
+        });
     }, []);
 
     // Grid covering the (tilted) view with a margin, plus per-tile colour and schedule.
@@ -101,8 +108,10 @@ export default function ReliefScene() {
                 const underText = fx < textEdge + 0.02 && fy < textBottom;
                 const p = r();
                 let shade: number;
-                if (!underText && p < 0.1) shade = 0.035 + r() * 0.03; // matte black
-                else if (!underText && p < 0.15) shade = 0.26 + r() * 0.1; // graphite
+                if (!underText && p < 0.1)
+                    shade = 0.035 + r() * 0.03; // matte black
+                else if (!underText && p < 0.15)
+                    shade = 0.26 + r() * 0.1; // graphite
                 else shade = 0.8 + r() * 0.17; // white / light grey
                 col.push(shade);
                 const dur = 4.5 + r() * 2.5; // one movement: 4.5–7 s
@@ -165,7 +174,14 @@ export default function ReliefScene() {
         m.instanceMatrix.needsUpdate = true;
     });
 
-    useCinematicCamera({ position: [0, 0, dist], target: [0, 0, 0], drift: [0, 0, 0], period: 30, parallax: [0.5, 0.3], rotateEnv: 0 });
+    useCinematicCamera({
+        position: [0, 0, dist],
+        target: [0, 0, 0],
+        drift: [0, 0, 0],
+        period: 30,
+        parallax: [0.5, 0.3],
+        rotateEnv: 0,
+    });
 
     const span = Math.max(rowsVisible * aspect, rowsVisible) + 10;
 
@@ -198,7 +214,13 @@ export default function ReliefScene() {
             />
 
             <group rotation={TILT}>
-                <instancedMesh key={tiles.length} ref={mesh} args={[geometry, material, tiles.length]} castShadow receiveShadow />
+                <instancedMesh
+                    key={tiles.length}
+                    ref={mesh}
+                    args={[geometry, material, tiles.length]}
+                    castShadow
+                    receiveShadow
+                />
                 {/* Backing plate: the narrow gaps read as soft shadowed seams */}
                 <mesh position={[0, 0, -DEPTH - 0.25]} receiveShadow>
                     <planeGeometry args={[span * 2, span * 2]} />

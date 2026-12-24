@@ -1,10 +1,9 @@
-import type { Response } from "express"
+import type { Response } from "express";
 
 // GET /oauth/authorize is hit by a direct browser navigation (redirected from the
 // third-party client), not an XHR call — so when it fails, the visitor should see a
 // readable page instead of the same JSON payload the API returns to programmatic callers.
 export function renderOAuthErrorPage(res: Response, statusCode: number, code: string, message: string): void {
-
     const html = `
         <!DOCTYPE html>
         <html lang="en">

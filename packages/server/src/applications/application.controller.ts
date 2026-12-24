@@ -1,16 +1,16 @@
-import type { Request, Response, NextFunction } from "express"
-import { z } from "zod"
-import { applicationService } from "./application.service.js"
-import { applicationRepository } from "./application.repository.js"
-import { clientService } from "../clients/client.service.js"
-import { clientRepository } from "../clients/client.repository.js"
-import { AppError } from "../middleware/error.middleware.js"
-import { auditService } from "../audit/audit.service.js"
-import { webhookService } from "../webhooks/webhooks.service.js"
-import { tokenService } from "../token/index.js"
-import { CLIENT_RETENTION_DAYS } from "../clients/client.constants.js"
-import { clientOAuthProviderService, SUPPORTED_OAUTH_PROVIDERS } from "../clients/client-oauth-provider.service.js"
-import { permissionService } from "../admin-rbac/permission.service.js"
+import type { Request, Response, NextFunction } from "express";
+import { z } from "zod";
+import { applicationService } from "./application.service.js";
+import { applicationRepository } from "./application.repository.js";
+import { clientService } from "../clients/client.service.js";
+import { clientRepository } from "../clients/client.repository.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { auditService } from "../audit/audit.service.js";
+import { webhookService } from "../webhooks/webhooks.service.js";
+import { tokenService } from "../token/index.js";
+import { CLIENT_RETENTION_DAYS } from "../clients/client.constants.js";
+import { clientOAuthProviderService, SUPPORTED_OAUTH_PROVIDERS } from "../clients/client-oauth-provider.service.js";
+import { permissionService } from "../admin-rbac/permission.service.js";
 
 const registerApplicationSchema = z.object({
     name: z.string().min(1).max(100),
@@ -29,11 +29,15 @@ const registerApplicationSchema = z.object({
     platform: z.enum(["web", "ios", "android", "desktop", "other"]).optional(),
     allowedScopes: z.string().optional(),
     redirectUris: z.array(z.string()).optional(),
-    oauthProviders: z.array(z.object({
-        provider: z.enum(SUPPORTED_OAUTH_PROVIDERS),
-        providerClientId: z.string().min(1),
-        providerClientSecret: z.string().min(1),
-    })).optional(),
+    oauthProviders: z
+        .array(
+            z.object({
+                provider: z.enum(SUPPORTED_OAUTH_PROVIDERS),
+                providerClientId: z.string().min(1),
+                providerClientSecret: z.string().min(1),
+            })
+        )
+        .optional(),
 });
 
 const updateApplicationSchema = z.object({
@@ -60,7 +64,6 @@ const createOAuthClientSchema = z.object({
 });
 
 export const applicationController = {
-
     // Register — creates an Application (the project) and its default "Web" OAuthClient
     // together. Additional OAuth clients (iOS, Android, ...) are added afterward via
     // POST /applications/:id/oauth-clients.
@@ -80,7 +83,11 @@ export const applicationController = {
             // added.
             clientOAuthProviderService.validate(appData.signInMethods ?? "email", oauthProviders ?? []);
 
-            const { application, defaultClient, rawSecret } = await applicationService.register(req.user!.id, req.workspaceId!, appData);
+            const { application, defaultClient, rawSecret } = await applicationService.register(
+                req.user!.id,
+                req.workspaceId!,
+                appData
+            );
 
             if (oauthProviders && oauthProviders.length > 0) {
                 await clientOAuthProviderService.createForClient(application.id, oauthProviders);
@@ -89,7 +96,10 @@ export const applicationController = {
             const oauthProviderCallbacks = await clientOAuthProviderService.listForClient(application.id);
 
             await auditService.logApplicationCreated(req.user!.id, application.id, req.ip, req.get("User-Agent"));
-            webhookService.deliverEventForClient("application.created", defaultClient.id, { applicationId: application.id, name: application.name });
+            webhookService.deliverEventForClient("application.created", defaultClient.id, {
+                applicationId: application.id,
+                name: application.name,
+            });
 
             res.status(201).json({
                 application,
@@ -167,10 +177,19 @@ export const applicationController = {
                 }
             }
             if (Object.keys(changes).length > 0) {
-                await auditService.logApplicationSecurityPolicyUpdated(req.user!.id, applicationId, changes, req.ip, req.get("User-Agent"));
+                await auditService.logApplicationSecurityPolicyUpdated(
+                    req.user!.id,
+                    applicationId,
+                    changes,
+                    req.ip,
+                    req.get("User-Agent")
+                );
             }
 
-            webhookService.deliverEventForApplication("application.updated", applicationId, { applicationId, name: updated.name });
+            webhookService.deliverEventForApplication("application.updated", applicationId, {
+                applicationId,
+                name: updated.name,
+            });
             res.json(applicationService.sanitize(updated));
         } catch (err) {
             next(err);
@@ -232,7 +251,11 @@ export const applicationController = {
             }
 
             if (application.isActive) {
-                throw new AppError(400, "not_deactivated", "Deactivate this application before deleting it permanently");
+                throw new AppError(
+                    400,
+                    "not_deactivated",
+                    "Deactivate this application before deleting it permanently"
+                );
             }
 
             // Logged before purging — purgeOne nulls out the application/oauthClient
@@ -268,7 +291,9 @@ export const applicationController = {
                 throw new AppError(400, "already_active", "Application is already active");
             }
 
-            const deadline = new Date(application.deactivatedAt!.getTime() + CLIENT_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+            const deadline = new Date(
+                application.deactivatedAt!.getTime() + CLIENT_RETENTION_DAYS * 24 * 60 * 60 * 1000
+            );
 
             if (deadline <= new Date()) {
                 throw new AppError(410, "retention_expired", "This application can no longer be reactivated");
@@ -337,7 +362,10 @@ export const applicationController = {
                 throw new AppError(400, "invalid_provider", `Unsupported OAuth provider: ${provider}`);
             }
 
-            const { providerClientId, providerClientSecret } = req.body as { providerClientId?: string; providerClientSecret?: string };
+            const { providerClientId, providerClientSecret } = req.body as {
+                providerClientId?: string;
+                providerClientSecret?: string;
+            };
 
             if (!providerClientId || !providerClientSecret) {
                 throw new AppError(400, "validation_error", "providerClientId and providerClientSecret are required");
@@ -346,7 +374,12 @@ export const applicationController = {
             const application = await applicationRepository.findById(applicationId);
             if (!application) throw new AppError(404, "application_not_found", "Application not found");
 
-            await clientOAuthProviderService.upsertForClient(applicationId, provider as "google" | "github", providerClientId, providerClientSecret);
+            await clientOAuthProviderService.upsertForClient(
+                applicationId,
+                provider as "google" | "github",
+                providerClientId,
+                providerClientSecret
+            );
 
             // Configuring a provider's credentials is what "adds" it as a sign-in method —
             // there's no separate enable toggle.
@@ -402,4 +435,4 @@ export const applicationController = {
             next(err);
         }
     },
-}
+};

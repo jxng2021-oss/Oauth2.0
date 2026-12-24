@@ -11,7 +11,6 @@ export interface WorkspaceSummary {
 }
 
 export const workspaceRepository = {
-
     async create(data: {
         name: string;
         slug: string;

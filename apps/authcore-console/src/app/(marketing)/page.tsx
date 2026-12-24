@@ -5,7 +5,13 @@
 import HandoffStory from "@/components/landing/handoff-story";
 import SiteNav from "@/components/landing/site-nav";
 import { FeaturesSection, Hero, SecuritySection, StandardsStrip, WhySection } from "@/components/landing/sections";
-import { ConsoleSection, DevelopersSection, FinalCta, SelfHostedSection, SiteFooter } from "@/components/landing/showcase";
+import {
+    ConsoleSection,
+    DevelopersSection,
+    FinalCta,
+    SelfHostedSection,
+    SiteFooter,
+} from "@/components/landing/showcase";
 import s from "@/components/landing/landing.module.css";
 
 export default function ConsoleLandingPage() {

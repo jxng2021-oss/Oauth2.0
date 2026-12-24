@@ -66,8 +66,17 @@ const asOwner = (req: request.Test) => req.set("x-test-user-id", OWNER).set("Use
 
 function sub(overrides: Record<string, unknown> = {}) {
     return {
-        id: "wh-1", name: "Deploy", description: null, url: "https://hooks.example/in", events: ["user.created"],
-        secret: "iv:tag:ct", ownerId: OWNER, oauthClientId: "c-1", isActive: true, createdAt: NOW, ...overrides,
+        id: "wh-1",
+        name: "Deploy",
+        description: null,
+        url: "https://hooks.example/in",
+        events: ["user.created"],
+        secret: "iv:tag:ct",
+        ownerId: OWNER,
+        oauthClientId: "c-1",
+        isActive: true,
+        createdAt: NOW,
+        ...overrides,
     };
 }
 
@@ -75,10 +84,14 @@ const originalFetch = global.fetch;
 
 beforeEach(() => {
     vi.resetAllMocks();
-    (clientRepository.findByClientId as any).mockImplementation(async (id: string) => id === "c-1"
-        ? { id: "c-1", application: { name: "Acme", ownerId: OWNER, workspaceId: "ws-1" } }
-        : null);
-    prismaMock.webhookSubscription.create.mockImplementation(async ({ data }: any) => ({ id: "wh-new", createdAt: NOW, ...data }));
+    (clientRepository.findByClientId as any).mockImplementation(async (id: string) =>
+        id === "c-1" ? { id: "c-1", application: { name: "Acme", ownerId: OWNER, workspaceId: "ws-1" } } : null
+    );
+    prismaMock.webhookSubscription.create.mockImplementation(async ({ data }: any) => ({
+        id: "wh-new",
+        createdAt: NOW,
+        ...data,
+    }));
 });
 
 afterEach(() => {
@@ -89,7 +102,9 @@ afterEach(() => {
 
 describe("access control", () => {
     it("rejects a non-owner of the client and never creates a subscription", async () => {
-        const res = await request(app()).post(BASE).set("x-test-user-id", "attacker")
+        const res = await request(app())
+            .post(BASE)
+            .set("x-test-user-id", "attacker")
             .send({ name: "x", url: "https://attacker.example", events: ["user.created"] });
         expect(res.status).toBe(403);
         expect(prismaMock.webhookSubscription.create).not.toHaveBeenCalled();
@@ -111,15 +126,26 @@ describe("POST /clients/:id/webhooks", () => {
     });
 
     it("rejects unknown event types", async () => {
-        const res = await asOwner(request(app()).post(BASE).send({ name: "x", url: "https://h", events: ["user.created", "billing.charged"] }));
+        const res = await asOwner(
+            request(app())
+                .post(BASE)
+                .send({ name: "x", url: "https://h", events: ["user.created", "billing.charged"] })
+        );
         expect(res.status).toBe(400);
         expect(res.body.message).toBe("One or more event types are invalid");
     });
 
     it("persists only the encrypted secret, returns the raw secret once, and audits the creation", async () => {
-        const res = await asOwner(request(app()).post(BASE).send({
-            name: "Deploy", description: "CD", url: "https://hooks.example/in", events: ["user.created", "token.issued"],
-        }));
+        const res = await asOwner(
+            request(app())
+                .post(BASE)
+                .send({
+                    name: "Deploy",
+                    description: "CD",
+                    url: "https://hooks.example/in",
+                    events: ["user.created", "token.issued"],
+                })
+        );
 
         expect(res.status).toBe(201);
         const rawSecret: string = res.body.secret;
@@ -127,18 +153,33 @@ describe("POST /clients/:id/webhooks", () => {
 
         const stored = prismaMock.webhookSubscription.create.mock.calls[0][0].data;
         expect(stored).toMatchObject({
-            name: "Deploy", description: "CD", url: "https://hooks.example/in", events: ["user.created", "token.issued"],
-            ownerId: OWNER, oauthClientId: "c-1", isActive: true,
+            name: "Deploy",
+            description: "CD",
+            url: "https://hooks.example/in",
+            events: ["user.created", "token.issued"],
+            ownerId: OWNER,
+            oauthClientId: "c-1",
+            isActive: true,
         });
         expect(stored.secret).not.toBe(rawSecret);
         expect(unpackWebhookSecret(stored.secret)).toBe(rawSecret);
-        expect(auditService.logWebhookCreated).toHaveBeenCalledWith(OWNER, "wh-new", "c-1", expect.any(String), "tests");
+        expect(auditService.logWebhookCreated).toHaveBeenCalledWith(
+            OWNER,
+            "wh-new",
+            "c-1",
+            expect.any(String),
+            "tests"
+        );
     });
 
     it("forwards a repository failure as 500 without auditing", async () => {
         vi.spyOn(console, "error").mockImplementation(() => {});
         prismaMock.webhookSubscription.create.mockRejectedValue(new Error("db down"));
-        const res = await asOwner(request(app()).post(BASE).send({ name: "x", url: "https://h", events: ["user.created"] }));
+        const res = await asOwner(
+            request(app())
+                .post(BASE)
+                .send({ name: "x", url: "https://h", events: ["user.created"] })
+        );
         expect(res.status).toBe(500);
         expect(auditService.logWebhookCreated).not.toHaveBeenCalled();
     });
@@ -151,8 +192,20 @@ describe("GET /clients/:id/webhooks", () => {
         const res = await asOwner(request(app()).get(BASE));
 
         expect(res.status).toBe(200);
-        expect(prismaMock.webhookSubscription.findMany).toHaveBeenCalledWith({ where: { oauthClientId: "c-1", isActive: true }, orderBy: { createdAt: "desc" } });
-        expect(res.body).toEqual([{ id: "wh-1", name: "Deploy", description: null, url: "https://hooks.example/in", events: ["user.created"], createdAt: NOW.toISOString() }]);
+        expect(prismaMock.webhookSubscription.findMany).toHaveBeenCalledWith({
+            where: { oauthClientId: "c-1", isActive: true },
+            orderBy: { createdAt: "desc" },
+        });
+        expect(res.body).toEqual([
+            {
+                id: "wh-1",
+                name: "Deploy",
+                description: null,
+                url: "https://hooks.example/in",
+                events: ["user.created"],
+                createdAt: NOW.toISOString(),
+            },
+        ]);
     });
 
     it("forwards errors as 500", async () => {
@@ -184,7 +237,11 @@ describe("PUT /clients/:id/webhooks/:webhookId", () => {
 
     it("rejects unknown event types", async () => {
         prismaMock.webhookSubscription.findUnique.mockResolvedValue(sub());
-        const res = await asOwner(request(app()).put(`${BASE}/wh-1`).send({ events: ["nope"] }));
+        const res = await asOwner(
+            request(app())
+                .put(`${BASE}/wh-1`)
+                .send({ events: ["nope"] })
+        );
         expect(res.status).toBe(400);
     });
 
@@ -192,11 +249,16 @@ describe("PUT /clients/:id/webhooks/:webhookId", () => {
         prismaMock.webhookSubscription.findUnique.mockResolvedValue(sub());
         prismaMock.webhookSubscription.update.mockResolvedValue(sub({ name: "Renamed" }));
 
-        const res = await asOwner(request(app()).put(`${BASE}/wh-1`).send({ name: "Renamed", ownerId: "attacker", secret: "chosen", isActive: false }));
+        const res = await asOwner(
+            request(app())
+                .put(`${BASE}/wh-1`)
+                .send({ name: "Renamed", ownerId: "attacker", secret: "chosen", isActive: false })
+        );
 
         expect(res.status).toBe(200);
         expect(prismaMock.webhookSubscription.update).toHaveBeenCalledWith({
-            where: { id: "wh-1" }, data: { name: "Renamed", description: undefined, url: undefined, events: undefined },
+            where: { id: "wh-1" },
+            data: { name: "Renamed", description: undefined, url: undefined, events: undefined },
         });
         expect(res.body).not.toHaveProperty("secret");
         expect(res.body.name).toBe("Renamed");
@@ -218,7 +280,10 @@ describe("DELETE /clients/:id/webhooks/:webhookId", () => {
         const res = await asOwner(request(app()).delete(`${BASE}/wh-1`));
 
         expect(res.status).toBe(200);
-        expect(prismaMock.webhookSubscription.update).toHaveBeenCalledWith({ where: { id: "wh-1" }, data: { isActive: false } });
+        expect(prismaMock.webhookSubscription.update).toHaveBeenCalledWith({
+            where: { id: "wh-1" },
+            data: { isActive: false },
+        });
         expect(auditService.logWebhookDeleted).toHaveBeenCalledWith(OWNER, "wh-1", "c-1", expect.any(String), "tests");
     });
 
@@ -244,7 +309,8 @@ describe("webhookRepository", () => {
         vi.setSystemTime(NOW);
         await webhookRepository.recordDelivery("wh-1", 502);
         expect(prismaMock.webhookSubscription.update).toHaveBeenCalledWith({
-            where: { id: "wh-1" }, data: { lastDeliveryAt: NOW, lastResponseStatus: 502 },
+            where: { id: "wh-1" },
+            data: { lastDeliveryAt: NOW, lastResponseStatus: 502 },
         });
     });
 });
@@ -256,7 +322,10 @@ describe("webhookService delivery", () => {
 
         await webhookService.deliverEventForApplication("consent.granted", "app-1", { userId: "u-1" });
 
-        expect(prismaMock.oAuthClient.findMany).toHaveBeenCalledWith({ where: { applicationId: "app-1" }, select: { id: true } });
+        expect(prismaMock.oAuthClient.findMany).toHaveBeenCalledWith({
+            where: { applicationId: "app-1" },
+            select: { id: true },
+        });
         expect(perClient.mock.calls).toEqual([
             ["consent.granted", "c-1", { userId: "u-1" }],
             ["consent.granted", "c-2", { userId: "u-1" }],
@@ -272,7 +341,11 @@ describe("webhookService delivery", () => {
 
         await webhookService.deliverEventForClient("user.created", "c-1", { userId: "u-1" });
 
-        expect(prismaMock.webhookSubscription.findMany.mock.calls[0][0].where).toEqual({ events: { has: "user.created" }, isActive: true, oauthClientId: "c-1" });
+        expect(prismaMock.webhookSubscription.findMany.mock.calls[0][0].where).toEqual({
+            events: { has: "user.created" },
+            isActive: true,
+            oauthClientId: "c-1",
+        });
         const [id, url, payload, usedSecret] = send.mock.calls[0];
         expect([id, url, usedSecret]).toEqual(["wh-1", "https://a.example", secret]);
         const parsed = JSON.parse(payload);
@@ -301,7 +374,9 @@ describe("webhookService delivery", () => {
         expect(url).toBe("https://a.example");
         expect(init).toMatchObject({ method: "POST", body: payload });
         expect(init.headers["Content-Type"]).toBe("application/json");
-        expect(init.headers["X-Webhook-Signature"]).toBe(crypto.createHmac("sha256", "s3cret").update(payload).digest("hex"));
+        expect(init.headers["X-Webhook-Signature"]).toBe(
+            crypto.createHmac("sha256", "s3cret").update(payload).digest("hex")
+        );
         expect(prismaMock.webhookSubscription.update).toHaveBeenCalledTimes(1);
         expect(prismaMock.webhookSubscription.update.mock.calls[0][0].data.lastResponseStatus).toBe(204);
     });
@@ -309,7 +384,8 @@ describe("webhookService delivery", () => {
     it("sendToWebhook retries after 1s on a non-2xx response and stops once delivery succeeds", async () => {
         vi.useFakeTimers();
         vi.spyOn(console, "error").mockImplementation(() => {});
-        const fetchMock = vi.fn()
+        const fetchMock = vi
+            .fn()
             .mockResolvedValueOnce({ ok: false, status: 500 })
             .mockResolvedValueOnce({ ok: true, status: 200 });
         global.fetch = fetchMock as any;

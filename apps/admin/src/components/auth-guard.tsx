@@ -1,12 +1,11 @@
-"use client"
+"use client";
 
-import { useEffect } from "react"
-import { useRouter } from "next/navigation"
-import { useAuth } from "@/hooks/use-auth"
-import { Skeleton } from "@/components/ui/skeleton"
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/hooks/use-auth";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
-
     const { user, loading, isAuthenticatedNonAdmin, logout } = useAuth();
     const router = useRouter();
 
@@ -35,11 +34,15 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         return (
             <div className="min-h-screen flex items-center justify-center p-8">
                 <div className="card p-6 max-w-sm text-center">
-                    <h1 className="text-sm font-semibold mb-1" style={{ color: "var(--text-primary)" }}>Access denied</h1>
+                    <h1 className="text-sm font-semibold mb-1" style={{ color: "var(--text-primary)" }}>
+                        Access denied
+                    </h1>
                     <p className="text-xs mb-4" style={{ color: "var(--text-secondary)" }}>
                         Your AuthCore account does not have any internal administrator role.
                     </p>
-                    <button onClick={logout} className="btn-secondary">Sign out</button>
+                    <button onClick={logout} className="btn-secondary">
+                        Sign out
+                    </button>
                 </div>
             </div>
         );

@@ -35,7 +35,11 @@ const BG = "#0c0c0c";
 /** A rounded-rectangle slab with machined (bevelled) edges, extruded along +z and centred. */
 function slab(w: number, h: number, t: number, r: number, bevel: number) {
     const s = new THREE.Shape();
-    const x = -w / 2 + bevel, y = -h / 2 + bevel, ww = w - 2 * bevel, hh = h - 2 * bevel, rr = Math.max(0.001, r - bevel);
+    const x = -w / 2 + bevel,
+        y = -h / 2 + bevel,
+        ww = w - 2 * bevel,
+        hh = h - 2 * bevel,
+        rr = Math.max(0.001, r - bevel);
     s.moveTo(x + rr, y);
     s.lineTo(x + ww - rr, y);
     s.quadraticCurveTo(x + ww, y, x + ww, y + rr);
@@ -45,7 +49,14 @@ function slab(w: number, h: number, t: number, r: number, bevel: number) {
     s.quadraticCurveTo(x, y + hh, x, y + hh - rr);
     s.lineTo(x, y + rr);
     s.quadraticCurveTo(x, y, x + rr, y);
-    const g = new THREE.ExtrudeGeometry(s, { depth: t - 2 * bevel, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 4, curveSegments: 10 });
+    const g = new THREE.ExtrudeGeometry(s, {
+        depth: t - 2 * bevel,
+        bevelEnabled: true,
+        bevelSize: bevel,
+        bevelThickness: bevel,
+        bevelSegments: 4,
+        curveSegments: 10,
+    });
     g.translate(0, 0, -(t - 2 * bevel) / 2);
     g.computeVertexNormals();
     return g;
@@ -53,7 +64,8 @@ function slab(w: number, h: number, t: number, r: number, bevel: number) {
 
 function rrect(w: number, h: number, r: number) {
     const s = new THREE.Shape();
-    const x = -w / 2, y = -h / 2;
+    const x = -w / 2,
+        y = -h / 2;
     s.moveTo(x + r, y);
     s.lineTo(x + w - r, y);
     s.quadraticCurveTo(x + w, y, x + w, y + r);
@@ -114,9 +126,28 @@ function useMaterials() {
         });
         const well = new THREE.MeshStandardMaterial({ color: "#0d0d0e", roughness: 0.7, metalness: 0.3 });
         const keycap = new THREE.MeshStandardMaterial({ color: "#0a0a0a", roughness: 0.5, metalness: 0.05 });
-        const glass = new THREE.MeshPhysicalMaterial({ color: "#020202", roughness: 0.12, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.1, reflectivity: 0.15, envMapIntensity: 0.25 });
-        const pad = new THREE.MeshPhysicalMaterial({ color: "#9c9da0", metalness: 0.85, roughness: 0.26, clearcoat: 0.7, clearcoatRoughness: 0.15 });
-        const grille = new THREE.MeshStandardMaterial({ color: "#050505", roughness: 0.9, alphaMap: perforated([14, 2]), transparent: true });
+        const glass = new THREE.MeshPhysicalMaterial({
+            color: "#020202",
+            roughness: 0.12,
+            metalness: 0,
+            clearcoat: 0.4,
+            clearcoatRoughness: 0.1,
+            reflectivity: 0.15,
+            envMapIntensity: 0.25,
+        });
+        const pad = new THREE.MeshPhysicalMaterial({
+            color: "#9c9da0",
+            metalness: 0.85,
+            roughness: 0.26,
+            clearcoat: 0.7,
+            clearcoatRoughness: 0.15,
+        });
+        const grille = new THREE.MeshStandardMaterial({
+            color: "#050505",
+            roughness: 0.9,
+            alphaMap: perforated([14, 2]),
+            transparent: true,
+        });
         const hinge = new THREE.MeshPhysicalMaterial({ color: "#2a2a2b", metalness: 1, roughness: 0.3 });
         const lens = new THREE.MeshStandardMaterial({ color: "#000", roughness: 0.2 });
         return { shell, well, keycap, glass, pad, grille, hinge, lens };
@@ -137,7 +168,8 @@ function Legends() {
     const { tex, w, d } = useMemo(() => {
         const minX = Math.min(...KEYS.keys.map((k) => k.x - k.w / 2));
         const maxX = Math.max(...KEYS.keys.map((k) => k.x + k.w / 2));
-        const w = maxX - minX, d = KEYS.depth;
+        const w = maxX - minX,
+            d = KEYS.depth;
         const px = 2048 / w;
         const c = document.createElement("canvas");
         c.width = 2048;
@@ -147,13 +179,15 @@ function Legends() {
         g.textAlign = "center";
         g.textBaseline = "middle";
         let n = 0;
-        LEGENDS.forEach((row) => row.forEach((label) => {
-            const k = KEYS.keys[n++];
-            if (!label || !k) return;
-            const long = label.length > 2;
-            g.font = `500 ${Math.round(px * (long ? 0.028 : 0.05))}px ui-sans-serif, system-ui, sans-serif`;
-            g.fillText(label, (k.x - minX) * px, (k.z + d / 2) * px);
-        }));
+        LEGENDS.forEach((row) =>
+            row.forEach((label) => {
+                const k = KEYS.keys[n++];
+                if (!label || !k) return;
+                const long = label.length > 2;
+                g.font = `500 ${Math.round(px * (long ? 0.028 : 0.05))}px ui-sans-serif, system-ui, sans-serif`;
+                g.fillText(label, (k.x - minX) * px, (k.z + d / 2) * px);
+            })
+        );
         const tex = new THREE.CanvasTexture(c);
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = 8;
@@ -199,14 +233,21 @@ const CORNERS = [
 /** CSS matrix3d mapping the rectangle (0,0)-(w,h) onto the quad p (tl, tr, br, bl), in px. */
 function homography(w: number, h: number, p: number[][]) {
     const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = p;
-    const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3;
-    const dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+    const dx1 = x1 - x2,
+        dx2 = x3 - x2,
+        dx3 = x0 - x1 + x2 - x3;
+    const dy1 = y1 - y2,
+        dy2 = y3 - y2,
+        dy3 = y0 - y1 + y2 - y3;
     const den = dx1 * dy2 - dx2 * dy1 || 1e-9;
     const g = (dx3 * dy2 - dx2 * dy3) / den;
     const k = (dx1 * dy3 - dx3 * dy1) / den;
-    const a = (x1 - x0 + g * x1) / w, b = (x3 - x0 + k * x3) / h;
-    const d = (y1 - y0 + g * y1) / w, e = (y3 - y0 + k * y3) / h;
-    const gg = g / w, kk = k / h;
+    const a = (x1 - x0 + g * x1) / w,
+        b = (x3 - x0 + k * x3) / h;
+    const d = (y1 - y0 + g * y1) / w,
+        e = (y3 - y0 + k * y3) / h;
+    const gg = g / w,
+        kk = k / h;
     return `matrix3d(${a},${d},0,${gg},${b},${e},0,${kk},0,0,1,0,${x0},${y0},0,1)`;
 }
 
@@ -216,7 +257,10 @@ function Laptop() {
     const face = useRef<THREE.Group>(null);
     const { camera, size } = useThree();
     const smooth = useRef<number | null>(null);
-    const tmp = useMemo(() => ({ v: new THREE.Vector3(), n: new THREE.Vector3(), c: new THREE.Vector3(), q: new THREE.Quaternion() }), []);
+    const tmp = useMemo(
+        () => ({ v: new THREE.Vector3(), n: new THREE.Vector3(), c: new THREE.Vector3(), q: new THREE.Quaternion() }),
+        []
+    );
 
     const geos = useMemo(
         () => ({
@@ -228,7 +272,7 @@ function Laptop() {
             grille: rrect(0.12, KEYS.depth + 0.02, 0.02),
             scoop: rrect(0.5, 0.05, 0.025),
         }),
-        [],
+        []
     );
 
     // Fit the laptop in view whatever the canvas aspect.
@@ -275,24 +319,60 @@ function Laptop() {
     return (
         <group>
             {/* Base */}
-            <mesh geometry={geos.base} material={m.shell} rotation-x={-Math.PI / 2} position={[0, BASE_H / 2, 0]} castShadow receiveShadow />
-            <mesh geometry={geos.well} material={m.well} rotation-x={-Math.PI / 2} position={[0, BASE_H + 0.0008, KB_Z]} receiveShadow />
+            <mesh
+                geometry={geos.base}
+                material={m.shell}
+                rotation-x={-Math.PI / 2}
+                position={[0, BASE_H / 2, 0]}
+                castShadow
+                receiveShadow
+            />
+            <mesh
+                geometry={geos.well}
+                material={m.well}
+                rotation-x={-Math.PI / 2}
+                position={[0, BASE_H + 0.0008, KB_Z]}
+                receiveShadow
+            />
             <Keyboard material={m.keycap} />
             <Legends />
             {[-1, 1].map((side) => (
-                <mesh key={side} geometry={geos.grille} material={m.grille} rotation-x={-Math.PI / 2} position={[side * 1.45, BASE_H + 0.001, KB_Z]} />
+                <mesh
+                    key={side}
+                    geometry={geos.grille}
+                    material={m.grille}
+                    rotation-x={-Math.PI / 2}
+                    position={[side * 1.45, BASE_H + 0.001, KB_Z]}
+                />
             ))}
-            <mesh geometry={geos.pad} material={m.pad} rotation-x={-Math.PI / 2} position={[0, BASE_H + 0.0015, D / 2 - 0.12 - 0.37]} receiveShadow />
+            <mesh
+                geometry={geos.pad}
+                material={m.pad}
+                rotation-x={-Math.PI / 2}
+                position={[0, BASE_H + 0.0015, D / 2 - 0.12 - 0.37]}
+                receiveShadow
+            />
             <mesh geometry={geos.scoop} material={m.hinge} position={[0, BASE_H - 0.03, D / 2 + 0.0005]} />
             {/* Hinge barrel */}
-            <mesh material={m.hinge} rotation-z={Math.PI / 2} position={[0, BASE_H + 0.012, HINGE_Z - 0.035]} castShadow>
+            <mesh
+                material={m.hinge}
+                rotation-z={Math.PI / 2}
+                position={[0, BASE_H + 0.012, HINGE_Z - 0.035]}
+                castShadow
+            >
                 <cylinderGeometry args={[0.032, 0.032, W - 0.9, 32]} />
             </mesh>
 
             {/* Lid: pivots on the hinge axis. Local +y runs up the lid, +z is the display side. */}
             <group ref={lid} position={[0, BASE_H + 0.012, HINGE_Z - 0.035]}>
                 <group position={[0, 0.0, -0.005]}>
-                    <mesh geometry={geos.lid} material={m.shell} position={[0, LID_L / 2, -LID_T / 2]} castShadow receiveShadow />
+                    <mesh
+                        geometry={geos.lid}
+                        material={m.shell}
+                        position={[0, LID_L / 2, -LID_T / 2]}
+                        castShadow
+                        receiveShadow
+                    />
                     <group ref={face}>
                         {/* Black glass with thin bezels; the active area is where the DOM is mapped. */}
                         <mesh geometry={geos.bezel} material={m.glass} position={[0, LID_L / 2, 0.0012]} />
@@ -375,17 +455,51 @@ export default function LaptopScene() {
             <fog attach="fog" args={[BG, 9, 21]} />
             <Environment resolution={256} frames={1}>
                 <color attach="background" args={["#3a3a3a"]} />
-                <Lightformer form="rect" intensity={2.8} position={[0, 8, 7]} rotation-x={Math.PI / 2.6} scale={[14, 6, 1]} />
+                <Lightformer
+                    form="rect"
+                    intensity={2.8}
+                    position={[0, 8, 7]}
+                    rotation-x={Math.PI / 2.6}
+                    scale={[14, 6, 1]}
+                />
                 <Lightformer form="rect" intensity={0.8} position={[0, 4, -8]} scale={[14, 5, 1]} />
                 <Lightformer form="rect" intensity={1.1} position={[0, -0.6, -9]} scale={[18, 3.5, 1]} />
-                <Lightformer form="rect" intensity={5} position={[0, 7, 1]} rotation-x={Math.PI / 2} scale={[12, 4, 1]} />
-                <Lightformer form="rect" intensity={3.2} position={[-7, 3, 3]} rotation-y={Math.PI / 2} scale={[3, 8, 1]} />
-                <Lightformer form="rect" intensity={2.6} position={[7, 3, 2]} rotation-y={-Math.PI / 2} scale={[3, 7, 1]} />
+                <Lightformer
+                    form="rect"
+                    intensity={5}
+                    position={[0, 7, 1]}
+                    rotation-x={Math.PI / 2}
+                    scale={[12, 4, 1]}
+                />
+                <Lightformer
+                    form="rect"
+                    intensity={3.2}
+                    position={[-7, 3, 3]}
+                    rotation-y={Math.PI / 2}
+                    scale={[3, 8, 1]}
+                />
+                <Lightformer
+                    form="rect"
+                    intensity={2.6}
+                    position={[7, 3, 2]}
+                    rotation-y={-Math.PI / 2}
+                    scale={[3, 7, 1]}
+                />
                 <Lightformer form="rect" intensity={2.2} position={[0, 2, 9]} scale={[14, 2.5, 1]} />
                 <Lightformer form="rect" intensity={1.4} position={[0, 0.4, 7]} scale={[10, 0.6, 1]} />
             </Environment>
             <ambientLight intensity={0.15} />
-            <directionalLight position={[2, 9, 5]} intensity={1.6} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0003} shadow-camera-left={-3} shadow-camera-right={3} shadow-camera-top={3} shadow-camera-bottom={-3} />
+            <directionalLight
+                position={[2, 9, 5]}
+                intensity={1.6}
+                castShadow
+                shadow-mapSize={[2048, 2048]}
+                shadow-bias={-0.0003}
+                shadow-camera-left={-3}
+                shadow-camera-right={3}
+                shadow-camera-top={3}
+                shadow-camera-bottom={-3}
+            />
             <Laptop />
             <Backdrop />
             <FloorGlow />

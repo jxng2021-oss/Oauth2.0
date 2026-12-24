@@ -3,7 +3,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 
 const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClient | undefined;
+    prisma: PrismaClient | undefined;
 };
 
 // pg's ConnectionParameters re-parses `sslmode` out of the connection string and
@@ -14,16 +14,16 @@ const globalForPrisma = globalThis as unknown as {
 // rewrite the query param itself to sslmode=no-verify, which pg maps directly to
 // `rejectUnauthorized: false`.
 function resolveConnectionString(): string | undefined {
-  const url = process.env.DATABASE_URL;
-  if (!url || process.env.NODE_ENV !== "production") return url;
+    const url = process.env.DATABASE_URL;
+    if (!url || process.env.NODE_ENV !== "production") return url;
 
-  const parsed = new URL(url);
-  parsed.searchParams.set("sslmode", "no-verify");
-  return parsed.toString();
+    const parsed = new URL(url);
+    parsed.searchParams.set("sslmode", "no-verify");
+    return parsed.toString();
 }
 
 const pool = new Pool({
-  connectionString: resolveConnectionString(),
+    connectionString: resolveConnectionString(),
 });
 
 // Create adapter
@@ -31,14 +31,14 @@ const adapter = new PrismaPg(pool);
 
 // Create PrismaClient with adapter
 const createPrismaClient = () => {
-  return new PrismaClient({
-    adapter,
-    log: process.env.NODE_ENV === 'development' ? ["query", "error", "warn"] : ["error"],
-  });
+    return new PrismaClient({
+        adapter,
+        log: process.env.NODE_ENV === "development" ? ["query", "error", "warn"] : ["error"],
+    });
 };
 
 export const prisma = globalForPrisma.prisma ?? createPrismaClient();
 
-if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.prisma = prisma;
+if (process.env.NODE_ENV !== "production") {
+    globalForPrisma.prisma = prisma;
 }

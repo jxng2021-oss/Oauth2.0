@@ -24,7 +24,10 @@ vi.mock("../../metrics/metrics.service.js", () => ({
     metricsService: { incrementSessionTokenLookup, setActiveUsers: vi.fn() },
 }));
 
-let userSessions: Map<string, { id: string; userId: string; sessionToken: string; revokedAt: Date | null; expiresAt: Date; lastActiveAt: Date }>;
+let userSessions: Map<
+    string,
+    { id: string; userId: string; sessionToken: string; revokedAt: Date | null; expiresAt: Date; lastActiveAt: Date }
+>;
 let nextId = 0;
 
 vi.mock("../../lib/prisma.js", () => ({
@@ -97,7 +100,11 @@ describe("UserSession.sessionToken is hashed at rest, with legacy dual-lookup fa
 
     it("a newly-created session authenticates correctly via validateSession (hash-based lookup)", async () => {
         const rawToken = "brand-new-raw-session-token";
-        await sessionRepository.create({ userId: USER_ID, sessionToken: rawToken, expiresAt: new Date(Date.now() + 60 * 60 * 1000) });
+        await sessionRepository.create({
+            userId: USER_ID,
+            sessionToken: rawToken,
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        });
 
         const result = await sessionService.validateSession(rawToken);
 
@@ -130,8 +137,16 @@ describe("UserSession.sessionToken is hashed at rest, with legacy dual-lookup fa
         const rawTokenA = "token-a";
         const rawTokenB = "token-b";
 
-        await sessionRepository.create({ userId: "user-a", sessionToken: rawTokenA, expiresAt: new Date(Date.now() + 60 * 60 * 1000) });
-        await sessionRepository.create({ userId: "user-b", sessionToken: rawTokenB, expiresAt: new Date(Date.now() + 60 * 60 * 1000) });
+        await sessionRepository.create({
+            userId: "user-a",
+            sessionToken: rawTokenA,
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        });
+        await sessionRepository.create({
+            userId: "user-b",
+            sessionToken: rawTokenB,
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        });
 
         for (const row of userSessions.values()) {
             expect(row.sessionToken).not.toBe(rawTokenA);
@@ -158,7 +173,11 @@ describe("UserSession.sessionToken is hashed at rest, with legacy dual-lookup fa
 
     it("getUserSessions correctly identifies the current session by id, not a direct token comparison (which would never match a hashed value)", async () => {
         const rawToken = "current-session-raw-token";
-        await sessionRepository.create({ userId: USER_ID, sessionToken: rawToken, expiresAt: new Date(Date.now() + 60 * 60 * 1000) });
+        await sessionRepository.create({
+            userId: USER_ID,
+            sessionToken: rawToken,
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        });
 
         const sessions = await sessionService.getUserSessions(USER_ID, rawToken);
 

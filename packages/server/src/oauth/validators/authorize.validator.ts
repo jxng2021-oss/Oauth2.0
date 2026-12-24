@@ -19,16 +19,7 @@ export interface ValidatedAuthorizeParams extends AuthorizeParams {
     client: OAuthClientWithApplication;
 }
 
-const SUPPORTED_SCOPES = [
-    "openid",
-    "profile",
-    "email",
-    "phone",
-    "address",
-    "offline_access",
-    "read",
-    "write",
-];
+const SUPPORTED_SCOPES = ["openid", "profile", "email", "phone", "address", "offline_access", "read", "write"];
 
 /**
  * PKCE is mandatory for every PUBLIC client, whatever its pkceRequired flag says (it has no
@@ -41,19 +32,9 @@ export function pkceIsRequired(client: { clientType: string; pkceRequired: boole
 }
 
 export const authorizeValidator = {
-
     async validate(query: Record<string, unknown>): Promise<ValidatedAuthorizeParams> {
-
-        const {
-            client_id,
-            redirect_uri,
-            response_type,
-            state,
-            code_challenge,
-            code_challenge_method,
-            scope,
-            nonce,
-        } = query;
+        const { client_id, redirect_uri, response_type, state, code_challenge, code_challenge_method, scope, nonce } =
+            query;
 
         // Required params (PKCE is checked once the client is known: see pkceIsRequired)
         if (!client_id || !redirect_uri || !response_type || !state || !scope || !nonce) {
@@ -100,7 +81,11 @@ export const authorizeValidator = {
         }
 
         if (!code_challenge && pkceIsRequired(client)) {
-            throw new AppError(400, "invalid_request", "Missing required authorization parameters: code_challenge (PKCE)");
+            throw new AppError(
+                400,
+                "invalid_request",
+                "Missing required authorization parameters: code_challenge (PKCE)"
+            );
         }
 
         return {
@@ -113,6 +98,6 @@ export const authorizeValidator = {
             scope: scope as string,
             nonce: nonce as string,
             client,
-        }
-    }
-}
+        };
+    },
+};

@@ -45,10 +45,7 @@ describe("HIBP breach-check endpoint (SEC-023 / AUTH-02)", () => {
 
         await passwordValidator.validate(STRONG_LOOKING_PASSWORD, []);
 
-        expect(global.fetch).toHaveBeenCalledWith(
-            `https://api.pwnedpasswords.com/range/${prefix}`,
-            expect.anything()
-        );
+        expect(global.fetch).toHaveBeenCalledWith(`https://api.pwnedpasswords.com/range/${prefix}`, expect.anything());
     });
 
     it("correctly identifies a breached password (isPwned:true) from a HIBP-shaped response", async () => {
@@ -58,7 +55,8 @@ describe("HIBP breach-check endpoint (SEC-023 / AUTH-02)", () => {
         global.fetch = vi.fn().mockResolvedValue({
             ok: true,
             // Real HIBP range responses are newline-separated SUFFIX:COUNT lines.
-            text: async () => `AAAA111111111111111111111111111111:3\n${suffix}:42\nBBBB222222222222222222222222222222:1`,
+            text: async () =>
+                `AAAA111111111111111111111111111111:3\n${suffix}:42\nBBBB222222222222222222222222222222:1`,
         }) as any;
 
         const result = await passwordValidator.validate(STRONG_LOOKING_PASSWORD, []);

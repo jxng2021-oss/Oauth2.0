@@ -1,14 +1,13 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { useRouter } from "next/navigation"
-import { Eye, EyeOff, Loader2 } from "lucide-react"
-import { AdminLogo } from "@/components/admin-logo"
-import { useAuth } from "@/hooks/use-auth"
-import axios from "axios"
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { AdminLogo } from "@/components/admin-logo";
+import { useAuth } from "@/hooks/use-auth";
+import axios from "axios";
 
 export default function AdminLoginPage() {
-
     const router = useRouter();
     const { login, verifyMfa } = useAuth();
 
@@ -38,7 +37,9 @@ export default function AdminLoginPage() {
                 router.push("/dashboard");
             }
         } catch (err: unknown) {
-            setError(axios.isAxiosError(err) ? (err.response?.data?.message ?? "Login failed") : "Something went wrong");
+            setError(
+                axios.isAxiosError(err) ? (err.response?.data?.message ?? "Login failed") : "Something went wrong"
+            );
         } finally {
             setLoading(false);
         }
@@ -53,14 +54,19 @@ export default function AdminLoginPage() {
             await verifyMfa(userId, totpCode, challengeToken);
             router.push("/dashboard");
         } catch (err: unknown) {
-            setError(axios.isAxiosError(err) ? (err.response?.data?.message ?? "Invalid code") : "Something went wrong");
+            setError(
+                axios.isAxiosError(err) ? (err.response?.data?.message ?? "Invalid code") : "Something went wrong"
+            );
         } finally {
             setLoading(false);
         }
     };
 
     return (
-        <div className="min-h-screen flex items-center justify-center p-6" style={{ background: "var(--color-canvas)" }}>
+        <div
+            className="min-h-screen flex items-center justify-center p-6"
+            style={{ background: "var(--color-canvas)" }}
+        >
             <div className="w-full max-w-sm fade-up">
                 <div className="flex justify-center mb-6">
                     <AdminLogo />
@@ -81,11 +87,28 @@ export default function AdminLoginPage() {
                     {!mfaRequired ? (
                         <form onSubmit={handleSubmit} className="space-y-3">
                             <div>
-                                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Email</label>
-                                <input type="email" className="input-base" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus required />
+                                <label
+                                    className="block text-xs font-medium mb-1.5"
+                                    style={{ color: "var(--text-secondary)" }}
+                                >
+                                    Email
+                                </label>
+                                <input
+                                    type="email"
+                                    className="input-base"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                    autoFocus
+                                    required
+                                />
                             </div>
                             <div>
-                                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>Password</label>
+                                <label
+                                    className="block text-xs font-medium mb-1.5"
+                                    style={{ color: "var(--text-secondary)" }}
+                                >
+                                    Password
+                                </label>
                                 <div className="relative">
                                     <input
                                         type={showPassword ? "text" : "password"}
@@ -121,7 +144,11 @@ export default function AdminLoginPage() {
                                 autoFocus
                                 required
                             />
-                            <button type="submit" className="btn-primary w-full" disabled={loading || totpCode.length !== 6}>
+                            <button
+                                type="submit"
+                                className="btn-primary w-full"
+                                disabled={loading || totpCode.length !== 6}
+                            >
                                 {loading && <Loader2 size={13} className="animate-spin" />}
                                 {loading ? "Verifying…" : "Verify"}
                             </button>

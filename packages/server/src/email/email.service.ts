@@ -1,4 +1,4 @@
-import nodemailer, { TransportOptions } from "nodemailer"
+import nodemailer, { TransportOptions } from "nodemailer";
 import { env } from "../lib/env.js";
 
 // Port 465 is implicit TLS (secure: true); 587/25 (Gmail, most providers) negotiate TLS via
@@ -9,8 +9,8 @@ const smtpTransporter = nodemailer.createTransport({
     secure: env.SMTP_PORT === 465,
     auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
     tls: {
-        rejectUnauthorized: env.SMTP_TLS_REJECT_UNAUTHORIZED === "true"
-    }
+        rejectUnauthorized: env.SMTP_TLS_REJECT_UNAUTHORIZED === "true",
+    },
 } as TransportOptions);
 
 // EMAIL_MODE=console (dev only; env.ts refuses it in production): print the email to the
@@ -19,12 +19,14 @@ const consoleTransporter = {
     async sendMail(mail: { to: string; subject: string; text?: string; html?: string }) {
         // Fall back to the HTML with tags stripped (keeping link targets) so html-only emails,
         // like password reset, still show their link.
-        const body = mail.text ?? (mail.html ?? "")
-            .replace(/<style[\s\S]*?<\/style>/gi, "")
-            .replace(/<a [^>]*href="([^"]+)"[^>]*>[\s\S]*?<\/a>/gi, " $1 ")
-            .replace(/<[^>]+>/g, " ")
-            .replace(/\s+/g, " ")
-            .trim();
+        const body =
+            mail.text ??
+            (mail.html ?? "")
+                .replace(/<style[\s\S]*?<\/style>/gi, "")
+                .replace(/<a [^>]*href="([^"]+)"[^>]*>[\s\S]*?<\/a>/gi, " $1 ")
+                .replace(/<[^>]+>/g, " ")
+                .replace(/\s+/g, " ")
+                .trim();
         console.log(
             `\n📧 [EMAIL_MODE=console] email not sent\n   To:      ${mail.to}\n   Subject: ${mail.subject}\n   ${body}\n`
         );
@@ -34,7 +36,6 @@ const consoleTransporter = {
 const transporter = env.EMAIL_MODE === "console" ? consoleTransporter : smtpTransporter;
 
 export const emailService = {
-
     // A one-off email an internal AuthCore administrator sends to a specific user (Admin app's
     // "Emails" page) — distinct from every other method here, which are triggered by the
     // system itself around a specific lifecycle event.
@@ -49,7 +50,6 @@ export const emailService = {
     },
 
     async SendVerificationEmail(to: string, token: string): Promise<void> {
-
         const verificationUrl = `${env.ACCOUNTS_URL}/verify-email?token=${token}`;
 
         const html = `
@@ -97,7 +97,7 @@ export const emailService = {
         await transporter.sendMail({
             from: env.SMTP_FROM,
             to,
-            subject: 'Verify Your AuthCore Email Address',
+            subject: "Verify Your AuthCore Email Address",
             text,
             html,
         });
@@ -108,7 +108,6 @@ export const emailService = {
     // Sent during signup, before any account exists — the user must enter this code to
     // actually have their account created (see userServices.startSignup/verifySignupCode).
     async sendSignupVerificationCode(to: string, code: string): Promise<void> {
-
         const html = `
             <!DOCTYPE html>
             <html>
@@ -159,7 +158,6 @@ export const emailService = {
     // Gates a security-sensitive self-service action (enabling MFA, registering a passkey)
     // behind proof of inbox access — see security/security-verification.service.ts.
     async sendSecurityActionCode(to: string, code: string, actionLabel: string): Promise<void> {
-
         const html = `
             <!DOCTYPE html>
             <html>
@@ -207,14 +205,13 @@ export const emailService = {
         console.log(`📧 Security action code sent to ${to}`);
     },
 
-    async sendPasswordResetEmail(to : string, token: string): Promise<void> {
-        
+    async sendPasswordResetEmail(to: string, token: string): Promise<void> {
         const resetUrl = `${env.ACCOUNTS_URL}/auth/reset-password?token=${token}`;
 
         await transporter.sendMail({
             from: env.SMTP_FROM,
             to,
-            subject: 'Reset Your AuthCore Password',
+            subject: "Reset Your AuthCore Password",
             html: `
                 <h1>Reset Your Password</h1>
                 <p>Click the link below to reset your password:</p>
@@ -223,5 +220,5 @@ export const emailService = {
                 <p>If you didn't request this, please ignore this email.</p>
             `,
         });
-    }
-}
+    },
+};

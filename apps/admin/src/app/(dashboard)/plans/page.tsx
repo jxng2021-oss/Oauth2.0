@@ -1,9 +1,9 @@
-"use client"
+"use client";
 
-import { useEffect, useState } from "react"
-import { useApi } from "@/hooks/use-api"
-import { useAuth } from "@/hooks/use-auth"
-import { PageHeader } from "@/components/page-header"
+import { useEffect, useState } from "react";
+import { useApi } from "@/hooks/use-api";
+import { useAuth } from "@/hooks/use-auth";
+import { PageHeader } from "@/components/page-header";
 
 interface PlanFeatureValueRow {
     id: string;
@@ -40,7 +40,6 @@ function toDraft(plan: PlanRow): PlanDraft {
 }
 
 export default function PlansPage() {
-
     const api = useApi();
     const { hasPermission } = useAuth();
     const canManage = hasPermission("authcore.billing.manage");
@@ -77,7 +76,6 @@ export default function PlansPage() {
     };
 
     const save = async (planId: string) => {
-
         const draft = drafts[planId];
         if (!draft) return;
 
@@ -108,7 +106,6 @@ export default function PlansPage() {
 
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                 {plans.map((plan) => {
-
                     const draft = drafts[plan.id];
                     if (!draft) return null;
 
@@ -117,9 +114,17 @@ export default function PlansPage() {
                     return (
                         <div key={plan.id} className="card p-5">
                             <div className="flex items-center justify-between mb-4">
-                                <h3 className="text-sm font-semibold capitalize" style={{ color: "var(--text-primary)" }}>{plan.key}</h3>
+                                <h3
+                                    className="text-sm font-semibold capitalize"
+                                    style={{ color: "var(--text-primary)" }}
+                                >
+                                    {plan.key}
+                                </h3>
                                 {statusById[plan.id] && (
-                                    <span className={statusById[plan.id] === "Saved" ? "success-msg" : "error-msg"} style={{ padding: "2px 8px" }}>
+                                    <span
+                                        className={statusById[plan.id] === "Saved" ? "success-msg" : "error-msg"}
+                                        style={{ padding: "2px 8px" }}
+                                    >
                                         {statusById[plan.id]}
                                     </span>
                                 )}
@@ -127,7 +132,12 @@ export default function PlansPage() {
 
                             <div className="grid grid-cols-2 gap-3 mb-4">
                                 <label className="block">
-                                    <span className="text-[11px] font-medium block mb-1" style={{ color: "var(--text-tertiary)" }}>Monthly price ($, blank = Custom)</span>
+                                    <span
+                                        className="text-[11px] font-medium block mb-1"
+                                        style={{ color: "var(--text-tertiary)" }}
+                                    >
+                                        Monthly price ($, blank = Custom)
+                                    </span>
                                     <input
                                         className="input-base"
                                         type="number"
@@ -137,7 +147,12 @@ export default function PlansPage() {
                                     />
                                 </label>
                                 <label className="block">
-                                    <span className="text-[11px] font-medium block mb-1" style={{ color: "var(--text-tertiary)" }}>Annual price ($, blank = Custom)</span>
+                                    <span
+                                        className="text-[11px] font-medium block mb-1"
+                                        style={{ color: "var(--text-tertiary)" }}
+                                    >
+                                        Annual price ($, blank = Custom)
+                                    </span>
                                     <input
                                         className="input-base"
                                         type="number"
@@ -148,11 +163,18 @@ export default function PlansPage() {
                                 </label>
                             </div>
 
-                            <p className="text-[11px] font-medium mb-2" style={{ color: "var(--text-tertiary)" }}>Feature values</p>
+                            <p className="text-[11px] font-medium mb-2" style={{ color: "var(--text-tertiary)" }}>
+                                Feature values
+                            </p>
                             <div className="space-y-2 mb-4" style={{ maxHeight: 320, overflowY: "auto" }}>
                                 {featureKeys.map((featureKey) => (
                                     <div key={featureKey} className="flex items-center gap-2">
-                                        <span className="text-xs mono flex-1" style={{ color: "var(--text-secondary)" }}>{featureKey}</span>
+                                        <span
+                                            className="text-xs mono flex-1"
+                                            style={{ color: "var(--text-secondary)" }}
+                                        >
+                                            {featureKey}
+                                        </span>
                                         <input
                                             className="input-base"
                                             style={{ maxWidth: 160 }}
@@ -165,7 +187,11 @@ export default function PlansPage() {
                             </div>
 
                             {canManage && (
-                                <button className="btn-primary" disabled={savingId === plan.id} onClick={() => save(plan.id)}>
+                                <button
+                                    className="btn-primary"
+                                    disabled={savingId === plan.id}
+                                    onClick={() => save(plan.id)}
+                                >
                                     {savingId === plan.id ? "Saving…" : "Save changes"}
                                 </button>
                             )}
@@ -173,7 +199,9 @@ export default function PlansPage() {
                     );
                 })}
                 {plans.length === 0 && (
-                    <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>No plans found.</p>
+                    <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
+                        No plans found.
+                    </p>
                 )}
             </div>
         </div>

@@ -1,14 +1,14 @@
-"use client"
+"use client";
 
-import { useState, useEffect, useRef } from "react"
-import { useRouter } from "next/navigation"
-import Link from "next/link"
-import { Eye, EyeOff, Loader2, Check, X, Shield, AlertCircle } from "lucide-react"
-import { GoogleIcon } from "@/components/google-icon"
-import { GitHubIcon } from "@/components/github-icon"
-import { useAuth } from "@/hooks/use-auth"
-import { useApi } from "@/hooks/use-api"
-import axios from "axios"
+import { useState, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Eye, EyeOff, Loader2, Check, X, Shield, AlertCircle } from "lucide-react";
+import { GoogleIcon } from "@/components/google-icon";
+import { GitHubIcon } from "@/components/github-icon";
+import { useAuth } from "@/hooks/use-auth";
+import { useApi } from "@/hooks/use-api";
+import axios from "axios";
 import { API_BASE_URL } from "@/lib/api-url";
 
 interface PasswordValidation {
@@ -21,7 +21,6 @@ interface PasswordValidation {
 }
 
 export default function ConsoleSignupPage() {
-
     const router = useRouter();
     const { login } = useAuth();
     // Unlike axios's bare default export, this instance already carries withCredentials and the
@@ -88,11 +87,11 @@ export default function ConsoleSignupPage() {
         }
         const noSequences = !hasSequences;
 
-        const bannedWords = ['password', 'welcome', 'qwerty', 'admin', 'authcore', '123456'];
-        const hasBanned = bannedWords.some(word => lowerPass.includes(word));
+        const bannedWords = ["password", "welcome", "qwerty", "admin", "authcore", "123456"];
+        const hasBanned = bannedWords.some((word) => lowerPass.includes(word));
         const hasUserInfo = [form.email, form.username, form.givenName, form.familyName]
             .filter(Boolean)
-            .some(input => input && lowerPass.includes(input.toLowerCase()));
+            .some((input) => input && lowerPass.includes(input.toLowerCase()));
         const noPatterns = !hasBanned && !hasUserInfo;
 
         let poolSize = 0;
@@ -117,7 +116,7 @@ export default function ConsoleSignupPage() {
         });
     }, [form.password, form.email, form.username, form.givenName, form.familyName]);
 
-    const isPasswordValid = Object.values(passwordValidation).every(v => v === true);
+    const isPasswordValid = Object.values(passwordValidation).every((v) => v === true);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -135,10 +134,7 @@ export default function ConsoleSignupPage() {
         }
 
         try {
-            await api.post(
-                `${API_BASE_URL}/users/signup/start`,
-                form
-            );
+            await api.post(`${API_BASE_URL}/users/signup/start`, form);
 
             setStep("code");
             setTimeout(() => codeRefs.current[0]?.focus(), 0);
@@ -154,15 +150,11 @@ export default function ConsoleSignupPage() {
     };
 
     const handleVerify = async (code: string) => {
-
         setLoading(true);
         setError("");
 
         try {
-            await api.post(
-                `${API_BASE_URL}/users/signup/verify`,
-                { email: form.email, code }
-            );
+            await api.post(`${API_BASE_URL}/users/signup/verify`, { email: form.email, code });
 
             await login(form.email, form.password);
             router.push("/onboarding");
@@ -180,7 +172,6 @@ export default function ConsoleSignupPage() {
     };
 
     const handleDigitChange = (index: number, value: string) => {
-
         if (!/^\d*$/.test(value)) return;
 
         const newDigits = [...digits];
@@ -212,15 +203,11 @@ export default function ConsoleSignupPage() {
     };
 
     const handleResend = async () => {
-
         setResending(true);
         setError("");
 
         try {
-            await api.post(
-                `${API_BASE_URL}/users/signup/resend`,
-                { email: form.email }
-            );
+            await api.post(`${API_BASE_URL}/users/signup/resend`, { email: form.email });
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
                 setError(err.response?.data?.message ?? "Failed to resend code.");
@@ -246,11 +233,13 @@ export default function ConsoleSignupPage() {
     if (step === "code") {
         return (
             <div>
-                <div className="w-full fade-up">
-
+                <div className="w-full fade-up">
                     <div className="card p-7">
                         <div className="mb-6 text-center">
-                            <h1 className="text-[22px] font-medium tracking-tight mb-1" style={{ color: "var(--color-ink)" }}>
+                            <h1
+                                className="text-[22px] font-medium tracking-tight mb-1"
+                                style={{ color: "var(--color-ink)" }}
+                            >
                                 Verify your email
                             </h1>
                             <p className="text-xs" style={{ color: "var(--color-body)" }}>
@@ -264,7 +253,9 @@ export default function ConsoleSignupPage() {
                             {digits.map((digit, i) => (
                                 <input
                                     key={i}
-                                    ref={(el) => { codeRefs.current[i] = el; }}
+                                    ref={(el) => {
+                                        codeRefs.current[i] = el;
+                                    }}
                                     type="text"
                                     inputMode="numeric"
                                     maxLength={1}
@@ -295,7 +286,11 @@ export default function ConsoleSignupPage() {
                         <div className="flex items-center justify-between text-xs">
                             <button
                                 type="button"
-                                onClick={() => { setStep("form"); setDigits(["", "", "", "", "", ""]); setError(""); }}
+                                onClick={() => {
+                                    setStep("form");
+                                    setDigits(["", "", "", "", "", ""]);
+                                    setError("");
+                                }}
                                 style={{ color: "var(--color-body)" }}
                             >
                                 Use a different email
@@ -316,10 +311,8 @@ export default function ConsoleSignupPage() {
     }
 
     return (
-        <div>
-
-            <div className="w-full fade-up">
-
+        <div>
+            <div className="w-full fade-up">
                 {/* The form, then every "Sign up with ..." provider under an "or" rule, same as
                     the login page. The surrounding frame is app/auth/layout.tsx. */}
                 <div className="glass-card p-7 md:p-9">
@@ -450,26 +443,60 @@ export default function ConsoleSignupPage() {
                                                 border: "1px solid var(--color-hairline)",
                                             }}
                                         >
-                                            <p className="text-xs font-medium mb-2" style={{ color: "var(--color-body)" }}>
+                                            <p
+                                                className="text-xs font-medium mb-2"
+                                                style={{ color: "var(--color-body)" }}
+                                            >
                                                 Password requirements:
                                             </p>
-                                            <ValidationItem valid={passwordValidation.length} text="At least 10 characters" />
-                                            <ValidationItem valid={passwordValidation.noSequences} text="No sequential characters (abc, 123, aaaa)" />
-                                            <ValidationItem valid={passwordValidation.noPatterns} text="No common words or personal information" />
-                                            <ValidationItem valid={passwordValidation.entropy} text="Mix of uppercase, lowercase, numbers, and symbols" />
+                                            <ValidationItem
+                                                valid={passwordValidation.length}
+                                                text="At least 10 characters"
+                                            />
+                                            <ValidationItem
+                                                valid={passwordValidation.noSequences}
+                                                text="No sequential characters (abc, 123, aaaa)"
+                                            />
+                                            <ValidationItem
+                                                valid={passwordValidation.noPatterns}
+                                                text="No common words or personal information"
+                                            />
+                                            <ValidationItem
+                                                valid={passwordValidation.entropy}
+                                                text="Mix of uppercase, lowercase, numbers, and symbols"
+                                            />
 
-                                            {passwordValidation.length && passwordValidation.noSequences && passwordValidation.noPatterns && passwordValidation.entropy ? (
-                                                <div className="flex items-center gap-2 mt-2 pt-2 border-t" style={{ borderColor: "var(--color-hairline)" }}>
+                                            {passwordValidation.length &&
+                                            passwordValidation.noSequences &&
+                                            passwordValidation.noPatterns &&
+                                            passwordValidation.entropy ? (
+                                                <div
+                                                    className="flex items-center gap-2 mt-2 pt-2 border-t"
+                                                    style={{ borderColor: "var(--color-hairline)" }}
+                                                >
                                                     <Shield size={12} style={{ color: "var(--color-ink)" }} />
-                                                    <span className="text-xs" style={{ color: "var(--color-ink)" }}>Strong password!</span>
-                                                </div>
-                                            ) : form.password && (
-                                                <div className="flex items-center gap-2 mt-2 pt-2 border-t" style={{ borderColor: "var(--color-hairline)" }}>
-                                                    <AlertCircle size={12} style={{ color: "var(--color-error)" }} />
-                                                    <span className="text-xs" style={{ color: "var(--color-error)" }}>
-                                                        Please meet all requirements above
+                                                    <span className="text-xs" style={{ color: "var(--color-ink)" }}>
+                                                        Strong password!
                                                     </span>
                                                 </div>
+                                            ) : (
+                                                form.password && (
+                                                    <div
+                                                        className="flex items-center gap-2 mt-2 pt-2 border-t"
+                                                        style={{ borderColor: "var(--color-hairline)" }}
+                                                    >
+                                                        <AlertCircle
+                                                            size={12}
+                                                            style={{ color: "var(--color-error)" }}
+                                                        />
+                                                        <span
+                                                            className="text-xs"
+                                                            style={{ color: "var(--color-error)" }}
+                                                        >
+                                                            Please meet all requirements above
+                                                        </span>
+                                                    </div>
+                                                )
                                             )}
                                         </div>
                                     )}
@@ -491,9 +518,11 @@ export default function ConsoleSignupPage() {
                         {/* "or" rule */}
                         <div className="flex items-center gap-3">
                             <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
-                            <span className="text-xs" style={{ color: "var(--color-muted)" }}>or</span>
+                            <span className="text-xs" style={{ color: "var(--color-muted)" }}>
+                                or
+                            </span>
                             <div style={{ flex: 1, height: 1, background: "var(--color-hairline)" }} />
-                        </div>
+                        </div>
 
                         {/* Every social provider — add new ones here, this list just grows */}
                         <div className="flex-1 min-w-0 flex flex-col justify-center gap-2">

@@ -29,16 +29,13 @@ function deriveProviders(
 }
 
 export const applicationUsersController = {
-
     // Every end user who has ever consented to this application, active or suspended —
     // developers need to see suspended users too so they can unsuspend or delete them.
     // Consent is granted per-Application now, so this is one consent list per app, not one
     // per OAuth client (a user who signed in via the app's Web client shows up here even if
     // they've never touched the iOS client).
     async list(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const applicationId = req.params.id as string;
 
             const application = await applicationRepository.findById(applicationId);
@@ -51,8 +48,15 @@ export const applicationUsersController = {
                 include: {
                     user: {
                         select: {
-                            id: true, email: true, username: true, givenName: true, familyName: true,
-                            picture: true, googleId: true, githubId: true, mfaEnabled: true,
+                            id: true,
+                            email: true,
+                            username: true,
+                            givenName: true,
+                            familyName: true,
+                            picture: true,
+                            googleId: true,
+                            githubId: true,
+                            mfaEnabled: true,
                         },
                     },
                 },
@@ -61,13 +65,18 @@ export const applicationUsersController = {
 
             // Which consented users actually have a passkey enrolled — was previously
             // (incorrectly) reusing each user's TOTP mfaEnabled flag for this column.
-            const passkeyUserIds = consents.length > 0
-                ? new Set((await prisma.passkeyCredential.findMany({
-                    where: { userId: { in: consents.map((c) => c.userId) } },
-                    select: { userId: true },
-                    distinct: ["userId"],
-                })).map((p) => p.userId))
-                : new Set<string>();
+            const passkeyUserIds =
+                consents.length > 0
+                    ? new Set(
+                          (
+                              await prisma.passkeyCredential.findMany({
+                                  where: { userId: { in: consents.map((c) => c.userId) } },
+                                  select: { userId: true },
+                                  distinct: ["userId"],
+                              })
+                          ).map((p) => p.userId)
+                      )
+                    : new Set<string>();
 
             // Last sign-in per user, derived from the most recent TOKEN_ISSUED event across
             // any of this application's OAuth clients — logs are already ordered desc, so the
@@ -104,7 +113,10 @@ export const applicationUsersController = {
                     }),
                     prisma.applicationGroupMember.findMany({
                         where: { userId: { in: userIds }, group: { applicationId } },
-                        select: { userId: true, group: { select: { roles: { select: { role: { select: { name: true } } } } } } },
+                        select: {
+                            userId: true,
+                            group: { select: { roles: { select: { role: { select: { name: true } } } } } },
+                        },
                     }),
                 ]);
 
@@ -129,7 +141,10 @@ export const applicationUsersController = {
                 users: consents.map((c) => ({
                     consentId: c.id,
                     userId: c.userId,
-                    name: [c.user.givenName, c.user.familyName].filter(Boolean).join(" ") || c.user.username || c.user.email,
+                    name:
+                        [c.user.givenName, c.user.familyName].filter(Boolean).join(" ") ||
+                        c.user.username ||
+                        c.user.email,
                     email: c.user.email,
                     username: c.user.username,
                     status: c.isActive ? "active" : "suspended",
@@ -152,9 +167,7 @@ export const applicationUsersController = {
     // their consent and kills any tokens they're currently holding for it. Reversible via
     // unsuspend.
     async suspend(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const applicationId = req.params.id as string;
             const { userId } = req.params;
 
@@ -173,7 +186,13 @@ export const applicationUsersController = {
 
             await tokenService.revokeAllUserTokensForApplication(userId as string, applicationId);
 
-            await auditService.logConsentSuspended(req.user!.id, userId as string, applicationId, req.ip, req.get("User-Agent"));
+            await auditService.logConsentSuspended(
+                req.user!.id,
+                userId as string,
+                applicationId,
+                req.ip,
+                req.get("User-Agent")
+            );
             webhookService.deliverEventForApplication("consent.suspended", applicationId, { applicationId, userId });
 
             res.json({ message: "Access suspended" });
@@ -186,9 +205,7 @@ export const applicationUsersController = {
     // revoked (they were already invalidated) — the user will need to re-authorize or sign
     // in again to get fresh ones, they just aren't blocked from doing so anymore.
     async unsuspend(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const applicationId = req.params.id as string;
             const { userId } = req.params;
 
@@ -205,7 +222,13 @@ export const applicationUsersController = {
                 data: { isActive: true },
             });
 
-            await auditService.logConsentUnsuspended(req.user!.id, userId as string, applicationId, req.ip, req.get("User-Agent"));
+            await auditService.logConsentUnsuspended(
+                req.user!.id,
+                userId as string,
+                applicationId,
+                req.ip,
+                req.get("User-Agent")
+            );
             webhookService.deliverEventForApplication("consent.unsuspended", applicationId, { applicationId, userId });
 
             res.json({ message: "Access restored" });
@@ -217,9 +240,7 @@ export const applicationUsersController = {
     // Permanently remove this user's consent record for the application (unlike suspend,
     // this can't be undone — a future authorization creates a brand new consent row).
     async remove(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const applicationId = req.params.id as string;
             const { userId } = req.params;
 
@@ -234,7 +255,13 @@ export const applicationUsersController = {
             await tokenService.revokeAllUserTokensForApplication(userId as string, applicationId);
             await prisma.userConsent.delete({ where: { id: consent.id } });
 
-            await auditService.logConsentDeleted(req.user!.id, userId as string, applicationId, req.ip, req.get("User-Agent"));
+            await auditService.logConsentDeleted(
+                req.user!.id,
+                userId as string,
+                applicationId,
+                req.ip,
+                req.get("User-Agent")
+            );
             webhookService.deliverEventForApplication("consent.deleted", applicationId, { applicationId, userId });
 
             res.json({ message: "Access removed" });
@@ -246,9 +273,7 @@ export const applicationUsersController = {
     // Per-user detail — profile + direct roles + group memberships + resolved effective access,
     // so a developer can see *why* a user has a given permission at a glance.
     async getOne(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const applicationId = req.params.id as string;
             const { userId } = req.params;
 
@@ -262,8 +287,15 @@ export const applicationUsersController = {
                 include: {
                     user: {
                         select: {
-                            id: true, email: true, username: true, givenName: true, familyName: true,
-                            picture: true, googleId: true, githubId: true, mfaEnabled: true,
+                            id: true,
+                            email: true,
+                            username: true,
+                            givenName: true,
+                            familyName: true,
+                            picture: true,
+                            googleId: true,
+                            githubId: true,
+                            mfaEnabled: true,
                         },
                     },
                 },
@@ -288,7 +320,10 @@ export const applicationUsersController = {
                 user: {
                     consentId: consent.id,
                     userId: consent.userId,
-                    name: [consent.user.givenName, consent.user.familyName].filter(Boolean).join(" ") || consent.user.username || consent.user.email,
+                    name:
+                        [consent.user.givenName, consent.user.familyName].filter(Boolean).join(" ") ||
+                        consent.user.username ||
+                        consent.user.email,
                     email: consent.user.email,
                     username: consent.user.username,
                     status: consent.isActive ? "active" : "suspended",
@@ -309,9 +344,7 @@ export const applicationUsersController = {
     },
 
     async assignRole(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const applicationId = req.params.id as string;
             const { userId, roleId } = req.params;
 
@@ -339,8 +372,14 @@ export const applicationUsersController = {
             });
 
             await auditService.logIdentityEvent(
-                req.user!.id, "USER_ROLE_ASSIGNED", applicationId, "ROLE", roleId as string,
-                { userId }, req.ip, req.get("User-Agent")
+                req.user!.id,
+                "USER_ROLE_ASSIGNED",
+                applicationId,
+                "ROLE",
+                roleId as string,
+                { userId },
+                req.ip,
+                req.get("User-Agent")
             );
 
             res.status(201).json({ message: "Role assigned" });
@@ -350,9 +389,7 @@ export const applicationUsersController = {
     },
 
     async removeRole(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const applicationId = req.params.id as string;
             const { userId, roleId } = req.params;
 
@@ -361,8 +398,14 @@ export const applicationUsersController = {
             });
 
             await auditService.logIdentityEvent(
-                req.user!.id, "USER_ROLE_REMOVED", applicationId, "ROLE", roleId as string,
-                { userId }, req.ip, req.get("User-Agent")
+                req.user!.id,
+                "USER_ROLE_REMOVED",
+                applicationId,
+                "ROLE",
+                roleId as string,
+                { userId },
+                req.ip,
+                req.get("User-Agent")
             );
 
             res.json({ message: "Role removed" });

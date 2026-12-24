@@ -20,13 +20,17 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
  * constructing a real signed WebAuthn assertion is out of scope for a unit test.
  */
 
-const { generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse } =
-    vi.hoisted(() => ({
-        generateRegistrationOptions: vi.fn(),
-        verifyRegistrationResponse: vi.fn(),
-        generateAuthenticationOptions: vi.fn(),
-        verifyAuthenticationResponse: vi.fn(),
-    }));
+const {
+    generateRegistrationOptions,
+    verifyRegistrationResponse,
+    generateAuthenticationOptions,
+    verifyAuthenticationResponse,
+} = vi.hoisted(() => ({
+    generateRegistrationOptions: vi.fn(),
+    verifyRegistrationResponse: vi.fn(),
+    generateAuthenticationOptions: vi.fn(),
+    verifyAuthenticationResponse: vi.fn(),
+}));
 
 vi.mock("@simplewebauthn/server", () => ({
     generateRegistrationOptions,

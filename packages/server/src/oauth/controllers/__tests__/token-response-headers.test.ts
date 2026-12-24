@@ -86,11 +86,26 @@ describe("POST /oauth/token — Cache-Control: no-store (SEC-012 / OAUTH-08)", (
             application: { isActive: true },
         });
         (authorizationCodeService.consumeCode as any).mockResolvedValue({
-            userId: "user-1", scope: "openid", nonce: null, correlationId: null, ip: null, userAgent: null,
+            userId: "user-1",
+            scope: "openid",
+            nonce: null,
+            correlationId: null,
+            ip: null,
+            userAgent: null,
         });
-        (prisma.user.findUnique as any).mockResolvedValue({ id: "user-1", email: "u@example.com", role: "USER", emailVerified: true });
+        (prisma.user.findUnique as any).mockResolvedValue({
+            id: "user-1",
+            email: "u@example.com",
+            role: "USER",
+            emailVerified: true,
+        });
         (tokenService.IssueTokenSet as any).mockResolvedValue({
-            accessToken: "at", idToken: "it", refreshToken: "rt", tokenType: "Bearer", expiresIn: 3600, scope: "openid",
+            accessToken: "at",
+            idToken: "it",
+            refreshToken: "rt",
+            tokenType: "Bearer",
+            expiresIn: 3600,
+            scope: "openid",
         });
 
         const res = await request(buildApp()).post("/oauth/token").send({});

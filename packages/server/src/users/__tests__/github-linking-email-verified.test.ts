@@ -41,17 +41,29 @@ import { prisma } from "../../lib/prisma.js";
 const VICTIM_EMAIL = "victim@example.com"; // an existing AuthCore account, not linked to this GitHub account
 const ATTACKER_VERIFIED_EMAIL = "attacker-real-verified@example.com";
 
-function mockGitHubResponses(params: { publicProfileEmail: string | null; verifiedEmails: Array<{ email: string; primary: boolean; verified: boolean }> }) {
+function mockGitHubResponses(params: {
+    publicProfileEmail: string | null;
+    verifiedEmails: Array<{ email: string; primary: boolean; verified: boolean }>;
+}) {
     global.fetch = vi.fn(async (url: string | URL) => {
         const href = url.toString();
 
         if (href.includes("/login/oauth/access_token")) {
-            return new Response(JSON.stringify({ access_token: "gh-token", token_type: "bearer", scope: "read:user user:email" }), { status: 200 });
+            return new Response(
+                JSON.stringify({ access_token: "gh-token", token_type: "bearer", scope: "read:user user:email" }),
+                { status: 200 }
+            );
         }
 
         if (href === "https://api.github.com/user") {
             return new Response(
-                JSON.stringify({ id: 42, login: "attacker", name: "Attacker", email: params.publicProfileEmail, avatar_url: null }),
+                JSON.stringify({
+                    id: 42,
+                    login: "attacker",
+                    name: "Attacker",
+                    email: params.publicProfileEmail,
+                    avatar_url: null,
+                }),
                 { status: 200 }
             );
         }

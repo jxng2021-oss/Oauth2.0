@@ -14,9 +14,7 @@ export interface PlansResponse {
 }
 
 export const plansService = {
-
     async getAll(): Promise<PlansResponse> {
-
         const plans = await plansRepository.findAllWithFeatures();
 
         const features: Record<string, Record<string, string>> = {};

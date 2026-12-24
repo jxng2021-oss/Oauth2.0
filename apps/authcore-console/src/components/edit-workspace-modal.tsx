@@ -1,10 +1,10 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { createPortal } from "react-dom"
-import { X, Loader2 } from "lucide-react"
-import axios from "axios"
-import { useWorkspace, type WorkspaceSummary, type WorkspaceStage } from "@/context/workspace-context"
+import { useState } from "react";
+import { createPortal } from "react-dom";
+import { X, Loader2 } from "lucide-react";
+import axios from "axios";
+import { useWorkspace, type WorkspaceSummary, type WorkspaceStage } from "@/context/workspace-context";
 
 const STAGE_OPTIONS: { value: WorkspaceStage; label: string }[] = [
     { value: "dev", label: "Dev" },
@@ -13,7 +13,6 @@ const STAGE_OPTIONS: { value: WorkspaceStage; label: string }[] = [
 ];
 
 export function EditWorkspaceModal({ workspace, onClose }: { workspace: WorkspaceSummary; onClose: () => void }) {
-
     const { updateWorkspace } = useWorkspace();
 
     const [name, setName] = useState(workspace.name);
@@ -86,13 +85,18 @@ export function EditWorkspaceModal({ workspace, onClose }: { workspace: Workspac
                         <div className="flex items-center gap-3">
                             <div
                                 className="w-10 h-10 rounded-lg shrink-0 flex items-center justify-center overflow-hidden"
-                                style={{ background: "var(--color-surface-card)", border: "1px solid var(--color-hairline)" }}
+                                style={{
+                                    background: "var(--color-surface-card)",
+                                    border: "1px solid var(--color-hairline)",
+                                }}
                             >
                                 {logoUri.trim() ? (
                                     // eslint-disable-next-line @next/next/no-img-element
                                     <img src={logoUri.trim()} alt="" className="w-full h-full object-cover" />
                                 ) : (
-                                    <span className="text-xs" style={{ color: "var(--color-muted)" }}>—</span>
+                                    <span className="text-xs" style={{ color: "var(--color-muted)" }}>
+                                        —
+                                    </span>
                                 )}
                             </div>
                             <input

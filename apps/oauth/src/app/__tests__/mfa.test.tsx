@@ -23,7 +23,9 @@ describe("hosted MFA screen", () => {
     });
 
     it("auto-submits six digits with the challenge token, then resumes OAuth with the new bearer token", async () => {
-        post.mockResolvedValueOnce({ data: { accessToken: "at-1" } }).mockResolvedValueOnce({ data: { redirect: "/done" } });
+        post.mockResolvedValueOnce({ data: { accessToken: "at-1" } }).mockResolvedValueOnce({
+            data: { redirect: "/done" },
+        });
         render(<OAuthMfaPage />);
         const user = userEvent.setup();
         const inputs = await digitInputs();
@@ -53,7 +55,10 @@ describe("hosted MFA screen", () => {
     });
 
     it("clears the code and shows the error when verification fails", async () => {
-        const err = Object.assign(new Error("401"), { isAxiosError: true, response: { data: { message: "Invalid code" } } });
+        const err = Object.assign(new Error("401"), {
+            isAxiosError: true,
+            response: { data: { message: "Invalid code" } },
+        });
         post.mockRejectedValueOnce(err);
         render(<OAuthMfaPage />);
         const user = userEvent.setup();
@@ -66,7 +71,9 @@ describe("hosted MFA screen", () => {
     });
 
     it("can verify with a backup code instead", async () => {
-        post.mockResolvedValueOnce({ data: { accessToken: "at-2" } }).mockResolvedValueOnce({ data: { redirect: "/done" } });
+        post.mockResolvedValueOnce({ data: { accessToken: "at-2" } }).mockResolvedValueOnce({
+            data: { redirect: "/done" },
+        });
         render(<OAuthMfaPage />);
         const user = userEvent.setup();
         await user.click(await screen.findByRole("button", { name: "Use a backup code instead" }));

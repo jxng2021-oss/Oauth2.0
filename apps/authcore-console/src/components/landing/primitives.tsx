@@ -19,7 +19,9 @@ export function Lines({ lines, start = 0, step = 0.1 }: { lines: ReactNode[]; st
         <>
             {lines.map((line, i) => (
                 <span key={i} className={s.ln}>
-                    <span className={s.lnIn} style={d(start + i * step)}>{line}</span>
+                    <span className={s.lnIn} style={d(start + i * step)}>
+                        {line}
+                    </span>
                 </span>
             ))}
         </>

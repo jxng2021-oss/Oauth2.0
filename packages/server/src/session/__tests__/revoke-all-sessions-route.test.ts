@@ -19,7 +19,11 @@ vi.mock("../../middleware/auth.middleware.js", () => ({
 }));
 
 vi.mock("../../security/security-revocation.service.js", () => ({
-    securityRevocationService: { revokeAllForUser: vi.fn().mockResolvedValue({ sessionsRevoked: 1, refreshTokensRevoked: 1, accessTokensBlacklisted: 1 }) },
+    securityRevocationService: {
+        revokeAllForUser: vi
+            .fn()
+            .mockResolvedValue({ sessionsRevoked: 1, refreshTokensRevoked: 1, accessTokensBlacklisted: 1 }),
+    },
 }));
 
 vi.mock("../session.service.js", () => ({
@@ -57,7 +61,9 @@ describe("POST /sessions/revoke-all uses the shared revocation primitive (SEC-05
     beforeEach(() => {
         vi.clearAllMocks();
         (securityRevocationService.revokeAllForUser as any).mockResolvedValue({
-            sessionsRevoked: 1, refreshTokensRevoked: 1, accessTokensBlacklisted: 1,
+            sessionsRevoked: 1,
+            refreshTokensRevoked: 1,
+            accessTokensBlacklisted: 1,
         });
     });
 
@@ -65,7 +71,12 @@ describe("POST /sessions/revoke-all uses the shared revocation primitive (SEC-05
         const res = await request(buildApp()).delete("/sessions/revoke-all-sessions");
 
         expect(res.status).toBe(200);
-        expect(securityRevocationService.revokeAllForUser).toHaveBeenCalledWith("user-1", "revoke_all_sessions", expect.anything(), undefined);
+        expect(securityRevocationService.revokeAllForUser).toHaveBeenCalledWith(
+            "user-1",
+            "revoke_all_sessions",
+            expect.anything(),
+            undefined
+        );
         expect(sessionService.revokeAllUserSessions).not.toHaveBeenCalled();
     });
 });

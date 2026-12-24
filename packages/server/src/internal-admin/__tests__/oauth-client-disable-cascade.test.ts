@@ -62,8 +62,14 @@ function buildApp() {
 describe("POST /internal-admin/oauth-clients/:id/disable cascades token revocation (SEC-048 / SESSION-03)", () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        (internalAdminApplicationsService.setOAuthClientEnabled as any).mockResolvedValue({ id: OAUTH_CLIENT_ID, enabled: false });
-        (tokenService.revokeAllTokensForClient as any).mockResolvedValue({ accessTokensBlacklisted: 5, refreshTokensRevoked: 2 });
+        (internalAdminApplicationsService.setOAuthClientEnabled as any).mockResolvedValue({
+            id: OAUTH_CLIENT_ID,
+            enabled: false,
+        });
+        (tokenService.revokeAllTokensForClient as any).mockResolvedValue({
+            accessTokensBlacklisted: 5,
+            refreshTokensRevoked: 2,
+        });
     });
 
     it("calls revokeAllTokensForClient and logs a distinct OAUTH_CLIENT_DISABLED event with the counts", async () => {

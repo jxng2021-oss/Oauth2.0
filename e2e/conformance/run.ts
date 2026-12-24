@@ -23,7 +23,16 @@ import path from "node:path";
 import { chromium, type Browser, type Page } from "@playwright/test";
 import { Agent, fetch as suiteFetch } from "undici";
 import pg from "pg";
-import { API, HOSTED_UI, addClient, newUser, registerApp, resetRateLimits, signUp, type TestUser } from "../support/api";
+import {
+    API,
+    HOSTED_UI,
+    addClient,
+    newUser,
+    registerApp,
+    resetRateLimits,
+    signUp,
+    type TestUser,
+} from "../support/api";
 
 const SUITE = process.env.CONFORMANCE_URL ?? "https://localhost.emobix.co.uk:8443";
 const ALIAS = "authcore";
@@ -55,7 +64,8 @@ async function suite<T>(method: string, route: string, query: Record<string, str
         method,
         body,
         dispatcher: suiteTls,
-        headers: body === undefined ? {} : { "content-type": body.startsWith("data:") ? "text/plain" : "application/json" },
+        headers:
+            body === undefined ? {} : { "content-type": body.startsWith("data:") ? "text/plain" : "application/json" },
     });
     if (!res.ok) throw new Error(`${method} ${route} -> ${res.status} ${(await res.text()).slice(0, 300)}`);
     const text = await res.text();
@@ -91,8 +101,16 @@ async function drive(page: Page, url: string, user: TestUser): Promise<Visit> {
         if (at.startsWith(`${API}/oauth/authorize`)) {
             const heading = page.getByText("Sign-in unavailable");
             if (await heading.isVisible().catch(() => false)) {
-                const text = (await page.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ");
-                return { outcome: "error-page", error: text.replace(/.*Sign-in unavailable\s*/, "").replace(/\s*AuthCore\s*$/, "") };
+                const text = (
+                    await page
+                        .locator("body")
+                        .innerText()
+                        .catch(() => "")
+                ).replace(/\s+/g, " ");
+                return {
+                    outcome: "error-page",
+                    error: text.replace(/.*Sign-in unavailable\s*/, "").replace(/\s*AuthCore\s*$/, ""),
+                };
             }
         }
         if (at.startsWith(`${HOSTED_UI}/login`)) {
@@ -105,7 +123,13 @@ async function drive(page: Page, url: string, user: TestUser): Promise<Visit> {
         } else if (at.startsWith(`${HOSTED_UI}/choose-account`)) {
             // A second sign-in in the same module (same browser) offers the signed-in account.
             const account = page.getByRole("button").filter({ hasText: user.email });
-            if (await account.first().isVisible().catch(() => false)) await account.first().click();
+            if (
+                await account
+                    .first()
+                    .isVisible()
+                    .catch(() => false)
+            )
+                await account.first().click();
         } else if (at.startsWith(`${HOSTED_UI}/consent`)) {
             const allow = page.getByRole("button", { name: /^Allow / });
             if (await allow.isVisible().catch(() => false)) await allow.click();
@@ -125,7 +149,12 @@ async function uploadRequestedImages(id: string, page: Page | undefined) {
     for (const entry of log.filter((e) => e.upload && !e.img)) {
         const png = page ? await page.screenshot().catch(() => undefined) : undefined;
         if (!png) continue;
-        await suite("POST", `log/${id}/images/${encodeURIComponent(entry.upload!)}`, {}, `data:image/png;base64,${png.toString("base64")}`);
+        await suite(
+            "POST",
+            `log/${id}/images/${encodeURIComponent(entry.upload!)}`,
+            {},
+            `data:image/png;base64,${png.toString("base64")}`
+        );
         uploaded++;
     }
     return uploaded;
@@ -160,13 +189,16 @@ async function runModule(
                 break;
             }
             if (status === "WAITING") {
-                const runner = await suite<{ browser?: { urls?: string[] } }>("GET", `runner/${id}`).catch(() => ({ browser: undefined }));
+                const runner = await suite<{ browser?: { urls?: string[] } }>("GET", `runner/${id}`).catch(() => ({
+                    browser: undefined,
+                }));
                 const next = (runner.browser?.urls ?? []).find((u) => !visited.has(u));
                 if (next) {
                     visited.add(next);
                     page ??= await context.newPage();
                     const visit = await drive(page, next, user);
-                    if (process.env.CONFORMANCE_DEBUG) console.log(`  visit -> ${visit.outcome} at ${page.url().slice(0, 160)}`);
+                    if (process.env.CONFORMANCE_DEBUG)
+                        console.log(`  visit -> ${visit.outcome} at ${page.url().slice(0, 160)}`);
                     await suite("POST", `runner/browser/${id}/visit`, { url: next }).catch(() => undefined);
                     if (visit.outcome !== "returned") {
                         // Give the module a moment to ask for a screenshot of the error page (the
@@ -203,11 +235,20 @@ async function runModule(
 
 function report(planId: string, results: ModuleResult[]) {
     const count = (r: string) => results.filter((m) => m.result === r).length;
-    const icon: Record<string, string> = { PASSED: "✅", WARNING: "⚠️", REVIEW: "👀", SKIPPED: "⏭️", FAILED: "❌", BLOCKED: "⛔" };
+    const icon: Record<string, string> = {
+        PASSED: "✅",
+        WARNING: "⚠️",
+        REVIEW: "👀",
+        SKIPPED: "⏭️",
+        FAILED: "❌",
+        BLOCKED: "⛔",
+    };
     const lines = [
         "## OpenID Connect conformance (OIDF suite v5.3.6)",
         "",
-        `Plan \`oidcc-test-plan\` · ${Object.entries(VARIANT).map(([k, v]) => `${k}=${v}`).join(" · ")}`,
+        `Plan \`oidcc-test-plan\` · ${Object.entries(VARIANT)
+            .map(([k, v]) => `${k}=${v}`)
+            .join(" · ")}`,
         "",
         `**${count("PASSED")} passed · ${count("WARNING")} warnings · ${count("REVIEW")} review · ${count("SKIPPED")} skipped · ${count("FAILED")} failed · ${count("BLOCKED")} blocked** of ${results.length} modules`,
         "",
@@ -215,14 +256,19 @@ function report(planId: string, results: ModuleResult[]) {
         "",
         "| Module | Result | Notes |",
         "| --- | --- | --- |",
-        ...results.map((m) => `| \`${m.module}\` | ${icon[m.result] ?? "❔"} ${m.result} | ${(m.note ?? "").replace(/\|/g, "/")} |`),
+        ...results.map(
+            (m) => `| \`${m.module}\` | ${icon[m.result] ?? "❔"} ${m.result} | ${(m.note ?? "").replace(/\|/g, "/")} |`
+        ),
         "",
         "Full logs: the `conformance` artifact (the suite's HTML export of the plan).",
     ];
     fs.mkdirSync(REPORTS, { recursive: true });
     const md = lines.join("\n") + "\n";
     fs.writeFileSync(path.join(REPORTS, "conformance.md"), md);
-    fs.writeFileSync(path.join(REPORTS, "conformance.json"), JSON.stringify({ planId, variant: VARIANT, results }, null, 2));
+    fs.writeFileSync(
+        path.join(REPORTS, "conformance.json"),
+        JSON.stringify({ planId, variant: VARIANT, results }, null, 2)
+    );
     if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
     console.log(md);
     return count("FAILED");
@@ -242,7 +288,8 @@ async function exemptFromPkce(clientIds: string[]) {
             "UPDATE oauth_clients SET pkce_required = false WHERE client_id = ANY($1) AND client_type = 'CONFIDENTIAL'",
             [clientIds]
         );
-        if (rowCount !== clientIds.length) throw new Error(`expected to exempt ${clientIds.length} clients, updated ${rowCount}`);
+        if (rowCount !== clientIds.length)
+            throw new Error(`expected to exempt ${clientIds.length} clients, updated ${rowCount}`);
     } finally {
         await db.end();
     }
@@ -254,7 +301,11 @@ async function main() {
 
     const developer = await signUp(newUser("oidf-dev"));
     const app = await registerApp(developer, REDIRECT_URI, "CONFIDENTIAL", SCOPES);
-    const second = await addClient(developer, app, { redirectUri: REDIRECT_URI, clientType: "CONFIDENTIAL", allowedScopes: SCOPES });
+    const second = await addClient(developer, app, {
+        redirectUri: REDIRECT_URI,
+        clientType: "CONFIDENTIAL",
+        allowedScopes: SCOPES,
+    });
     const user = newUser("oidf-user");
     await signUp(user);
     await exemptFromPkce([app.clientId, second.clientId]);
@@ -282,9 +333,12 @@ async function main() {
     try {
         for (const module of plan.modules) {
             if (only && !only.includes(module.testModule)) continue;
-            const r = await runModule(browser, plan.id, module, user).catch(
-                (err: Error): ModuleResult => ({ module: module.testModule, status: "ERROR", result: "FAILED", note: err.message })
-            );
+            const r = await runModule(browser, plan.id, module, user).catch((err: Error): ModuleResult => ({
+                module: module.testModule,
+                status: "ERROR",
+                result: "FAILED",
+                note: err.message,
+            }));
             console.log(`${r.result.padEnd(8)} ${r.module}${r.note ? ` (${r.note})` : ""}`);
             results.push(r);
         }
@@ -293,7 +347,9 @@ async function main() {
     }
 
     fs.mkdirSync(REPORTS, { recursive: true });
-    const zip = await suiteFetch(new URL(`/api/plan/exporthtml/${plan.id}`, SUITE), { dispatcher: suiteTls }).catch(() => undefined);
+    const zip = await suiteFetch(new URL(`/api/plan/exporthtml/${plan.id}`, SUITE), { dispatcher: suiteTls }).catch(
+        () => undefined
+    );
     if (zip?.ok) fs.writeFileSync(path.join(REPORTS, "conformance-plan.zip"), Buffer.from(await zip.arrayBuffer()));
 
     report(plan.id, results);
@@ -303,12 +359,16 @@ async function main() {
 
 // Compares the results with known-gaps.json; prints what is wrong and returns false if anything is.
 function gate(results: ModuleResult[], only?: string[]): boolean {
-    const gaps: Record<string, string> = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "known-gaps.json"), "utf8")).modules;
+    const gaps: Record<string, string> = JSON.parse(
+        fs.readFileSync(path.join(import.meta.dirname, "known-gaps.json"), "utf8")
+    ).modules;
     const bad = new Set(["FAILED", "BLOCKED", "UNKNOWN"]);
     const problems: string[] = [];
     for (const r of results) {
-        if (bad.has(r.result) && !(r.module in gaps)) problems.push(`${r.module}: ${r.result}, and it is not a known gap`);
-        if (!bad.has(r.result) && r.module in gaps) problems.push(`${r.module}: now ${r.result}; remove it from known-gaps.json`);
+        if (bad.has(r.result) && !(r.module in gaps))
+            problems.push(`${r.module}: ${r.result}, and it is not a known gap`);
+        if (!bad.has(r.result) && r.module in gaps)
+            problems.push(`${r.module}: now ${r.result}; remove it from known-gaps.json`);
     }
     const ran = new Set(results.map((r) => r.module));
     for (const m of Object.keys(gaps)) {

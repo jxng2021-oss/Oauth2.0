@@ -18,7 +18,6 @@ export interface ApplicationSummary {
 }
 
 export const applicationRepository = {
-
     async create(data: {
         name: string;
         description?: string;
@@ -57,7 +56,13 @@ export const applicationRepository = {
         const rows = await prisma.application.findMany({
             where: { ownerId, workspaceId, name: { not: "system" } },
             select: {
-                id: true, name: true, description: true, logoUri: true, isActive: true, deactivatedAt: true, createdAt: true,
+                id: true,
+                name: true,
+                description: true,
+                logoUri: true,
+                isActive: true,
+                deactivatedAt: true,
+                createdAt: true,
                 signInMethods: true,
                 oauthProviders: { select: { provider: true } },
                 _count: { select: { oauthClients: true } },
@@ -125,8 +130,9 @@ export const applicationRepository = {
     // (codes, tokens, consents, redirect URIs, stored provider credentials, signing keys,
     // webhooks, API keys) are removed outright across every client under this application.
     async purgeOne(id: string): Promise<void> {
-
-        const clientIds = (await prisma.oAuthClient.findMany({ where: { applicationId: id }, select: { id: true } })).map((c) => c.id);
+        const clientIds = (
+            await prisma.oAuthClient.findMany({ where: { applicationId: id }, select: { id: true } })
+        ).map((c) => c.id);
 
         await prisma.$transaction([
             prisma.authorizationCode.deleteMany({ where: { oauthClientId: { in: clientIds } } }),

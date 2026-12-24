@@ -1,12 +1,7 @@
 import crypto from "node:crypto";
 import { base64UrlEncode, parseJsonResponse } from "./utils.js";
 import { ConfigurationError, TokenExchangeError } from "./errors.js";
-import type {
-    DiscoveryDocument,
-    PKCEPair,
-    ResolvedConfig,
-    TokenSet,
-} from "./types.js";
+import type { DiscoveryDocument, PKCEPair, ResolvedConfig, TokenSet } from "./types.js";
 
 // RFC 7636 section 4.1: 43-128 characters from the unreserved set.
 const CODE_VERIFIER = /^[A-Za-z0-9\-._~]{43,128}$/;
@@ -16,16 +11,13 @@ const CODE_VERIFIER = /^[A-Za-z0-9\-._~]{43,128}$/;
  * (e.g. one you persisted); otherwise a random one is generated.
  */
 export function generatePkce(codeVerifier: string = base64UrlEncode(crypto.randomBytes(32))): PKCEPair {
-
     if (!CODE_VERIFIER.test(codeVerifier)) {
         throw new ConfigurationError(
             "`codeVerifier` must be 43-128 characters of A-Z, a-z, 0-9, '-', '.', '_' or '~' (RFC 7636)"
         );
     }
 
-    const codeChallenge = base64UrlEncode(
-        crypto.createHash("sha256").update(codeVerifier).digest()
-    );
+    const codeChallenge = base64UrlEncode(crypto.createHash("sha256").update(codeVerifier).digest());
 
     return { codeVerifier, codeChallenge, codeChallengeMethod: "S256" };
 }
@@ -47,7 +39,6 @@ export function buildAuthorizationUrl(params: {
     nonce: string;
     codeChallenge: string;
 }): string {
-
     const url = new URL(params.endpoints.authorization_endpoint);
 
     url.searchParams.set("response_type", "code");
@@ -63,7 +54,6 @@ export function buildAuthorizationUrl(params: {
 }
 
 function toTokenSet(body: Record<string, unknown>): TokenSet {
-
     if (!body.access_token) {
         throw new TokenExchangeError("Token response is missing access_token", undefined, body);
     }
@@ -83,7 +73,6 @@ async function postForm(
     tokenEndpoint: string,
     params: Record<string, string | undefined>
 ): Promise<Record<string, unknown>> {
-
     const body = new URLSearchParams();
     for (const [key, value] of Object.entries(params)) {
         if (value !== undefined) body.set(key, value);
@@ -99,7 +88,9 @@ async function postForm(
 
     if (!res.ok) {
         throw new TokenExchangeError(
-            (json?.error_description as string) ?? (json?.error as string) ?? `Request to ${tokenEndpoint} failed with ${res.status}`,
+            (json?.error_description as string) ??
+                (json?.error as string) ??
+                `Request to ${tokenEndpoint} failed with ${res.status}`,
             res.status,
             json
         );
@@ -115,7 +106,6 @@ export async function exchangeAuthorizationCode(params: {
     redirectUri: string;
     codeVerifier: string;
 }): Promise<TokenSet> {
-
     const redirectUri = params.redirectUri ?? params.config.redirectUri;
 
     if (!redirectUri) {
@@ -139,7 +129,6 @@ export async function refreshAccessToken(params: {
     endpoints: DiscoveryDocument;
     refreshToken: string;
 }): Promise<TokenSet> {
-
     const json = await postForm(params.config.fetch, params.endpoints.token_endpoint, {
         grant_type: "refresh_token",
         refresh_token: params.refreshToken,
@@ -163,7 +152,6 @@ export async function revokeToken(params: {
     tokenTypeHint?: "access_token" | "refresh_token";
     bearerToken: string;
 }): Promise<void> {
-
     const body = new URLSearchParams();
     body.set("token", params.token);
     if (params.tokenTypeHint) body.set("token_type_hint", params.tokenTypeHint);
@@ -180,7 +168,9 @@ export async function revokeToken(params: {
     if (!res.ok) {
         const json = await parseJsonResponse(res).catch(() => undefined);
         throw new TokenExchangeError(
-            (json?.error_description as string) ?? (json?.error as string) ?? `Token revocation failed with ${res.status}`,
+            (json?.error_description as string) ??
+                (json?.error as string) ??
+                `Token revocation failed with ${res.status}`,
             res.status,
             json
         );

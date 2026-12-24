@@ -15,7 +15,6 @@ const sendEmailSchema = z.object({
 // audit-log entries for actions that are known to send an email, as a best-effort activity
 // feed rather than a true delivery log (no open/bounce tracking).
 export const internalAdminEmailsController = {
-
     async listRecent(req: Request, res: Response, next: NextFunction) {
         try {
             const logs = await prisma.auditLog.findMany({
@@ -41,9 +40,12 @@ export const internalAdminEmailsController = {
             await emailService.sendManualAdminEmail(user.email, body.data.subject, body.data.message);
 
             await adminAuditService.logAdminEvent({
-                event: "EMAIL_SENT", actorId: req.user!.id, targetUserId: body.data.userId,
+                event: "EMAIL_SENT",
+                actorId: req.user!.id,
+                targetUserId: body.data.userId,
                 metadata: { subject: body.data.subject },
-                ip: req.ip, userAgent: req.get("User-Agent"),
+                ip: req.ip,
+                userAgent: req.get("User-Agent"),
             });
 
             res.json({ message: "Email sent" });

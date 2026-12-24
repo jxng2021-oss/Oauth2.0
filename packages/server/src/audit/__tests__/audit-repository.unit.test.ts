@@ -49,18 +49,40 @@ describe("auditRepository.create", () => {
     });
 
     it("drops null actor/target/application/client ids rather than writing nulls", async () => {
-        await auditRepository.create({ ...base, actorId: null as any, targetUserId: null as any, applicationId: null as any, oauthClientId: null as any });
+        await auditRepository.create({
+            ...base,
+            actorId: null as any,
+            targetUserId: null as any,
+            applicationId: null as any,
+            oauthClientId: null as any,
+        });
         expect(prismaMock.auditLog.create).toHaveBeenCalledWith({ data: { ...base } });
     });
 
     it("copies every supplied field through", async () => {
         await auditRepository.create({
-            ...base, actorId: "u-1", targetUserId: "u-2", workspaceId: "ws-9", resourceType: "WEBHOOK", resourceId: "wh-1",
-            correlationId: "corr-1", ip: "ip", userAgent: "ua", metadata: { x: 1 },
+            ...base,
+            actorId: "u-1",
+            targetUserId: "u-2",
+            workspaceId: "ws-9",
+            resourceType: "WEBHOOK",
+            resourceId: "wh-1",
+            correlationId: "corr-1",
+            ip: "ip",
+            userAgent: "ua",
+            metadata: { x: 1 },
         });
         expect(prismaMock.auditLog.create.mock.calls[0][0].data).toEqual({
-            ...base, actorId: "u-1", targetUserId: "u-2", workspaceId: "ws-9", resourceType: "WEBHOOK", resourceId: "wh-1",
-            correlationId: "corr-1", ip: "ip", userAgent: "ua", metadata: { x: 1 },
+            ...base,
+            actorId: "u-1",
+            targetUserId: "u-2",
+            workspaceId: "ws-9",
+            resourceType: "WEBHOOK",
+            resourceId: "wh-1",
+            correlationId: "corr-1",
+            ip: "ip",
+            userAgent: "ua",
+            metadata: { x: 1 },
         });
     });
 
@@ -69,8 +91,14 @@ describe("auditRepository.create", () => {
 
         await auditRepository.create({ ...base, applicationId: "app-1" });
 
-        expect(prismaMock.application.findUnique).toHaveBeenCalledWith({ where: { id: "app-1" }, select: { workspaceId: true } });
-        expect(prismaMock.auditLog.create.mock.calls[0][0].data).toMatchObject({ applicationId: "app-1", workspaceId: "ws-app" });
+        expect(prismaMock.application.findUnique).toHaveBeenCalledWith({
+            where: { id: "app-1" },
+            select: { workspaceId: true },
+        });
+        expect(prismaMock.auditLog.create.mock.calls[0][0].data).toMatchObject({
+            applicationId: "app-1",
+            workspaceId: "ws-app",
+        });
     });
 
     it("falls back to the OAuth client's application workspace when the application lookup yields none", async () => {
@@ -80,13 +108,19 @@ describe("auditRepository.create", () => {
         await auditRepository.create({ ...base, applicationId: "gone", oauthClientId: "c-1" });
 
         expect(prismaMock.oAuthClient.findUnique).toHaveBeenCalledWith({
-            where: { id: "c-1" }, select: { application: { select: { workspaceId: true } } },
+            where: { id: "c-1" },
+            select: { application: { select: { workspaceId: true } } },
         });
         expect(prismaMock.auditLog.create.mock.calls[0][0].data.workspaceId).toBe("ws-client");
     });
 
     it("an explicit workspaceId wins and skips every lookup", async () => {
-        await auditRepository.create({ ...base, workspaceId: "ws-explicit", applicationId: "app-1", oauthClientId: "c-1" });
+        await auditRepository.create({
+            ...base,
+            workspaceId: "ws-explicit",
+            applicationId: "app-1",
+            oauthClientId: "c-1",
+        });
         expect(prismaMock.application.findUnique).not.toHaveBeenCalled();
         expect(prismaMock.oAuthClient.findUnique).not.toHaveBeenCalled();
         expect(prismaMock.auditLog.create.mock.calls[0][0].data.workspaceId).toBe("ws-explicit");
@@ -152,16 +186,37 @@ describe("auditRepository.findMany — tenant scoping", () => {
         const from = new Date("2026-06-01T00:00:00Z");
         const to = new Date("2026-06-10T00:00:00Z");
 
-        await auditRepository.findMany("u-1", {
-            actorId: "u-9", clientId: "c-1", applicationId: "app-1", action: "LOGIN", status: "SUCCESS",
-            category: "ACCOUNT", severity: "INFO", resourceType: "OAUTH_CLIENT", correlationId: "corr-1",
-            from, to, limit: 10, offset: 20, search: "acme",
-        }, "ws-1");
+        await auditRepository.findMany(
+            "u-1",
+            {
+                actorId: "u-9",
+                clientId: "c-1",
+                applicationId: "app-1",
+                action: "LOGIN",
+                status: "SUCCESS",
+                category: "ACCOUNT",
+                severity: "INFO",
+                resourceType: "OAUTH_CLIENT",
+                correlationId: "corr-1",
+                from,
+                to,
+                limit: 10,
+                offset: 20,
+                search: "acme",
+            },
+            "ws-1"
+        );
 
         const args = prismaMock.auditLog.findMany.mock.calls[0][0];
         expect(args.where).toMatchObject({
-            actorId: "u-9", oauthClientId: "c-1", action: "LOGIN", status: "SUCCESS", category: "ACCOUNT",
-            severity: "INFO", resourceType: "OAUTH_CLIENT", correlationId: "corr-1",
+            actorId: "u-9",
+            oauthClientId: "c-1",
+            action: "LOGIN",
+            status: "SUCCESS",
+            category: "ACCOUNT",
+            severity: "INFO",
+            resourceType: "OAUTH_CLIENT",
+            correlationId: "corr-1",
             OR: [{ applicationId: "app-1" }, { oauthClient: { applicationId: "app-1" } }],
             createdAt: { gte: from, lte: to },
         });
@@ -193,8 +248,20 @@ describe("auditRepository.findMany — resource names", () => {
     it("resolves names for applications, clients, webhooks, API keys and signing keys in one batched query per type", async () => {
         prismaMock.oAuthClient.findMany.mockResolvedValue([]);
         prismaMock.auditLog.findMany.mockResolvedValue([
-            { id: "1", resourceType: "APPLICATION", resourceId: "app-1", application: { name: "Acme" }, oauthClient: null },
-            { id: "2", resourceType: "OAUTH_CLIENT", resourceId: "c-1", application: null, oauthClient: { id: "c-1", name: "Web", platform: "web" } },
+            {
+                id: "1",
+                resourceType: "APPLICATION",
+                resourceId: "app-1",
+                application: { name: "Acme" },
+                oauthClient: null,
+            },
+            {
+                id: "2",
+                resourceType: "OAUTH_CLIENT",
+                resourceId: "c-1",
+                application: null,
+                oauthClient: { id: "c-1", name: "Web", platform: "web" },
+            },
             { id: "3", resourceType: "WEBHOOK", resourceId: "wh-1", application: null, oauthClient: null },
             { id: "4", resourceType: "API_KEY", resourceId: "k-1", application: null, oauthClient: null },
             { id: "5", resourceType: "SIGNING_KEY", resourceId: "sk-1", application: null, oauthClient: null },
@@ -210,12 +277,21 @@ describe("auditRepository.findMany — resource names", () => {
         const logs = await auditRepository.findMany("u-1", {});
 
         expect(prismaMock.webhookSubscription.findMany).toHaveBeenCalledWith({
-            where: { id: { in: ["wh-1", "wh-deleted"] } }, select: { id: true, name: true },
+            where: { id: { in: ["wh-1", "wh-deleted"] } },
+            select: { id: true, name: true },
         });
         expect(prismaMock.apiKey.findMany).toHaveBeenCalledTimes(1);
         expect(prismaMock.signingKey.findMany).toHaveBeenCalledTimes(1);
         expect(logs.map((l) => l.resourceName)).toEqual([
-            "Acme", "Web", "Deploy hook", "CI key", "kid-abc", null, null, null, null,
+            "Acme",
+            "Web",
+            "Deploy hook",
+            "CI key",
+            "kid-abc",
+            null,
+            null,
+            null,
+            null,
         ]);
     });
 
@@ -238,9 +314,12 @@ describe("auditRepository simple queries", () => {
     it("findByCorrelationId returns that flow's events oldest first", async () => {
         prismaMock.auditLog.findMany.mockResolvedValue([{ id: "1" }]);
         const rows = await auditRepository.findByCorrelationId("corr-1");
-        expect(prismaMock.auditLog.findMany).toHaveBeenCalledWith(expect.objectContaining({
-            where: { correlationId: "corr-1" }, orderBy: { createdAt: "asc" },
-        }));
+        expect(prismaMock.auditLog.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: { correlationId: "corr-1" },
+                orderBy: { createdAt: "asc" },
+            })
+        );
         expect(rows).toEqual([{ id: "1" }]);
     });
 
@@ -266,9 +345,11 @@ describe("auditRepository.getClientEvents", () => {
 
         const result = await auditRepository.getClientEvents("u-1", "c-other");
 
-        expect(prismaMock.oAuthClient.findFirst).toHaveBeenCalledWith(expect.objectContaining({
-            where: { id: "c-other", application: { ownerId: "u-1" } },
-        }));
+        expect(prismaMock.oAuthClient.findFirst).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: { id: "c-other", application: { ownerId: "u-1" } },
+            })
+        );
         expect(result).toBeNull();
         expect(prismaMock.auditLog.findMany).not.toHaveBeenCalled();
     });
@@ -277,17 +358,51 @@ describe("auditRepository.getClientEvents", () => {
         prismaMock.oAuthClient.findFirst.mockResolvedValue({ id: "c-1", application: { name: "Acme" } });
         const t = (m: number) => new Date(NOW.getTime() - m * 60_000);
         prismaMock.auditLog.findMany.mockResolvedValue([
-            { id: "e1", correlationId: "flow-b", createdAt: t(50), resourceType: null, resourceId: null, application: null, oauthClient: null },
-            { id: "e2", correlationId: null, createdAt: t(40), resourceType: null, resourceId: null, application: null, oauthClient: null },
-            { id: "e3", correlationId: "flow-b", createdAt: t(30), resourceType: null, resourceId: null, application: null, oauthClient: null },
-            { id: "e4", correlationId: "flow-a", createdAt: t(60), resourceType: null, resourceId: null, application: null, oauthClient: null },
+            {
+                id: "e1",
+                correlationId: "flow-b",
+                createdAt: t(50),
+                resourceType: null,
+                resourceId: null,
+                application: null,
+                oauthClient: null,
+            },
+            {
+                id: "e2",
+                correlationId: null,
+                createdAt: t(40),
+                resourceType: null,
+                resourceId: null,
+                application: null,
+                oauthClient: null,
+            },
+            {
+                id: "e3",
+                correlationId: "flow-b",
+                createdAt: t(30),
+                resourceType: null,
+                resourceId: null,
+                application: null,
+                oauthClient: null,
+            },
+            {
+                id: "e4",
+                correlationId: "flow-a",
+                createdAt: t(60),
+                resourceType: null,
+                resourceId: null,
+                application: null,
+                oauthClient: null,
+            },
         ]);
 
         const result = await auditRepository.getClientEvents("u-1", "c-1");
 
-        expect(prismaMock.auditLog.findMany).toHaveBeenCalledWith(expect.objectContaining({
-            where: { oauthClientId: "c-1", category: "ACCOUNT", createdAt: { gte: SINCE_30D } },
-        }));
+        expect(prismaMock.auditLog.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: { oauthClientId: "c-1", category: "ACCOUNT", createdAt: { gte: SINCE_30D } },
+            })
+        );
         expect(result!.clientName).toBe("Acme");
         expect(result!.flows.map((f) => f.correlationId)).toEqual(["flow-a", "flow-b", "e2"]);
         expect(result!.flows[1].events.map((e) => e.id)).toEqual(["e1", "e3"]);
@@ -314,13 +429,15 @@ describe("auditRepository.getUsageSummary", () => {
 
         await auditRepository.getUsageSummary("u-1", "ws-1", "c-1", "app-1");
 
-        expect(prismaMock.oAuthClient.findMany).toHaveBeenCalledWith(expect.objectContaining({
-            where: {
-                application: { ownerId: "u-1", name: { not: "system" }, workspaceId: "ws-1" },
-                id: "c-1",
-                applicationId: "app-1",
-            },
-        }));
+        expect(prismaMock.oAuthClient.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    application: { ownerId: "u-1", name: { not: "system" }, workspaceId: "ws-1" },
+                    id: "c-1",
+                    applicationId: "app-1",
+                },
+            })
+        );
     });
 
     it("without narrowing, scopes to the owner only", async () => {
@@ -349,21 +466,32 @@ describe("auditRepository.getUsageSummary", () => {
         expect(prismaMock.auditLog.count).toHaveBeenNthCalledWith(2, {
             where: { action: "CONSENT_GRANTED", oauthClientId: { in: ["c-1", "c-2"] }, createdAt: { gte: SINCE_30D } },
         });
-        expect(prismaMock.webhookSubscription.count).toHaveBeenCalledWith({ where: { oauthClientId: { in: ["c-1", "c-2"] }, isActive: true } });
+        expect(prismaMock.webhookSubscription.count).toHaveBeenCalledWith({
+            where: { oauthClientId: { in: ["c-1", "c-2"] }, isActive: true },
+        });
 
         expect(summary).toMatchObject({
             tokensIssued30d: 12,
             activeClients: 1,
             consentsGranted30d: 4,
             activeWebhooks: 2,
-            dailyTokenIssuance: [{ date: "2026-06-13", count: 5 }, { date: "2026-06-14", count: 7 }],
+            dailyTokenIssuance: [
+                { date: "2026-06-13", count: 5 },
+                { date: "2026-06-14", count: 7 },
+            ],
         });
         // Sorted by client name, then newest flow first; earliest event sets startedAt; rows
         // without a client are skipped; an id with no matching client shows as "Unknown".
         expect(summary.eventsByClient).toEqual([
             { clientId: "c-2", clientName: "Alpha", correlationId: "l3", count: 1, startedAt: t(5).toISOString() },
             { clientId: "c-1", clientName: "Beta", correlationId: "f1", count: 2, startedAt: t(20).toISOString() },
-            { clientId: "c-unknown", clientName: "Unknown", correlationId: "f9", count: 1, startedAt: t(2).toISOString() },
+            {
+                clientId: "c-unknown",
+                clientName: "Unknown",
+                correlationId: "f9",
+                count: 1,
+                startedAt: t(2).toISOString(),
+            },
         ]);
     });
 

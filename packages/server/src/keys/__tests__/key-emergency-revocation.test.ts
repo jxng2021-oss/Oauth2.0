@@ -116,10 +116,15 @@ describe("Emergency signing-key revocation (SEC-019 / OAUTH-09)", () => {
 
         it("revokes an active key and immediately clears its Redis verification cache entry", async () => {
             (prisma.signingKey.findUnique as any).mockResolvedValue({
-                kid: KID, isRevoked: false, oauthClientId: OAUTH_CLIENT_ID,
+                kid: KID,
+                isRevoked: false,
+                oauthClientId: OAUTH_CLIENT_ID,
             });
             (prisma.signingKey.update as any).mockResolvedValue({
-                kid: KID, isRevoked: true, revokedAt: new Date(), oauthClientId: OAUTH_CLIENT_ID,
+                kid: KID,
+                isRevoked: true,
+                revokedAt: new Date(),
+                oauthClientId: OAUTH_CLIENT_ID,
             });
 
             const result = await keyService.revokeKey(KID);

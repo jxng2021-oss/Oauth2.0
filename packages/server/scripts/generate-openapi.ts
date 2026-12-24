@@ -60,14 +60,23 @@ for (const file of walk(srcDir)) {
 
     source.forEachChild(function visit(node) {
         // export const fooRoutes = Router(...)  /  const app = express()
-        if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && ts.isCallExpression(node.initializer)) {
+        if (
+            ts.isVariableDeclaration(node) &&
+            ts.isIdentifier(node.name) &&
+            node.initializer &&
+            ts.isCallExpression(node.initializer)
+        ) {
             const callee = node.initializer.expression.getText();
             if (callee === "Router" || callee === "express.Router" || (isIndex && callee === "express")) {
                 local.set(node.name.text, { file, routes: [], mounts: [], wide: [] });
             }
         }
         // receiver.method(...args)
-        if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && ts.isIdentifier(node.expression.expression)) {
+        if (
+            ts.isCallExpression(node) &&
+            ts.isPropertyAccessExpression(node.expression) &&
+            ts.isIdentifier(node.expression.expression)
+        ) {
             const info = local.get(node.expression.expression.text);
             const method = node.expression.name.text;
             const args = [...node.arguments];
@@ -80,10 +89,17 @@ for (const file of walk(srcDir)) {
                     const routerArgs = names.filter((n) => /Routes?$|Route$/.test(n));
                     const mw = names.filter((n) => !/Routes?$|Route$/.test(n));
                     // Express applies router.use(mw) only to routes and mounts declared after it.
-                    for (const r of routerArgs) info.mounts.push({ seq: seq++, path, router: r, wideBefore: [...info.wide, ...mw] });
+                    for (const r of routerArgs)
+                        info.mounts.push({ seq: seq++, path, router: r, wideBefore: [...info.wide, ...mw] });
                     if (!hasPath && routerArgs.length === 0) info.wide.push(...mw);
                 } else if (hasPath) {
-                    info.routes.push({ seq: seq++, method, path, middleware: names.slice(0, -1), wideBefore: [...info.wide] });
+                    info.routes.push({
+                        seq: seq++,
+                        method,
+                        path,
+                        middleware: names.slice(0, -1),
+                        wideBefore: [...info.wide],
+                    });
                 }
             }
         }
@@ -106,7 +122,12 @@ function collect(info: RouterInfo, prefix: string, inherited: string[], seen: Se
     const items = [...info.routes, ...info.mounts].sort((a, b) => a.seq - b.seq);
     for (const item of items) {
         if ("method" in item) {
-            ops.push({ method: item.method, path: join2(prefix, item.path), middleware: [...inherited, ...item.wideBefore, ...item.middleware], source: relative(root, info.file).replaceAll("\\", "/") });
+            ops.push({
+                method: item.method,
+                path: join2(prefix, item.path),
+                middleware: [...inherited, ...item.wideBefore, ...item.middleware],
+                source: relative(root, info.file).replaceAll("\\", "/"),
+            });
             continue;
         }
         const child = routers.get(item.router);
@@ -119,16 +140,29 @@ collect(app, "", [], new Set());
 const toOpenApiPath = (p: string) => p.replace(/:(\w+)/g, "{$1}");
 const paths: Record<string, Record<string, unknown>> = {};
 const shadowed: string[] = [];
-for (const op of [...ops].sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method) || ops.indexOf(a) - ops.indexOf(b))) {
+for (const op of [...ops].sort(
+    (a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method) || ops.indexOf(a) - ops.indexOf(b)
+)) {
     const path = toOpenApiPath(op.path);
     if (paths[path]?.[op.method]) {
-        shadowed.push(`${op.method.toUpperCase()} ${op.path} (${op.source}) is never reached: an earlier declaration handles it`);
+        shadowed.push(
+            `${op.method.toUpperCase()} ${op.path} (${op.source}) is never reached: an earlier declaration handles it`
+        );
         continue;
     }
-    const params = [...op.path.matchAll(/:(\w+)/g)].map((m) => ({ name: m[1], in: "path", required: true, schema: { type: "string" } }));
+    const params = [...op.path.matchAll(/:(\w+)/g)].map((m) => ({
+        name: m[1],
+        in: "path",
+        required: true,
+        schema: { type: "string" },
+    }));
     const authenticated = op.middleware.some((m) => /^authenticate|requireInternalAdmin|authenticateAdmin/.test(m));
     const rateLimit = op.middleware.filter((m) => m.startsWith("rateLimit")).map((m) => m.replace(/^rateLimitBy/, ""));
-    const tag = op.path.split("/").filter(Boolean)[0]?.replace(/^\.well-known$/, "discovery") ?? "root";
+    const tag =
+        op.path
+            .split("/")
+            .filter(Boolean)[0]
+            ?.replace(/^\.well-known$/, "discovery") ?? "root";
     paths[path] ??= {};
     paths[path][op.method] = {
         operationId: `${op.method}_${op.path.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "") || "root"}`,
@@ -153,7 +187,12 @@ const spec = {
     servers: [{ url: "http://localhost:4000" }],
     components: {
         securitySchemes: {
-            sessionCookie: { type: "apiKey", in: "cookie", name: "session_token", description: "AuthCore session cookie, set by /users/login." },
+            sessionCookie: {
+                type: "apiKey",
+                in: "cookie",
+                name: "session_token",
+                description: "AuthCore session cookie, set by /users/login.",
+            },
         },
     },
     paths,
@@ -164,7 +203,11 @@ const count = ops.length - shadowed.length;
 for (const s of shadowed) console.warn(`warning: ${s}`);
 if (process.argv.includes("--check")) {
     let current = "";
-    try { current = readFileSync(outFile, "utf8"); } catch { /* missing */ }
+    try {
+        current = readFileSync(outFile, "utf8");
+    } catch {
+        /* missing */
+    }
     if (current.replace(/\r\n/g, "\n") !== json) {
         console.error("openapi.json is out of date. Run: npm run openapi -w packages/server");
         process.exit(1);

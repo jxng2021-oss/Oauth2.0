@@ -80,9 +80,19 @@ describe("Outbound social-login PKCE and (Google) nonce (SEC-039)", () => {
             global.fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
                 if (url.toString().includes("oauth2.googleapis.com/token")) {
                     capturedBody = init!.body as URLSearchParams;
-                    return new Response(JSON.stringify({ access_token: "tok", id_token: "idt", expires_in: 3600, token_type: "Bearer" }), { status: 200 });
+                    return new Response(
+                        JSON.stringify({
+                            access_token: "tok",
+                            id_token: "idt",
+                            expires_in: 3600,
+                            token_type: "Bearer",
+                        }),
+                        { status: 200 }
+                    );
                 }
-                return new Response(JSON.stringify({ sub: "1", email: "a@b.com", email_verified: true }), { status: 200 });
+                return new Response(JSON.stringify({ sub: "1", email: "a@b.com", email_verified: true }), {
+                    status: 200,
+                });
             }) as any;
 
             await googleAuthService.exchangeCode("auth-code", consumed.codeVerifier);
@@ -96,9 +106,19 @@ describe("Outbound social-login PKCE and (Google) nonce (SEC-039)", () => {
             global.fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
                 if (url.toString().includes("oauth2.googleapis.com/token")) {
                     capturedBody = init!.body as URLSearchParams;
-                    return new Response(JSON.stringify({ access_token: "tok", id_token: "idt", expires_in: 3600, token_type: "Bearer" }), { status: 200 });
+                    return new Response(
+                        JSON.stringify({
+                            access_token: "tok",
+                            id_token: "idt",
+                            expires_in: 3600,
+                            token_type: "Bearer",
+                        }),
+                        { status: 200 }
+                    );
                 }
-                return new Response(JSON.stringify({ sub: "1", email: "a@b.com", email_verified: true }), { status: 200 });
+                return new Response(JSON.stringify({ sub: "1", email: "a@b.com", email_verified: true }), {
+                    status: 200,
+                });
             }) as any;
 
             await googleAuthService.exchangeCodeWithCredentials({

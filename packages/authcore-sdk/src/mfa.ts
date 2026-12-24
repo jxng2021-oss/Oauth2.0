@@ -21,6 +21,10 @@ export async function enableMFA(authcore: AuthCore, accessToken: string, totpCod
 }
 
 /** Turns MFA off. Requires a current TOTP code to confirm the user still controls the second factor. */
-export async function disableMFA(authcore: AuthCore, accessToken: string, totpCode: string): Promise<{ message: string }> {
+export async function disableMFA(
+    authcore: AuthCore,
+    accessToken: string,
+    totpCode: string
+): Promise<{ message: string }> {
     return accountRequest(authcore, accessToken, "POST", "/oauth/account/mfa/disable", { totpCode });
 }

@@ -29,7 +29,7 @@ function walk(dir: string, files: string[] = []): string[] {
     return files;
 }
 
-describe("No legacy User.role===\"ADMIN\" checks remain in production source (SEC-003 / TENANT-02)", () => {
+describe('No legacy User.role==="ADMIN" checks remain in production source (SEC-003 / TENANT-02)', () => {
     it("zero production .ts files under src/ reference the legacy role field for admin checks", () => {
         const offenders: string[] = [];
 

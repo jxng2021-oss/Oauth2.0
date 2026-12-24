@@ -1,7 +1,6 @@
 import { prisma } from "../lib/prisma.js";
 
 export const permissionRepository = {
-
     async create(data: { applicationId: string; key: string; resource: string; action: string; description?: string }) {
         return prisma.applicationPermission.create({ data });
     },
@@ -14,13 +13,7 @@ export const permissionRepository = {
         return prisma.applicationPermission.findUnique({ where: { applicationId_key: { applicationId, key } } });
     },
 
-    async findMany(params: {
-        applicationId: string;
-        search?: string;
-        resource?: string;
-        page: number;
-        limit: number;
-    }) {
+    async findMany(params: { applicationId: string; search?: string; resource?: string; page: number; limit: number }) {
         const { applicationId, search, resource, page, limit } = params;
 
         const where = {

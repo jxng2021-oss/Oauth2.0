@@ -39,7 +39,6 @@ function extractOrigin(headerValue: string | undefined): string | null {
 }
 
 export function resolveAppType(req: Request): AppType {
-
     // Origin is set by the browser itself on every cross-origin fetch/XHR (which every one of
     // these first-party frontends' API calls is, being on a different port than the API server)
     // and cannot be overridden by page JavaScript — unlike a custom header, a script running on

@@ -10,7 +10,7 @@ const apiInstance = axios.create({
     baseURL: API_BASE_URL,
     withCredentials: true,
     headers: {
-        'x-app-type': 'accounts',  // Identify as console app
+        "x-app-type": "accounts", // Identify as console app
     },
 });
 
@@ -63,18 +63,16 @@ if (typeof window !== "undefined") {
 apiInstance.interceptors.response.use(
     (response) => response,
     async (error) => {
-
-        if (typeof window !== 'undefined' && window.location.pathname === '/auth/login') {
+        if (typeof window !== "undefined" && window.location.pathname === "/auth/login") {
             return Promise.reject(error);
         }
 
         if (error.response?.status === 401) {
-
             // Only the dashboard requires a session. Public pages (landing, /auth/signup,
             // /auth/forgot-password, /auth/reset-password, /verify-email) also trigger AuthProvider's
             // GET /users/me, and a 401 there just means "logged out" — redirecting would make
             // them unreachable (e.g. a password-reset link bounced straight to login).
-            const isOnProtectedPage = window.location.pathname.startsWith('/dashboard');
+            const isOnProtectedPage = window.location.pathname.startsWith("/dashboard");
 
             if (isOnProtectedPage) {
                 window.location.href = "/auth/login";

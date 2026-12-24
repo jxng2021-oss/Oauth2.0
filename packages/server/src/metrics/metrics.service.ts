@@ -38,7 +38,6 @@ interface MetricData {
 }
 
 class MetricsService {
-
     private metrics: MetricData = {
         totalRequests: 0,
         totalErrors: 0,
@@ -76,7 +75,7 @@ class MetricsService {
         this.responseTimes.push(duration);
         if (this.responseTimes.length > 1000) this.responseTimes.shift();
 
-        const avg = this.responseTimes.reduce((a,b) => a + b, 0) / this.responseTimes.length;
+        const avg = this.responseTimes.reduce((a, b) => a + b, 0) / this.responseTimes.length;
         this.metrics.averageResponseTime = Math.round(avg);
     }
 
@@ -131,21 +130,20 @@ class MetricsService {
     setActiveUsers(count: number) {
         this.metrics.activeUsers = count;
     }
-    
+
     getMetrics(): MetricData {
         return { ...this.metrics };
     }
-    
+
     getRequestCounts() {
         return Object.fromEntries(this.requestCounts);
     }
-    
+
     getErrorCounts() {
         return Object.fromEntries(this.errorCounts);
     }
 
     reset() {
-
         this.metrics = {
             totalRequests: 0,
             totalErrors: 0,

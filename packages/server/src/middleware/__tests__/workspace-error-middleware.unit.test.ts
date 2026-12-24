@@ -77,7 +77,9 @@ describe("errorMiddleware", () => {
         const res = makeRes();
         errorMiddleware(parsed.error, {} as any, res, vi.fn());
         expect(res.status).toHaveBeenCalledWith(400);
-        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: "validation_error", message: expect.stringMatching(/^key: /) }));
+        expect(res.json).toHaveBeenCalledWith(
+            expect.objectContaining({ error: "validation_error", message: expect.stringMatching(/^key: /) })
+        );
         expect(errSpy).not.toHaveBeenCalled();
     });
 
