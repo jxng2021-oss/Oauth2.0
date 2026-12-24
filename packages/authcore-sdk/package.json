@@ -41,7 +41,7 @@
     "vitest": "^4.1.10"
   },
   "peerDependencies": {
-    "express": ">=4"
+    "express": "^5.3.0"
   },
   "peerDependenciesMeta": {
     "express": {
