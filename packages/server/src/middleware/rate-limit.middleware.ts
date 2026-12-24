@@ -3,6 +3,7 @@ import { redis } from "../lib/redis.js";
 import type { Request, Response, NextFunction } from "express";
 import { AppError } from "./error.middleware.js";
 import { auditService } from "../audit/audit.service.js";
+import { env } from "../lib/env.js";
 
 // Limiters
 
@@ -31,6 +32,39 @@ const sensitiveActionLimiter = new RateLimiterRedis({
     duration: 60 * 15, // 5 requests per 15 mins
     blockDuration: 60 * 15,
 });
+
+// Baseline for every route, mounted once in index.ts ahead of all routers: a cap on how many
+// requests one IP can make across the whole API, on top of the per-route limiters below (which
+// stay much stricter where it matters: login, token, password reset, MFA).
+const globalLimiter = new RateLimiterRedis({
+    storeClient: redis,
+    keyPrefix: "rl:global",
+    points: env.RATE_LIMIT_GLOBAL_PER_MINUTE,
+    duration: 60,
+});
+
+export async function globalRateLimit(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+        await globalLimiter.consume(req.ip ?? "unknown");
+        next();
+    } catch (err) {
+        if (err instanceof Error) {
+            // The store (Redis) failed, not the limit. Fail open here so a Redis outage doesn't take
+            // the whole API down; the per-route limiters on sensitive endpoints still fail closed.
+            console.error(`[rate-limit-store-unavailable] global limiter: ${err.message}`);
+            next();
+            return;
+        }
+        const retryAfterMs = (err as { msBeforeNext?: number }).msBeforeNext ?? 60_000;
+        res.set("Retry-After", String(Math.ceil(retryAfterMs / 1000)));
+        auditService.logRateLimitExceeded(req.ip, req.get("User-Agent"), {
+            path: req.originalUrl,
+            method: req.method,
+            userId: req.user?.id,
+        });
+        next(new AppError(429, "rate_limit_exceeded", "Too many requests, please try again"));
+    }
+}
 
 // Middleware factories
 

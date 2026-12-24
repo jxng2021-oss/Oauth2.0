@@ -6,6 +6,9 @@ const envSchema = z
         // Server
         NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
         PORT: z.coerce.number().default(4000),
+        // Requests per minute any one IP may make across the whole API (on top of the stricter
+        // per-route limits).
+        RATE_LIMIT_GLOBAL_PER_MINUTE: z.coerce.number().int().positive().default(300),
 
         // Database
         DATABASE_URL: z.string().min(1),

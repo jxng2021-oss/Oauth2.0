@@ -6,12 +6,16 @@ import type { Workspace } from "../generated/prisma/client.js";
 const ALLOWED_STAGES = ["dev", "staging", "prod"];
 
 function slugify(input: string): string {
-    return input
-        .toLowerCase()
-        .trim()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "")
-        .slice(0, 50);
+    return (
+        input
+            .toLowerCase()
+            .trim()
+            .replace(/[^a-z0-9]+/g, "-")
+            // Runs were collapsed to one "-" above, so a single leading/trailing dash is all there is
+            // to trim (and this pattern, unlike /^-+|-+$/, is linear on any input).
+            .replace(/^-|-$/g, "")
+            .slice(0, 50)
+    );
 }
 
 export const workspaceService = {

@@ -6,6 +6,7 @@ import { prisma } from "../lib/prisma.js";
 import { redis } from "../lib/redis.js";
 import { userRepository } from "./user.repository.js";
 import { AppError } from "../middleware/error.middleware.js";
+import { forLog } from "../lib/sanitize.js";
 import { encryptionService } from "../lib/encryption.service.js";
 import { securityPolicyService } from "../oauth/services/security-policy.service.js";
 
@@ -41,15 +42,15 @@ async function isFreshTotpCode(userId: string, totpCode: string): Promise<boolea
         const result = await redis.set(key, "1", "EX", TOTP_REPLAY_TTL_SECONDS, "NX");
 
         if (result === null) {
-            console.warn(`[totp-replay-rejected] user=${userId}`);
+            console.warn(`[totp-replay-rejected] user=${forLog(userId)}`);
             return false;
         }
 
         return true;
     } catch (err) {
+        // One string, no format arguments: user data must never be read as a console format string.
         console.error(
-            `[totp-replay-check-failed] user=${userId} redis error:`,
-            err instanceof Error ? err.message : err
+            `[totp-replay-check-failed] user=${forLog(userId)} redis error: ${forLog(err instanceof Error ? err.message : err)}`
         );
         return true;
     }

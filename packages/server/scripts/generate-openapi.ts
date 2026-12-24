@@ -159,7 +159,7 @@ for (const op of [...ops].sort(
         required: true,
         schema: { type: "string" },
     }));
-    const authenticated = op.middleware.some((m) => /^authenticate|requireInternalAdmin|authenticateAdmin/.test(m));
+    const authenticated = op.middleware.some((m) => /^(authenticate|requireInternalAdmin|authenticateAdmin)/.test(m));
     const rateLimit = op.middleware.filter((m) => m.startsWith("rateLimit")).map((m) => m.replace(/^rateLimitBy/, ""));
     const tag =
         op.path

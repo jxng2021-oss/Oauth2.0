@@ -1,4 +1,5 @@
 import type { Response } from "express";
+import { escapeHtml } from "../lib/sanitize.js";
 
 // GET /oauth/authorize is hit by a direct browser navigation (redirected from the
 // third-party client), not an XHR call — so when it fails, the visitor should see a
@@ -86,13 +87,4 @@ export function renderOAuthErrorPage(res: Response, statusCode: number, code: st
     `;
 
     res.status(statusCode).type("html").send(html);
-}
-
-function escapeHtml(value: string): string {
-    return value
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
 }

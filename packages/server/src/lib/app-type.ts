@@ -1,5 +1,6 @@
 import type { Request } from "express";
 import { env } from "./env.js";
+import { forLog } from "./sanitize.js";
 
 // Which first-party dashboard-style frontend a cookie-based session request came from —
 // each gets its own access/refresh cookie pair so a browser can be signed into more than one
@@ -63,7 +64,7 @@ export function resolveAppType(req: Request): AppType {
         headerHint !== resolved
     ) {
         console.warn(
-            `[app-type-header-origin-mismatch] x-app-type header="${headerHint}" but origin-resolved="${resolved}" (origin="${req.headers.origin ?? ""}", referer="${req.headers.referer ?? ""}") — the header is ignored, origin-based resolution is authoritative`
+            `[app-type-header-origin-mismatch] x-app-type header="${forLog(headerHint)}" but origin-resolved="${resolved}" (origin="${forLog(req.headers.origin)}", referer="${forLog(req.headers.referer)}") — the header is ignored, origin-based resolution is authoritative`
         );
     }
 

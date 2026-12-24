@@ -1,5 +1,6 @@
 import nodemailer, { TransportOptions } from "nodemailer";
 import { env } from "../lib/env.js";
+import { escapeHtml, forLog } from "../lib/sanitize.js";
 
 // Port 465 is implicit TLS (secure: true); 587/25 (Gmail, most providers) negotiate TLS via
 // STARTTLS after connecting in plaintext (secure: false) — nodemailer handles the upgrade.
@@ -28,7 +29,7 @@ const consoleTransporter = {
                 .replace(/\s+/g, " ")
                 .trim();
         console.log(
-            `\n📧 [EMAIL_MODE=console] email not sent\n   To:      ${mail.to}\n   Subject: ${mail.subject}\n   ${body}\n`
+            `\n📧 [EMAIL_MODE=console] email not sent\n   To:      ${forLog(mail.to)}\n   Subject: ${forLog(mail.subject)}\n   ${forLog(body, 5000)}\n`
         );
     },
 };
@@ -44,7 +45,8 @@ export const emailService = {
             from: env.SMTP_FROM,
             to,
             subject,
-            html: `<p>${message}</p>`,
+            // The admin's message is plain text: escape it, so markup in it can't change the email's HTML.
+            html: `<p>${escapeHtml(message)}</p>`,
             text: message,
         });
     },
@@ -152,7 +154,7 @@ export const emailService = {
             html,
         });
 
-        console.log(`📧 Signup verification code sent to ${to}`);
+        console.log(`📧 Signup verification code sent to ${forLog(to)}`);
     },
 
     // Gates a security-sensitive self-service action (enabling MFA, registering a passkey)

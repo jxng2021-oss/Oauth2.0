@@ -26,6 +26,9 @@ x-server-env: &server-env
   SMTP_FROM: noreply@authcore.test
   EMAIL_MODE: smtp
   PASSKEY_RP_ID: localhost
+  # The whole CI run (e2e, the ZAP scan, the conformance suite) comes from one IP, far above a
+  # real user's rate; the per-route limits stay at their production values.
+  RATE_LIMIT_GLOBAL_PER_MINUTE: "100000"
   # Placeholder social-login apps, so "Sign in with Google/GitHub" redirects as it would in
   # production instead of answering "not configured" (500). Never called: no real credentials.
   GOOGLE_CLIENT_ID: ci-google-client

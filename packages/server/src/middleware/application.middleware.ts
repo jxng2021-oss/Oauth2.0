@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { AppError } from "./error.middleware.js";
+import { forLog } from "../lib/sanitize.js";
 import { applicationRepository } from "../applications/application.repository.js";
 import { permissionService } from "../admin-rbac/permission.service.js";
 
@@ -34,7 +35,7 @@ export const requireApplication = async (req: Request, _res: Response, next: Nex
             // (see docs/security/SECURITY-HARDENING-ROADMAP.md Phase 2); logging here in the
             // interim so a spike is at least visible in application logs.
             console.warn(
-                `[cross-tenant-access-denied] user=${req.user!.id} applicationId=${applicationId} path=${req.originalUrl}`
+                `[cross-tenant-access-denied] user=${forLog(req.user!.id)} applicationId=${forLog(applicationId)} path=${forLog(req.originalUrl)}`
             );
             throw new AppError(403, "forbidden", "Access denied");
         }

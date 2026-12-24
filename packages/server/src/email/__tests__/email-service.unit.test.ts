@@ -124,6 +124,17 @@ describe("emailService", () => {
             });
         });
 
+        it("sendManualAdminEmail escapes markup in the message, so it can't change the email's HTML", async () => {
+            const svc = await load();
+            await svc.sendManualAdminEmail("a@b.co", "Hi", '<a href="https://evil.test">Click</a>');
+            expect(sendMail).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    html: "<p>&lt;a href=&quot;https://evil.test&quot;&gt;Click&lt;/a&gt;</p>",
+                    text: '<a href="https://evil.test">Click</a>',
+                })
+            );
+        });
+
         it("propagates an SMTP failure to the caller", async () => {
             const svc = await load();
             sendMail.mockRejectedValue(new Error("ECONNREFUSED"));

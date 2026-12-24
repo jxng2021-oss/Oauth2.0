@@ -27,6 +27,7 @@ import { startClientRetentionJob } from "./clients/client-retention.job.js";
 import { deriveKeyStatus } from "./keys/key.service.js";
 import { verifyOrigin } from "./middleware/csrf-origin.middleware.js";
 import { verifyCsrfToken } from "./middleware/csrf-token.middleware.js";
+import { globalRateLimit } from "./middleware/rate-limit.middleware.js";
 
 // helmet's dual CJS/ESM typings resolve inconsistently across build
 // environments, so cast through `any` rather than rely on whichever
@@ -37,6 +38,7 @@ const app = express();
 
 app.set("trust proxy", 1);
 app.use(helmet());
+app.use(globalRateLimit);
 app.use(
     cors({
         origin: [env.ACCOUNTS_URL, env.CONSOLE_URL, env.OAUTH_URL, env.ADMIN_URL],

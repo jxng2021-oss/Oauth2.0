@@ -39,7 +39,7 @@ vi.mock("../../audit/audit.service.js", () => ({
     auditService: { logRateLimitExceeded: vi.fn() },
 }));
 
-import { rateLimitByIp, rateLimitByUser } from "../rate-limit.middleware.js";
+import { globalRateLimit, rateLimitByIp, rateLimitByUser } from "../rate-limit.middleware.js";
 import { auditService } from "../../audit/audit.service.js";
 
 function limiter(prefix: string) {
@@ -150,5 +150,49 @@ describe("rate-limit middleware", () => {
         limiterState.failWith = new Error("redis down");
         const next = await hit(rateLimitByIp("auth"), req());
         expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 429 }));
+    });
+
+    describe("globalRateLimit (every route, per IP)", () => {
+        const res = () => ({ set: vi.fn() }) as any;
+
+        it("allows RATE_LIMIT_GLOBAL_PER_MINUTE requests per IP per minute (default 300)", () => {
+            expect(limiter("rl:global").opts).toMatchObject({ points: 300, duration: 60, storeClient: { fake: true } });
+        });
+
+        it("lets requests through under the limit, keyed by IP", async () => {
+            const next = vi.fn();
+            await globalRateLimit(req(), res(), next);
+            expect(next).toHaveBeenCalledWith();
+            expect(limiter("rl:global").consumed).toEqual(["1.2.3.4"]);
+        });
+
+        it("answers 429 with Retry-After once one IP is over the limit, audits it, and leaves other IPs alone", async () => {
+            for (let i = 0; i < 300; i++) await globalRateLimit(req(), res(), vi.fn());
+            const r = res();
+            const next = vi.fn();
+            await globalRateLimit(req(), r, next);
+            expect(next).toHaveBeenCalledWith(
+                expect.objectContaining({ statusCode: 429, code: "rate_limit_exceeded" })
+            );
+            expect(r.set).toHaveBeenCalledWith("Retry-After", "1");
+            expect(auditService.logRateLimitExceeded).toHaveBeenCalledWith("1.2.3.4", "ua", {
+                path: "/users/login",
+                method: "POST",
+                userId: undefined,
+            });
+
+            const other = vi.fn();
+            await globalRateLimit(req({ ip: "5.6.7.8" }), res(), other);
+            expect(other).toHaveBeenCalledWith();
+        });
+
+        it("fails open when Redis itself fails, so an outage of the store doesn't block the whole API", async () => {
+            limiterState.failWith = new Error("redis down");
+            vi.spyOn(console, "error").mockImplementation(() => {});
+            const next = vi.fn();
+            await globalRateLimit(req(), res(), next);
+            expect(next).toHaveBeenCalledWith();
+            expect(console.error).toHaveBeenCalledWith(expect.stringContaining("[rate-limit-store-unavailable]"));
+        });
     });
 });
