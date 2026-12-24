@@ -14,7 +14,7 @@
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@types/pg": "8.23.1",
-    "ioredis": "5.10.1",
+    "ioredis": "6.2.0",
     "otpauth": "9.6.0",
     "pg": "8.20.0",
     "tsx": "^4.21.0",
