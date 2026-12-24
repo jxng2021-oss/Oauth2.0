@@ -12,7 +12,6 @@ interface CachedKey {
  * correct key by `kid` so callers never need to manage public keys themselves.
  */
 export class JwksClient {
-
     private readonly jwksUri: string;
     private readonly fetchImpl: typeof fetch;
     private readonly cacheMaxAgeMs: number;
@@ -27,7 +26,6 @@ export class JwksClient {
     }
 
     async getKey(kid: string): Promise<KeyLike | Uint8Array> {
-
         const cached = this.cache.get(kid);
         const isFresh = cached && Date.now() - cached.fetchedAt < this.cacheMaxAgeMs;
 
@@ -52,7 +50,6 @@ export class JwksClient {
     }
 
     async refresh(): Promise<void> {
-
         if (this.inFlightFetch) {
             return this.inFlightFetch;
         }
@@ -65,7 +62,6 @@ export class JwksClient {
     }
 
     private async doRefresh(): Promise<void> {
-
         this.lastFetchAt = Date.now();
 
         let res: Response;

@@ -47,16 +47,27 @@ const PUBLIC_CLIENT_ID = "public-client-1";
 const SYSTEM_OAUTH_CLIENT_ID = "system-oauth-client-row-1";
 
 const USER = {
-    id: USER_ID, email: "user@example.com", role: "USER",
-    givenName: "Ada", familyName: "Lovelace", picture: null, emailVerified: true,
+    id: USER_ID,
+    email: "user@example.com",
+    role: "USER",
+    givenName: "Ada",
+    familyName: "Lovelace",
+    picture: null,
+    emailVerified: true,
 };
 const OAUTH_CLIENT = {
-    id: OAUTH_CLIENT_ID, clientId: PUBLIC_CLIENT_ID, allowedScopes: "openid profile",
-    accessTokenLifetimeSeconds: null, refreshTokenLifetimeSeconds: null,
-    offlineAccessRequired: false, refreshRotationEnabled: true,
+    id: OAUTH_CLIENT_ID,
+    clientId: PUBLIC_CLIENT_ID,
+    allowedScopes: "openid profile",
+    accessTokenLifetimeSeconds: null,
+    refreshTokenLifetimeSeconds: null,
+    offlineAccessRequired: false,
+    refreshRotationEnabled: true,
 };
 const SYSTEM_OAUTH_CLIENT = {
-    id: SYSTEM_OAUTH_CLIENT_ID, clientId: "system-public-client", allowedScopes: "openid profile",
+    id: SYSTEM_OAUTH_CLIENT_ID,
+    clientId: "system-public-client",
+    allowedScopes: "openid profile",
     application: { name: "system" },
 };
 
@@ -90,7 +101,9 @@ function buildPrismaOps() {
             }
             return Promise.resolve({ count });
         }),
-        findMany: vi.fn(({ where }: any) => Promise.resolve([...refreshTokens.values()].filter((r) => r.family === where.family))),
+        findMany: vi.fn(({ where }: any) =>
+            Promise.resolve([...refreshTokens.values()].filter((r) => r.family === where.family))
+        ),
         create: vi.fn(({ data }: any) => {
             const row = { ...data, revokedAt: null };
             refreshTokens.set(data.tokenHash, row);
@@ -99,7 +112,10 @@ function buildPrismaOps() {
         }),
     };
 
-    const accessToken = { create: vi.fn(() => Promise.resolve({})), updateMany: vi.fn(() => Promise.resolve({ count: 0 })) };
+    const accessToken = {
+        create: vi.fn(() => Promise.resolve({})),
+        updateMany: vi.fn(() => Promise.resolve({ count: 0 })),
+    };
     const tokenBlacklist = { findUnique: vi.fn(() => Promise.resolve(null)) };
 
     return { refreshToken, accessToken, tokenBlacklist };
@@ -230,8 +246,13 @@ describe("Refresh-token absolute-lifetime ceiling, independent of rotation activ
 
         const before = Date.now();
         await tokenService.IssueTokenSet({
-            userId: USER_ID, oauthClientId: OAUTH_CLIENT_ID, publicClientId: PUBLIC_CLIENT_ID,
-            scope: "openid profile", role: "USER", email: "user@example.com", emailVerified: true,
+            userId: USER_ID,
+            oauthClientId: OAUTH_CLIENT_ID,
+            publicClientId: PUBLIC_CLIENT_ID,
+            scope: "openid profile",
+            role: "USER",
+            email: "user@example.com",
+            emailVerified: true,
         });
         const after = Date.now();
 

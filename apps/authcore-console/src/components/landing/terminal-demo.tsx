@@ -15,28 +15,42 @@ export default function TerminalDemo() {
     useEffect(() => {
         const el = ref.current;
         if (!el) return;
-        const io = new IntersectionObserver(([e]) => {
-            if (e.isIntersecting) {
-                el.dataset.play = "";
-                io.disconnect();
-            }
-        }, { rootMargin: "0px 0px -15% 0px" });
+        const io = new IntersectionObserver(
+            ([e]) => {
+                if (e.isIntersecting) {
+                    el.dataset.play = "";
+                    io.disconnect();
+                }
+            },
+            { rootMargin: "0px 0px -15% 0px" }
+        );
         io.observe(el);
         return () => io.disconnect();
     }, []);
 
     return (
         <div ref={ref} className={s.terminal} role="group" aria-label="Commands to run AuthCore locally">
-            <div className={s.termBar} aria-hidden><span className={s.lights}><i /><i /><i /></span></div>
+            <div className={s.termBar} aria-hidden>
+                <span className={s.lights}>
+                    <i />
+                    <i />
+                    <i />
+                </span>
+            </div>
             <div className={s.termBody}>
                 {TERMINAL.map((x, i) => {
                     const at = 0.25 + i * 0.7;
                     return (
                         <div key={x.cmd} className={s.termGroup}>
                             <div className={s.termLine} style={{ "--d": `${at}s` } as CSSProperties}>
-                                <span className={s.prompt} aria-hidden>$</span> {x.cmd}
+                                <span className={s.prompt} aria-hidden>
+                                    $
+                                </span>{" "}
+                                {x.cmd}
                             </div>
-                            <div className={s.termOut} style={{ "--d": `${at + 0.2}s` } as CSSProperties}>{x.out}</div>
+                            <div className={s.termOut} style={{ "--d": `${at + 0.2}s` } as CSSProperties}>
+                                {x.out}
+                            </div>
                         </div>
                     );
                 })}

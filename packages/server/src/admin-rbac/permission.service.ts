@@ -5,9 +5,7 @@ import { prisma } from "../lib/prisma.js";
 // effective permission set is the union of every permission granted by every AdminRole they
 // hold.
 export const permissionService = {
-
     async getUserPermissionNames(userId: string): Promise<Set<string>> {
-
         const grants = await prisma.adminUserRole.findMany({
             where: { userId },
             select: {

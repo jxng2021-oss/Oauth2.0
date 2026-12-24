@@ -6,16 +6,19 @@ import type { Workspace } from "../generated/prisma/client.js";
 const ALLOWED_STAGES = ["dev", "staging", "prod"];
 
 function slugify(input: string): string {
-    return input
-        .toLowerCase()
-        .trim()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "")
-        .slice(0, 50);
+    return (
+        input
+            .toLowerCase()
+            .trim()
+            .replace(/[^a-z0-9]+/g, "-")
+            // Runs were collapsed to one "-" above, so a single leading/trailing dash is all there is
+            // to trim (and this pattern, unlike /^-+|-+$/, is linear on any input).
+            .replace(/^-|-$/g, "")
+            .slice(0, 50)
+    );
 }
 
 export const workspaceService = {
-
     validateStage(stage: string): string {
         if (!ALLOWED_STAGES.includes(stage)) {
             throw new AppError(400, "invalid_stage", `Invalid stage: ${stage}`);
@@ -30,8 +33,10 @@ export const workspaceService = {
         return workspaceRepository.create({ name: "Personal", slug, stage: "dev", ownerId });
     },
 
-    async create(ownerId: string, data: { name: string; slug?: string; logoUri?: string; stage?: string }): Promise<Workspace> {
-
+    async create(
+        ownerId: string,
+        data: { name: string; slug?: string; logoUri?: string; stage?: string }
+    ): Promise<Workspace> {
         const stage = data.stage ? this.validateStage(data.stage) : "dev";
 
         const baseSlug = slugify(data.slug || data.name);
@@ -72,8 +77,11 @@ export const workspaceService = {
         return workspace;
     },
 
-    async update(workspaceId: string, ownerId: string, data: { name?: string; logoUri?: string; stage?: string }): Promise<Workspace> {
-
+    async update(
+        workspaceId: string,
+        ownerId: string,
+        data: { name?: string; logoUri?: string; stage?: string }
+    ): Promise<Workspace> {
         await this.requireOwned(workspaceId, ownerId);
 
         if (data.stage) this.validateStage(data.stage);

@@ -1,18 +1,38 @@
-"use client"
+"use client";
 
-import Link from "next/link"
-import { usePathname, useParams } from "next/navigation"
+import Link from "next/link";
+import { usePathname, useParams } from "next/navigation";
 import {
-    LayoutDashboard, AppWindow, BookOpen, PanelLeftClose, PanelLeftOpen, Settings, Users, ScrollText,
-    KeyRound, Webhook, BarChart3, ArrowLeft, Building2, X, Fingerprint, Laptop, Link2, KeySquare,
-    ShieldCheck, Users2, Sparkles, ArrowUpRight, type LucideIcon,
-} from "lucide-react"
-import { ConsoleLogo } from "./console-logo"
-import { ConsoleUserMenu } from "./console-user-menu"
-import { WorkspaceSwitcher } from "./workspace-switcher"
-import { useAuth } from "@/hooks/use-auth"
-import { useAppSummary } from "@/lib/app-summary"
-import { DOCS_URL } from "@/lib/links"
+    LayoutDashboard,
+    AppWindow,
+    BookOpen,
+    PanelLeftClose,
+    PanelLeftOpen,
+    Settings,
+    Users,
+    ScrollText,
+    KeyRound,
+    Webhook,
+    BarChart3,
+    ArrowLeft,
+    Building2,
+    X,
+    Fingerprint,
+    Laptop,
+    Link2,
+    KeySquare,
+    ShieldCheck,
+    Users2,
+    Sparkles,
+    ArrowUpRight,
+    type LucideIcon,
+} from "lucide-react";
+import { ConsoleLogo } from "./console-logo";
+import { ConsoleUserMenu } from "./console-user-menu";
+import { WorkspaceSwitcher } from "./workspace-switcher";
+import { useAuth } from "@/hooks/use-auth";
+import { useAppSummary } from "@/lib/app-summary";
+import { DOCS_URL } from "@/lib/links";
 
 interface NavItem {
     href: string;
@@ -93,9 +113,20 @@ function applicationNav(base: string): NavSection[] {
     ];
 }
 
-function NavLink({ item, active, collapsed, onNavigate }: { item: NavItem; active: boolean; collapsed: boolean; onNavigate: () => void }) {
+function NavLink({
+    item,
+    active,
+    collapsed,
+    onNavigate,
+}: {
+    item: NavItem;
+    active: boolean;
+    collapsed: boolean;
+    onNavigate: () => void;
+}) {
     const { href, label, icon: Icon, external } = item;
-    const className = "relative flex items-center gap-2.5 rounded-lg transition-colors hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]";
+    const className =
+        "relative flex items-center gap-2.5 rounded-lg transition-colors hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]";
     const style: React.CSSProperties = {
         padding: collapsed ? "8px 0" : "7px 10px",
         justifyContent: collapsed ? "center" : "flex-start",
@@ -121,7 +152,14 @@ function NavLink({ item, active, collapsed, onNavigate }: { item: NavItem; activ
 
     if (external) {
         return (
-            <a href={href} target="_blank" rel="noreferrer" title={collapsed ? label : undefined} className={className} style={style}>
+            <a
+                href={href}
+                target="_blank"
+                rel="noreferrer"
+                title={collapsed ? label : undefined}
+                className={className}
+                style={style}
+            >
                 {content}
             </a>
         );
@@ -151,11 +189,13 @@ export function ConsoleSidebar({ collapsed, onToggle, isDesktop, mobileOpen, onN
     const base = applicationId ? `/applications/${applicationId}` : null;
     const sections = base ? applicationNav(base) : workspaceNav();
 
-    const initials = [user?.givenName?.[0], user?.familyName?.[0]].filter(Boolean).join("").toUpperCase()
-        || user?.username?.[0]?.toUpperCase() || "?";
+    const initials =
+        [user?.givenName?.[0], user?.familyName?.[0]].filter(Boolean).join("").toUpperCase() ||
+        user?.username?.[0]?.toUpperCase() ||
+        "?";
     const displayName = user?.givenName
         ? `${user.givenName}${user.familyName ? " " + user.familyName : ""}`
-        : user?.username ?? "Account";
+        : (user?.username ?? "Account");
 
     const width = isDesktop && collapsed ? "var(--sidebar-w-collapsed)" : "var(--sidebar-w)";
 
@@ -198,7 +238,13 @@ export function ConsoleSidebar({ collapsed, onToggle, isDesktop, mobileOpen, onN
                     className="btn-ghost"
                     style={{ width: 30, minHeight: 30, padding: 0 }}
                 >
-                    {!isDesktop ? <X size={15} /> : collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+                    {!isDesktop ? (
+                        <X size={15} />
+                    ) : collapsed ? (
+                        <PanelLeftOpen size={15} />
+                    ) : (
+                        <PanelLeftClose size={15} />
+                    )}
                 </button>
             </div>
 
@@ -228,26 +274,51 @@ export function ConsoleSidebar({ collapsed, onToggle, isDesktop, mobileOpen, onN
                     {!collapsed && (
                         <div
                             className="mt-2 flex items-center gap-2.5 rounded-lg"
-                            style={{ padding: "9px 10px", background: "var(--color-surface-soft)", border: "1px solid var(--color-hairline)" }}
+                            style={{
+                                padding: "9px 10px",
+                                background: "var(--color-surface-soft)",
+                                border: "1px solid var(--color-hairline)",
+                            }}
                         >
                             <div
                                 className="shrink-0 flex items-center justify-center overflow-hidden"
-                                style={{ width: 26, height: 26, borderRadius: 7, background: "var(--color-surface-card)", fontSize: 12, fontWeight: 600, color: "var(--color-ink)" }}
+                                style={{
+                                    width: 26,
+                                    height: 26,
+                                    borderRadius: 7,
+                                    background: "var(--color-surface-card)",
+                                    fontSize: 12,
+                                    fontWeight: 600,
+                                    color: "var(--color-ink)",
+                                }}
                             >
                                 {app?.logoUri ? (
                                     // eslint-disable-next-line @next/next/no-img-element
                                     <img src={app.logoUri} alt="" className="w-full h-full object-cover" />
                                 ) : (
-                                    app?.name[0]?.toUpperCase() ?? "…"
+                                    (app?.name[0]?.toUpperCase() ?? "…")
                                 )}
                             </div>
                             <div className="min-w-0 flex-1">
-                                <div className="text-[13px] truncate" style={{ color: "var(--color-ink)", fontWeight: 500 }}>
+                                <div
+                                    className="text-[13px] truncate"
+                                    style={{ color: "var(--color-ink)", fontWeight: 500 }}
+                                >
                                     {app?.name ?? "Loading…"}
                                 </div>
                                 {app && (
-                                    <div className="flex items-center gap-1.5 mono" style={{ fontSize: 10, color: "var(--color-muted)" }}>
-                                        <span className="status-dot" style={{ width: 6, height: 6, background: app.isActive ? "var(--brand)" : "var(--color-warning)" }} />
+                                    <div
+                                        className="flex items-center gap-1.5 mono"
+                                        style={{ fontSize: 10, color: "var(--color-muted)" }}
+                                    >
+                                        <span
+                                            className="status-dot"
+                                            style={{
+                                                width: 6,
+                                                height: 6,
+                                                background: app.isActive ? "var(--brand)" : "var(--color-warning)",
+                                            }}
+                                        />
                                         {app.isActive ? "Active" : "Deactivated"}
                                     </div>
                                 )}
@@ -258,17 +329,34 @@ export function ConsoleSidebar({ collapsed, onToggle, isDesktop, mobileOpen, onN
             )}
 
             {/* Nav */}
-            <nav className="flex-1 overflow-y-auto overflow-x-hidden" style={{ padding: collapsed ? "4px 10px 16px" : "4px 18px 16px" }}>
+            <nav
+                className="flex-1 overflow-y-auto overflow-x-hidden"
+                style={{ padding: collapsed ? "4px 10px 16px" : "4px 18px 16px" }}
+            >
                 {sections.map((section, si) => (
                     <div key={section.label ?? si} style={{ marginTop: si === 0 ? 0 : 18 }}>
                         {section.label && !collapsed && (
-                            <div className="eyebrow" style={{ padding: "0 10px 6px", fontSize: 10 }}>{section.label}</div>
+                            <div className="eyebrow" style={{ padding: "0 10px 6px", fontSize: 10 }}>
+                                {section.label}
+                            </div>
                         )}
-                        {section.label && collapsed && <div className="mx-2 mb-2" style={{ height: 1, background: "var(--color-hairline)" }} />}
+                        {section.label && collapsed && (
+                            <div className="mx-2 mb-2" style={{ height: 1, background: "var(--color-hairline)" }} />
+                        )}
                         <div className="flex flex-col gap-0.5">
                             {section.items.map((item) => {
-                                const active = !item.external && (item.exact ? pathname === item.href : pathname.startsWith(item.href));
-                                return <NavLink key={item.href} item={item} active={active} collapsed={collapsed} onNavigate={onNavigate} />;
+                                const active =
+                                    !item.external &&
+                                    (item.exact ? pathname === item.href : pathname.startsWith(item.href));
+                                return (
+                                    <NavLink
+                                        key={item.href}
+                                        item={item}
+                                        active={active}
+                                        collapsed={collapsed}
+                                        onNavigate={onNavigate}
+                                    />
+                                );
                             })}
                         </div>
                     </div>

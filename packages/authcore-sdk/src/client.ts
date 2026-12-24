@@ -35,8 +35,7 @@ import type {
  * authorization code + PKCE flow, token verification, and user info lookups.
  */
 export class AuthCore {
-
-    readonly config: ResolvedConfig; 
+    readonly config: ResolvedConfig;
 
     private discoveryPromise: Promise<DiscoveryDocument> | null = null;
     private jwksClient: JwksClient | null = null;
@@ -60,9 +59,12 @@ export class AuthCore {
 
     /** Resolves the OpenID Connect discovery document, fetching and caching it on first use. */
     async getDiscoveryDocument(): Promise<DiscoveryDocument> {
-
         if (!this.discoveryPromise) {
-            this.discoveryPromise = discoverEndpoints(this.config.issuer, this.config.fetch, this.config.clientId).catch((err) => {
+            this.discoveryPromise = discoverEndpoints(
+                this.config.issuer,
+                this.config.fetch,
+                this.config.clientId
+            ).catch((err) => {
                 // Allow a later call to retry instead of caching a permanent failure.
                 this.discoveryPromise = null;
                 throw err;
@@ -73,7 +75,6 @@ export class AuthCore {
     }
 
     private async getJwksClient(): Promise<JwksClient> {
-
         if (!this.jwksClient) {
             const endpoints = await this.getDiscoveryDocument();
             this.jwksClient = new JwksClient(endpoints.jwks_uri, this.config.fetch, this.config.jwksCacheMaxAgeMs);
@@ -83,19 +84,19 @@ export class AuthCore {
     }
 
     async getAuthorizationUrl(options: AuthorizationUrlOptions = {}): Promise<AuthorizationUrlResult> {
-
         const redirectUri = options.redirectUri ?? this.config.redirectUri;
         if (!redirectUri) {
-            throw new ConfigurationError(
-                "`redirectUri` must be provided (or configured on the AuthCore client)"
-            );
+            throw new ConfigurationError("`redirectUri` must be provided (or configured on the AuthCore client)");
         }
 
         const endpoints = await this.getDiscoveryDocument();
-        const pkce = generatePkce();
+        // The challenge must come from the verifier returned to the caller. A caller-supplied
+        // verifier used to get the challenge of a different, generated one, so its token
+        // exchange always failed PKCE.
+        const pkce = generatePkce(options.codeVerifier);
         const state = options.state ?? generateState();
         const nonce = options.nonce ?? generateNonce();
-        const codeVerifier = options.codeVerifier ?? pkce.codeVerifier;
+        const codeVerifier = pkce.codeVerifier;
 
         const url = buildAuthorizationUrl({
             endpoints,
@@ -115,7 +116,6 @@ export class AuthCore {
         codeVerifier: string;
         redirectUri?: string;
     }): Promise<TokenSet> {
-
         const endpoints = await this.getDiscoveryDocument();
 
         return exchangeAuthorizationCode({
@@ -128,7 +128,6 @@ export class AuthCore {
     }
 
     async refreshTokens(refreshToken: string): Promise<TokenSet> {
-
         this.pruneRecentRefreshResults();
 
         const inFlight = this.refreshInFlight.get(refreshToken);
@@ -170,7 +169,6 @@ export class AuthCore {
     }
 
     async verifyIdToken(token: string, options: { nonce?: string } = {}): Promise<IdTokenClaims> {
-
         const jwks = await this.getJwksClient();
         const endpoints = await this.getDiscoveryDocument();
 
@@ -193,7 +191,6 @@ export class AuthCore {
      * this directly — they cache the result on `req` for the lifetime of the request.
      */
     async getEffectiveAccess(accessToken: string): Promise<EffectiveAccess> {
-
         const res = await this.config.fetch(`${this.config.issuer}/oauth/effective-access`, {
             headers: { Authorization: `Bearer ${accessToken}` },
         });
@@ -216,7 +213,6 @@ export class AuthCore {
      * access token if there is no refresh token.
      */
     async revokeSession(session: Pick<SessionPayload, "accessToken" | "refreshToken">): Promise<void> {
-
         const endpoints = await this.getDiscoveryDocument();
 
         const token = session.refreshToken ?? session.accessToken;
@@ -236,7 +232,6 @@ export class AuthCore {
      * once, right after `exchangeCodeForTokens()`, and set the result as a cookie.
      */
     async createSession(tokens: TokenSet): Promise<string> {
-
         const secret = requireSessionSecret(this.config.sessionSecret);
         const claims = await this.verifyAccessToken(tokens.accessToken);
 
@@ -271,7 +266,6 @@ export class AuthCore {
      * signature verification.
      */
     async getValidSession(cookieValue: string): Promise<SessionResult | null> {
-
         const secret = requireSessionSecret(this.config.sessionSecret);
         const payload = decryptSession(secret, cookieValue);
 
@@ -310,7 +304,7 @@ export class AuthCore {
         } catch (err) {
             console.error(
                 "[@authcore/sdk] refresh succeeded and the old refresh token was rotated, " +
-                "but re-encrypting the session failed — the new tokens were lost:",
+                    "but re-encrypting the session failed — the new tokens were lost:",
                 err
             );
             return null;

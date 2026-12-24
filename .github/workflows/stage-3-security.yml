@@ -1,0 +1,189 @@
+# Stage 3 · Security. Secrets, code scanning, dependencies, licences, images, API contract.
+name: "3. Security"
+
+on:
+  workflow_call:
+    inputs:
+      docker:
+        description: JSON matrix of workspaces with a Dockerfile (from the plan job).
+        type: string
+        required: true
+      base_sha:
+        description: Commit to compare the API contract against (PR base); empty on main.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # Explicit bash = bash -eo pipefail: a failing command piped into tee still fails the step.
+    shell: bash
+
+jobs:
+  secrets:
+    name: 3.1 Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # full history: a secret deleted in a later commit is still leaked
+          persist-credentials: false
+      - name: gitleaks (full history)
+        run: |
+          docker run --rm -v "$PWD:/repo" \
+            zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git /repo --no-banner --redact --config /repo/.gitleaks.toml --gitleaks-ignore-path /repo/.gitleaksignore
+
+  codeql:
+    name: 3.2 CodeQL · ${{ matrix.language }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write # upload results to the Security tab
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+          config: |
+            paths-ignore:
+              - "**/__tests__/**"
+              - "**/generated/**"
+              - "**/dist/**"
+              - "docs/**"
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:${{ matrix.language }}"
+
+  semgrep:
+    name: 3.3 Semgrep (OWASP, Express, JWT, Node)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan
+        # Blocks on WARNING and ERROR findings. Reviewed false positives carry an inline
+        # "nosemgrep: <rule> -- <reason>" comment at the exact line.
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src \
+            semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 \
+            semgrep scan --metrics=off --error --severity WARNING --severity ERROR \
+              --config p/owasp-top-ten --config p/expressjs --config p/jwt --config p/nodejsscan \
+              --exclude "**/__tests__/**" --exclude "**/generated/**" --exclude "*.test.ts" --exclude "*.test.tsx" \
+              --exclude docs --exclude design_images \
+              --sarif-output=semgrep.sarif --text
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-3.3-semgrep
+          path: semgrep.sarif
+          retention-days: 14
+
+  dependencies:
+    name: 3.4 Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: audit-ci (blocks on high/critical in production dependencies)
+        # Allowlisted advisories, each with its reason, live in audit-ci.jsonc.
+        run: npx --yes audit-ci@7.1.2 --config audit-ci.jsonc
+
+  licences:
+    name: 3.5 Licence policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Production dependency licences
+        run: node .github/scripts/license-check.mjs
+
+  images:
+    name: 3.6 Image · ${{ matrix.ws.name }} (build, SBOM, Trivy)
+    if: inputs.docker != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        ws: ${{ fromJSON(inputs.docker) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-images
+        with:
+          images: ${{ matrix.ws.name }}
+      - name: SBOM (Syft, SPDX)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: authcore-${{ matrix.ws.name }}:ci
+          format: spdx-json
+          output-file: sbom-${{ matrix.ws.name }}.spdx.json
+          artifact-name: sbom-${{ matrix.ws.name }}.spdx.json
+      - name: Trivy (blocks on fixable CRITICAL; HIGH reported)
+        env:
+          IMAGE: authcore-${{ matrix.ws.name }}:ci
+        run: |
+          trivy() {
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/trivy" \
+              aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+              image --quiet --scanners vuln --ignore-unfixed "$@" "$IMAGE"
+          }
+          trivy --severity HIGH,CRITICAL --format table | tee trivy.txt
+          { echo "### Trivy · $IMAGE (fixable HIGH/CRITICAL)"; echo '```'; tail -n 60 trivy.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          trivy --severity CRITICAL --exit-code 1 --format table > /dev/null
+
+  contract:
+    name: 3.7 API contract (OpenAPI)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Spec matches the routes
+        run: npm run openapi:check --workspace packages/server
+      - name: No breaking changes against the base branch
+        if: inputs.base_sha != ''
+        env:
+          BASE_SHA: ${{ inputs.base_sha }}
+        run: |
+          if ! git cat-file -e "$BASE_SHA:packages/server/openapi.json" 2>/dev/null; then
+            echo "The base branch has no openapi.json yet; nothing to compare."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/specs"
+          git show "$BASE_SHA:packages/server/openapi.json" > "$RUNNER_TEMP/specs/base.json"
+          cp packages/server/openapi.json "$RUNNER_TEMP/specs/head.json"
+          docker run --rm -v "$RUNNER_TEMP/specs:/specs" \
+            tufin/oasdiff:v1.46.0@sha256:67581554d27e2ea46d16723da327be473d4d5480541f57dabb91fee8a7ae06cf \
+            breaking /specs/base.json /specs/head.json --fail-on ERR --format markdown | tee -a "$GITHUB_STEP_SUMMARY"

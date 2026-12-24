@@ -1,0 +1,7833 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AuthCore API",
+    "version": "1.0.0",
+    "description": "Generated from the Express route declarations by scripts/generate-openapi.ts. Lists every endpoint, its path parameters, whether it needs a session, and its rate-limit tier. Request and response bodies are not described (validation happens in the controllers)."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:4000"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "session_token",
+        "description": "AuthCore session cookie, set by /users/login."
+      }
+    }
+  },
+  "paths": {
+    "/.well-known/openid-configuration": {
+      "get": {
+        "operationId": "get_well_known_openid_configuration",
+        "tags": [
+          "discovery"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken"
+        ],
+        "x-source": "src/discovery/discovery.routes.ts"
+      }
+    },
+    "/applications": {
+      "get": {
+        "operationId": "get_applications",
+        "tags": [
+          "applications"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin"
+        ],
+        "x-source": "src/applications/applications.routes.ts"
+      },
+      "post": {
+        "operationId": "post_applications",
+        "tags": [
+          "applications"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireWorkspace",
+          "rateLimitByUser:api"
+        ],
+        "x-rate-limit": [
+          "User:api"
+        ],
+        "x-source": "src/applications/applications.routes.ts"
+      }
+    },
+    "/applications/{id}": {
+      "delete": {
+        "operationId": "delete_applications_id",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/applications/applications.routes.ts"
+      },
+      "get": {
+        "operationId": "get_applications_id",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/applications/applications.routes.ts"
+      },
+      "put": {
+        "operationId": "put_applications_id",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:api"
+        ],
+        "x-rate-limit": [
+          "User:api"
+        ],
+        "x-source": "src/applications/applications.routes.ts"
+      }
+    },
+    "/applications/{id}/activate": {
+      "post": {
+        "operationId": "post_applications_id_activate",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/applications/applications.routes.ts"
+      }
+    },
+    "/applications/{id}/api-keys": {
+      "get": {
+        "operationId": "get_applications_id_api_keys",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/applications/applications.routes.ts"
+      }
+    },
+    "/applications/{id}/groups": {
+      "get": {
+        "operationId": "get_applications_id_groups",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/group.routes.ts"
+      },
+      "post": {
+        "operationId": "post_applications_id_groups",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/group.routes.ts"
+      }
+    },
+    "/applications/{id}/groups/{groupId}": {
+      "delete": {
+        "operationId": "delete_applications_id_groups_groupId",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/group.routes.ts"
+      },
+      "get": {
+        "operationId": "get_applications_id_groups_groupId",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/group.routes.ts"
+      },
+      "put": {
+        "operationId": "put_applications_id_groups_groupId",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/group.routes.ts"
+      }
+    },
+    "/applications/{id}/groups/{groupId}/archive": {
+      "post": {
+        "operationId": "post_applications_id_groups_groupId_archive",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/group.routes.ts"
+      }
+    },
+    "/applications/{id}/groups/{groupId}/members/{userId}": {
+      "delete": {
+        "operationId": "delete_applications_id_groups_groupId_members_userId",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/group.routes.ts"
+      },
+      "post": {
+        "operationId": "post_applications_id_groups_groupId_members_userId",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/group.routes.ts"
+      }
+    },
+    "/applications/{id}/groups/{groupId}/roles/{roleId}": {
+      "delete": {
+        "operationId": "delete_applications_id_groups_groupId_roles_roleId",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/group.routes.ts"
+      },
+      "post": {
+        "operationId": "post_applications_id_groups_groupId_roles_roleId",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/group.routes.ts"
+      }
+    },
+    "/applications/{id}/groups/{groupId}/unarchive": {
+      "post": {
+        "operationId": "post_applications_id_groups_groupId_unarchive",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/group.routes.ts"
+      }
+    },
+    "/applications/{id}/oauth-clients": {
+      "get": {
+        "operationId": "get_applications_id_oauth_clients",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/applications/applications.routes.ts"
+      },
+      "post": {
+        "operationId": "post_applications_id_oauth_clients",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication",
+          "rateLimitByUser:api"
+        ],
+        "x-rate-limit": [
+          "User:api"
+        ],
+        "x-source": "src/applications/applications.routes.ts"
+      }
+    },
+    "/applications/{id}/oauth-providers": {
+      "get": {
+        "operationId": "get_applications_id_oauth_providers",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/applications/applications.routes.ts"
+      }
+    },
+    "/applications/{id}/oauth-providers/{provider}": {
+      "delete": {
+        "operationId": "delete_applications_id_oauth_providers_provider",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/applications/applications.routes.ts"
+      },
+      "put": {
+        "operationId": "put_applications_id_oauth_providers_provider",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication",
+          "rateLimitByUser:api"
+        ],
+        "x-rate-limit": [
+          "User:api"
+        ],
+        "x-source": "src/applications/applications.routes.ts"
+      }
+    },
+    "/applications/{id}/permissions": {
+      "get": {
+        "operationId": "get_applications_id_permissions",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/permission.routes.ts"
+      },
+      "post": {
+        "operationId": "post_applications_id_permissions",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/permission.routes.ts"
+      }
+    },
+    "/applications/{id}/permissions/{permissionId}": {
+      "delete": {
+        "operationId": "delete_applications_id_permissions_permissionId",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "permissionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/permission.routes.ts"
+      },
+      "get": {
+        "operationId": "get_applications_id_permissions_permissionId",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "permissionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/permission.routes.ts"
+      },
+      "put": {
+        "operationId": "put_applications_id_permissions_permissionId",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "permissionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/permission.routes.ts"
+      }
+    },
+    "/applications/{id}/purge": {
+      "delete": {
+        "operationId": "delete_applications_id_purge",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/applications/applications.routes.ts"
+      }
+    },
+    "/applications/{id}/roles": {
+      "get": {
+        "operationId": "get_applications_id_roles",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/role.routes.ts"
+      },
+      "post": {
+        "operationId": "post_applications_id_roles",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/role.routes.ts"
+      }
+    },
+    "/applications/{id}/roles/{roleId}": {
+      "delete": {
+        "operationId": "delete_applications_id_roles_roleId",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/role.routes.ts"
+      },
+      "get": {
+        "operationId": "get_applications_id_roles_roleId",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/role.routes.ts"
+      },
+      "put": {
+        "operationId": "put_applications_id_roles_roleId",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/role.routes.ts"
+      }
+    },
+    "/applications/{id}/roles/{roleId}/archive": {
+      "post": {
+        "operationId": "post_applications_id_roles_roleId_archive",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/role.routes.ts"
+      }
+    },
+    "/applications/{id}/roles/{roleId}/permissions/{permissionId}": {
+      "delete": {
+        "operationId": "delete_applications_id_roles_roleId_permissions_permissionId",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "permissionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/role.routes.ts"
+      },
+      "post": {
+        "operationId": "post_applications_id_roles_roleId_permissions_permissionId",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "permissionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/role.routes.ts"
+      }
+    },
+    "/applications/{id}/roles/{roleId}/unarchive": {
+      "post": {
+        "operationId": "post_applications_id_roles_roleId_unarchive",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/identity/role.routes.ts"
+      }
+    },
+    "/applications/{id}/security-stats": {
+      "get": {
+        "operationId": "get_applications_id_security_stats",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/applications/applications.routes.ts"
+      }
+    },
+    "/applications/{id}/sessions": {
+      "get": {
+        "operationId": "get_applications_id_sessions",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/applications/applications.routes.ts"
+      }
+    },
+    "/applications/{id}/signing-keys": {
+      "get": {
+        "operationId": "get_applications_id_signing_keys",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/applications/applications.routes.ts"
+      }
+    },
+    "/applications/{id}/users": {
+      "get": {
+        "operationId": "get_applications_id_users",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/applications/application-users.routes.ts"
+      }
+    },
+    "/applications/{id}/users/{userId}": {
+      "delete": {
+        "operationId": "delete_applications_id_users_userId",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/applications/application-users.routes.ts"
+      },
+      "get": {
+        "operationId": "get_applications_id_users_userId",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/applications/application-users.routes.ts"
+      }
+    },
+    "/applications/{id}/users/{userId}/roles/{roleId}": {
+      "delete": {
+        "operationId": "delete_applications_id_users_userId_roles_roleId",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/applications/application-users.routes.ts"
+      },
+      "post": {
+        "operationId": "post_applications_id_users_userId_roles_roleId",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/applications/application-users.routes.ts"
+      }
+    },
+    "/applications/{id}/users/{userId}/suspend": {
+      "post": {
+        "operationId": "post_applications_id_users_userId_suspend",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/applications/application-users.routes.ts"
+      }
+    },
+    "/applications/{id}/users/{userId}/unsuspend": {
+      "post": {
+        "operationId": "post_applications_id_users_userId_unsuspend",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/applications/application-users.routes.ts"
+      }
+    },
+    "/applications/{id}/webhooks": {
+      "get": {
+        "operationId": "get_applications_id_webhooks",
+        "tags": [
+          "applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireApplication"
+        ],
+        "x-source": "src/applications/applications.routes.ts"
+      }
+    },
+    "/applications/mine": {
+      "get": {
+        "operationId": "get_applications_mine",
+        "tags": [
+          "applications"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireWorkspace"
+        ],
+        "x-source": "src/applications/applications.routes.ts"
+      }
+    },
+    "/audit/mine": {
+      "get": {
+        "operationId": "get_audit_mine",
+        "tags": [
+          "audit"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireWorkspace"
+        ],
+        "x-source": "src/audit/audit.routes.ts"
+      }
+    },
+    "/audit/mine/client/{clientId}": {
+      "get": {
+        "operationId": "get_audit_mine_client_clientId",
+        "tags": [
+          "audit"
+        ],
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/audit/audit.routes.ts"
+      }
+    },
+    "/audit/usage-summary": {
+      "get": {
+        "operationId": "get_audit_usage_summary",
+        "tags": [
+          "audit"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireWorkspace"
+        ],
+        "x-source": "src/audit/audit.routes.ts"
+      }
+    },
+    "/clients": {
+      "get": {
+        "operationId": "get_clients",
+        "tags": [
+          "clients"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin"
+        ],
+        "x-source": "src/clients/clients.routes.ts"
+      }
+    },
+    "/clients/{id}": {
+      "delete": {
+        "operationId": "delete_clients_id",
+        "tags": [
+          "clients"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/clients/clients.routes.ts"
+      },
+      "get": {
+        "operationId": "get_clients_id",
+        "tags": [
+          "clients"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/clients/clients.routes.ts"
+      },
+      "put": {
+        "operationId": "put_clients_id",
+        "tags": [
+          "clients"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:api"
+        ],
+        "x-rate-limit": [
+          "User:api"
+        ],
+        "x-source": "src/clients/clients.routes.ts"
+      }
+    },
+    "/clients/{id}/api-keys": {
+      "get": {
+        "operationId": "get_clients_id_api_keys",
+        "tags": [
+          "clients"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireClient"
+        ],
+        "x-source": "src/api-keys/api-keys.routes.ts"
+      },
+      "post": {
+        "operationId": "post_clients_id_api_keys",
+        "tags": [
+          "clients"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireClient"
+        ],
+        "x-source": "src/api-keys/api-keys.routes.ts"
+      }
+    },
+    "/clients/{id}/api-keys/{apiKeyId}": {
+      "delete": {
+        "operationId": "delete_clients_id_api_keys_apiKeyId",
+        "tags": [
+          "clients"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "apiKeyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireClient"
+        ],
+        "x-source": "src/api-keys/api-keys.routes.ts"
+      }
+    },
+    "/clients/{id}/keys": {
+      "get": {
+        "operationId": "get_clients_id_keys",
+        "tags": [
+          "clients"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireClient"
+        ],
+        "x-source": "src/keys/keys.routes.ts"
+      }
+    },
+    "/clients/{id}/keys/{kid}/status": {
+      "get": {
+        "operationId": "get_clients_id_keys_kid_status",
+        "tags": [
+          "clients"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireClient"
+        ],
+        "x-source": "src/keys/keys.routes.ts"
+      }
+    },
+    "/clients/{id}/keys/.well-known/jwks.json": {
+      "get": {
+        "operationId": "get_clients_id_keys_well_known_jwks_json",
+        "tags": [
+          "clients"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:api"
+        ],
+        "x-rate-limit": [
+          "Ip:api"
+        ],
+        "x-source": "src/keys/keys.routes.ts"
+      }
+    },
+    "/clients/{id}/keys/health": {
+      "get": {
+        "operationId": "get_clients_id_keys_health",
+        "tags": [
+          "clients"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireClient"
+        ],
+        "x-source": "src/keys/keys.routes.ts"
+      }
+    },
+    "/clients/{id}/keys/rotate": {
+      "post": {
+        "operationId": "post_clients_id_keys_rotate",
+        "tags": [
+          "clients"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:sensitive",
+          "authenticate",
+          "requireClient"
+        ],
+        "x-rate-limit": [
+          "Ip:sensitive"
+        ],
+        "x-source": "src/keys/keys.routes.ts"
+      }
+    },
+    "/clients/{id}/rotate-secret": {
+      "post": {
+        "operationId": "post_clients_id_rotate_secret",
+        "tags": [
+          "clients"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:sensitive"
+        ],
+        "x-rate-limit": [
+          "User:sensitive"
+        ],
+        "x-source": "src/clients/clients.routes.ts"
+      }
+    },
+    "/clients/{id}/sessions": {
+      "get": {
+        "operationId": "get_clients_id_sessions",
+        "tags": [
+          "clients"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireClient"
+        ],
+        "x-source": "src/clients/client-sessions.routes.ts"
+      }
+    },
+    "/clients/{id}/sessions/{sessionId}/revoke": {
+      "post": {
+        "operationId": "post_clients_id_sessions_sessionId_revoke",
+        "tags": [
+          "clients"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireClient"
+        ],
+        "x-source": "src/clients/client-sessions.routes.ts"
+      }
+    },
+    "/clients/{id}/webhooks": {
+      "get": {
+        "operationId": "get_clients_id_webhooks",
+        "tags": [
+          "clients"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireClient"
+        ],
+        "x-source": "src/webhooks/webhooks.routes.ts"
+      },
+      "post": {
+        "operationId": "post_clients_id_webhooks",
+        "tags": [
+          "clients"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireClient"
+        ],
+        "x-source": "src/webhooks/webhooks.routes.ts"
+      }
+    },
+    "/clients/{id}/webhooks/{webhookId}": {
+      "delete": {
+        "operationId": "delete_clients_id_webhooks_webhookId",
+        "tags": [
+          "clients"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireClient"
+        ],
+        "x-source": "src/webhooks/webhooks.routes.ts"
+      },
+      "put": {
+        "operationId": "put_clients_id_webhooks_webhookId",
+        "tags": [
+          "clients"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireClient"
+        ],
+        "x-source": "src/webhooks/webhooks.routes.ts"
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "get_health",
+        "tags": [
+          "health"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken"
+        ],
+        "x-source": "src/health/health.routes.ts"
+      }
+    },
+    "/health/liveness": {
+      "get": {
+        "operationId": "get_health_liveness",
+        "tags": [
+          "health"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken"
+        ],
+        "x-source": "src/health/health.routes.ts"
+      }
+    },
+    "/health/readiness": {
+      "get": {
+        "operationId": "get_health_readiness",
+        "tags": [
+          "health"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken"
+        ],
+        "x-source": "src/health/health.routes.ts"
+      }
+    },
+    "/internal-admin/admin-audit-logs": {
+      "get": {
+        "operationId": "get_internal_admin_admin_audit_logs",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.audit_logs.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/administrators": {
+      "get": {
+        "operationId": "get_internal_admin_administrators",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.admins.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/administrators/{userId}/roles/{roleId}": {
+      "delete": {
+        "operationId": "delete_internal_admin_administrators_userId_roles_roleId",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.admins.manage"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/administrators/permissions": {
+      "get": {
+        "operationId": "get_internal_admin_administrators_permissions",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.admins.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/administrators/roles": {
+      "get": {
+        "operationId": "get_internal_admin_administrators_roles",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.admins.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/administrators/roles/assign": {
+      "post": {
+        "operationId": "post_internal_admin_administrators_roles_assign",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.admins.manage"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/analytics": {
+      "get": {
+        "operationId": "get_internal_admin_analytics",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.analytics.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/api-keys": {
+      "get": {
+        "operationId": "get_internal_admin_api_keys",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.api_keys.manage"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/api-keys/{id}/revoke": {
+      "post": {
+        "operationId": "post_internal_admin_api_keys_id_revoke",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.api_keys.manage"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/applications": {
+      "get": {
+        "operationId": "get_internal_admin_applications",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.applications.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/applications/{id}": {
+      "delete": {
+        "operationId": "delete_internal_admin_applications_id",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.applications.delete"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      },
+      "get": {
+        "operationId": "get_internal_admin_applications_id",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.applications.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/applications/{id}/disable": {
+      "post": {
+        "operationId": "post_internal_admin_applications_id_disable",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.applications.update"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/applications/{id}/enable": {
+      "post": {
+        "operationId": "post_internal_admin_applications_id_enable",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.applications.update"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/audit-logs": {
+      "get": {
+        "operationId": "get_internal_admin_audit_logs",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.audit_logs.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/auth/login": {
+      "post": {
+        "operationId": "post_internal_admin_auth_login",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:auth"
+        ],
+        "x-rate-limit": [
+          "Ip:auth"
+        ],
+        "x-source": "src/internal-admin/admin-auth.routes.ts"
+      }
+    },
+    "/internal-admin/auth/logout": {
+      "post": {
+        "operationId": "post_internal_admin_auth_logout",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/internal-admin/admin-auth.routes.ts"
+      }
+    },
+    "/internal-admin/auth/me": {
+      "get": {
+        "operationId": "get_internal_admin_auth_me",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/internal-admin/admin-auth.routes.ts"
+      }
+    },
+    "/internal-admin/auth/verify-mfa": {
+      "post": {
+        "operationId": "post_internal_admin_auth_verify_mfa",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:auth"
+        ],
+        "x-rate-limit": [
+          "Ip:auth"
+        ],
+        "x-source": "src/internal-admin/admin-auth.routes.ts"
+      }
+    },
+    "/internal-admin/emails": {
+      "get": {
+        "operationId": "get_internal_admin_emails",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.email.send"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/emails/send": {
+      "post": {
+        "operationId": "post_internal_admin_emails_send",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.email.send"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/jobs": {
+      "get": {
+        "operationId": "get_internal_admin_jobs",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.jobs.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/me": {
+      "get": {
+        "operationId": "get_internal_admin_me",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/oauth-clients": {
+      "get": {
+        "operationId": "get_internal_admin_oauth_clients",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.oauth_clients.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/oauth-clients/{id}": {
+      "delete": {
+        "operationId": "delete_internal_admin_oauth_clients_id",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.oauth_clients.delete"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      },
+      "get": {
+        "operationId": "get_internal_admin_oauth_clients_id",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.oauth_clients.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/oauth-clients/{id}/disable": {
+      "post": {
+        "operationId": "post_internal_admin_oauth_clients_id_disable",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.oauth_clients.update"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/oauth-clients/{id}/enable": {
+      "post": {
+        "operationId": "post_internal_admin_oauth_clients_id_enable",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.oauth_clients.update"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/oauth-clients/{id}/pkce": {
+      "post": {
+        "operationId": "post_internal_admin_oauth_clients_id_pkce",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.oauth_clients.update"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/oauth-clients/{id}/refresh-rotation": {
+      "post": {
+        "operationId": "post_internal_admin_oauth_clients_id_refresh_rotation",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.oauth_clients.update"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/plans": {
+      "get": {
+        "operationId": "get_internal_admin_plans",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.billing.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/plans/{id}": {
+      "put": {
+        "operationId": "put_internal_admin_plans_id",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.billing.manage"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/security-events": {
+      "get": {
+        "operationId": "get_internal_admin_security_events",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.security.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/sessions": {
+      "get": {
+        "operationId": "get_internal_admin_sessions",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.sessions.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/sessions/{id}": {
+      "delete": {
+        "operationId": "delete_internal_admin_sessions_id",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.sessions.revoke"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/settings": {
+      "get": {
+        "operationId": "get_internal_admin_settings",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.system.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/signing-keys": {
+      "get": {
+        "operationId": "get_internal_admin_signing_keys",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.signing_keys.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/signing-keys/{kid}/revoke": {
+      "post": {
+        "operationId": "post_internal_admin_signing_keys_kid_revoke",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "kid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.signing_keys.revoke"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/signing-keys/{oauthClientId}/rotate": {
+      "post": {
+        "operationId": "post_internal_admin_signing_keys_oauthClientId_rotate",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "oauthClientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.signing_keys.rotate"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/signing-keys/rotate-all": {
+      "post": {
+        "operationId": "post_internal_admin_signing_keys_rotate_all",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.signing_keys.rotate"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/stats": {
+      "get": {
+        "operationId": "get_internal_admin_stats",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.analytics.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/stats/trends": {
+      "get": {
+        "operationId": "get_internal_admin_stats_trends",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.analytics.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/system-health": {
+      "get": {
+        "operationId": "get_internal_admin_system_health",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.system.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/users": {
+      "get": {
+        "operationId": "get_internal_admin_users",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.users.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/users/{id}": {
+      "delete": {
+        "operationId": "delete_internal_admin_users_id",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.users.delete"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      },
+      "get": {
+        "operationId": "get_internal_admin_users_id",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.users.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/users/{id}/force-password-reset": {
+      "post": {
+        "operationId": "post_internal_admin_users_id_force_password_reset",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.users.update"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/users/{id}/require-email-verification": {
+      "post": {
+        "operationId": "post_internal_admin_users_id_require_email_verification",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.users.update"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/users/{id}/revoke-sessions": {
+      "post": {
+        "operationId": "post_internal_admin_users_id_revoke_sessions",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.sessions.revoke"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/users/{id}/suspend": {
+      "post": {
+        "operationId": "post_internal_admin_users_id_suspend",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.users.suspend"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/users/{id}/unsuspend": {
+      "post": {
+        "operationId": "post_internal_admin_users_id_unsuspend",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.users.suspend"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/workspaces": {
+      "get": {
+        "operationId": "get_internal_admin_workspaces",
+        "tags": [
+          "internal-admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.workspaces.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/internal-admin/workspaces/{id}": {
+      "delete": {
+        "operationId": "delete_internal_admin_workspaces_id",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.workspaces.delete"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      },
+      "get": {
+        "operationId": "get_internal_admin_workspaces_id",
+        "tags": [
+          "internal-admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin",
+          "requirePermission:authcore.workspaces.read"
+        ],
+        "x-source": "src/internal-admin/internal-admin.routes.ts"
+      }
+    },
+    "/metrics": {
+      "get": {
+        "operationId": "get_metrics",
+        "tags": [
+          "metrics"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "requireInternalAdmin"
+        ],
+        "x-source": "src/metrics/metrics.routes.ts"
+      }
+    },
+    "/metrics/prometheus": {
+      "get": {
+        "operationId": "get_metrics_prometheus",
+        "tags": [
+          "metrics"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "requireMetricsToken"
+        ],
+        "x-source": "src/metrics/metrics.routes.ts"
+      }
+    },
+    "/oauth/account/mfa/disable": {
+      "post": {
+        "operationId": "post_oauth_account_mfa_disable",
+        "tags": [
+          "oauth"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:sensitive"
+        ],
+        "x-rate-limit": [
+          "User:sensitive"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/account/mfa/enable": {
+      "post": {
+        "operationId": "post_oauth_account_mfa_enable",
+        "tags": [
+          "oauth"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/account/mfa/setup": {
+      "post": {
+        "operationId": "post_oauth_account_mfa_setup",
+        "tags": [
+          "oauth"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/account/passkeys": {
+      "get": {
+        "operationId": "get_oauth_account_passkeys",
+        "tags": [
+          "oauth"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/account/passkeys/{id}": {
+      "delete": {
+        "operationId": "delete_oauth_account_passkeys_id",
+        "tags": [
+          "oauth"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:sensitive"
+        ],
+        "x-rate-limit": [
+          "User:sensitive"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/account/passkeys/register/options": {
+      "post": {
+        "operationId": "post_oauth_account_passkeys_register_options",
+        "tags": [
+          "oauth"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:sensitive"
+        ],
+        "x-rate-limit": [
+          "User:sensitive"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/account/passkeys/register/verify": {
+      "post": {
+        "operationId": "post_oauth_account_passkeys_register_verify",
+        "tags": [
+          "oauth"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:sensitive"
+        ],
+        "x-rate-limit": [
+          "User:sensitive"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/account/security-verification/confirm": {
+      "post": {
+        "operationId": "post_oauth_account_security_verification_confirm",
+        "tags": [
+          "oauth"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:sensitive"
+        ],
+        "x-rate-limit": [
+          "User:sensitive"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/account/security-verification/request": {
+      "post": {
+        "operationId": "post_oauth_account_security_verification_request",
+        "tags": [
+          "oauth"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:sensitive"
+        ],
+        "x-rate-limit": [
+          "User:sensitive"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/authorize": {
+      "get": {
+        "operationId": "get_oauth_authorize",
+        "tags": [
+          "oauth"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:api"
+        ],
+        "x-rate-limit": [
+          "Ip:api"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/callback": {
+      "post": {
+        "operationId": "post_oauth_callback",
+        "tags": [
+          "oauth"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:api",
+          "authenticate"
+        ],
+        "x-rate-limit": [
+          "Ip:api"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/consent": {
+      "post": {
+        "operationId": "post_oauth_consent",
+        "tags": [
+          "oauth"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:api",
+          "authenticate"
+        ],
+        "x-rate-limit": [
+          "Ip:api"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/deny": {
+      "post": {
+        "operationId": "post_oauth_deny",
+        "tags": [
+          "oauth"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:api",
+          "authenticate"
+        ],
+        "x-rate-limit": [
+          "Ip:api"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/effective-access": {
+      "get": {
+        "operationId": "get_oauth_effective_access",
+        "tags": [
+          "oauth"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/providers/{provider}/callback": {
+      "get": {
+        "operationId": "get_oauth_providers_provider_callback",
+        "tags": [
+          "oauth"
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:api"
+        ],
+        "x-rate-limit": [
+          "Ip:api"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/providers/{provider}/start": {
+      "get": {
+        "operationId": "get_oauth_providers_provider_start",
+        "tags": [
+          "oauth"
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:api"
+        ],
+        "x-rate-limit": [
+          "Ip:api"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/revoke": {
+      "post": {
+        "operationId": "post_oauth_revoke",
+        "tags": [
+          "oauth"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "oauthFormBody"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/security/enroll/mfa/confirm": {
+      "post": {
+        "operationId": "post_oauth_security_enroll_mfa_confirm",
+        "tags": [
+          "oauth"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:sensitive"
+        ],
+        "x-rate-limit": [
+          "Ip:sensitive"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/security/enroll/mfa/start": {
+      "post": {
+        "operationId": "post_oauth_security_enroll_mfa_start",
+        "tags": [
+          "oauth"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:sensitive"
+        ],
+        "x-rate-limit": [
+          "Ip:sensitive"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/security/enroll/passkey/confirm": {
+      "post": {
+        "operationId": "post_oauth_security_enroll_passkey_confirm",
+        "tags": [
+          "oauth"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:sensitive"
+        ],
+        "x-rate-limit": [
+          "Ip:sensitive"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/security/enroll/passkey/start": {
+      "post": {
+        "operationId": "post_oauth_security_enroll_passkey_start",
+        "tags": [
+          "oauth"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:sensitive"
+        ],
+        "x-rate-limit": [
+          "Ip:sensitive"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/security/skip": {
+      "post": {
+        "operationId": "post_oauth_security_skip",
+        "tags": [
+          "oauth"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:api"
+        ],
+        "x-rate-limit": [
+          "Ip:api"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/security/verify/mfa": {
+      "post": {
+        "operationId": "post_oauth_security_verify_mfa",
+        "tags": [
+          "oauth"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:sensitive"
+        ],
+        "x-rate-limit": [
+          "Ip:sensitive"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/security/verify/passkey/confirm": {
+      "post": {
+        "operationId": "post_oauth_security_verify_passkey_confirm",
+        "tags": [
+          "oauth"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:sensitive"
+        ],
+        "x-rate-limit": [
+          "Ip:sensitive"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/security/verify/passkey/start": {
+      "post": {
+        "operationId": "post_oauth_security_verify_passkey_start",
+        "tags": [
+          "oauth"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:sensitive"
+        ],
+        "x-rate-limit": [
+          "Ip:sensitive"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/sso/accounts": {
+      "get": {
+        "operationId": "get_oauth_sso_accounts",
+        "tags": [
+          "oauth"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:api"
+        ],
+        "x-rate-limit": [
+          "Ip:api"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/sso/select": {
+      "post": {
+        "operationId": "post_oauth_sso_select",
+        "tags": [
+          "oauth"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:api"
+        ],
+        "x-rate-limit": [
+          "Ip:api"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/token": {
+      "post": {
+        "operationId": "post_oauth_token",
+        "tags": [
+          "oauth"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:auth",
+          "oauthFormBody"
+        ],
+        "x-rate-limit": [
+          "Ip:auth"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/oauth/userinfo": {
+      "get": {
+        "operationId": "get_oauth_userinfo",
+        "tags": [
+          "oauth"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      },
+      "post": {
+        "operationId": "post_oauth_userinfo",
+        "tags": [
+          "oauth"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/oauth/oauth.routes.ts"
+      }
+    },
+    "/plans": {
+      "get": {
+        "operationId": "get_plans",
+        "tags": [
+          "plans"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/plans/plans.routes.ts"
+      }
+    },
+    "/sessions": {
+      "get": {
+        "operationId": "get_sessions",
+        "tags": [
+          "sessions"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/session/session.routes.ts"
+      }
+    },
+    "/sessions/{sessionToken}": {
+      "delete": {
+        "operationId": "delete_sessions_sessionToken",
+        "tags": [
+          "sessions"
+        ],
+        "parameters": [
+          {
+            "name": "sessionToken",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/session/session.routes.ts"
+      }
+    },
+    "/sessions/others": {
+      "delete": {
+        "operationId": "delete_sessions_others",
+        "tags": [
+          "sessions"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/session/session.routes.ts"
+      }
+    },
+    "/sessions/revoke-all-sessions": {
+      "delete": {
+        "operationId": "delete_sessions_revoke_all_sessions",
+        "tags": [
+          "sessions"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/session/session.routes.ts"
+      }
+    },
+    "/users/auth/github": {
+      "get": {
+        "operationId": "get_users_auth_github",
+        "tags": [
+          "users"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:auth"
+        ],
+        "x-rate-limit": [
+          "Ip:auth"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/auth/github/callback": {
+      "get": {
+        "operationId": "get_users_auth_github_callback",
+        "tags": [
+          "users"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:auth"
+        ],
+        "x-rate-limit": [
+          "Ip:auth"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/auth/google": {
+      "get": {
+        "operationId": "get_users_auth_google",
+        "tags": [
+          "users"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:auth"
+        ],
+        "x-rate-limit": [
+          "Ip:auth"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/auth/google/callback": {
+      "get": {
+        "operationId": "get_users_auth_google_callback",
+        "tags": [
+          "users"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:auth"
+        ],
+        "x-rate-limit": [
+          "Ip:auth"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/forgot-password": {
+      "post": {
+        "operationId": "post_users_forgot_password",
+        "tags": [
+          "users"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:sensitive"
+        ],
+        "x-rate-limit": [
+          "Ip:sensitive"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/login": {
+      "post": {
+        "operationId": "post_users_login",
+        "tags": [
+          "users"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:auth"
+        ],
+        "x-rate-limit": [
+          "Ip:auth"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/login/passkey/options": {
+      "post": {
+        "operationId": "post_users_login_passkey_options",
+        "tags": [
+          "users"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:auth"
+        ],
+        "x-rate-limit": [
+          "Ip:auth"
+        ],
+        "x-source": "src/passkeys/passkey.routes.ts"
+      }
+    },
+    "/users/login/passkey/verify": {
+      "post": {
+        "operationId": "post_users_login_passkey_verify",
+        "tags": [
+          "users"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:auth"
+        ],
+        "x-rate-limit": [
+          "Ip:auth"
+        ],
+        "x-source": "src/passkeys/passkey.routes.ts"
+      }
+    },
+    "/users/logout": {
+      "post": {
+        "operationId": "post_users_logout",
+        "tags": [
+          "users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/me": {
+      "get": {
+        "operationId": "get_users_me",
+        "tags": [
+          "users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      },
+      "put": {
+        "operationId": "put_users_me",
+        "tags": [
+          "users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:api"
+        ],
+        "x-rate-limit": [
+          "User:api"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/me/change-password": {
+      "post": {
+        "operationId": "post_users_me_change_password",
+        "tags": [
+          "users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:sensitive"
+        ],
+        "x-rate-limit": [
+          "User:sensitive"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/me/consents": {
+      "get": {
+        "operationId": "get_users_me_consents",
+        "tags": [
+          "users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/me/consents/{clientId}": {
+      "delete": {
+        "operationId": "delete_users_me_consents_clientId",
+        "tags": [
+          "users"
+        ],
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/me/mfa/disable": {
+      "post": {
+        "operationId": "post_users_me_mfa_disable",
+        "tags": [
+          "users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:sensitive"
+        ],
+        "x-rate-limit": [
+          "User:sensitive"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/me/mfa/enable": {
+      "post": {
+        "operationId": "post_users_me_mfa_enable",
+        "tags": [
+          "users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:sensitive"
+        ],
+        "x-rate-limit": [
+          "User:sensitive"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/me/mfa/setup": {
+      "post": {
+        "operationId": "post_users_me_mfa_setup",
+        "tags": [
+          "users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:sensitive"
+        ],
+        "x-rate-limit": [
+          "User:sensitive"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/me/mfa/status": {
+      "get": {
+        "operationId": "get_users_me_mfa_status",
+        "tags": [
+          "users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/me/mfa/verify-backup": {
+      "post": {
+        "operationId": "post_users_me_mfa_verify_backup",
+        "tags": [
+          "users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:sensitive"
+        ],
+        "x-rate-limit": [
+          "User:sensitive"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/me/onboarding-complete": {
+      "post": {
+        "operationId": "post_users_me_onboarding_complete",
+        "tags": [
+          "users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/me/passkeys": {
+      "get": {
+        "operationId": "get_users_me_passkeys",
+        "tags": [
+          "users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/passkeys/passkey.routes.ts"
+      }
+    },
+    "/users/me/passkeys/{id}": {
+      "delete": {
+        "operationId": "delete_users_me_passkeys_id",
+        "tags": [
+          "users"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:sensitive"
+        ],
+        "x-rate-limit": [
+          "User:sensitive"
+        ],
+        "x-source": "src/passkeys/passkey.routes.ts"
+      }
+    },
+    "/users/me/passkeys/register/options": {
+      "post": {
+        "operationId": "post_users_me_passkeys_register_options",
+        "tags": [
+          "users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:sensitive"
+        ],
+        "x-rate-limit": [
+          "User:sensitive"
+        ],
+        "x-source": "src/passkeys/passkey.routes.ts"
+      }
+    },
+    "/users/me/passkeys/register/verify": {
+      "post": {
+        "operationId": "post_users_me_passkeys_register_verify",
+        "tags": [
+          "users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:sensitive"
+        ],
+        "x-rate-limit": [
+          "User:sensitive"
+        ],
+        "x-source": "src/passkeys/passkey.routes.ts"
+      }
+    },
+    "/users/me/security-verification/confirm": {
+      "post": {
+        "operationId": "post_users_me_security_verification_confirm",
+        "tags": [
+          "users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:sensitive"
+        ],
+        "x-rate-limit": [
+          "User:sensitive"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/me/security-verification/request": {
+      "post": {
+        "operationId": "post_users_me_security_verification_request",
+        "tags": [
+          "users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:sensitive"
+        ],
+        "x-rate-limit": [
+          "User:sensitive"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/me/send-verification": {
+      "post": {
+        "operationId": "post_users_me_send_verification",
+        "tags": [
+          "users"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:sensitive"
+        ],
+        "x-rate-limit": [
+          "User:sensitive"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/reset-password": {
+      "post": {
+        "operationId": "post_users_reset_password",
+        "tags": [
+          "users"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:sensitive"
+        ],
+        "x-rate-limit": [
+          "Ip:sensitive"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/signup/resend": {
+      "post": {
+        "operationId": "post_users_signup_resend",
+        "tags": [
+          "users"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:sensitive"
+        ],
+        "x-rate-limit": [
+          "Ip:sensitive"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/signup/start": {
+      "post": {
+        "operationId": "post_users_signup_start",
+        "tags": [
+          "users"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:auth"
+        ],
+        "x-rate-limit": [
+          "Ip:auth"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/signup/verify": {
+      "post": {
+        "operationId": "post_users_signup_verify",
+        "tags": [
+          "users"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:sensitive"
+        ],
+        "x-rate-limit": [
+          "Ip:sensitive"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/verify-email": {
+      "get": {
+        "operationId": "get_users_verify_email",
+        "tags": [
+          "users"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:sensitive"
+        ],
+        "x-rate-limit": [
+          "Ip:sensitive"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/users/verify-mfa": {
+      "post": {
+        "operationId": "post_users_verify_mfa",
+        "tags": [
+          "users"
+        ],
+        "security": [],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "rateLimitByIp:auth"
+        ],
+        "x-rate-limit": [
+          "Ip:auth"
+        ],
+        "x-source": "src/users/users.routes.ts"
+      }
+    },
+    "/workspaces": {
+      "post": {
+        "operationId": "post_workspaces",
+        "tags": [
+          "workspaces"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:api"
+        ],
+        "x-rate-limit": [
+          "User:api"
+        ],
+        "x-source": "src/workspaces/workspaces.routes.ts"
+      }
+    },
+    "/workspaces/{id}": {
+      "get": {
+        "operationId": "get_workspaces_id",
+        "tags": [
+          "workspaces"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/workspaces/workspaces.routes.ts"
+      },
+      "put": {
+        "operationId": "put_workspaces_id",
+        "tags": [
+          "workspaces"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate",
+          "rateLimitByUser:api"
+        ],
+        "x-rate-limit": [
+          "User:api"
+        ],
+        "x-source": "src/workspaces/workspaces.routes.ts"
+      }
+    },
+    "/workspaces/mine": {
+      "get": {
+        "operationId": "get_workspaces_mine",
+        "tags": [
+          "workspaces"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the controller for response shapes."
+          }
+        },
+        "x-middleware": [
+          "helmet",
+          "globalRateLimit",
+          "cors",
+          "express.json",
+          "(inline middleware)",
+          "cookieParser",
+          "metricsMiddleware",
+          "verifyOrigin",
+          "verifyCsrfToken",
+          "authenticate"
+        ],
+        "x-source": "src/workspaces/workspaces.routes.ts"
+      }
+    }
+  }
+}

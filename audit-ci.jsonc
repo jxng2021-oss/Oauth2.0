@@ -1,0 +1,18 @@
+// Dependency audit gate for CI (job "3.4 Dependency audit"): fails on any high or critical advisory
+// in production dependencies, except the exact advisory + dependency path pairs allowlisted below.
+// Every allowlist entry needs a reason and should be removed as soon as an upgrade fixes it.
+{
+  "$schema": "https://github.com/IBM/audit-ci/raw/main/docs/schema.json",
+  "high": true,
+  "skip-dev": true,
+  "report-type": "summary",
+  "allowlist": [
+    // effect: ReDoS in Schema.TemplateLiteral. Only reachable through the Prisma CLI's config
+    // loader (prisma > @prisma/config > effect), which reads our own prisma.config.ts, never
+    // request data. Fixed only in Prisma 8 (major upgrade, tracked separately).
+    "GHSA-7589-6fvf-x4pw|prisma>@prisma/config>effect",
+    // mysql2: SQL injection under NO_BACKSLASH_ESCAPES. Bundled by the Prisma CLI for MySQL
+    // support; AuthCore uses PostgreSQL and never loads mysql2. Fixed only in Prisma 8.
+    "GHSA-f763-mv98-7rv9|prisma>mysql2",
+  ],
+}

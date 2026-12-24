@@ -74,7 +74,9 @@ describe("Login timing side-channel — not-found vs. wrong-password latency (SE
 
         for (let i = 0; i < TRIALS; i++) {
             (userRepository.findByEmail as any).mockResolvedValueOnce(null);
-            notFoundTimes.push(await timeIt(() => userServices.validateCredentials("does-not-exist@example.com", WRONG_PASSWORD)));
+            notFoundTimes.push(
+                await timeIt(() => userServices.validateCredentials("does-not-exist@example.com", WRONG_PASSWORD))
+            );
 
             (userRepository.findByEmail as any).mockResolvedValueOnce({
                 id: "user-1",
@@ -83,7 +85,9 @@ describe("Login timing side-channel — not-found vs. wrong-password latency (SE
                 isActive: true,
                 lockedUntil: null,
             });
-            wrongPasswordTimes.push(await timeIt(() => userServices.validateCredentials("victim@example.com", WRONG_PASSWORD)));
+            wrongPasswordTimes.push(
+                await timeIt(() => userServices.validateCredentials("victim@example.com", WRONG_PASSWORD))
+            );
         }
 
         const mean = (arr: number[]) => arr.reduce((a, b) => a + b, 0) / arr.length;
@@ -107,7 +111,9 @@ describe("Login timing side-channel — not-found vs. wrong-password latency (SE
         const compareSpy = vi.spyOn(bcrypt, "compare");
 
         (userRepository.findByEmail as any).mockResolvedValueOnce(null);
-        await expect(userServices.validateCredentials("does-not-exist@example.com", WRONG_PASSWORD)).rejects.toMatchObject({
+        await expect(
+            userServices.validateCredentials("does-not-exist@example.com", WRONG_PASSWORD)
+        ).rejects.toMatchObject({
             statusCode: 401,
         });
 

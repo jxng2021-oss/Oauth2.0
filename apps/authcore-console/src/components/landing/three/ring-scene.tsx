@@ -3,7 +3,14 @@
 // Closing CTA: a thick black brushed-steel ring with an inner optical lens, standing on a shallow
 // brushed pedestal in a dark studio, lit by one large softbox from the right. Echoes the hero.
 
-import { ContactShadows, Environment, Lightformer, MeshReflectorMaterial, PerspectiveCamera, RoundedBox } from "@react-three/drei";
+import {
+    ContactShadows,
+    Environment,
+    Lightformer,
+    MeshReflectorMaterial,
+    PerspectiveCamera,
+    RoundedBox,
+} from "@react-three/drei";
 import { useMemo } from "react";
 import * as THREE from "three";
 import { annulus, ensureAreaLights, useBrushedMetal, useCinematicCamera, useGlass } from "./common";
@@ -16,8 +23,21 @@ const R = { outer: 2.35, inner: 1.62, depth: 0.95, cy: 2.35 + 0.62 };
 export default function RingScene() {
     const ring = useMemo(() => annulus(R.outer, R.inner, R.depth, 0.09), []);
     const innerRim = useMemo(() => annulus(R.inner + 0.001, R.inner - 0.07, 0.16, 0.02), []);
-    const black = useBrushedMetal({ color: "#6e6e6e", roughness: 0.34, anisotropy: 0.95, repeat: [0.3, 0.3], rotation: Math.PI / 2, clearcoat: 0.3 });
-    const chrome = useBrushedMetal({ color: "#e6e6e6", roughness: 0.08, anisotropy: 0.4, repeat: [0.5, 0.5], bump: 0.0006 });
+    const black = useBrushedMetal({
+        color: "#6e6e6e",
+        roughness: 0.34,
+        anisotropy: 0.95,
+        repeat: [0.3, 0.3],
+        rotation: Math.PI / 2,
+        clearcoat: 0.3,
+    });
+    const chrome = useBrushedMetal({
+        color: "#e6e6e6",
+        roughness: 0.08,
+        anisotropy: 0.4,
+        repeat: [0.5, 0.5],
+        bump: 0.0006,
+    });
     const plinth = useBrushedMetal({ color: "#8c8c8c", roughness: 0.3, anisotropy: 0.9, repeat: [0.18, 0.5] });
     const lens = useGlass({ roughness: 0.04, thickness: 0.35 });
     const floorRough = useMemo(() => mottled([5, 5], 120, 50, 3), []);
@@ -27,7 +47,14 @@ export default function RingScene() {
         return g;
     }, []);
 
-    useCinematicCamera({ position: [-2.2, 3.4, 16.5], target: [0.1, 2.5, 0], drift: [0.55, 0.06, 0.2], period: 12, parallax: [0.3, 0.12], rotateEnv: 0.3 });
+    useCinematicCamera({
+        position: [-2.2, 3.4, 16.5],
+        target: [0.1, 2.5, 0],
+        drift: [0.55, 0.06, 0.2],
+        period: 12,
+        parallax: [0.3, 0.12],
+        rotateEnv: 0.3,
+    });
 
     return (
         <>
@@ -38,9 +65,27 @@ export default function RingScene() {
             <Environment resolution={256} frames={1}>
                 <color attach="background" args={["#050505"]} />
                 {/* One large softbox camera-right (the key), a top strip, a thin rim left, a dim front fill */}
-                <Lightformer form="rect" intensity={6} position={[8, 4.5, 9]} rotation-y={-Math.PI / 5} scale={[7, 14, 1]} />
-                <Lightformer form="rect" intensity={3} position={[0, 10, 2]} rotation-x={Math.PI / 2} scale={[14, 4, 1]} />
-                <Lightformer form="rect" intensity={3} position={[-9, 3, 1]} rotation-y={Math.PI / 2} scale={[1.2, 8, 1]} />
+                <Lightformer
+                    form="rect"
+                    intensity={6}
+                    position={[8, 4.5, 9]}
+                    rotation-y={-Math.PI / 5}
+                    scale={[7, 14, 1]}
+                />
+                <Lightformer
+                    form="rect"
+                    intensity={3}
+                    position={[0, 10, 2]}
+                    rotation-x={Math.PI / 2}
+                    scale={[14, 4, 1]}
+                />
+                <Lightformer
+                    form="rect"
+                    intensity={3}
+                    position={[-9, 3, 1]}
+                    rotation-y={Math.PI / 2}
+                    scale={[1.2, 8, 1]}
+                />
                 <Lightformer form="rect" intensity={2.2} position={[-3, 3.5, 14]} scale={[10, 5, 1]} />
             </Environment>
 
@@ -56,7 +101,14 @@ export default function RingScene() {
                 shadow-mapSize={[2048, 2048]}
                 shadow-bias={-0.0003}
             />
-            <rectAreaLight position={[7, 4, 4]} rotation-y={Math.PI / 3.2} width={3} height={7} intensity={4} color="#ffffff" />
+            <rectAreaLight
+                position={[7, 4, 4]}
+                rotation-y={Math.PI / 3.2}
+                width={3}
+                height={7}
+                intensity={4}
+                color="#ffffff"
+            />
 
             <group rotation-y={-0.32}>
                 {/* Ring, standing on the pedestal */}
@@ -65,7 +117,15 @@ export default function RingScene() {
                 <mesh geometry={lensGeo} material={lens} position={[0, R.cy, 0]} />
 
                 {/* Pedestal */}
-                <RoundedBox args={[6.6, 0.62, 2.9]} radius={0.04} smoothness={4} position={[0.3, 0.31, 0]} material={plinth} castShadow receiveShadow />
+                <RoundedBox
+                    args={[6.6, 0.62, 2.9]}
+                    radius={0.04}
+                    smoothness={4}
+                    position={[0.3, 0.31, 0]}
+                    material={plinth}
+                    castShadow
+                    receiveShadow
+                />
             </group>
 
             <mesh rotation-x={-Math.PI / 2} receiveShadow>

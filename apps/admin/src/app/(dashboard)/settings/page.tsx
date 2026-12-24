@@ -1,9 +1,9 @@
-"use client"
+"use client";
 
-import { useEffect, useState } from "react"
-import { Sun, Moon, Check } from "lucide-react"
-import { useApi } from "@/hooks/use-api"
-import { PageHeader } from "@/components/page-header"
+import { useEffect, useState } from "react";
+import { Sun, Moon, Check } from "lucide-react";
+import { useApi } from "@/hooks/use-api";
+import { PageHeader } from "@/components/page-header";
 
 interface Settings {
     environment: string;
@@ -18,14 +18,15 @@ const THEME_OPTIONS: { value: Theme; label: string; icon: typeof Sun }[] = [
 ];
 
 export default function SettingsPage() {
-
     const api = useApi();
     const [settings, setSettings] = useState<Settings | null>(null);
     // Defaults to light regardless of OS preference — only changes once picked here.
     const [theme, setThemeState] = useState<Theme>("light");
 
     useEffect(() => {
-        api.get<Settings>("/internal-admin/settings").then((res) => setSettings(res.data)).catch(() => {});
+        api.get<Settings>("/internal-admin/settings")
+            .then((res) => setSettings(res.data))
+            .catch(() => {});
         const stored = localStorage.getItem("authcore-theme");
         if (stored === "light" || stored === "dark") setThemeState(stored);
     }, [api]);
@@ -41,7 +42,9 @@ export default function SettingsPage() {
             <PageHeader title="Settings" description="Platform system configuration." />
 
             <div className="card p-5 mb-4">
-                <h3 className="text-xs font-semibold mb-1" style={{ color: "var(--text-primary)" }}>Appearance</h3>
+                <h3 className="text-xs font-semibold mb-1" style={{ color: "var(--text-primary)" }}>
+                    Appearance
+                </h3>
                 <p className="text-xs mb-3" style={{ color: "var(--text-secondary)" }}>
                     The Admin app defaults to light — switch to dark here if you prefer.
                 </p>
@@ -71,9 +74,16 @@ export default function SettingsPage() {
                 <div className="card p-5 space-y-3 text-xs">
                     <div className="flex justify-between">
                         <span style={{ color: "var(--text-tertiary)" }}>Environment</span>
-                        <span className="mono" style={{ color: "var(--text-primary)" }}>{settings.environment}</span>
+                        <span className="mono" style={{ color: "var(--text-primary)" }}>
+                            {settings.environment}
+                        </span>
                     </div>
-                    <p className="pt-2" style={{ color: "var(--text-tertiary)", borderTop: "1px solid var(--color-hairline)" }}>{settings.note}</p>
+                    <p
+                        className="pt-2"
+                        style={{ color: "var(--text-tertiary)", borderTop: "1px solid var(--color-hairline)" }}
+                    >
+                        {settings.note}
+                    </p>
                 </div>
             )}
         </div>

@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { env } from "../lib/env.js";
+import { forLog } from "../lib/sanitize.js";
 
 /**
  * Lightweight, server-side CSRF mitigation for cookie-authenticated state-changing requests
@@ -40,7 +41,6 @@ function originFromHeaderValue(value: string): string | null {
 }
 
 export const verifyOrigin = (req: Request, res: Response, next: NextFunction): void => {
-
     if (SAFE_METHODS.has(req.method)) {
         next();
         return;
@@ -69,7 +69,7 @@ export const verifyOrigin = (req: Request, res: Response, next: NextFunction): v
     }
 
     console.warn(
-        `[csrf-origin-rejected] method=${req.method} path=${req.originalUrl} origin=${origin ?? "(none)"} referer=${referer ?? "(none)"}`
+        `[csrf-origin-rejected] method=${forLog(req.method)} path=${forLog(req.originalUrl)} origin=${forLog(origin ?? "(none)")} referer=${forLog(referer ?? "(none)")}`
     );
 
     res.status(403).json({ error: "invalid_origin", message: "Request origin could not be verified" });

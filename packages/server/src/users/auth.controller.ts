@@ -5,7 +5,7 @@ import { mfaService } from "./mfa.service.js";
 import { tokenService } from "../token/index.js";
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "../middleware/error.middleware.js";
-import { z } from "zod"
+import { z } from "zod";
 import { auditService } from "../audit/audit.service.js";
 import { sessionService } from "../session/session.service.js";
 import { googleAuthService, type ConsoleApp } from "./google-auth.service.js";
@@ -29,7 +29,6 @@ const socialDashboardPath = (app: ConsoleApp) => (app === "console" ? "/overview
  * straight into the dashboard.
  */
 async function establishSocialLoginSession(req: Request, res: Response, user: User, app: ConsoleApp): Promise<void> {
-
     const systemClient = await systemClientService.getGlobalSystemClient();
 
     const sessionToken = await sessionService.createSession(user.id, req.get("user-agent"), req.ip);
@@ -105,12 +104,9 @@ const mfaSchema = z.object({
 });
 
 export const authController = {
-
     // Step 1 of signup — validates the form and emails a 6-digit code. No account exists yet.
     async startSignup(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const body = registerSchema.safeParse(req.body);
 
             if (!body.success) {
@@ -130,9 +126,7 @@ export const authController = {
 
     // Step 2 of signup — confirming the code is what actually creates the account.
     async verifySignup(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const body = verifySignupSchema.safeParse(req.body);
 
             if (!body.success) {
@@ -151,9 +145,7 @@ export const authController = {
     },
 
     async resendSignupCode(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const body = resendSignupCodeSchema.safeParse(req.body);
 
             if (!body.success) {
@@ -169,10 +161,8 @@ export const authController = {
     },
 
     async login(req: Request, res: Response, next: NextFunction) {
-
         try {
-
-            const body = loginSchema.safeParse(req.body)
+            const body = loginSchema.safeParse(req.body);
 
             if (!body.success) {
                 throw new AppError(400, "validation_error", body.error.issues[0].message);
@@ -212,7 +202,6 @@ export const authController = {
 
             // If MFA enabled, return partial auth, frontend redirects to MFA page
             if (enforceMfa) {
-
                 // Finding SESSION-07/MFA-05, Ticket SEC-052 — previously this pending-MFA state
                 // was keyed by bare userId alone, with no proof that whoever completes step 2 is
                 // continuing the SAME login attempt that completed step 1 (unlike the OAuth-flow
@@ -259,11 +248,11 @@ export const authController = {
             res.cookie("session_token", sessionToken, {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === "production",
-                sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+                sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
                 // Finding SESSION-08, Ticket SEC-053 — matches session.service.ts's SESSION_TTL,
                 // the actual server-side expiry backing this cookie's value.
                 maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-            })
+            });
 
             const loginAppType = resolveAppType(req);
             const { accessTokenName, refreshTokenName } = appCookieNames(loginAppType);
@@ -274,19 +263,19 @@ export const authController = {
 
             res.cookie(accessTokenName, tokens.accessToken, {
                 httpOnly: true,
-                secure: process.env.NODE_ENV === 'production',
-                sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+                secure: process.env.NODE_ENV === "production",
+                sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
                 path: cookiePath,
                 maxAge: 15 * 60 * 1000, // 15 mins
             });
 
             res.cookie(refreshTokenName, tokens.refreshToken, {
                 httpOnly: true,
-                secure: process.env.NODE_ENV === 'production',
-                sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+                secure: process.env.NODE_ENV === "production",
+                sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
                 path: cookiePath,
                 maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-            })
+            });
 
             await auditService.logLogin(user.id, req.ip, req.get("User-Agent"));
 
@@ -297,9 +286,7 @@ export const authController = {
     },
 
     async verifyMfa(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const { userId, totpCode, backupCode, sessionId, challengeToken } = req.body as {
                 userId: string;
                 // Exactly one of these two is required — a user who's lost their authenticator
@@ -320,7 +307,11 @@ export const authController = {
             };
 
             if (!userId || !challengeToken || (!totpCode && !backupCode) || (totpCode && backupCode)) {
-                throw new AppError(400, "validation_error", "userId, challengeToken, and exactly one of totpCode or backupCode are required");
+                throw new AppError(
+                    400,
+                    "validation_error",
+                    "userId, challengeToken, and exactly one of totpCode or backupCode are required"
+                );
             }
 
             // Check pending MFA state in Redis — looked up by the challenge token, not by
@@ -397,7 +388,7 @@ export const authController = {
             res.cookie("session_token", sessionToken, {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === "production",
-                sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+                sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
                 // Finding SESSION-08, Ticket SEC-053 — matches session.service.ts's SESSION_TTL,
                 // the actual server-side expiry backing this cookie's value.
                 maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
@@ -409,30 +400,28 @@ export const authController = {
 
             res.cookie(accessTokenName, tokens.accessToken, {
                 httpOnly: true,
-                secure: process.env.NODE_ENV === 'production',
-                sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+                secure: process.env.NODE_ENV === "production",
+                sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
                 path: cookiePath,
                 maxAge: 15 * 60 * 1000, // 15 mins
             });
 
             res.cookie(refreshTokenName, tokens.refreshToken, {
                 httpOnly: true,
-                secure: process.env.NODE_ENV === 'production',
-                sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+                secure: process.env.NODE_ENV === "production",
+                sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
                 path: cookiePath,
                 maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-            })
+            });
 
             res.json({ user: userServices.sanitize(user), ...tokens });
         } catch (err) {
-            next(err)
+            next(err);
         }
     },
 
     async logout(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const logoutAppType = resolveAppType(req);
             const { accessTokenName, refreshTokenName } = appCookieNames(logoutAppType);
 
@@ -441,7 +430,12 @@ export const authController = {
             if (refresh_token) {
                 const revoked = await tokenService.revokeToken(refresh_token, "REFRESH");
                 if (revoked) {
-                    await auditService.logTokenRevoked(revoked.userId, revoked.oauthClientId, req.ip, req.get("User-Agent"));
+                    await auditService.logTokenRevoked(
+                        revoked.userId,
+                        revoked.oauthClientId,
+                        req.ip,
+                        req.get("User-Agent")
+                    );
                 }
             }
 
@@ -461,13 +455,13 @@ export const authController = {
                 await auditService.logSsoSessionRevoked(req.user!.id, req.ip, req.get("User-Agent"));
             }
 
-            const isProd = process.env.NODE_ENV === 'production';
+            const isProd = process.env.NODE_ENV === "production";
 
             const clearOptions = {
                 httpOnly: true,
                 secure: isProd,
-                sameSite: (isProd ? 'none' : 'lax') as 'none' | 'lax',
-                path: '/',
+                sameSite: (isProd ? "none" : "lax") as "none" | "lax",
+                path: "/",
             };
 
             // Finding SESSION-02 (part 2) / Ticket SEC-046 — must clear the app-scoped cookie
@@ -478,7 +472,7 @@ export const authController = {
             res.clearCookie(refreshTokenName, { ...clearOptions, path: appCookiePath(logoutAppType) });
             res.clearCookie("session_token", clearOptions);
 
-            res.json({ message: "Logged out successfully"});
+            res.json({ message: "Logged out successfully" });
         } catch (err) {
             next(err);
         }
@@ -487,9 +481,7 @@ export const authController = {
     // Redirects the browser to Google's consent screen. `app` tells the callback which
     // frontend to send the user back to afterwards.
     async googleLogin(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const app: ConsoleApp = req.query.app === "console" ? "console" : "accounts";
             const url = await googleAuthService.getAuthUrl(app);
 
@@ -503,20 +495,23 @@ export const authController = {
     // This is a full-page navigation, not an XHR call — on success we set cookies and
     // redirect straight into the dashboard, same as a normal password login would.
     async googleCallback(req: Request, res: Response, next: NextFunction) {
-
         let app: ConsoleApp = "accounts";
 
         try {
-
             const { code, state, error } = req.query as { code?: string; state?: string; error?: string };
 
-            let codeVerifier: string | undefined;
-
-            if (state) {
-                const consumed = await googleAuthService.consumeState(state);
-                app = consumed.app;
-                codeVerifier = consumed.codeVerifier;
+            // The one-time state is what ties this callback to a sign-in this browser started (and
+            // carries its PKCE verifier). Without it, anyone could send a victim here with a code
+            // for the attacker's own account and sign the victim into it (login CSRF), so a
+            // missing state is a failed sign-in, never "no check".
+            if (!state) {
+                res.redirect(`${socialAppUrl(app)}/auth/login?error=google_auth_failed`);
+                return;
             }
+
+            const consumed = await googleAuthService.consumeState(state);
+            app = consumed.app;
+            const codeVerifier = consumed.codeVerifier;
 
             if (error || !code) {
                 res.redirect(`${socialAppUrl(app)}/auth/login?error=google_auth_cancelled`);
@@ -545,9 +540,7 @@ export const authController = {
     // Redirects the browser to GitHub's consent screen. `app` tells the callback which
     // frontend to send the user back to afterwards.
     async githubLogin(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const app: ConsoleApp = req.query.app === "console" ? "console" : "accounts";
             const url = await githubAuthService.getAuthUrl(app);
 
@@ -559,20 +552,23 @@ export const authController = {
 
     // GitHub redirects the browser back here after the user approves the consent screen.
     async githubCallback(req: Request, res: Response, next: NextFunction) {
-
         let app: ConsoleApp = "accounts";
 
         try {
-
             const { code, state, error } = req.query as { code?: string; state?: string; error?: string };
 
-            let codeVerifier: string | undefined;
-
-            if (state) {
-                const consumed = await githubAuthService.consumeState(state);
-                app = consumed.app;
-                codeVerifier = consumed.codeVerifier;
+            // The one-time state is what ties this callback to a sign-in this browser started (and
+            // carries its PKCE verifier). Without it, anyone could send a victim here with a code
+            // for the attacker's own account and sign the victim into it (login CSRF), so a
+            // missing state is a failed sign-in, never "no check".
+            if (!state) {
+                res.redirect(`${socialAppUrl(app)}/auth/login?error=github_auth_failed`);
+                return;
             }
+
+            const consumed = await githubAuthService.consumeState(state);
+            app = consumed.app;
+            const codeVerifier = consumed.codeVerifier;
 
             if (error || !code) {
                 res.redirect(`${socialAppUrl(app)}/auth/login?error=github_auth_cancelled`);
@@ -596,4 +592,4 @@ export const authController = {
             next(err);
         }
     },
-}
+};

@@ -3,9 +3,7 @@ import { env } from "../lib/env.js";
 import { clientRepository } from "../clients/client.repository.js";
 
 export const discoveryController = {
-
     async getConfiguration(req: Request, res: Response) {
-
         const issuer = env.AUTH_SERVER_URL;
         const publicClientId = req.query.client_id as string | undefined;
 

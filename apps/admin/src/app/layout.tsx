@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { AuthProvider } from "@/context/auth-context";
-import "./globals.css"
+import "./globals.css";
 
 export const metadata: Metadata = {
     title: "AuthCore Admin",

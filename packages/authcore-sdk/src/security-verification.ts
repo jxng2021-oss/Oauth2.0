@@ -27,5 +27,8 @@ export async function confirmSecurityVerification(
     action: SecurityVerificationAction,
     code: string
 ): Promise<{ message: string }> {
-    return accountRequest(authcore, accessToken, "POST", "/oauth/account/security-verification/confirm", { action, code });
+    return accountRequest(authcore, accessToken, "POST", "/oauth/account/security-verification/confirm", {
+        action,
+        code,
+    });
 }

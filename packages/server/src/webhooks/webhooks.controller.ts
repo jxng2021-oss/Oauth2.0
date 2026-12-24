@@ -4,21 +4,30 @@ import { AppError } from "../middleware/error.middleware.js";
 import { auditService } from "../audit/audit.service.js";
 import type { WebhookEvent } from "./webhooks.types.js";
 import { packWebhookSecret } from "./webhooks.service.js";
-import crypto from "crypto"
+import crypto from "crypto";
 
 const VALID_EVENTS: WebhookEvent[] = [
-    "user.created", "user.updated", "user.deleted", "user.login", "user.logout",
-    "token.issued", "token.revoked", "token.refreshed",
-    "consent.granted", "consent.revoked", "consent.suspended", "consent.unsuspended", "consent.deleted",
-    "application.created", "application.updated", "application.deleted",
+    "user.created",
+    "user.updated",
+    "user.deleted",
+    "user.login",
+    "user.logout",
+    "token.issued",
+    "token.revoked",
+    "token.refreshed",
+    "consent.granted",
+    "consent.revoked",
+    "consent.suspended",
+    "consent.unsuspended",
+    "consent.deleted",
+    "application.created",
+    "application.updated",
+    "application.deleted",
 ];
 
 export const webhookController = {
-
     async createSubscription(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const oauthClientId = req.params.id as string;
             const { name, description, url, events } = req.body;
 
@@ -30,7 +39,7 @@ export const webhookController = {
                 throw new AppError(400, "invalid_request", "One or more event types are invalid");
             }
 
-            const secret = crypto.randomBytes(32).toString('hex');
+            const secret = crypto.randomBytes(32).toString("hex");
 
             const subscription = await webhookRepository.create({
                 name,
@@ -42,36 +51,40 @@ export const webhookController = {
                 oauthClientId,
             });
 
-            await auditService.logWebhookCreated(req.user!.id, subscription.id, oauthClientId, req.ip, req.get("User-Agent"));
+            await auditService.logWebhookCreated(
+                req.user!.id,
+                subscription.id,
+                oauthClientId,
+                req.ip,
+                req.get("User-Agent")
+            );
 
             res.status(201).json({
                 ...subscription,
                 secret, // only shown once — the raw value, not the encrypted one just persisted
-            })
+            });
         } catch (err) {
             next(err);
         }
     },
 
     async getSubscriptions(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const oauthClientId = req.params.id as string;
             const subscriptions = await webhookRepository.findByClient(oauthClientId);
 
             // Lean projection — the list page never renders secret/ownerId/oauthClientId, and
             // isActive is always true here since findByClient already filters on it.
-            res.json(subscriptions.map(({ secret, ownerId, oauthClientId: _oauthClientId, isActive, ...rest }) => rest));
+            res.json(
+                subscriptions.map(({ secret, ownerId, oauthClientId: _oauthClientId, isActive, ...rest }) => rest)
+            );
         } catch (err) {
             next(err);
         }
     },
 
     async updateSubscriptions(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const oauthClientId = req.params.id as string;
             const { webhookId } = req.params;
             const existing = await webhookRepository.findById(webhookId as string);
@@ -82,12 +95,26 @@ export const webhookController = {
 
             const { name, description, url, events } = req.body;
 
-            if (events && (!Array.isArray(events) || !events.every((e: string) => VALID_EVENTS.includes(e as WebhookEvent)))) {
+            if (
+                events &&
+                (!Array.isArray(events) || !events.every((e: string) => VALID_EVENTS.includes(e as WebhookEvent)))
+            ) {
                 throw new AppError(400, "invalid_request", "One or more event types are invalid");
             }
 
-            const subscription = await webhookRepository.update(webhookId as string, { name, description, url, events });
-            await auditService.logWebhookUpdated(req.user!.id, webhookId as string, oauthClientId, req.ip, req.get("User-Agent"));
+            const subscription = await webhookRepository.update(webhookId as string, {
+                name,
+                description,
+                url,
+                events,
+            });
+            await auditService.logWebhookUpdated(
+                req.user!.id,
+                webhookId as string,
+                oauthClientId,
+                req.ip,
+                req.get("User-Agent")
+            );
 
             const { secret, ...rest } = subscription;
             res.json(rest);
@@ -97,9 +124,7 @@ export const webhookController = {
     },
 
     async deleteSubscription(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const oauthClientId = req.params.id as string;
             const { webhookId } = req.params;
             const existing = await webhookRepository.findById(webhookId as string);
@@ -109,7 +134,13 @@ export const webhookController = {
             }
 
             await webhookRepository.delete(webhookId as string);
-            await auditService.logWebhookDeleted(req.user!.id, webhookId as string, oauthClientId, req.ip, req.get("User-Agent"));
+            await auditService.logWebhookDeleted(
+                req.user!.id,
+                webhookId as string,
+                oauthClientId,
+                req.ip,
+                req.get("User-Agent")
+            );
 
             res.json({ message: "Webhook subscription deleted" });
         } catch (err) {

@@ -15,7 +15,6 @@ export async function accountRequest<T>(
     path: string,
     body?: unknown
 ): Promise<T> {
-
     const res = await authcore.config.fetch(`${authcore.config.issuer}${path}`, {
         method,
         headers: {

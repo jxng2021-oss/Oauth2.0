@@ -1,13 +1,13 @@
-"use client"
+"use client";
 
-import { useState, useEffect, useRef } from "react"
-import { useRouter } from "next/navigation"
-import Link from "next/link"
-import { Eye, EyeOff, Loader2, Check, X, Shield, AlertCircle } from "lucide-react"
-import { AuthCoreLogo } from "@/components/authcore-logo"
-import { useAuth } from "@/hooks/use-auth"
-import { useApi } from "@/hooks/use-api"
-import axios from "axios"
+import { useState, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Eye, EyeOff, Loader2, Check, X, Shield, AlertCircle } from "lucide-react";
+import { AuthCoreLogo } from "@/components/authcore-logo";
+import { useAuth } from "@/hooks/use-auth";
+import { useApi } from "@/hooks/use-api";
+import axios from "axios";
 import { API_BASE_URL } from "@/lib/api-url";
 
 interface PasswordValidation {
@@ -20,7 +20,6 @@ interface PasswordValidation {
 }
 
 export default function SignupPage() {
-
     const router = useRouter();
     const { login } = useAuth();
     // Unlike axios's bare default export, this instance already carries withCredentials and the
@@ -91,11 +90,11 @@ export default function SignupPage() {
         const noSequences = !hasSequences;
 
         // Patterns check (no common words)
-        const bannedWords = ['password', 'welcome', 'qwerty', 'admin', 'authcore', '123456'];
-        const hasBanned = bannedWords.some(word => lowerPass.includes(word));
+        const bannedWords = ["password", "welcome", "qwerty", "admin", "authcore", "123456"];
+        const hasBanned = bannedWords.some((word) => lowerPass.includes(word));
         const hasUserInfo = [form.email, form.username, form.givenName, form.familyName]
             .filter(Boolean)
-            .some(input => input && lowerPass.includes(input.toLowerCase()));
+            .some((input) => input && lowerPass.includes(input.toLowerCase()));
         const noPatterns = !hasBanned && !hasUserInfo;
 
         // Entropy check (variety of characters)
@@ -124,7 +123,7 @@ export default function SignupPage() {
         });
     }, [form.password, form.email, form.username, form.givenName, form.familyName]);
 
-    const isPasswordValid = Object.values(passwordValidation).every(v => v === true);
+    const isPasswordValid = Object.values(passwordValidation).every((v) => v === true);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -142,10 +141,7 @@ export default function SignupPage() {
         }
 
         try {
-            await api.post(
-                `${API_BASE_URL}/users/signup/start`,
-                form
-            );
+            await api.post(`${API_BASE_URL}/users/signup/start`, form);
 
             setStep("code");
             setTimeout(() => codeRefs.current[0]?.focus(), 0);
@@ -161,15 +157,11 @@ export default function SignupPage() {
     };
 
     const handleVerify = async (code: string) => {
-
         setLoading(true);
         setError("");
 
         try {
-            await api.post(
-                `${API_BASE_URL}/users/signup/verify`,
-                { email: form.email, code }
-            );
+            await api.post(`${API_BASE_URL}/users/signup/verify`, { email: form.email, code });
 
             await login(form.email, form.password);
             router.push("/dashboard");
@@ -187,7 +179,6 @@ export default function SignupPage() {
     };
 
     const handleDigitChange = (index: number, value: string) => {
-
         if (!/^\d*$/.test(value)) return;
 
         const newDigits = [...digits];
@@ -219,15 +210,11 @@ export default function SignupPage() {
     };
 
     const handleResend = async () => {
-
         setResending(true);
         setError("");
 
         try {
-            await api.post(
-                `${API_BASE_URL}/users/signup/resend`,
-                { email: form.email }
-            );
+            await api.post(`${API_BASE_URL}/users/signup/resend`, { email: form.email });
         } catch (err: unknown) {
             if (axios.isAxiosError(err)) {
                 setError(err.response?.data?.message ?? "Failed to resend code.");
@@ -239,11 +226,7 @@ export default function SignupPage() {
 
     const ValidationItem = ({ valid, text }: { valid: boolean; text: string }) => (
         <div className="flex items-center gap-2">
-            {valid ? (
-                <Check size={12} className="text-green-500" />
-            ) : (
-                <X size={12} className="text-red-500" />
-            )}
+            {valid ? <Check size={12} className="text-green-500" /> : <X size={12} className="text-red-500" />}
             <span className="text-xs" style={{ color: valid ? "var(--color-success)" : "var(--text-tertiary)" }}>
                 {text}
             </span>
@@ -262,10 +245,7 @@ export default function SignupPage() {
                             <AuthCoreLogo size="md" />
                         </div>
                         <div className="text-center mb-6">
-                            <h1
-                                className="text-lg font-semibold mb-1"
-                                style={{ color: "var(--text-primary)" }}
-                            >
+                            <h1 className="text-lg font-semibold mb-1" style={{ color: "var(--text-primary)" }}>
                                 Verify your email
                             </h1>
                             <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
@@ -279,7 +259,9 @@ export default function SignupPage() {
                             {digits.map((digit, i) => (
                                 <input
                                     key={i}
-                                    ref={(el) => { codeRefs.current[i] = el; }}
+                                    ref={(el) => {
+                                        codeRefs.current[i] = el;
+                                    }}
                                     type="text"
                                     inputMode="numeric"
                                     maxLength={1}
@@ -310,7 +292,11 @@ export default function SignupPage() {
                         <div className="flex items-center justify-between text-xs">
                             <button
                                 type="button"
-                                onClick={() => { setStep("form"); setDigits(["", "", "", "", "", ""]); setError(""); }}
+                                onClick={() => {
+                                    setStep("form");
+                                    setDigits(["", "", "", "", "", ""]);
+                                    setError("");
+                                }}
                                 style={{ color: "var(--text-secondary)" }}
                             >
                                 Use a different email
@@ -325,10 +311,7 @@ export default function SignupPage() {
                             </button>
                         </div>
                     </div>
-                    <p
-                        className="text-center text-xs mt-4"
-                        style={{ color: "var(--text-tertiary)" }}
-                    >
+                    <p className="text-center text-xs mt-4" style={{ color: "var(--text-tertiary)" }}>
                         AuthCore · Secure identity platform
                     </p>
                 </div>
@@ -337,29 +320,23 @@ export default function SignupPage() {
     }
 
     return (
-        <div
-            className="min-h-screen flex items-center justify-center p-4"
-            style={{ zIndex: 1, position: "relative" }}
-        >
+        <div className="min-h-screen flex items-center justify-center p-4" style={{ zIndex: 1, position: "relative" }}>
             <div className="w-full max-w-md animate-fade-up">
                 <div className="glass-card p-8">
                     <div className="flex justify-center mb-6">
                         <AuthCoreLogo size="md" />
                     </div>
                     <div className="text-center mb-6">
-                        <h1
-                            className="text-xl font-semibold mb-1"
-                            style={{ color: "var(--text-primary)" }}
-                        >
+                        <h1 className="text-xl font-semibold mb-1" style={{ color: "var(--text-primary)" }}>
                             Create your account
                         </h1>
                         <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
                             Join AuthCore to manage your identity
                         </p>
                     </div>
-                    
+
                     {error && <div className="error-msg mb-4">{error}</div>}
-                    
+
                     <form onSubmit={handleSubmit} className="space-y-4">
                         <div className="grid grid-cols-2 gap-3">
                             <div>
@@ -395,7 +372,7 @@ export default function SignupPage() {
                                 />
                             </div>
                         </div>
-                        
+
                         <div>
                             <label
                                 className="block text-xs font-medium mb-1.5"
@@ -413,7 +390,7 @@ export default function SignupPage() {
                                 required
                             />
                         </div>
-                        
+
                         <div>
                             <label
                                 className="block text-xs font-medium mb-1.5"
@@ -431,7 +408,7 @@ export default function SignupPage() {
                                 required
                             />
                         </div>
-                        
+
                         <div>
                             <label
                                 className="block text-xs font-medium mb-1.5"
@@ -460,10 +437,10 @@ export default function SignupPage() {
                                     {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                                 </button>
                             </div>
-                            
+
                             {/* Password Requirements Panel */}
                             {(passwordFocused || form.password) && (
-                                <div 
+                                <div
                                     className="mt-3 p-3 rounded-lg space-y-1.5 animate-fade-up"
                                     style={{
                                         background: "var(--color-surface-soft)",
@@ -474,27 +451,41 @@ export default function SignupPage() {
                                         Password requirements:
                                     </p>
                                     <ValidationItem valid={passwordValidation.length} text="At least 10 characters" />
-                                    <ValidationItem valid={passwordValidation.noSequences} text="No sequential characters (abc, 123, aaaa)" />
-                                    <ValidationItem valid={passwordValidation.noPatterns} text="No common words or personal information" />
-                                    <ValidationItem valid={passwordValidation.entropy} text="Mix of uppercase, lowercase, numbers, and symbols" />
-                                    
-                                    {passwordValidation.length && passwordValidation.noSequences && passwordValidation.noPatterns && passwordValidation.entropy ? (
+                                    <ValidationItem
+                                        valid={passwordValidation.noSequences}
+                                        text="No sequential characters (abc, 123, aaaa)"
+                                    />
+                                    <ValidationItem
+                                        valid={passwordValidation.noPatterns}
+                                        text="No common words or personal information"
+                                    />
+                                    <ValidationItem
+                                        valid={passwordValidation.entropy}
+                                        text="Mix of uppercase, lowercase, numbers, and symbols"
+                                    />
+
+                                    {passwordValidation.length &&
+                                    passwordValidation.noSequences &&
+                                    passwordValidation.noPatterns &&
+                                    passwordValidation.entropy ? (
                                         <div className="flex items-center gap-2 mt-2 pt-2 border-t border-[var(--color-hairline)]">
                                             <Shield size={12} className="text-green-500" />
                                             <span className="text-xs text-green-500">Strong password!</span>
                                         </div>
-                                    ) : form.password && (
-                                        <div className="flex items-center gap-2 mt-2 pt-2 border-t border-[var(--color-hairline)]">
-                                            <AlertCircle size={12} style={{ color: "var(--color-error)" }} />
-                                            <span className="text-xs" style={{ color: "var(--color-error)" }}>
-                                                Please meet all requirements above
-                                            </span>
-                                        </div>
+                                    ) : (
+                                        form.password && (
+                                            <div className="flex items-center gap-2 mt-2 pt-2 border-t border-[var(--color-hairline)]">
+                                                <AlertCircle size={12} style={{ color: "var(--color-error)" }} />
+                                                <span className="text-xs" style={{ color: "var(--color-error)" }}>
+                                                    Please meet all requirements above
+                                                </span>
+                                            </div>
+                                        )
                                     )}
                                 </div>
                             )}
                         </div>
-                        
+
                         <div className="pt-1">
                             <button
                                 type="submit"
@@ -506,19 +497,13 @@ export default function SignupPage() {
                             </button>
                         </div>
                     </form>
-                    
+
                     <div className="divider my-5">already have an account?</div>
-                    <Link
-                        href="/auth/login"
-                        className="btn-ghost w-full block text-center"
-                    >
+                    <Link href="/auth/login" className="btn-ghost w-full block text-center">
                         Sign in instead
                     </Link>
                 </div>
-                <p
-                    className="text-center text-xs mt-4"
-                    style={{ color: "var(--text-tertiary)" }}
-                >
+                <p className="text-center text-xs mt-4" style={{ color: "var(--text-tertiary)" }}>
                     AuthCore · Secure identity platform
                 </p>
             </div>

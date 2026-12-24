@@ -86,7 +86,8 @@ describe("POST /internal-admin/oauth-clients/:id/refresh-rotation (SEC-040 / OAU
     it("an admin holding the permission and supplying a reason can change the setting, and it is always logged", async () => {
         (permissionService.hasPermission as any).mockResolvedValue(true);
         (internalAdminApplicationsService.setOAuthClientRefreshRotation as any).mockResolvedValue({
-            id: OAUTH_CLIENT_ID, refreshRotationEnabled: false,
+            id: OAUTH_CLIENT_ID,
+            refreshRotationEnabled: false,
         });
 
         const res = await request(buildApp())
@@ -95,7 +96,10 @@ describe("POST /internal-admin/oauth-clients/:id/refresh-rotation (SEC-040 / OAU
             .send({ refreshRotationEnabled: false, reason: "legacy client compatibility, ticket JIRA-123" });
 
         expect(res.status).toBe(200);
-        expect(internalAdminApplicationsService.setOAuthClientRefreshRotation).toHaveBeenCalledWith(OAUTH_CLIENT_ID, false);
+        expect(internalAdminApplicationsService.setOAuthClientRefreshRotation).toHaveBeenCalledWith(
+            OAUTH_CLIENT_ID,
+            false
+        );
         expect(adminAuditService.logAdminEvent).toHaveBeenCalledWith(
             expect.objectContaining({
                 event: "OAUTH_CLIENT_REFRESH_ROTATION_UPDATED",

@@ -1,6 +1,6 @@
-import "dotenv/config"
-import { prisma } from "../src/lib/prisma.js"
-import { adminAuditService } from "../src/admin-rbac/admin-audit.service.js"
+import "dotenv/config";
+import { prisma } from "../src/lib/prisma.js";
+import { adminAuditService } from "../src/admin-rbac/admin-audit.service.js";
 
 // Backfills every legacy `User.role === "ADMIN"` account with an equivalent internal
 // SUPER_ADMIN AdminUserRole grant, introduced by Ticket SEC-003
@@ -27,7 +27,6 @@ import { adminAuditService } from "../src/admin-rbac/admin-audit.service.js"
 // Usage: tsx scripts/migrate-admin-roles.ts
 
 async function main() {
-
     const legacyAdmins = await prisma.user.findMany({
         where: { role: "ADMIN" },
         select: { id: true, email: true },
@@ -45,7 +44,7 @@ async function main() {
     if (!superAdminRole) {
         console.error(
             "SUPER_ADMIN AdminRole not found — run `npm run prisma:seed` (or equivalent) first to seed the " +
-            "admin-rbac catalog (admin-rbac/permissions.catalog.ts) before running this migration."
+                "admin-rbac catalog (admin-rbac/permissions.catalog.ts) before running this migration."
         );
         process.exitCode = 1;
         return;
@@ -56,7 +55,6 @@ async function main() {
     let failed = 0;
 
     for (const user of legacyAdmins) {
-
         try {
             const existing = await prisma.adminUserRole.findUnique({
                 where: { userId_roleId: { userId: user.id, roleId: superAdminRole.id } },
@@ -91,7 +89,9 @@ async function main() {
     console.log(`Done. Granted: ${granted}, already granted: ${alreadyGranted}, failed: ${failed}.`);
 
     if (failed > 0) {
-        console.error(`${failed} user(s) FAILED to migrate — re-run this script to retry them (already-granted rows are safely skipped).`);
+        console.error(
+            `${failed} user(s) FAILED to migrate — re-run this script to retry them (already-granted rows are safely skipped).`
+        );
         process.exitCode = 1;
     }
 }

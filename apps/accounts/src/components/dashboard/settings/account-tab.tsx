@@ -1,14 +1,13 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { Camera } from "lucide-react"
-import { useAuth } from "@/hooks/use-auth"
-import { useApi } from "@/hooks/use-api"
-import axios from "axios"
-import { Section, Field } from "./settings-ui"
+import { useState } from "react";
+import { Camera } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { useApi } from "@/hooks/use-api";
+import axios from "axios";
+import { Section, Field } from "./settings-ui";
 
 export function AccountTab() {
-
     const { user, refreshUser } = useAuth();
     const api = useApi();
     const [error, setError] = useState("");
@@ -39,10 +38,8 @@ export function AccountTab() {
                         className="w-16 h-16 rounded-full flex items-center justify-center text-xl font-semibold"
                         style={{ background: "var(--color-ink)", color: "var(--color-on-primary)" }}
                     >
-                        {[user.givenName?.[0], user.familyName?.[0]]
-                            .filter(Boolean)
-                            .join("")
-                            .toUpperCase() || user.username?.[0]?.toUpperCase()}
+                        {[user.givenName?.[0], user.familyName?.[0]].filter(Boolean).join("").toUpperCase() ||
+                            user.username?.[0]?.toUpperCase()}
                     </div>
                     <button
                         className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full flex items-center justify-center"
@@ -63,8 +60,16 @@ export function AccountTab() {
 
             {/* Basic info */}
             <Section title="Basic information">
-                <Field label="First name" value={user.givenName ?? ""} onSave={(val) => updateProfile({ givenName: val })} />
-                <Field label="Last name" value={user.familyName ?? ""} onSave={(val) => updateProfile({ familyName: val })} />
+                <Field
+                    label="First name"
+                    value={user.givenName ?? ""}
+                    onSave={(val) => updateProfile({ givenName: val })}
+                />
+                <Field
+                    label="Last name"
+                    value={user.familyName ?? ""}
+                    onSave={(val) => updateProfile({ familyName: val })}
+                />
                 <Field label="Username" value={user.username ?? ""} editable={false} />
             </Section>
 

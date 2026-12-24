@@ -155,12 +155,19 @@ let tracking = false;
 function trackPointer() {
     if (tracking || typeof window === "undefined") return;
     tracking = true;
-    window.addEventListener("pointermove", (e) => {
-        if (e.pointerType !== "mouse") return;
-        pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
-        pointer.y = -((e.clientY / window.innerHeight) * 2 - 1);
-    }, { passive: true });
-    document.documentElement.addEventListener("pointerleave", () => { pointer.x = 0; pointer.y = 0; });
+    window.addEventListener(
+        "pointermove",
+        (e) => {
+            if (e.pointerType !== "mouse") return;
+            pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -((e.clientY / window.innerHeight) * 2 - 1);
+        },
+        { passive: true }
+    );
+    document.documentElement.addEventListener("pointerleave", () => {
+        pointer.x = 0;
+        pointer.y = 0;
+    });
 }
 
 /**

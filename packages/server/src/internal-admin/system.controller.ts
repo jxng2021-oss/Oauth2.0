@@ -5,13 +5,15 @@ import { metricsService } from "../metrics/metrics.service.js";
 
 const TREND_DAYS = 14;
 
-// Midnight-aligned day buckets for the last TREND_DAYS days, oldest first — shared by every
-// series below so they all bucket against the exact same day boundaries.
+// UTC-midnight day buckets for the last TREND_DAYS days, oldest first — shared by every
+// series below so they all bucket against the exact same day boundaries. UTC throughout: the
+// buckets used to start at the server's local midnight but were keyed by UTC date (dayKey), so
+// on any server east of UTC today's events matched no bucket and every day was shifted.
 function dayBuckets(days: number): Date[] {
     return Array.from({ length: days }, (_, i) => {
         const d = new Date();
-        d.setHours(0, 0, 0, 0);
-        d.setDate(d.getDate() - (days - 1 - i));
+        d.setUTCHours(0, 0, 0, 0);
+        d.setUTCDate(d.getUTCDate() - (days - 1 - i));
         return d;
     });
 }
@@ -30,17 +32,17 @@ function bucketByDay(buckets: Date[], timestamps: Date[]): number[] {
 }
 
 export const internalAdminSystemController = {
-
     async getDashboardStats(req: Request, res: Response, next: NextFunction) {
         try {
-            const [totalUsers, activeUsers, totalApplications, totalOAuthClients, totalTokens, totalAuditLogs] = await Promise.all([
-                prisma.user.count(),
-                prisma.user.count({ where: { isActive: true } }),
-                prisma.application.count(),
-                prisma.oAuthClient.count(),
-                prisma.accessToken.count(),
-                prisma.auditLog.count(),
-            ]);
+            const [totalUsers, activeUsers, totalApplications, totalOAuthClients, totalTokens, totalAuditLogs] =
+                await Promise.all([
+                    prisma.user.count(),
+                    prisma.user.count({ where: { isActive: true } }),
+                    prisma.application.count(),
+                    prisma.oAuthClient.count(),
+                    prisma.accessToken.count(),
+                    prisma.auditLog.count(),
+                ]);
 
             res.json({
                 users: { total: totalUsers, active: activeUsers },
@@ -65,15 +67,27 @@ export const internalAdminSystemController = {
 
             const [users, logins, applications] = await Promise.all([
                 prisma.user.findMany({ where: { createdAt: { gte: since } }, select: { createdAt: true } }),
-                prisma.auditLog.findMany({ where: { action: "LOGIN", createdAt: { gte: since } }, select: { createdAt: true } }),
+                prisma.auditLog.findMany({
+                    where: { action: "LOGIN", createdAt: { gte: since } },
+                    select: { createdAt: true },
+                }),
                 prisma.application.findMany({ where: { createdAt: { gte: since } }, select: { createdAt: true } }),
             ]);
 
             res.json({
                 days: buckets.map(dayKey),
-                signups: bucketByDay(buckets, users.map((u) => u.createdAt)),
-                logins: bucketByDay(buckets, logins.map((l) => l.createdAt)),
-                newApplications: bucketByDay(buckets, applications.map((a) => a.createdAt)),
+                signups: bucketByDay(
+                    buckets,
+                    users.map((u) => u.createdAt)
+                ),
+                logins: bucketByDay(
+                    buckets,
+                    logins.map((l) => l.createdAt)
+                ),
+                newApplications: bucketByDay(
+                    buckets,
+                    applications.map((a) => a.createdAt)
+                ),
             });
         } catch (err) {
             next(err);
@@ -92,7 +106,10 @@ export const internalAdminSystemController = {
             ]);
 
             res.json({
-                signupsLast30d, loginsLast30d, activeApplications, activeOAuthClients,
+                signupsLast30d,
+                loginsLast30d,
+                activeApplications,
+                activeOAuthClients,
                 metrics: metricsService.getMetrics(),
             });
         } catch (err) {
@@ -123,7 +140,10 @@ export const internalAdminSystemController = {
         try {
             const [dbOk, redisOk] = await Promise.all([
                 prisma.$queryRaw`SELECT 1`.then(() => true).catch(() => false),
-                redis.ping().then(() => true).catch(() => false),
+                redis
+                    .ping()
+                    .then(() => true)
+                    .catch(() => false),
             ]);
 
             const activeKeyCount = await prisma.signingKey.count({ where: { isActive: true } });

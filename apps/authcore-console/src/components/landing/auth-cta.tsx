@@ -14,7 +14,15 @@ export function usePrimaryCta() {
         : { href: "/auth/signup", label: "Start building", short: "Get started", signedIn: false };
 }
 
-export function PrimaryCta({ className, short = false, children }: { className?: string; short?: boolean; children?: ReactNode }) {
+export function PrimaryCta({
+    className,
+    short = false,
+    children,
+}: {
+    className?: string;
+    short?: boolean;
+    children?: ReactNode;
+}) {
     const cta = usePrimaryCta();
     return (
         <Link href={cta.href} className={className}>
@@ -28,5 +36,9 @@ export function PrimaryCta({ className, short = false, children }: { className?:
 export function SignInLink({ className }: { className?: string }) {
     const { user } = useAuth();
     if (user) return null;
-    return <Link href="/auth/login" className={className}>Sign in</Link>;
+    return (
+        <Link href="/auth/login" className={className}>
+            Sign in
+        </Link>
+    );
 }

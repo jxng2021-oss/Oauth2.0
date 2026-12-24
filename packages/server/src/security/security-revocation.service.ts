@@ -15,14 +15,12 @@ import { auditService } from "../audit/audit.service.js";
 export type SecurityRevocationTrigger = "password_change" | "password_reset" | "revoke_all_sessions" | "admin_suspend";
 
 export const securityRevocationService = {
-
     async revokeAllForUser(
         userId: string,
         trigger: SecurityRevocationTrigger,
         ip?: string,
         userAgent?: string
     ): Promise<{ sessionsRevoked: number; refreshTokensRevoked: number; accessTokensBlacklisted: number }> {
-
         const [sessionsRevoked, tokenRevocation] = await Promise.all([
             sessionService.revokeAllUserSessions(userId),
             tokenService.revokeAllUserTokens(userId),

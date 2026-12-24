@@ -87,11 +87,18 @@ describe("Account lockout — device/IP-consistency signal (SEC-025 / AUTH-05)",
             results.push(await attemptLogin(VICTIM_EMAIL, "203.0.113.1", realHash));
         }
 
-        expect(results.slice(0, 4)).toEqual(["invalid_credentials", "invalid_credentials", "invalid_credentials", "invalid_credentials"]);
+        expect(results.slice(0, 4)).toEqual([
+            "invalid_credentials",
+            "invalid_credentials",
+            "invalid_credentials",
+            "invalid_credentials",
+        ]);
         expect(results[4]).toBe("account_locked");
         expect(userRepository.lockAccount).toHaveBeenCalledTimes(1);
         expect(auditService.logAccountLocked).toHaveBeenCalledWith(
-            USER_ID, "203.0.113.1", undefined,
+            USER_ID,
+            "203.0.113.1",
+            undefined,
             expect.objectContaining({ pattern: "single-source", distinctIpCount: 1 })
         );
         expect(metricsService.getMetrics().accountLockoutsSingleSource).toBe(1);
@@ -126,7 +133,9 @@ describe("Account lockout — device/IP-consistency signal (SEC-025 / AUTH-05)",
         expect(lastResult).toBe("account_locked");
         expect(userRepository.lockAccount).toHaveBeenCalledTimes(1);
         expect(auditService.logAccountLocked).toHaveBeenCalledWith(
-            USER_ID, expect.any(String), undefined,
+            USER_ID,
+            expect.any(String),
+            undefined,
             expect.objectContaining({ pattern: "distributed", failedAttempts: 15 })
         );
         expect(metricsService.getMetrics().accountLockoutsDistributed).toBe(1);

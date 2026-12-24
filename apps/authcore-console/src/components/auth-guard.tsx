@@ -1,18 +1,16 @@
-"use client"
+"use client";
 
-import { useEffect } from "react"
-import { useRouter, usePathname } from "next/navigation"
-import { useAuth } from "@/hooks/use-auth"
-import { Skeleton } from "@/components/ui/skeleton"
+import { useEffect } from "react";
+import { useRouter, usePathname } from "next/navigation";
+import { useAuth } from "@/hooks/use-auth";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
-
     const { user, loading } = useAuth();
     const router = useRouter();
     const pathname = usePathname();
 
     useEffect(() => {
-
         if (loading) return;
 
         if (!user) {
@@ -28,14 +26,13 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     }, [user, loading, pathname, router]);
 
     if (loading) {
-
         return (
-        <div className="flex-1 min-h-screen p-8">
-            <Skeleton className="h-6 w-48 mb-6" />
-            <Skeleton className="h-20 w-full rounded-xl mb-4" />
-            <Skeleton className="h-24 w-full rounded-xl mb-4" />
-            <Skeleton className="h-24 w-full rounded-xl" />
-        </div>
+            <div className="flex-1 min-h-screen p-8">
+                <Skeleton className="h-6 w-48 mb-6" />
+                <Skeleton className="h-20 w-full rounded-xl mb-4" />
+                <Skeleton className="h-24 w-full rounded-xl mb-4" />
+                <Skeleton className="h-24 w-full rounded-xl" />
+            </div>
         );
     }
 

@@ -78,7 +78,10 @@ describe("Disabling a client (true->false) cascades token revocation (SEC-048 / 
         vi.clearAllMocks();
         (clientRepository.findByClientId as any).mockResolvedValue({ ...CLIENT, enabled: true });
         (clientRepository.isOwner as any).mockResolvedValue(true);
-        (tokenService.revokeAllTokensForClient as any).mockResolvedValue({ accessTokensBlacklisted: 3, refreshTokensRevoked: 1 });
+        (tokenService.revokeAllTokensForClient as any).mockResolvedValue({
+            accessTokensBlacklisted: 3,
+            refreshTokensRevoked: 1,
+        });
     });
 
     it("ticket's required behavior: enabled true->false cascades revocation and includes counts in the response and audit log", async () => {
@@ -90,7 +93,10 @@ describe("Disabling a client (true->false) cascades token revocation (SEC-048 / 
         expect(tokenService.revokeAllTokensForClient).toHaveBeenCalledWith("client-1");
         expect(res.body.revoked).toEqual({ accessTokensBlacklisted: 3, refreshTokensRevoked: 1 });
         expect(auditService.logApplicationUpdated).toHaveBeenCalledWith(
-            "owner-1", "app-1", expect.anything(), undefined,
+            "owner-1",
+            "app-1",
+            expect.anything(),
+            undefined,
             { revoked: { accessTokensBlacklisted: 3, refreshTokensRevoked: 1 } }
         );
     });

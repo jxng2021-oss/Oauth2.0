@@ -38,7 +38,6 @@ function validateSignInMethods(signInMethods: string): string {
 }
 
 export const applicationService = {
-
     validateSignInMethods,
 
     // Creates the Application (the project) and, per the "one step to a working app" default,
@@ -62,7 +61,6 @@ export const applicationService = {
             redirectUris?: string[];
         }
     ): Promise<{ application: Application; defaultClient: OAuthClientWithApplication; rawSecret?: string }> {
-
         // Both optional at creation — a client with no scopes/redirect URIs yet just can't
         // complete a real login until they're added later from the OAuth Clients page.
         // validateRedirectUris rejects an empty list (it's also used where at least one really
@@ -78,7 +76,6 @@ export const applicationService = {
         const platform = data.platform ?? "web";
 
         const { application, oauthClient } = await prisma.$transaction(async (tx) => {
-
             const application = await tx.application.create({
                 data: {
                     name: data.name,
@@ -134,7 +131,6 @@ export const applicationService = {
             passkeysPolicy?: "OPTIONAL" | "REQUIRED";
         }
     ): Promise<Application> {
-
         const isOwner = await applicationRepository.isOwner(applicationId, userId);
 
         if (!isOwner) {

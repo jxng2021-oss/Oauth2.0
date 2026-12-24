@@ -1,5 +1,6 @@
 import type { Request } from "express";
 import { env } from "./env.js";
+import { forLog } from "./sanitize.js";
 
 // Which first-party dashboard-style frontend a cookie-based session request came from —
 // each gets its own access/refresh cookie pair so a browser can be signed into more than one
@@ -39,7 +40,6 @@ function extractOrigin(headerValue: string | undefined): string | null {
 }
 
 export function resolveAppType(req: Request): AppType {
-
     // Origin is set by the browser itself on every cross-origin fetch/XHR (which every one of
     // these first-party frontends' API calls is, being on a different port than the API server)
     // and cannot be overridden by page JavaScript — unlike a custom header, a script running on
@@ -64,7 +64,7 @@ export function resolveAppType(req: Request): AppType {
         headerHint !== resolved
     ) {
         console.warn(
-            `[app-type-header-origin-mismatch] x-app-type header="${headerHint}" but origin-resolved="${resolved}" (origin="${req.headers.origin ?? ""}", referer="${req.headers.referer ?? ""}") — the header is ignored, origin-based resolution is authoritative`
+            `[app-type-header-origin-mismatch] x-app-type header="${forLog(headerHint)}" but origin-resolved="${resolved}" (origin="${forLog(req.headers.origin)}", referer="${forLog(req.headers.referer)}") — the header is ignored, origin-based resolution is authoritative`
         );
     }
 

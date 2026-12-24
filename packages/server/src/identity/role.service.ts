@@ -3,7 +3,6 @@ import { roleRepository } from "./role.repository.js";
 import { permissionRepository } from "./permission.repository.js";
 
 export const roleService = {
-
     async create(applicationId: string, data: { name: string; description?: string }) {
         const existing = await roleRepository.findByName(applicationId, data.name);
         if (existing) {
@@ -43,7 +42,11 @@ export const roleService = {
             const parts: string[] = [];
             if (userCount > 0) parts.push(`${userCount} user${userCount === 1 ? "" : "s"}`);
             if (groupCount > 0) parts.push(`${groupCount} group${groupCount === 1 ? "" : "s"}`);
-            throw new AppError(409, "role_in_use", `Still assigned to ${parts.join(" and ")} — remove those assignments first`);
+            throw new AppError(
+                409,
+                "role_in_use",
+                `Still assigned to ${parts.join(" and ")} — remove those assignments first`
+            );
         }
 
         await roleRepository.delete(id);

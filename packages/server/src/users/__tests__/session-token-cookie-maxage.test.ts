@@ -24,13 +24,17 @@ vi.mock("../../middleware/rate-limit.middleware.js", () => ({
 
 vi.mock("../user.service.js", () => ({
     userServices: {
-        validateCredentials: vi.fn().mockResolvedValue({ id: "user-1", email: "u@example.com", role: "USER", mfaEnabled: false }),
+        validateCredentials: vi
+            .fn()
+            .mockResolvedValue({ id: "user-1", email: "u@example.com", role: "USER", mfaEnabled: false }),
         sanitize: (u: any) => u,
     },
 }));
 
 vi.mock("../../clients/system-client.service.js", () => ({
-    systemClientService: { getGlobalSystemClient: vi.fn().mockResolvedValue({ id: "sys-client-row", clientId: "sys-client" }) },
+    systemClientService: {
+        getGlobalSystemClient: vi.fn().mockResolvedValue({ id: "sys-client-row", clientId: "sys-client" }),
+    },
 }));
 
 vi.mock("../../session/session.service.js", () => ({
@@ -38,7 +42,9 @@ vi.mock("../../session/session.service.js", () => ({
 }));
 
 vi.mock("../../token/index.js", () => ({
-    tokenService: { IssueDirectLoginTokenSet: vi.fn().mockResolvedValue({ accessToken: "at", refreshToken: "rt", expiresIn: 900 }) },
+    tokenService: {
+        IssueDirectLoginTokenSet: vi.fn().mockResolvedValue({ accessToken: "at", refreshToken: "rt", expiresIn: 900 }),
+    },
 }));
 
 vi.mock("../../audit/audit.service.js", () => ({
@@ -46,24 +52,37 @@ vi.mock("../../audit/audit.service.js", () => ({
 }));
 
 vi.mock("../mfa.service.js", () => ({ mfaService: { verifyTotp: vi.fn().mockResolvedValue(true) } }));
-vi.mock("../../lib/prisma.js", () => ({ prisma: { user: { findUnique: vi.fn().mockResolvedValue({ id: "user-1", email: "u@example.com", role: "USER" }) } } }));
+vi.mock("../../lib/prisma.js", () => ({
+    prisma: { user: { findUnique: vi.fn().mockResolvedValue({ id: "user-1", email: "u@example.com", role: "USER" }) } },
+}));
 vi.mock("../../lib/redis.js", () => {
     const store = new Map<string, string>();
     return {
         redis: {
             get: vi.fn((key: string) => Promise.resolve(store.get(key) ?? null)),
-            setex: vi.fn((key: string, _ttl: number, value: string) => { store.set(key, value); return Promise.resolve("OK"); }),
-            del: vi.fn((key: string) => { store.delete(key); return Promise.resolve(1); }),
+            setex: vi.fn((key: string, _ttl: number, value: string) => {
+                store.set(key, value);
+                return Promise.resolve("OK");
+            }),
+            del: vi.fn((key: string) => {
+                store.delete(key);
+                return Promise.resolve(1);
+            }),
         },
     };
 });
 vi.mock("../google-auth.service.js", () => ({ googleAuthService: {} }));
 vi.mock("../github-auth.service.js", () => ({ githubAuthService: {} }));
-vi.mock("../../passkeys/passkey.repository.js", () => ({ passkeyRepository: { countByUserId: vi.fn().mockResolvedValue(0) } }));
+vi.mock("../../passkeys/passkey.repository.js", () => ({
+    passkeyRepository: { countByUserId: vi.fn().mockResolvedValue(0) },
+}));
 vi.mock("../../oauth/services/authorization-code.service.js", () => ({ authorizationCodeService: {} }));
 vi.mock("../../oauth/services/consent-flow.service.js", () => ({ markSecurityFeatureSatisfied: vi.fn() }));
 vi.mock("../../clients/client.repository.js", () => ({ clientRepository: {} }));
-vi.mock("../../sso/sso.service.js", () => ({ ssoService: { revokeAccount: vi.fn() }, SSO_COOKIE_NAME: "authcore_sso_session" }));
+vi.mock("../../sso/sso.service.js", () => ({
+    ssoService: { revokeAccount: vi.fn() },
+    SSO_COOKIE_NAME: "authcore_sso_session",
+}));
 
 import { authController } from "../auth.controller.js";
 import { errorMiddleware } from "../../middleware/error.middleware.js";
@@ -99,9 +118,16 @@ describe("session_token cookie Max-Age matches SESSION_TTL (SEC-053 / SESSION-08
 
     it("completing MFA verification sets session_token with the same Max-Age=604800 (7 days)", async () => {
         const { userServices } = await import("../user.service.js");
-        (userServices.validateCredentials as any).mockResolvedValueOnce({ id: "user-1", email: "u@example.com", role: "USER", mfaEnabled: true });
+        (userServices.validateCredentials as any).mockResolvedValueOnce({
+            id: "user-1",
+            email: "u@example.com",
+            role: "USER",
+            mfaEnabled: true,
+        });
 
-        const loginRes = await request(buildApp()).post("/users/login").send({ email: "u@example.com", password: "pw" });
+        const loginRes = await request(buildApp())
+            .post("/users/login")
+            .send({ email: "u@example.com", password: "pw" });
         expect(loginRes.body.mfaRequired).toBe(true);
 
         const verifyRes = await request(buildApp()).post("/users/verify-mfa").send({

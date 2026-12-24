@@ -10,6 +10,7 @@ import { AppError } from "../../middleware/error.middleware.js";
 import { auditService } from "../../audit/audit.service.js";
 import { webhookService } from "../../webhooks/webhooks.service.js";
 import { metricsService } from "../../metrics/metrics.service.js";
+import { pkceIsRequired } from "../validators/authorize.validator.js";
 
 // Finding RTOK-14 / Ticket SEC-043 — a PUBLIC client (no client_secret, cannot keep one
 // confidential — typically a browser SPA or native/mobile app) must not receive a refresh token
@@ -60,7 +61,6 @@ async function authenticateClient(
     clientSecret: string | undefined,
     ctx: { ip?: string; userAgent?: string }
 ): Promise<OAuthClientWithApplication> {
-
     const client = await clientRepository.findByPublicClientId(clientId);
 
     if (!client || !client.enabled || !client.application.isActive) {
@@ -70,13 +70,29 @@ async function authenticateClient(
     const requiresSecret = client.tokenEndpointAuthMethod !== "NONE";
 
     if (requiresSecret && !clientSecret) {
-        auditService.logClientAuthMethodMismatch(client.id, client.tokenEndpointAuthMethod, "missing_secret", ctx.ip, ctx.userAgent);
+        auditService.logClientAuthMethodMismatch(
+            client.id,
+            client.tokenEndpointAuthMethod,
+            "missing_secret",
+            ctx.ip,
+            ctx.userAgent
+        );
         throw new AppError(401, "invalid_client", "This client is registered to require a client_secret");
     }
 
     if (!requiresSecret && clientSecret) {
-        auditService.logClientAuthMethodMismatch(client.id, client.tokenEndpointAuthMethod, "unexpected_secret", ctx.ip, ctx.userAgent);
-        throw new AppError(401, "invalid_client", "This client is registered for token_endpoint_auth_method=none and must not present a client_secret");
+        auditService.logClientAuthMethodMismatch(
+            client.id,
+            client.tokenEndpointAuthMethod,
+            "unexpected_secret",
+            ctx.ip,
+            ctx.userAgent
+        );
+        throw new AppError(
+            401,
+            "invalid_client",
+            "This client is registered for token_endpoint_auth_method=none and must not present a client_secret"
+        );
     }
 
     if (requiresSecret) {
@@ -89,25 +105,21 @@ async function authenticateClient(
 }
 
 export const tokenController = {
-
     async issueToken(req: Request, res: Response, next: NextFunction) {
-
         // RFC 6749 §5.1: the authorization server MUST include these on every token response —
         // success or error — so it's never cached by an intermediary. Set unconditionally,
         // before any validation that could throw, so it's present on every possible response
         // this handler produces (Ticket SEC-012, Finding OAUTH-08).
         res.set({
             "Cache-Control": "no-store",
-            "Pragma": "no-cache",
+            Pragma: "no-cache",
         });
 
         try {
-
             const params = tokenValidator.validate(req.body as Record<string, unknown>);
 
             // Authorization code grant
             if (params.grant_type === "authorization_code") {
-
                 // Validate client — params.client_id is the wire protocol's public
                 // OAuth client_id, resolved here to our internal OAuthClient row. Enforces the
                 // client's registered tokenEndpointAuthMethod (Finding OAUTH-05, Ticket SEC-008).
@@ -117,11 +129,19 @@ export const tokenController = {
                 });
 
                 // Consume and verify
-                const { userId, scope, nonce, correlationId, ip: browserIp, userAgent: browserUserAgent } = await authorizationCodeService.consumeCode({
+                const {
+                    userId,
+                    scope,
+                    nonce,
+                    correlationId,
+                    ip: browserIp,
+                    userAgent: browserUserAgent,
+                } = await authorizationCodeService.consumeCode({
                     rawCode: params.code,
                     clientId: client.id,
                     redirectUri: params.redirect_uri,
                     codeVerifier: params.code_verifier,
+                    pkceRequired: pkceIsRequired(client),
                     ip: req.ip,
                     userAgent: req.get("User-Agent"),
                 });
@@ -159,24 +179,38 @@ export const tokenController = {
                     offlineAccessRequired: client.offlineAccessRequired,
                 });
 
-                auditService.logTokenIssued(user.id, client.id, req.ip, req.get("User-Agent"), correlationId ?? undefined);
-                webhookService.deliverEventForClient("token.issued", client.id, { clientId: client.id, userId: user.id, scope });
+                auditService.logTokenIssued(
+                    user.id,
+                    client.id,
+                    req.ip,
+                    req.get("User-Agent"),
+                    correlationId ?? undefined
+                );
+                webhookService.deliverEventForClient("token.issued", client.id, {
+                    clientId: client.id,
+                    userId: user.id,
+                    scope,
+                });
 
-                res.json(suppressRefreshTokenForPublicClients({
-                    access_token: tokens.accessToken,
-                    id_token: tokens.idToken,
-                    refresh_token: tokens.refreshToken,
-                    token_type: tokens.tokenType,
-                    expires_in: tokens.expiresIn,
-                    scope: tokens.scope,
-                }, client));
+                res.json(
+                    suppressRefreshTokenForPublicClients(
+                        {
+                            access_token: tokens.accessToken,
+                            id_token: tokens.idToken,
+                            refresh_token: tokens.refreshToken,
+                            token_type: tokens.tokenType,
+                            expires_in: tokens.expiresIn,
+                            scope: tokens.scope,
+                        },
+                        client
+                    )
+                );
 
                 return;
             }
 
             // Refresh token grant
             if (params.grant_type === "refresh_token") {
-
                 // Validate client identity — params.client_id is the wire protocol's public
                 // OAuth client_id, resolved here to our internal OAuthClient row. Enforces the
                 // client's registered tokenEndpointAuthMethod (Finding OAUTH-05, Ticket SEC-008).
@@ -185,21 +219,26 @@ export const tokenController = {
                     userAgent: req.get("User-Agent"),
                 });
 
-                const tokens = await tokenService.rotateRefreshToken(params.refresh_token);
+                const tokens = await tokenService.rotateRefreshToken(params.refresh_token, client.id);
 
                 webhookService.deliverEventForClient("token.refreshed", client.id, { clientId: client.id });
 
-                res.json(suppressRefreshTokenForPublicClients({
-                    access_token: tokens.accessToken,
-                    id_token: tokens.idToken,
-                    refresh_token: tokens.refreshToken,
-                    token_type: tokens.tokenType,
-                    expires_in: tokens.expiresIn,
-                    scope: tokens.scope,
-                }, client));
+                res.json(
+                    suppressRefreshTokenForPublicClients(
+                        {
+                            access_token: tokens.accessToken,
+                            id_token: tokens.idToken,
+                            refresh_token: tokens.refreshToken,
+                            token_type: tokens.tokenType,
+                            expires_in: tokens.expiresIn,
+                            scope: tokens.scope,
+                        },
+                        client
+                    )
+                );
             }
         } catch (err) {
             next(err);
         }
-    }
-}
+    },
+};

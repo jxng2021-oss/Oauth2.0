@@ -46,7 +46,8 @@ export function decryptSession(secret, cookieValue) {
         const iv = Buffer.from(ivPart, "base64url");
         const authTag = Buffer.from(tagPart, "base64url");
         const data = Buffer.from(dataPart, "base64url");
-        const decipher = crypto.createDecipheriv(ENCRYPTION_ALGORITHM, key, iv);
+        // Pin the GCM tag to the full 16 bytes (a truncated tag would otherwise be accepted).
+        const decipher = crypto.createDecipheriv(ENCRYPTION_ALGORITHM, key, iv, { authTagLength: 16 });
         decipher.setAuthTag(authTag);
         const decrypted = Buffer.concat([decipher.update(data), decipher.final()]);
         return JSON.parse(decrypted.toString("utf8"));

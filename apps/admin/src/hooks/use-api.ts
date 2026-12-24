@@ -17,11 +17,22 @@ const apiInstance = axios.create({
 // response, CORS-exposed) and echoed back as a request header on the next mutating call.
 let csrfToken: string | null = null;
 
-apiInstance.interceptors.response.use((response) => {
-    const token = response.headers["x-csrf-token"];
-    if (token) csrfToken = token;
-    return response;
-});
+// Every response carries the token, error responses included, and every one that creates the
+// csrf_token cookie also sets it. Learn it from both: a 401 (e.g. /users/me for a signed-out
+// visitor) racing the first successful request could otherwise replace the cookie with a
+// token this app never saw, and the next form submit failed with "CSRF token missing or invalid".
+apiInstance.interceptors.response.use(
+    (response) => {
+        const token = response.headers["x-csrf-token"];
+        if (token) csrfToken = token;
+        return response;
+    },
+    (error) => {
+        const token = error?.response?.headers?.["x-csrf-token"];
+        if (token) csrfToken = token;
+        return Promise.reject(error);
+    }
+);
 
 apiInstance.interceptors.request.use((config) => {
     const method = (config.method ?? "get").toUpperCase();

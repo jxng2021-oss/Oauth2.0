@@ -1,7 +1,6 @@
 import { prisma } from "../lib/prisma.js";
 
 export const groupRepository = {
-
     async create(data: { applicationId: string; name: string; description?: string }) {
         return prisma.applicationGroup.create({ data });
     },
@@ -70,7 +69,11 @@ export const groupRepository = {
     async findMembers(groupId: string) {
         const rows = await prisma.applicationGroupMember.findMany({
             where: { groupId },
-            include: { user: { select: { id: true, email: true, username: true, givenName: true, familyName: true, picture: true } } },
+            include: {
+                user: {
+                    select: { id: true, email: true, username: true, givenName: true, familyName: true, picture: true },
+                },
+            },
             orderBy: { addedAt: "desc" },
         });
         return rows.map((r) => ({ ...r.user, addedAt: r.addedAt }));

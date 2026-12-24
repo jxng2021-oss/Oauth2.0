@@ -5,11 +5,9 @@ import { consentFlowService } from "../oauth/services/consent-flow.service.js";
 import { AppError } from "../middleware/error.middleware.js";
 
 export const ssoController = {
-
     // Lists accounts recognized as recently signed in on this browser, for the
     // account-picker page to render.
     async listAccounts(req: Request, res: Response, next: NextFunction) {
-
         try {
             const accounts = await ssoService.listAccounts(req);
 
@@ -29,9 +27,7 @@ export const ssoController = {
 
     // Called when the user picks one of the recognized accounts on the account-picker page
     async selectAccount(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const { session_id, user_id } = req.body as { session_id: string; user_id: string };
 
             if (!session_id || !user_id) {

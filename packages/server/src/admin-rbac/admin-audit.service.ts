@@ -17,7 +17,6 @@ export interface LogAdminEventParams {
 // separate from the developer/account-facing auditService, since this is a completely separate
 // authorization domain.
 export const adminAuditService = {
-
     async logAdminEvent(params: LogAdminEventParams): Promise<void> {
         await prisma.adminAuditLog.create({
             data: {

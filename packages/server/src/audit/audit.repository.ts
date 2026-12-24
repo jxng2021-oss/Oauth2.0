@@ -1,5 +1,11 @@
 import { prisma } from "../lib/prisma.js";
-import type { AuditAction, AuditCategory, AuditSeverity, AuditStatus, AuditResourceType } from "../generated/prisma/enums.js";
+import type {
+    AuditAction,
+    AuditCategory,
+    AuditSeverity,
+    AuditStatus,
+    AuditResourceType,
+} from "../generated/prisma/enums.js";
 
 export interface AuditLogFilters {
     actorId?: string;
@@ -51,18 +57,26 @@ type LogWithJoins = {
 // OAuth client itself (which are already joined above) — a webhook, API key, or signing key,
 // looked up in one batched query per type rather than N+1 per row. Without this, entries for
 // those resource types would only ever show a raw UUID.
-async function withResourceNames<T extends LogWithJoins>(
-    logs: T[]
-): Promise<(T & { resourceName: string | null })[]> {
-
+async function withResourceNames<T extends LogWithJoins>(logs: T[]): Promise<(T & { resourceName: string | null })[]> {
     const webhookIds = logs.filter((l) => l.resourceType === "WEBHOOK" && l.resourceId).map((l) => l.resourceId!);
     const apiKeyIds = logs.filter((l) => l.resourceType === "API_KEY" && l.resourceId).map((l) => l.resourceId!);
-    const signingKeyIds = logs.filter((l) => l.resourceType === "SIGNING_KEY" && l.resourceId).map((l) => l.resourceId!);
+    const signingKeyIds = logs
+        .filter((l) => l.resourceType === "SIGNING_KEY" && l.resourceId)
+        .map((l) => l.resourceId!);
 
     const [webhooks, apiKeys, signingKeys] = await Promise.all([
-        webhookIds.length ? prisma.webhookSubscription.findMany({ where: { id: { in: webhookIds } }, select: { id: true, name: true } }) : [],
-        apiKeyIds.length ? prisma.apiKey.findMany({ where: { id: { in: apiKeyIds } }, select: { id: true, name: true } }) : [],
-        signingKeyIds.length ? prisma.signingKey.findMany({ where: { id: { in: signingKeyIds } }, select: { id: true, kid: true } }) : [],
+        webhookIds.length
+            ? prisma.webhookSubscription.findMany({
+                  where: { id: { in: webhookIds } },
+                  select: { id: true, name: true },
+              })
+            : [],
+        apiKeyIds.length
+            ? prisma.apiKey.findMany({ where: { id: { in: apiKeyIds } }, select: { id: true, name: true } })
+            : [],
+        signingKeyIds.length
+            ? prisma.signingKey.findMany({ where: { id: { in: signingKeyIds } }, select: { id: true, kid: true } })
+            : [],
     ]);
 
     const nameById = new Map<string, string>();
@@ -72,16 +86,18 @@ async function withResourceNames<T extends LogWithJoins>(
 
     return logs.map((log) => ({
         ...log,
-        resourceName: log.resourceType === "APPLICATION"
-            ? (log.application?.name ?? null)
-            : log.resourceType === "OAUTH_CLIENT"
-            ? (log.oauthClient?.name ?? null)
-            : (log.resourceId ? (nameById.get(log.resourceId) ?? null) : null),
+        resourceName:
+            log.resourceType === "APPLICATION"
+                ? (log.application?.name ?? null)
+                : log.resourceType === "OAUTH_CLIENT"
+                  ? (log.oauthClient?.name ?? null)
+                  : log.resourceId
+                    ? (nameById.get(log.resourceId) ?? null)
+                    : null,
     }));
 }
 
 export const auditRepository = {
-
     async create(data: {
         category: AuditCategory;
         severity: AuditSeverity;
@@ -99,7 +115,6 @@ export const auditRepository = {
         userAgent?: string;
         metadata?: Record<string, unknown>;
     }) {
-
         const createData: any = {
             category: data.category,
             severity: data.severity,
@@ -109,8 +124,10 @@ export const auditRepository = {
 
         if (data.actorId !== undefined && data.actorId !== null) createData.actorId = data.actorId;
         if (data.targetUserId !== undefined && data.targetUserId !== null) createData.targetUserId = data.targetUserId;
-        if (data.applicationId !== undefined && data.applicationId !== null) createData.applicationId = data.applicationId;
-        if (data.oauthClientId !== undefined && data.oauthClientId !== null) createData.oauthClientId = data.oauthClientId;
+        if (data.applicationId !== undefined && data.applicationId !== null)
+            createData.applicationId = data.applicationId;
+        if (data.oauthClientId !== undefined && data.oauthClientId !== null)
+            createData.oauthClientId = data.oauthClientId;
         if (data.resourceType !== undefined) createData.resourceType = data.resourceType;
         if (data.resourceId !== undefined) createData.resourceId = data.resourceId;
         if (data.correlationId !== undefined) createData.correlationId = data.correlationId;
@@ -123,11 +140,17 @@ export const auditRepository = {
         // automatically, since that's the source of truth and callers shouldn't have to pass both.
         let workspaceId = data.workspaceId;
         if (!workspaceId && data.applicationId) {
-            const application = await prisma.application.findUnique({ where: { id: data.applicationId }, select: { workspaceId: true } });
+            const application = await prisma.application.findUnique({
+                where: { id: data.applicationId },
+                select: { workspaceId: true },
+            });
             workspaceId = application?.workspaceId;
         }
         if (!workspaceId && data.oauthClientId) {
-            const oauthClient = await prisma.oAuthClient.findUnique({ where: { id: data.oauthClientId }, select: { application: { select: { workspaceId: true } } } });
+            const oauthClient = await prisma.oAuthClient.findUnique({
+                where: { id: data.oauthClientId },
+                select: { application: { select: { workspaceId: true } } },
+            });
             workspaceId = oauthClient?.application.workspaceId;
         }
         if (workspaceId) createData.workspaceId = workspaceId;
@@ -136,7 +159,6 @@ export const auditRepository = {
     },
 
     async findMany(actorId: string, filters: AuditLogFilters, workspaceId?: string) {
-
         const userOAuthClients = await prisma.oAuthClient.findMany({
             where: { application: { ownerId: actorId, ...(workspaceId && { workspaceId }) } },
             select: { id: true, applicationId: true },
@@ -157,26 +179,47 @@ export const auditRepository = {
                 AND: [
                     {
                         OR: [
-                            { AND: [{ actorId }, selfActionWorkspaceFilter] },  // User's own actions
-                            { AND: [{ targetUserId: actorId }, selfActionWorkspaceFilter] },  // Actions that affected this user
-                            { oauthClientId: { in: oauthClientIds } },  // Runtime actions on user's OAuth clients
-                            { applicationId: { in: applicationIds } },  // Console actions on user's applications
+                            { AND: [{ actorId }, selfActionWorkspaceFilter] }, // User's own actions
+                            { AND: [{ targetUserId: actorId }, selfActionWorkspaceFilter] }, // Actions that affected this user
+                            { oauthClientId: { in: oauthClientIds } }, // Runtime actions on user's OAuth clients
+                            { applicationId: { in: applicationIds } }, // Console actions on user's applications
                         ],
                     },
-                    ...(filters.search ? [{
-                        OR: [
-                            { actor: { email: { contains: filters.search, mode: "insensitive" as const } } },
-                            { actor: { username: { contains: filters.search, mode: "insensitive" as const } } },
-                            { application: { name: { contains: filters.search, mode: "insensitive" as const } } },
-                            { oauthClient: { application: { name: { contains: filters.search, mode: "insensitive" as const } } } },
-                            { resourceId: { contains: filters.search, mode: "insensitive" as const } },
-                        ],
-                    }] : []),
+                    ...(filters.search
+                        ? [
+                              {
+                                  OR: [
+                                      { actor: { email: { contains: filters.search, mode: "insensitive" as const } } },
+                                      {
+                                          actor: {
+                                              username: { contains: filters.search, mode: "insensitive" as const },
+                                          },
+                                      },
+                                      {
+                                          application: {
+                                              name: { contains: filters.search, mode: "insensitive" as const },
+                                          },
+                                      },
+                                      {
+                                          oauthClient: {
+                                              application: {
+                                                  name: { contains: filters.search, mode: "insensitive" as const },
+                                              },
+                                          },
+                                      },
+                                      { resourceId: { contains: filters.search, mode: "insensitive" as const } },
+                                  ],
+                              },
+                          ]
+                        : []),
                 ],
                 ...(filters.actorId && { actorId: filters.actorId }),
                 ...(filters.clientId && { oauthClientId: filters.clientId }),
                 ...(filters.applicationId && {
-                    OR: [{ applicationId: filters.applicationId }, { oauthClient: { applicationId: filters.applicationId } }],
+                    OR: [
+                        { applicationId: filters.applicationId },
+                        { oauthClient: { applicationId: filters.applicationId } },
+                    ],
                 }),
                 ...(filters.action && { action: filters.action }),
                 ...(filters.status && { status: filters.status }),
@@ -185,13 +228,13 @@ export const auditRepository = {
                 ...(filters.resourceType && { resourceType: filters.resourceType }),
                 ...(filters.correlationId && { correlationId: filters.correlationId }),
                 ...(filters.from || filters.to
-                ? {
-                    createdAt: {
-                        ...(filters.from && { gte: filters.from }),
-                        ...(filters.to && { lte: filters.to }),
-                    },
-                    }
-                : {}),
+                    ? {
+                          createdAt: {
+                              ...(filters.from && { gte: filters.from }),
+                              ...(filters.to && { lte: filters.to }),
+                          },
+                      }
+                    : {}),
             },
             orderBy: { createdAt: "desc" },
             take: filters.limit ?? 50,
@@ -203,7 +246,6 @@ export const auditRepository = {
     },
 
     async findByCorrelationId(correlationId: string) {
-
         return prisma.auditLog.findMany({
             where: { correlationId },
             orderBy: { createdAt: "asc" },
@@ -212,7 +254,6 @@ export const auditRepository = {
     },
 
     async countByAction() {
-
         return prisma.auditLog.groupBy({
             by: ["action"],
             _count: { action: true },
@@ -220,7 +261,6 @@ export const auditRepository = {
     },
 
     async findToday() {
-
         const startOfDay = new Date();
         startOfDay.setHours(0, 0, 0, 0);
 
@@ -240,7 +280,6 @@ export const auditRepository = {
     // APPLICATION_CREATED/UPDATED also carry this reference but are console management
     // events, not usage of the client, so they're excluded here too.
     async getClientEvents(ownerId: string, oauthClientId: string) {
-
         const client = await prisma.oAuthClient.findFirst({
             where: { id: oauthClientId, application: { ownerId } },
             select: { id: true, application: { select: { name: true } } },
@@ -285,7 +324,6 @@ export const auditRepository = {
     // aggregate across every client belonging to one application (used by the per-app
     // Usage & Analytics tab) — otherwise defaults to the caller's whole workspace.
     async getUsageSummary(ownerId: string, workspaceId?: string, oauthClientId?: string, applicationId?: string) {
-
         const clients = await prisma.oAuthClient.findMany({
             where: {
                 application: {
@@ -303,35 +341,39 @@ export const auditRepository = {
         const activeClients = clients.filter((c) => c.application.isActive).length;
         const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
-        const [tokensIssued30d, consentsGranted30d, activeWebhooks, dailyTokenIssuance, accountLogs] = await Promise.all([
-            prisma.auditLog.count({
-                where: { action: "TOKEN_ISSUED", oauthClientId: { in: clientIds }, createdAt: { gte: since } },
-            }),
-            prisma.auditLog.count({
-                where: { action: "CONSENT_GRANTED", oauthClientId: { in: clientIds }, createdAt: { gte: since } },
-            }),
-            prisma.webhookSubscription.count({ where: { oauthClientId: { in: clientIds }, isActive: true } }),
-            prisma.$queryRaw<{ day: Date; count: bigint }[]>`
+        const [tokensIssued30d, consentsGranted30d, activeWebhooks, dailyTokenIssuance, accountLogs] =
+            await Promise.all([
+                prisma.auditLog.count({
+                    where: { action: "TOKEN_ISSUED", oauthClientId: { in: clientIds }, createdAt: { gte: since } },
+                }),
+                prisma.auditLog.count({
+                    where: { action: "CONSENT_GRANTED", oauthClientId: { in: clientIds }, createdAt: { gte: since } },
+                }),
+                prisma.webhookSubscription.count({ where: { oauthClientId: { in: clientIds }, isActive: true } }),
+                prisma.$queryRaw<{ day: Date; count: bigint }[]>`
                 SELECT date_trunc('day', "createdAt") AS day, COUNT(*)::bigint AS count
                 FROM audit_logs
                 WHERE action = 'TOKEN_ISSUED' AND oauth_client_id = ANY(${clientIds}::text[]) AND "createdAt" >= ${since}
                 GROUP BY day
                 ORDER BY day ASC
             `,
-            // category=ACCOUNT only — excludes console management actions on the application
-            // (APPLICATION_CREATED/UPDATED/etc.) which aren't usage of the client, just config changes.
-            // Grouped in JS (not a DB groupBy) so each flow (correlationId) becomes its own
-            // row, matching how getClientEvents splits flows — a null correlationId falls
-            // back to the log's own id, same as there, so it stays its own row too.
-            prisma.auditLog.findMany({
-                where: { oauthClientId: { in: clientIds }, category: "ACCOUNT", createdAt: { gte: since } },
-                select: { id: true, oauthClientId: true, correlationId: true, createdAt: true },
-            }),
-        ]);
+                // category=ACCOUNT only — excludes console management actions on the application
+                // (APPLICATION_CREATED/UPDATED/etc.) which aren't usage of the client, just config changes.
+                // Grouped in JS (not a DB groupBy) so each flow (correlationId) becomes its own
+                // row, matching how getClientEvents splits flows — a null correlationId falls
+                // back to the log's own id, same as there, so it stays its own row too.
+                prisma.auditLog.findMany({
+                    where: { oauthClientId: { in: clientIds }, category: "ACCOUNT", createdAt: { gte: since } },
+                    select: { id: true, oauthClientId: true, correlationId: true, createdAt: true },
+                }),
+            ]);
 
         const clientNameById = new Map(clients.map((c) => [c.id, c.application.name]));
 
-        const flowGroups = new Map<string, { clientId: string; correlationId: string; count: number; startedAt: Date }>();
+        const flowGroups = new Map<
+            string,
+            { clientId: string; correlationId: string; count: number; startedAt: Date }
+        >();
 
         for (const log of accountLogs) {
             if (!log.oauthClientId) continue;
@@ -363,7 +405,11 @@ export const auditRepository = {
                     count: f.count,
                     startedAt: f.startedAt.toISOString(),
                 }))
-                .sort((a, b) => a.clientName.localeCompare(b.clientName) || (new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime())),
+                .sort(
+                    (a, b) =>
+                        a.clientName.localeCompare(b.clientName) ||
+                        new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
+                ),
         };
     },
 };

@@ -1,10 +1,10 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { createPortal } from "react-dom"
-import { X, Loader2 } from "lucide-react"
-import axios from "axios"
-import { useWorkspace } from "@/context/workspace-context"
+import { useState } from "react";
+import { createPortal } from "react-dom";
+import { X, Loader2 } from "lucide-react";
+import axios from "axios";
+import { useWorkspace } from "@/context/workspace-context";
 
 function slugify(input: string): string {
     return input
@@ -16,7 +16,6 @@ function slugify(input: string): string {
 }
 
 export function CreateWorkspaceModal({ onClose }: { onClose: () => void }) {
-
     const { createWorkspace } = useWorkspace();
 
     const [name, setName] = useState("");
@@ -94,13 +93,18 @@ export function CreateWorkspaceModal({ onClose }: { onClose: () => void }) {
                         <div className="flex items-center gap-3">
                             <div
                                 className="w-10 h-10 rounded-lg shrink-0 flex items-center justify-center overflow-hidden"
-                                style={{ background: "var(--color-surface-card)", border: "1px solid var(--color-hairline)" }}
+                                style={{
+                                    background: "var(--color-surface-card)",
+                                    border: "1px solid var(--color-hairline)",
+                                }}
                             >
                                 {logoUri.trim() ? (
                                     // eslint-disable-next-line @next/next/no-img-element
                                     <img src={logoUri.trim()} alt="" className="w-full h-full object-cover" />
                                 ) : (
-                                    <span className="text-xs" style={{ color: "var(--color-muted)" }}>—</span>
+                                    <span className="text-xs" style={{ color: "var(--color-muted)" }}>
+                                        —
+                                    </span>
                                 )}
                             </div>
                             <input
@@ -136,7 +140,10 @@ export function CreateWorkspaceModal({ onClose }: { onClose: () => void }) {
                             className="input-base"
                             placeholder="acme-inc"
                             value={effectiveSlug}
-                            onChange={(e) => { setSlugTouched(true); setSlug(slugify(e.target.value)); }}
+                            onChange={(e) => {
+                                setSlugTouched(true);
+                                setSlug(slugify(e.target.value));
+                            }}
                         />
                         <p className="text-xs mt-1" style={{ color: "var(--color-muted)" }}>
                             Used to identify this workspace — must be unique.

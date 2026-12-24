@@ -1,4 +1,4 @@
-"use client"
+"use client";
 
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -23,7 +23,6 @@ function accountDisplayName(account: SsoAccount): string {
 }
 
 function ChooseAccountForm() {
-
     const searchParams = useSearchParams();
     const router = useRouter();
 
@@ -43,7 +42,6 @@ function ChooseAccountForm() {
     }, [searchParams]);
 
     useEffect(() => {
-
         if (!sessionId) return; // shown via `error` above
 
         axios
@@ -53,12 +51,10 @@ function ChooseAccountForm() {
     }, [sessionId]);
 
     const handleSelect = async (userId: string) => {
-
         setSelectingUserId(userId);
         setError("");
 
         try {
-
             const res = await axios.post(
                 `${API_BASE_URL}/oauth/sso/select`,
                 { session_id: sessionId, user_id: userId },
@@ -84,11 +80,7 @@ function ChooseAccountForm() {
                 {logoUri && (
                     <div className="flex items-center justify-center gap-2.5 mb-6">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                            src={logoUri}
-                            alt=""
-                            className="w-8 h-8 rounded-lg object-cover shrink-0"
-                        />
+                        <img src={logoUri} alt="" className="w-8 h-8 rounded-lg object-cover shrink-0" />
                         <span className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
                             {clientName}
                         </span>
@@ -136,7 +128,12 @@ function ChooseAccountForm() {
                             >
                                 {account.picture ? (
                                     // eslint-disable-next-line @next/next/no-img-element
-                                    <img src={account.picture} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                                    <img
+                                        src={account.picture}
+                                        alt=""
+                                        referrerPolicy="no-referrer"
+                                        className="w-full h-full object-cover"
+                                    />
                                 ) : (
                                     <User size={18} style={{ color: "var(--text-tertiary)" }} />
                                 )}
@@ -150,7 +147,11 @@ function ChooseAccountForm() {
                                 </p>
                             </div>
                             {selectingUserId === account.userId && (
-                                <Loader2 size={16} className="animate-spin shrink-0" style={{ color: "var(--text-tertiary)" }} />
+                                <Loader2
+                                    size={16}
+                                    className="animate-spin shrink-0"
+                                    style={{ color: "var(--text-tertiary)" }}
+                                />
                             )}
                         </button>
                     ))}
@@ -185,25 +186,27 @@ function ChooseAccountForm() {
 
 export default function ChooseAccountPage() {
     return (
-        <Suspense fallback={
-            <div className="min-h-screen flex items-center justify-center p-4">
-                <div className="w-full max-w-120">
-                    <div className="glass-card p-8">
-                        <div className="flex justify-center mb-6">
-                            <Skeleton className="h-10 w-10 rounded-full" />
-                        </div>
-                        <div className="flex flex-col items-center mb-6">
-                            <Skeleton className="h-4 w-48 mb-3" />
-                            <Skeleton className="h-3 w-40" />
-                        </div>
-                        <div className="space-y-2">
-                            <Skeleton className="h-16 w-full rounded-xl" />
-                            <Skeleton className="h-16 w-full rounded-xl" />
+        <Suspense
+            fallback={
+                <div className="min-h-screen flex items-center justify-center p-4">
+                    <div className="w-full max-w-120">
+                        <div className="glass-card p-8">
+                            <div className="flex justify-center mb-6">
+                                <Skeleton className="h-10 w-10 rounded-full" />
+                            </div>
+                            <div className="flex flex-col items-center mb-6">
+                                <Skeleton className="h-4 w-48 mb-3" />
+                                <Skeleton className="h-3 w-40" />
+                            </div>
+                            <div className="space-y-2">
+                                <Skeleton className="h-16 w-full rounded-xl" />
+                                <Skeleton className="h-16 w-full rounded-xl" />
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
-        }>
+            }
+        >
             <ChooseAccountForm />
         </Suspense>
     );

@@ -1,8 +1,8 @@
-import crypto from "crypto"
-import { prisma } from "../../lib/prisma.js"
-import { redis } from "../../lib/redis.js"
-import { AppError } from "../../middleware/error.middleware.js"
-import { auditService } from "../../audit/audit.service.js"
+import crypto from "crypto";
+import { prisma } from "../../lib/prisma.js";
+import { redis } from "../../lib/redis.js";
+import { AppError } from "../../middleware/error.middleware.js";
+import { auditService } from "../../audit/audit.service.js";
 
 // OAuth session stored in redis while user logs in
 export interface OAuthSession {
@@ -11,28 +11,23 @@ export interface OAuthSession {
     applicationId: string;
     redirectUri: string;
     state: string;
-    codeChallenge: string;
+    // Null only for a confidential client exempted from PKCE (see authorize.validator.ts).
+    codeChallenge: string | null;
     codeChallengeMethod: string;
     scope: string;
     nonce: string;
 }
 
-const SESSION_TTL = 60 * 10 // 10 mins
-const CODE_TTL = 60 * 10 // 10 mins code expiry
+const SESSION_TTL = 60 * 10; // 10 mins
+const CODE_TTL = 60 * 10; // 10 mins code expiry
 
 export const authorizationCodeService = {
-
     // Store OAuth params in Redis while user authenticates
-    async storeOAuthSession(
-        sessionId: string,
-        params: OAuthSession
-    ): Promise<void> {
-
+    async storeOAuthSession(sessionId: string, params: OAuthSession): Promise<void> {
         await redis.setex(`oauth:session:${sessionId}`, SESSION_TTL, JSON.stringify(params));
     },
 
     async getOAuthSession(sessionId: string): Promise<OAuthSession> {
-
         const data = await redis.get(`oauth:session:${sessionId}`);
 
         if (!data) {
@@ -51,14 +46,13 @@ export const authorizationCodeService = {
         userId: string;
         redirectUri: string;
         scope: string;
-        codeChallenge: string;
+        codeChallenge: string | null;
         codeChallengeMethod: string;
         nonce: string;
         correlationId?: string;
         ip?: string;
         userAgent?: string;
     }): Promise<string> {
-
         const rawCode = crypto.randomBytes(32).toString("hex");
         const codeHash = crypto.createHash("sha256").update(rawCode).digest("hex");
 
@@ -87,11 +81,21 @@ export const authorizationCodeService = {
         rawCode: string;
         clientId: string;
         redirectUri: string;
-        codeVerifier: string;
+        codeVerifier?: string;
+        // Whether the redeeming client must use PKCE now (pkceIsRequired), so a code issued
+        // without a challenge is refused if the client's policy was tightened since. Omitted =
+        // required (fail safe).
+        pkceRequired?: boolean;
         ip?: string;
         userAgent?: string;
-    }): Promise<{ userId: string; scope: string; nonce: string | null; correlationId: string | null; ip: string | null; userAgent: string | null; }> {
-
+    }): Promise<{
+        userId: string;
+        scope: string;
+        nonce: string | null;
+        correlationId: string | null;
+        ip: string | null;
+        userAgent: string | null;
+    }> {
         const codeHash = crypto.createHash("sha256").update(params.rawCode).digest("hex");
 
         const stored = await prisma.authorizationCode.findUnique({
@@ -114,8 +118,28 @@ export const authorizationCodeService = {
             throw new AppError(400, "invalid_grant", "redirect_uri mismatch");
         }
 
-        // Verify PKCE
-        this.verifyPkce(params.codeVerifier, stored.codeChallenge, stored.codeChallengeMethod);
+        // Verify PKCE. A code issued with a challenge needs the matching verifier. A code issued
+        // without one is only redeemable by a client still exempt from PKCE, and never with a
+        // verifier: accepting one would let an attacker who stripped the challenge from the
+        // authorization request pass the token request off as PKCE-protected (RFC 9700 2.1.1).
+        if (stored.codeChallenge) {
+            if (!params.codeVerifier) {
+                throw new AppError(400, "invalid_grant", "code_verifier is required for this authorization code");
+            }
+            this.verifyPkce(params.codeVerifier, stored.codeChallenge, stored.codeChallengeMethod);
+        } else if (params.pkceRequired !== false) {
+            throw new AppError(
+                400,
+                "invalid_grant",
+                "This client requires PKCE; the authorization code was issued without it"
+            );
+        } else if (params.codeVerifier) {
+            throw new AppError(
+                400,
+                "invalid_grant",
+                "code_verifier sent for an authorization code issued without code_challenge"
+            );
+        }
 
         // Atomic single-use consumption (Finding OAUTH-02, Ticket SEC-007): the conditional
         // `where: { used: false }` makes the flip-to-used a single atomic statement, closing the
@@ -130,7 +154,13 @@ export const authorizationCodeService = {
         });
 
         if (result.count === 0) {
-            auditService.logAuthCodeReplay(stored.userId, stored.oauthClientId, params.ip, params.userAgent, stored.correlationId ?? undefined);
+            auditService.logAuthCodeReplay(
+                stored.userId,
+                stored.oauthClientId,
+                params.ip,
+                params.userAgent,
+                stored.correlationId ?? undefined
+            );
             throw new AppError(400, "invalid_grant", "Authorization code already used");
         }
 
@@ -145,12 +175,7 @@ export const authorizationCodeService = {
     },
 
     // PKCE verification
-    verifyPkce(
-        codeVerifier: string,
-        storedChallenge: string,
-        method: string
-    ): void {
-
+    verifyPkce(codeVerifier: string, storedChallenge: string, method: string): void {
         if (method !== "S256") {
             throw new AppError(400, "invalid_grant", "Only S256 PKCE is supported");
         }

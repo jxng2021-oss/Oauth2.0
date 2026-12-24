@@ -7,15 +7,7 @@ function hashToFill(seed: string) {
     return FILLS[Math.abs(hash) % FILLS.length];
 }
 
-export function Avatar({
-    initials,
-    seed,
-    size = 36,
-}: {
-    initials: string;
-    seed?: string;
-    size?: number;
-}) {
+export function Avatar({ initials, seed, size = 36 }: { initials: string; seed?: string; size?: number }) {
     return (
         <div
             className="rounded-full flex items-center justify-center shrink-0"

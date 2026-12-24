@@ -28,7 +28,6 @@ function parseDeviceInfo(userAgent: string | null) {
 }
 
 export const applicationAggregatesController = {
-
     async sessions(req: Request, res: Response, next: NextFunction) {
         try {
             const applicationId = req.params.id as string;
@@ -36,8 +35,14 @@ export const applicationAggregatesController = {
             const clientById = new Map(clients.map((c) => [c.id, c]));
 
             const sessions = await prisma.refreshToken.findMany({
-                where: { oauthClientId: { in: clients.map((c) => c.id) }, revokedAt: null, expiresAt: { gt: new Date() } },
-                include: { user: { select: { id: true, email: true, username: true, givenName: true, familyName: true } } },
+                where: {
+                    oauthClientId: { in: clients.map((c) => c.id) },
+                    revokedAt: null,
+                    expiresAt: { gt: new Date() },
+                },
+                include: {
+                    user: { select: { id: true, email: true, username: true, givenName: true, familyName: true } },
+                },
                 orderBy: { createdAt: "desc" },
             });
 
@@ -45,17 +50,22 @@ export const applicationAggregatesController = {
                 sessions: sessions.map((s) => ({
                     id: s.id,
                     userId: s.userId,
-                    name: [s.user.givenName, s.user.familyName].filter(Boolean).join(" ") || s.user.username || s.user.email,
+                    name:
+                        [s.user.givenName, s.user.familyName].filter(Boolean).join(" ") ||
+                        s.user.username ||
+                        s.user.email,
                     email: s.user.email,
                     ipAddress: s.ipAddress,
                     device: parseDeviceInfo(s.userAgent),
                     createdAt: s.createdAt,
                     expiresAt: s.expiresAt,
-                    client: clientById.get(s.oauthClientId) ? {
-                        id: s.oauthClientId,
-                        name: clientById.get(s.oauthClientId)!.name,
-                        platform: clientById.get(s.oauthClientId)!.platform,
-                    } : null,
+                    client: clientById.get(s.oauthClientId)
+                        ? {
+                              id: s.oauthClientId,
+                              name: clientById.get(s.oauthClientId)!.name,
+                              platform: clientById.get(s.oauthClientId)!.platform,
+                          }
+                        : null,
                 })),
             });
         } catch (err) {
@@ -144,12 +154,15 @@ export const applicationAggregatesController = {
             const totalUsers = consentedUsers.length;
             const mfaEnrolledCount = consentedUsers.filter((c) => c.user.mfaEnabled).length;
 
-            const passkeyEnrolledCount = totalUsers === 0 ? 0 : await prisma.user.count({
-                where: {
-                    id: { in: consentedUsers.map((c) => c.userId) },
-                    passkeys: { some: {} },
-                },
-            });
+            const passkeyEnrolledCount =
+                totalUsers === 0
+                    ? 0
+                    : await prisma.user.count({
+                          where: {
+                              id: { in: consentedUsers.map((c) => c.userId) },
+                              passkeys: { some: {} },
+                          },
+                      });
 
             const pct = (n: number) => (totalUsers === 0 ? 0 : Math.round((n / totalUsers) * 100));
 

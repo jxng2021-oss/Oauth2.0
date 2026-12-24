@@ -24,20 +24,30 @@ const FRIENDLY_LABELS: Record<string, (log: ActivityLogEntry) => string> = {
     CONSENT_REVOKED: (log) =>
         log.client && log.client.name !== "system" ? `Disconnected ${log.client.name}` : "Disconnected an app",
     CONSENT_SUSPENDED: (log) =>
-        log.client && log.client.name !== "system" ? `Access suspended for ${log.client.name}` : "Access suspended for an app",
+        log.client && log.client.name !== "system"
+            ? `Access suspended for ${log.client.name}`
+            : "Access suspended for an app",
     CONSENT_UNSUSPENDED: (log) =>
-        log.client && log.client.name !== "system" ? `Access restored for ${log.client.name}` : "Access restored for an app",
+        log.client && log.client.name !== "system"
+            ? `Access restored for ${log.client.name}`
+            : "Access restored for an app",
     CONSENT_DELETED: (log) =>
-        log.client && log.client.name !== "system" ? `Access removed for ${log.client.name}` : "Access removed for an app",
+        log.client && log.client.name !== "system"
+            ? `Access removed for ${log.client.name}`
+            : "Access removed for an app",
     ACCOUNT_LOCKED: () => "Account temporarily locked after failed sign-in attempts",
     ACCOUNT_UNLOCKED: () => "Account unlocked",
     TOKEN_REUSE_DETECTED: () => "Suspicious activity detected — you were signed out everywhere",
     SESSION_REVOKED: (log) => {
         switch (log.metadata?.scope) {
-            case "single": return "Signed out of a device";
-            case "others": return "Signed out of all other devices";
-            case "all": return "Signed out of all devices";
-            default: return "Signed out";
+            case "single":
+                return "Signed out of a device";
+            case "others":
+                return "Signed out of all other devices";
+            case "all":
+                return "Signed out of all devices";
+            default:
+                return "Signed out";
         }
     },
 };

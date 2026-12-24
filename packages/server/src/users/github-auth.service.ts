@@ -1,13 +1,13 @@
-import crypto from "crypto"
-import { prisma } from "../lib/prisma.js"
-import { redis } from "../lib/redis.js"
-import { env } from "../lib/env.js"
-import { AppError } from "../middleware/error.middleware.js"
-import { userRepository } from "./user.repository.js"
-import { workspaceService } from "../workspaces/workspace.service.js"
-import { normalizeEmail } from "../lib/email.js"
-import type { User } from "../generated/prisma/client.js"
-import type { ConsoleApp } from "./google-auth.service.js"
+import crypto from "crypto";
+import { prisma } from "../lib/prisma.js";
+import { redis } from "../lib/redis.js";
+import { env } from "../lib/env.js";
+import { AppError } from "../middleware/error.middleware.js";
+import { userRepository } from "./user.repository.js";
+import { workspaceService } from "../workspaces/workspace.service.js";
+import { normalizeEmail } from "../lib/email.js";
+import type { User } from "../generated/prisma/client.js";
+import type { ConsoleApp } from "./google-auth.service.js";
 
 const STATE_PREFIX = "github_oauth_state:";
 const STATE_TTL_SECONDS = 5 * 60;
@@ -53,13 +53,8 @@ interface GitHubEmail {
 }
 
 function requireGitHubConfig() {
-
     if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET || !env.GITHUB_REDIRECT_URI) {
-        throw new AppError(
-            500,
-            "github_oauth_not_configured",
-            "Sign in with GitHub is not configured on this server"
-        );
+        throw new AppError(500, "github_oauth_not_configured", "Sign in with GitHub is not configured on this server");
     }
 
     return {
@@ -70,14 +65,12 @@ function requireGitHubConfig() {
 }
 
 export const githubAuthService = {
-
     /**
      * Builds the redirect URL to GitHub's consent screen, for an arbitrary client_id/redirect_uri
      * pair. Used both for AuthCore's own shared dashboard app (via getAuthUrl below) and for a
      * developer's own GitHub OAuth app (via the federated identity service).
      */
     buildAuthUrl(params: { clientId: string; redirectUri: string; state: string; codeChallenge?: string }): string {
-
         const url = new URL("https://github.com/login/oauth/authorize");
         url.searchParams.set("client_id", params.clientId);
         url.searchParams.set("redirect_uri", params.redirectUri);
@@ -99,7 +92,6 @@ export const githubAuthService = {
      * back to and can't be tampered with.
      */
     async getAuthUrl(app: ConsoleApp): Promise<string> {
-
         const { clientId, redirectUri } = requireGitHubConfig();
 
         const state = crypto.randomBytes(24).toString("hex");
@@ -108,12 +100,16 @@ export const githubAuthService = {
 
         await redis.setex(`${STATE_PREFIX}${state}`, STATE_TTL_SECONDS, JSON.stringify(stateData));
 
-        return this.buildAuthUrl({ clientId, redirectUri, state, codeChallenge: codeChallengeFromVerifier(codeVerifier) });
+        return this.buildAuthUrl({
+            clientId,
+            redirectUri,
+            state,
+            codeChallenge: codeChallengeFromVerifier(codeVerifier),
+        });
     },
 
     /** Recovers which frontend app initiated the flow and the PKCE verifier, consuming the one-time state token. */
     async consumeState(state: string): Promise<StateData> {
-
         const key = `${STATE_PREFIX}${state}`;
         const raw = await redis.get(key);
 
@@ -137,7 +133,6 @@ export const githubAuthService = {
         code: string;
         codeVerifier?: string;
     }): Promise<{ profile: GitHubUser; email: string }> {
-
         const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
             method: "POST",
             headers: {
@@ -211,7 +206,6 @@ export const githubAuthService = {
      * never get a developer workspace created for them.
      */
     async findOrCreateUser(profile: GitHubUser, rawEmail: string, provisionWorkspace = true): Promise<User> {
-
         const email = normalizeEmail(rawEmail);
         const githubId = String(profile.id);
 

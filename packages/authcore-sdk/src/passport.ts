@@ -35,7 +35,6 @@ interface RequestLike {
  * unless the consuming app already uses Passport.
  */
 export class AuthCoreStrategy {
-
     name = "authcore";
 
     private readonly authcore: AuthCore;
@@ -51,7 +50,6 @@ export class AuthCoreStrategy {
     }
 
     authenticate(this: AuthCoreStrategy & PassportContext, req: RequestLike): void {
-
         const query = req.query ?? {};
 
         if (query.error) {
@@ -85,10 +83,7 @@ export class AuthCoreStrategy {
         code: string,
         state: string | undefined
     ): void {
-
-        const session = req.session?.authcore as
-            | { state: string; nonce: string; codeVerifier: string }
-            | undefined;
+        const session = req.session?.authcore as { state: string; nonce: string; codeVerifier: string } | undefined;
 
         if (!session) {
             this.fail({ message: "Missing OAuth session state — did the flow start via authenticate()?" }, 400);
@@ -103,7 +98,6 @@ export class AuthCoreStrategy {
         this.authcore
             .exchangeCodeForTokens({ code, codeVerifier: session.codeVerifier, redirectUri: this.redirectUri })
             .then(async (tokens) => {
-
                 const idTokenClaims = tokens.idToken
                     ? await this.authcore.verifyIdToken(tokens.idToken, { nonce: session.nonce })
                     : undefined;

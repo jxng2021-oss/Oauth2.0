@@ -8,13 +8,20 @@ import { securityRevocationService } from "../security/security-revocation.servi
 import type { Prisma, User } from "../generated/prisma/client.js";
 
 export type UserStatusFilter = "active" | "suspended" | "locked" | "pending_verification";
-export type UserRoleFilter = "DEVELOPER" | "SUPER_ADMIN" | "PLATFORM_ADMIN" | "SECURITY_ADMIN" | "SUPPORT_ADMIN" | "READ_ONLY_ADMIN";
+export type UserRoleFilter =
+    "DEVELOPER" | "SUPER_ADMIN" | "PLATFORM_ADMIN" | "SECURITY_ADMIN" | "SUPPORT_ADMIN" | "READ_ONLY_ADMIN";
 export type DateRangeFilter = "today" | "7d" | "month" | "custom";
 export type LastLoginFilter = "today" | "week" | "inactive30";
 
 // Highest to lowest — a user holding multiple internal admin roles shows only the top one in
 // the Users table (the filter still matches on ANY held role, not just this displayed one).
-const ROLE_PRECEDENCE = ["SUPER_ADMIN", "PLATFORM_ADMIN", "SECURITY_ADMIN", "SUPPORT_ADMIN", "READ_ONLY_ADMIN"] as const;
+const ROLE_PRECEDENCE = [
+    "SUPER_ADMIN",
+    "PLATFORM_ADMIN",
+    "SECURITY_ADMIN",
+    "SUPPORT_ADMIN",
+    "READ_ONLY_ADMIN",
+] as const;
 
 function startOfDay(d = new Date()): Date {
     const copy = new Date(d);
@@ -37,7 +44,6 @@ function buildCreatedAtFilter(range?: DateRangeFilter, from?: string, to?: strin
 }
 
 export const internalAdminUsersService = {
-
     async list(params: {
         page: number;
         limit: number;
@@ -49,14 +55,12 @@ export const internalAdminUsersService = {
         createdTo?: string;
         lastLoginRange?: LastLoginFilter;
     }) {
-
         const { page, limit, search, status, role, createdRange, createdFrom, createdTo, lastLoginRange } = params;
 
         const where: Prisma.UserWhereInput = {};
         const and: Prisma.UserWhereInput[] = [];
 
         if (search) {
-
             // UUID columns don't support `contains` — only match the id field when the search
             // string is a plausible full UUID (users copy-paste the whole id, not a fragment).
             const looksLikeUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(search);
@@ -100,7 +104,6 @@ export const internalAdminUsersService = {
         // main query by id. Fine at admin-tool scale; would want a materialized column at
         // larger volume.
         if (lastLoginRange) {
-
             const logins = await prisma.auditLog.groupBy({
                 by: ["actorId"],
                 where: { action: "LOGIN", actorId: { not: null } },
@@ -131,8 +134,15 @@ export const internalAdminUsersService = {
                 take: limit,
                 orderBy: { createdAt: "desc" },
                 select: {
-                    id: true, email: true, username: true, givenName: true, familyName: true,
-                    isActive: true, emailVerified: true, lockedUntil: true, createdAt: true,
+                    id: true,
+                    email: true,
+                    username: true,
+                    givenName: true,
+                    familyName: true,
+                    isActive: true,
+                    emailVerified: true,
+                    lockedUntil: true,
+                    createdAt: true,
                     adminRoles: { select: { role: { select: { name: true } } } },
                     _count: { select: { applications: true, workspaces: true } },
                 },
@@ -143,18 +153,18 @@ export const internalAdminUsersService = {
         const now = new Date();
         const userIds = rows.map((u) => u.id);
 
-        const lastLogins = userIds.length > 0
-            ? await prisma.auditLog.groupBy({
-                by: ["actorId"],
-                where: { action: "LOGIN", actorId: { in: userIds } },
-                _max: { createdAt: true },
-            })
-            : [];
+        const lastLogins =
+            userIds.length > 0
+                ? await prisma.auditLog.groupBy({
+                      by: ["actorId"],
+                      where: { action: "LOGIN", actorId: { in: userIds } },
+                      _max: { createdAt: true },
+                  })
+                : [];
 
         const lastLoginByUser = new Map(lastLogins.map((l) => [l.actorId, l._max.createdAt]));
 
         const users = rows.map((u) => {
-
             const heldRoles = new Set(u.adminRoles.map((r) => r.role.name));
             const topRole = ROLE_PRECEDENCE.find((r) => heldRoles.has(r)) ?? "DEVELOPER";
 
@@ -181,7 +191,6 @@ export const internalAdminUsersService = {
     // Powers the User Details page's Overview/Security/Sessions/Applications/Workspace
     // Ownership tabs in one call.
     async getDetail(userId: string) {
-
         const user = await prisma.user.findUnique({
             where: { id: userId },
             include: {
@@ -253,7 +262,10 @@ export const internalAdminUsersService = {
     },
 
     async unsuspend(userId: string) {
-        return prisma.user.update({ where: { id: userId }, data: { isActive: true, failedLoginAttempts: 0, lockedUntil: null } });
+        return prisma.user.update({
+            where: { id: userId },
+            data: { isActive: true, failedLoginAttempts: 0, lockedUntil: null },
+        });
     },
 
     async delete(userId: string) {
@@ -271,7 +283,6 @@ export const internalAdminUsersService = {
     },
 
     async requireEmailVerification(userId: string) {
-
         const user = await prisma.user.findUnique({ where: { id: userId } });
         if (!user) throw new AppError(404, "user_not_found", "User not found");
 

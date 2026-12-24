@@ -56,7 +56,7 @@ describe("keyService.getKeyByKid — negative caching for unknown kid (SEC-015 /
 
         const metrics = metricsService.getMetrics();
         expect(metrics.jwksUnknownKidCacheMisses).toBe(1); // first lookup, DB actually queried
-        expect(metrics.jwksUnknownKidCacheHits).toBe(4);   // remaining 4 served from the negative cache
+        expect(metrics.jwksUnknownKidCacheHits).toBe(4); // remaining 4 served from the negative cache
     });
 
     it("distinct unknown kids each still hit the database once (negative caching is per-kid, not a blanket suppression)", async () => {

@@ -73,7 +73,10 @@ describe("POST /internal-admin/signing-keys/:kid/revoke (SEC-019 / OAUTH-09)", (
     it("an admin holding the permission can revoke the key, and it is always logged to AdminAuditLog", async () => {
         (permissionService.hasPermission as any).mockResolvedValue(true);
         (keyService.revokeKey as any).mockResolvedValue({
-            kid: KID, oauthClientId: OAUTH_CLIENT_ID, isRevoked: true, revokedAt: new Date(),
+            kid: KID,
+            oauthClientId: OAUTH_CLIENT_ID,
+            isRevoked: true,
+            revokedAt: new Date(),
         });
 
         const res = await request(buildApp())

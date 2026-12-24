@@ -1,4 +1,4 @@
-export type WebhookEvent = 
+export type WebhookEvent =
     | "user.created"
     | "user.updated"
     | "user.deleted"

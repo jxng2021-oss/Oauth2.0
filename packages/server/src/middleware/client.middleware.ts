@@ -30,7 +30,11 @@ export const requireClient = async (req: Request, res: Response, next: NextFunct
             throw new AppError(403, "forbidden", "Access denied");
         }
 
-        req.client = { id: client.id, ownerId: client.application.ownerId, workspaceId: client.application.workspaceId };
+        req.client = {
+            id: client.id,
+            ownerId: client.application.ownerId,
+            workspaceId: client.application.workspaceId,
+        };
         next();
     } catch (err) {
         next(err);

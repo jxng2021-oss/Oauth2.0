@@ -1,4 +1,4 @@
-"use client"
+"use client";
 
 import { useState } from "react";
 import { AdminSidebar } from "@/components/admin-sidebar";
@@ -6,7 +6,6 @@ import { AuthGuard } from "@/components/auth-guard";
 import { AdminUserMenu } from "@/components/admin-user-menu";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-
     const [collapsed, setCollapsed] = useState(false);
     const sidebarWidth = collapsed ? 72 : 232;
 

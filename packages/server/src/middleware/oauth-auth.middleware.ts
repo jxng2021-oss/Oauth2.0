@@ -1,14 +1,9 @@
-import type { Request, Response, NextFunction } from "express"
-import { tokenService } from "../token/index.js"
-import { AppError } from "./error.middleware.js"
-import { resolveAppType, appCookieNames } from "../lib/app-type.js"
+import type { Request, Response, NextFunction } from "express";
+import { tokenService } from "../token/index.js";
+import { AppError } from "./error.middleware.js";
+import { resolveAppType, appCookieNames } from "../lib/app-type.js";
 
-export const authenticate = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-): Promise<void> => {
-
+export const authenticate = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         // Third-party OAuth clients (e.g. apps using @authcore/sdk) authenticate with a
         // standard `Authorization: Bearer <token>` header. First-party apps (accounts,
@@ -41,7 +36,7 @@ export const authenticate = async (
 
         next();
     } catch (err) {
-        next(err)
+        next(err);
     }
 };
 
@@ -50,9 +45,7 @@ export const authenticate = async (
 // duplicate of auth.middleware.ts's own requireAdmin, also removed by the same ticket).
 
 export const requireScope = (...scopes: string[]) => {
-
     return (req: Request, _res: Response, next: NextFunction): void => {
-
         if (!req.user) {
             return next(new AppError(401, "unauthorized", "Authentication required"));
         }

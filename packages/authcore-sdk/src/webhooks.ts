@@ -13,7 +13,6 @@ export function verifyWebhookSignature(
     signature: string | undefined | null,
     secret: string
 ): boolean {
-
     if (!signature) return false;
 
     const expected = crypto.createHmac("sha256", secret).update(payload).digest("hex");

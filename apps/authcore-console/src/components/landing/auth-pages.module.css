@@ -52,12 +52,36 @@
     color: #5f5f5f;
     margin: 0;
 }
-.cardFoot b { color: #171717; font-weight: 600; }
+.cardFoot b {
+    color: #171717;
+    font-weight: 600;
+}
 
-.head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.3em; margin-bottom: 0.2em; }
-.h1 { margin: 0; font-size: 1.08em; font-weight: 600; letter-spacing: -0.015em; color: #171717; }
-.sub { margin: 0; font-size: 0.74em; color: #5f5f5f; max-width: 26em; }
-.sub b { color: #171717; font-weight: 600; }
+.head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.3em;
+    margin-bottom: 0.2em;
+}
+.h1 {
+    margin: 0;
+    font-size: 1.08em;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: #171717;
+}
+.sub {
+    margin: 0;
+    font-size: 0.74em;
+    color: #5f5f5f;
+    max-width: 26em;
+}
+.sub b {
+    color: #171717;
+    font-weight: 600;
+}
 
 .scopes {
     background: #fafafa;
@@ -68,8 +92,21 @@
     flex-direction: column;
     gap: 0.3em;
 }
-.scopes p { margin: 0; display: flex; align-items: center; gap: 0.5em; font-size: 0.66em; color: #5f5f5f; }
-.scopes i { width: 0.4em; height: 0.4em; border-radius: 50%; background: #171717; flex: none; }
+.scopes p {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    font-size: 0.66em;
+    color: #5f5f5f;
+}
+.scopes i {
+    width: 0.4em;
+    height: 0.4em;
+    border-radius: 50%;
+    background: #171717;
+    flex: none;
+}
 
 .btnGhost,
 .btnPrimary,
@@ -83,8 +120,16 @@
     font-size: 0.76em;
     font-weight: 500;
 }
-.btnGhost { border: 1px solid #dadada; background: #fff; color: #171717; }
-.btnPrimary { background: #171717; color: #fff; font-weight: 600; }
+.btnGhost {
+    border: 1px solid #dadada;
+    background: #fff;
+    color: #171717;
+}
+.btnPrimary {
+    background: #171717;
+    color: #fff;
+    font-weight: 600;
+}
 
 .divider {
     display: flex;
@@ -95,12 +140,32 @@
     font-size: 0.66em;
 }
 .divider::before,
-.divider::after { content: ""; flex: 1; height: 1px; background: #e5e5e5; }
+.divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: #e5e5e5;
+}
 
-.field { display: flex; flex-direction: column; gap: 0.35em; }
-.label { font-size: 0.68em; font-weight: 500; color: #171717; }
-.labelRow { display: flex; justify-content: space-between; align-items: baseline; }
-.link { font-size: 0.68em; color: #5f5f5f; }
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35em;
+}
+.label {
+    font-size: 0.68em;
+    font-weight: 500;
+    color: #171717;
+}
+.labelRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+}
+.link {
+    font-size: 0.68em;
+    color: #5f5f5f;
+}
 .input {
     height: 2.5em;
     border: 1px solid #dadada;
@@ -113,7 +178,11 @@
     color: #171717;
     position: relative;
 }
-.eye { position: absolute; right: 0.8em; color: #9a9a9a; }
+.eye {
+    position: absolute;
+    right: 0.8em;
+    color: #9a9a9a;
+}
 
 .secured {
     margin: 0;
@@ -145,7 +214,11 @@
     color: #171717;
 }
 
-.digits { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.45em; }
+.digits {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 0.45em;
+}
 .digit {
     aspect-ratio: 5 / 6;
     border: 1px solid #dadada;
@@ -157,7 +230,14 @@
     font-weight: 600;
     background: #fff;
 }
-.altLinks { margin: 0.2em 0 0; display: flex; justify-content: center; gap: 1.2em; font-size: 0.66em; color: #5f5f5f; }
+.altLinks {
+    margin: 0.2em 0 0;
+    display: flex;
+    justify-content: center;
+    gap: 1.2em;
+    font-size: 0.66em;
+    color: #5f5f5f;
+}
 
 .permPill {
     display: inline-flex;
@@ -172,7 +252,11 @@
     color: #3a3a3a;
     margin-bottom: 0.4em;
 }
-.scopeList { display: flex; flex-direction: column; gap: 0.45em; }
+.scopeList {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45em;
+}
 .scopeRow {
     display: flex;
     gap: 0.7em;
@@ -194,15 +278,38 @@
     flex: none;
     margin-top: 0.1em;
 }
-.scopeText { display: flex; flex-direction: column; gap: 0.1em; }
-.scopeText b { font-size: 0.72em; font-weight: 600; }
-.scopeText em { font-style: normal; font-weight: 500; font-size: 0.85em; color: #8a8a8a; margin-left: 0.4em; }
-.scopeText span { font-size: 0.66em; color: #5f5f5f; }
-.revoke { margin: 0; text-align: center; font-size: 0.66em; color: #8a8a8a; }
+.scopeText {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1em;
+}
+.scopeText b {
+    font-size: 0.72em;
+    font-weight: 600;
+}
+.scopeText em {
+    font-style: normal;
+    font-weight: 500;
+    font-size: 0.85em;
+    color: #8a8a8a;
+    margin-left: 0.4em;
+}
+.scopeText span {
+    font-size: 0.66em;
+    color: #5f5f5f;
+}
+.revoke {
+    margin: 0;
+    text-align: center;
+    font-size: 0.66em;
+    color: #8a8a8a;
+}
 
 /* ---- Northwind (the example app) ---- */
 
-.appPage { background: #fff; }
+.appPage {
+    background: #fff;
+}
 .appTop {
     height: 3.2em;
     border-bottom: 1px solid #ececec;
@@ -212,9 +319,25 @@
     padding: 0 1.4em;
     flex: none;
 }
-.appBrand { display: flex; align-items: center; gap: 0.55em; font-weight: 600; font-size: 0.82em; letter-spacing: -0.01em; }
-.brandSquare { width: 1.05em; height: 1.05em; border-radius: 0.25em; background: #171717; transform: rotate(45deg) scale(0.8); }
-.appNav { font-size: 0.66em; color: #8a8a8a; }
+.appBrand {
+    display: flex;
+    align-items: center;
+    gap: 0.55em;
+    font-weight: 600;
+    font-size: 0.82em;
+    letter-spacing: -0.01em;
+}
+.brandSquare {
+    width: 1.05em;
+    height: 1.05em;
+    border-radius: 0.25em;
+    background: #171717;
+    transform: rotate(45deg) scale(0.8);
+}
+.appNav {
+    font-size: 0.66em;
+    color: #8a8a8a;
+}
 .appCenter {
     flex: 1;
     display: flex;
@@ -232,9 +355,23 @@
     letter-spacing: -0.015em;
     font-weight: 400;
 }
-.appSub { margin: 0 0 0.6em; font-size: 0.76em; color: #5f5f5f; }
-.btnAppDark { background: #000; color: #fff; padding: 0 1.4em; min-width: 15em; font-weight: 600; }
-.small { margin: 0; font-size: 0.68em; color: #8a8a8a; }
+.appSub {
+    margin: 0 0 0.6em;
+    font-size: 0.76em;
+    color: #5f5f5f;
+}
+.btnAppDark {
+    background: #000;
+    color: #fff;
+    padding: 0 1.4em;
+    min-width: 15em;
+    font-weight: 600;
+}
+.small {
+    margin: 0;
+    font-size: 0.68em;
+    color: #8a8a8a;
+}
 .avatar {
     width: 2em;
     height: 2em;
@@ -247,7 +384,14 @@
     font-size: 0.66em;
     font-weight: 600;
 }
-.dash { flex: 1; padding: 2.2em 2.2em 1.6em; display: flex; flex-direction: column; align-items: flex-start; gap: 0.9em; }
+.dash {
+    flex: 1;
+    padding: 2.2em 2.2em 1.6em;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.9em;
+}
 .pill {
     display: inline-flex;
     align-items: center;
@@ -258,7 +402,13 @@
     font-size: 0.66em;
     color: #3a3a3a;
 }
-.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em; width: 100%; margin-top: 0.6em; }
+.cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.8em;
+    width: 100%;
+    margin-top: 0.6em;
+}
 .cardSm {
     border: 1px solid #e5e5e5;
     border-radius: 0.7em;
@@ -269,7 +419,13 @@
     font-size: 0.7em;
     color: #5f5f5f;
 }
-.cardSm b { font-family: var(--font-serif), Georgia, serif; font-weight: 400; font-size: 2.4em; color: #171717; line-height: 1; }
+.cardSm b {
+    font-family: var(--font-serif), Georgia, serif;
+    font-weight: 400;
+    font-size: 2.4em;
+    color: #171717;
+    line-height: 1;
+}
 
 /* ---- Scripted user actions (play once each time a page appears) ---- */
 
@@ -280,9 +436,22 @@
     clip-path: inset(0 0 0 0);
 }
 
-.press { position: relative; overflow: hidden; }
-.idle, .busy { display: inline-flex; align-items: center; gap: 0.5em; }
-.busy { position: absolute; inset: 0; justify-content: center; opacity: 0; }
+.press {
+    position: relative;
+    overflow: hidden;
+}
+.idle,
+.busy {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+}
+.busy {
+    position: absolute;
+    inset: 0;
+    justify-content: center;
+    opacity: 0;
+}
 .spin {
     width: 0.9em;
     height: 0.9em;
@@ -295,18 +464,80 @@
     .typed {
         animation: type calc(var(--chars) * 0.045s) steps(var(--chars), end) var(--at) both;
     }
-    .press { animation: press 0.32s ease var(--at) both; }
-    .press .idle { animation: swapOut 0.01s linear calc(var(--at) + 0.16s) both; }
-    .press .busy { animation: swapIn 0.18s ease calc(var(--at) + 0.16s) both; }
-    .press .spin { animation: spin 0.8s linear infinite; }
-    .digit b { animation: digitIn 0.16s ease var(--at) both; }
-    .cardSm { animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) var(--at) both; }
+    .press {
+        animation: press 0.32s ease var(--at) both;
+    }
+    .press .idle {
+        animation: swapOut 0.01s linear calc(var(--at) + 0.16s) both;
+    }
+    .press .busy {
+        animation: swapIn 0.18s ease calc(var(--at) + 0.16s) both;
+    }
+    .press .spin {
+        animation: spin 0.8s linear infinite;
+    }
+    .digit b {
+        animation: digitIn 0.16s ease var(--at) both;
+    }
+    .cardSm {
+        animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) var(--at) both;
+    }
 }
 
-@keyframes type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-@keyframes press { 0% { transform: scale(1); } 45% { transform: scale(0.97); } 100% { transform: scale(1); } }
-@keyframes swapOut { to { opacity: 0; } }
-@keyframes swapIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes spin { to { transform: rotate(360deg); } }
-@keyframes digitIn { from { opacity: 0; transform: translateY(0.2em); } to { opacity: 1; transform: none; } }
-@keyframes rise { from { opacity: 0; transform: translateY(0.6em); } to { opacity: 1; transform: none; } }
+@keyframes type {
+    from {
+        clip-path: inset(0 100% 0 0);
+    }
+    to {
+        clip-path: inset(0 0 0 0);
+    }
+}
+@keyframes press {
+    0% {
+        transform: scale(1);
+    }
+    45% {
+        transform: scale(0.97);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+@keyframes swapOut {
+    to {
+        opacity: 0;
+    }
+}
+@keyframes swapIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+@keyframes digitIn {
+    from {
+        opacity: 0;
+        transform: translateY(0.2em);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+@keyframes rise {
+    from {
+        opacity: 0;
+        transform: translateY(0.6em);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}

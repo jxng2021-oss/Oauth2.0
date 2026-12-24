@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import crypto from "crypto";
+import { forLog } from "../lib/sanitize.js";
 
 /**
  * Double-submit-cookie CSRF defense-in-depth, layered on top of the Origin/Referer check
@@ -58,7 +59,6 @@ function ensureCsrfToken(req: Request, res: Response): string {
 }
 
 export const verifyCsrfToken = (req: Request, res: Response, next: NextFunction): void => {
-
     const cookieToken = ensureCsrfToken(req, res);
 
     if (SAFE_METHODS.has(req.method)) {
@@ -83,7 +83,7 @@ export const verifyCsrfToken = (req: Request, res: Response, next: NextFunction)
         return;
     }
 
-    console.warn(`[csrf-token-rejected] method=${req.method} path=${req.originalUrl}`);
+    console.warn(`[csrf-token-rejected] method=${forLog(req.method)} path=${forLog(req.originalUrl)}`);
 
     res.status(403).json({ error: "csrf_token_mismatch", message: "CSRF token missing or invalid" });
 };

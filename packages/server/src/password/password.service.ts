@@ -1,20 +1,21 @@
-import crypto from "crypto"
+import crypto from "crypto";
 
 export class PasswordValidator {
-
-    private static readonly BANNED_WORDS = ['password', 'welcome', 'qwerty', 'admin', 'authcore', '123456'];
+    private static readonly BANNED_WORDS = ["password", "welcome", "qwerty", "admin", "authcore", "123456"];
     private static readonly MIN_ENTROPY = 60; // 60+ bits is considered strong
 
     // Main entry point for validation
     async validate(password: string, userInputs: string[] = []) {
-
         // 1. Basic complexity & patterns (instant)
         const patterns = this.checkPatterns(password, userInputs);
         if (!patterns.isValid) return { isValid: false, reason: patterns.error };
 
         // 2,. Sequence check (instant)
         if (this.hasSequences(password)) {
-            return { isValid: false, reason: 'Password contains a predictable sequence or too many repeating characters.' };
+            return {
+                isValid: false,
+                reason: "Password contains a predictable sequence or too many repeating characters.",
+            };
         }
 
         // 3. Entropy check (instant)
@@ -25,30 +26,32 @@ export class PasswordValidator {
         // 4. Breach check (Network call, only if everything else passes)
         const pwned = await this.checkPwned(password);
         if (pwned.isPwned) {
-            return { isValid: false, reason: `This password appeared in ${pwned.count} data breaches. Choose something unique.` };
+            return {
+                isValid: false,
+                reason: `This password appeared in ${pwned.count} data breaches. Choose something unique.`,
+            };
         }
 
         return { isValid: true };
     }
 
     private checkPatterns(password: string, userInputs: string[]) {
-
         const minLength = 10;
         const lowerPass = password.toLowerCase();
 
         if (password.length < minLength) return { isValid: false, error: "Password must be at least 10 characters." };
 
         // Check user info and banned words
-        const isBanned = PasswordValidator.BANNED_WORDS.some(word => lowerPass.includes(word));
-        const hasUserInfo = userInputs.some(input => input && lowerPass.includes(input.toLowerCase()));
+        const isBanned = PasswordValidator.BANNED_WORDS.some((word) => lowerPass.includes(word));
+        const hasUserInfo = userInputs.some((input) => input && lowerPass.includes(input.toLowerCase()));
 
-        if (isBanned || hasUserInfo) return { isValid: false, error: "Password contains too many common words or personal info" };
+        if (isBanned || hasUserInfo)
+            return { isValid: false, error: "Password contains too many common words or personal info" };
 
-        return { isValid: true }
+        return { isValid: true };
     }
 
     private hasSequences(password: string): boolean {
-        
         // Identical repeats: "aaaa"
         if (/(.)\1{3,}/.test(password)) return true;
 
@@ -57,16 +60,15 @@ export class PasswordValidator {
             const c1 = password.charCodeAt(i);
             const c2 = password.charCodeAt(i + 1);
             const c3 = password.charCodeAt(i + 2);
-            if ((c2 === c1 + 1 && c3 === c2 + 1) || (c2 === c1 - 1 && c3 === c2 -1)) return true;
+            if ((c2 === c1 + 1 && c3 === c2 + 1) || (c2 === c1 - 1 && c3 === c2 - 1)) return true;
         }
 
         return false;
     }
 
     private calculateEntropy(password: string): number {
-
         let poolSize = 0;
-        
+
         if (/[a-z]/.test(password)) poolSize += 26;
         if (/[A-Z]/.test(password)) poolSize += 26;
         if (/[^A-Za-z0-9]/.test(password)) poolSize += 33;
@@ -75,8 +77,8 @@ export class PasswordValidator {
     }
 
     private async checkPwned(password: string) {
-
-        const hash = crypto.createHash("sha1").update(password).digest('hex').toUpperCase();
+        // nosemgrep: ajinabraham.njsscan.crypto.crypto_node.node_sha1 -- HIBP's k-anonymity range API requires SHA-1; only a 5-character prefix leaves the server
+        const hash = crypto.createHash("sha1").update(password).digest("hex").toUpperCase();
         const prefix = hash.slice(0, 5);
         const suffix = hash.slice(5);
 
@@ -84,7 +86,6 @@ export class PasswordValidator {
         const timeout = setTimeout(() => controller.abort(), 2000);
 
         try {
-
             // Correct HIBP k-anonymity range API (Finding AUTH-02, Ticket SEC-023) — the
             // previous URL (`https://pwnedpassword.com${prefix}`) pointed at a nonexistent
             // host, so every call failed, was caught below, and silently returned
@@ -102,7 +103,7 @@ export class PasswordValidator {
             }
 
             const text = await res.text();
-            const match = text.split("\n").find(line => line.startsWith(suffix));
+            const match = text.split("\n").find((line) => line.startsWith(suffix));
             return match ? { isPwned: true, count: parseInt(match.split(":")[1]) } : { isPwned: false, count: 0 };
         } catch (err) {
             console.error("HIBP breach check failed:", err instanceof Error ? err.message : err);

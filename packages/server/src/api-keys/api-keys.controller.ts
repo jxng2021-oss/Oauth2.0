@@ -10,7 +10,7 @@ const EXPIRY_DAYS: Record<string, number | null> = {
     "90d": 90,
     "180d": 180,
     "365d": 365,
-    "never": null,
+    never: null,
 };
 
 function hash(value: string): string {
@@ -48,11 +48,8 @@ export function serialize(key: {
 }
 
 export const apiKeyController = {
-
     async create(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const oauthClientId = req.params.id as string;
             const { name, description, expiresIn } = req.body as {
                 name?: string;
@@ -64,7 +61,9 @@ export const apiKeyController = {
                 throw new AppError(400, "invalid_request", "name is required");
             }
 
-            if (expiresIn && !(expiresIn in EXPIRY_DAYS)) {
+            // Own keys only: `in` also matched inherited names like "constructor" or "toString",
+            // which then produced an Invalid Date and a 500.
+            if (expiresIn && !Object.hasOwn(EXPIRY_DAYS, expiresIn)) {
                 throw new AppError(400, "invalid_request", "Invalid expiresIn value");
             }
 
@@ -96,9 +95,7 @@ export const apiKeyController = {
     },
 
     async list(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const oauthClientId = req.params.id as string;
             const keys = await apiKeyRepository.findByClient(oauthClientId);
             res.json(keys.map(serialize));
@@ -108,9 +105,7 @@ export const apiKeyController = {
     },
 
     async revoke(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const oauthClientId = req.params.id as string;
             const { apiKeyId } = req.params;
             const apiKey = await apiKeyRepository.findById(apiKeyId as string);

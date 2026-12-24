@@ -1,15 +1,28 @@
-"use client"
+"use client";
 
-import { useState, useEffect, useCallback } from "react"
-import { ShieldCheck, ShieldOff, Loader2, AlertCircle, CheckCircle, Mail, Send, Eye, EyeOff, Check, Fingerprint, Trash2, Plus } from "lucide-react"
-import { useAuth } from "@/hooks/use-auth"
-import { useApi } from "@/hooks/use-api"
-import axios from "axios"
-import { Section } from "./settings-ui"
-import { listPasskeys, registerPasskey, removePasskey, type PasskeyInfo } from "@/lib/passkey"
+import { useState, useEffect, useCallback } from "react";
+import {
+    ShieldCheck,
+    ShieldOff,
+    Loader2,
+    AlertCircle,
+    CheckCircle,
+    Mail,
+    Send,
+    Eye,
+    EyeOff,
+    Check,
+    Fingerprint,
+    Trash2,
+    Plus,
+} from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { useApi } from "@/hooks/use-api";
+import axios from "axios";
+import { Section } from "./settings-ui";
+import { listPasskeys, registerPasskey, removePasskey, type PasskeyInfo } from "@/lib/passkey";
 
 export function SecurityTab() {
-
     const { user, refreshUser } = useAuth();
     const api = useApi();
 
@@ -131,7 +144,10 @@ export function SecurityTab() {
         setPasskeyBusy(true);
         setPasskeyError("");
         try {
-            await api.post("/users/me/security-verification/confirm", { action: "passkey_register", code: passkeyOtpCode });
+            await api.post("/users/me/security-verification/confirm", {
+                action: "passkey_register",
+                code: passkeyOtpCode,
+            });
             setPasskeyVerifying(false);
             setPasskeyOtpCode("");
             setAddingPasskey(true);
@@ -157,7 +173,10 @@ export function SecurityTab() {
         setRemoveBusy(true);
         setRemoveError("");
         try {
-            await api.post("/users/me/security-verification/confirm", { action: "passkey_remove", code: removeOtpCode });
+            await api.post("/users/me/security-verification/confirm", {
+                action: "passkey_remove",
+                code: removeOtpCode,
+            });
             setRemovingId(pendingRemoveId);
             await removePasskey(api, pendingRemoveId);
             setPasskeys((prev) => prev.filter((p) => p.id !== pendingRemoveId));
@@ -293,10 +312,17 @@ export function SecurityTab() {
         <div>
             {/* Sign-in information */}
             <Section title="Sign-in information">
-                <div className="flex items-center justify-between py-3" style={{ borderBottom: "1px solid var(--color-hairline)" }}>
+                <div
+                    className="flex items-center justify-between py-3"
+                    style={{ borderBottom: "1px solid var(--color-hairline)" }}
+                >
                     <div>
-                        <p className="text-xs mb-1" style={{ color: "var(--text-tertiary)" }}>Email address</p>
-                        <p className="text-sm" style={{ color: "var(--text-primary)" }}>{user.email}</p>
+                        <p className="text-xs mb-1" style={{ color: "var(--text-tertiary)" }}>
+                            Email address
+                        </p>
+                        <p className="text-sm" style={{ color: "var(--text-primary)" }}>
+                            {user.email}
+                        </p>
                     </div>
                     <span className={`badge-pill ${user.emailVerified ? "badge-green" : "badge-red"}`}>
                         {user.emailVerified ? "Verified" : "Unverified"}
@@ -304,8 +330,12 @@ export function SecurityTab() {
                 </div>
                 <div className="flex items-center justify-between py-3">
                     <div>
-                        <p className="text-xs mb-1" style={{ color: "var(--text-tertiary)" }}>Username</p>
-                        <p className="text-sm" style={{ color: "var(--text-primary)" }}>@{user.username}</p>
+                        <p className="text-xs mb-1" style={{ color: "var(--text-tertiary)" }}>
+                            Username
+                        </p>
+                        <p className="text-sm" style={{ color: "var(--text-primary)" }}>
+                            @{user.username}
+                        </p>
                     </div>
                 </div>
             </Section>
@@ -314,33 +344,53 @@ export function SecurityTab() {
             <Section title="Email verification" description="Verify your email address to secure your account">
                 {user.emailVerified ? (
                     <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "var(--color-success-bg)" }}>
+                        <div
+                            className="w-8 h-8 rounded-lg flex items-center justify-center"
+                            style={{ background: "var(--color-success-bg)" }}
+                        >
                             <CheckCircle size={16} style={{ color: "var(--color-success)" }} />
                         </div>
                         <div>
-                            <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>Email verified</p>
-                            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>Your email {user.email} has been verified</p>
+                            <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+                                Email verified
+                            </p>
+                            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                                Your email {user.email} has been verified
+                            </p>
                         </div>
                     </div>
                 ) : (
                     <div>
                         <div className="flex items-center gap-3 mb-4">
-                            <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "var(--color-error-bg)" }}>
+                            <div
+                                className="w-8 h-8 rounded-lg flex items-center justify-center"
+                                style={{ background: "var(--color-error-bg)" }}
+                            >
                                 <Mail size={16} style={{ color: "var(--color-error)" }} />
                             </div>
                             <div>
-                                <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>Email not verified</p>
-                                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>Please verify your email to secure your account</p>
+                                <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+                                    Email not verified
+                                </p>
+                                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                                    Please verify your email to secure your account
+                                </p>
                             </div>
                         </div>
 
                         {verificationError && <div className="error-msg mb-3">{verificationError}</div>}
 
                         {verificationSent ? (
-                            <div className="rounded-xl p-4" style={{ background: "var(--color-success-bg)", border: "1px solid #a7f3d0" }}>
-                                <p className="text-sm font-medium mb-1" style={{ color: "var(--color-success)" }}>Verification email sent!</p>
+                            <div
+                                className="rounded-xl p-4"
+                                style={{ background: "var(--color-success-bg)", border: "1px solid #a7f3d0" }}
+                            >
+                                <p className="text-sm font-medium mb-1" style={{ color: "var(--color-success)" }}>
+                                    Verification email sent!
+                                </p>
                                 <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                                    Check your inbox at {user.email} and click the verification link. The link will expire in 1 hour.
+                                    Check your inbox at {user.email} and click the verification link. The link will
+                                    expire in 1 hour.
                                 </p>
                             </div>
                         ) : (
@@ -348,7 +398,11 @@ export function SecurityTab() {
                                 onClick={sendVerificationEmail}
                                 disabled={sendingVerification}
                                 className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm transition-colors hover:cursor-pointer"
-                                style={{ background: "var(--color-surface-card)", border: "1px solid var(--color-hairline)", color: "var(--accent)" }}
+                                style={{
+                                    background: "var(--color-surface-card)",
+                                    border: "1px solid var(--color-hairline)",
+                                    color: "var(--accent)",
+                                }}
                             >
                                 {sendingVerification && <Loader2 size={13} className="animate-spin" />}
                                 <Send size={13} />
@@ -362,8 +416,13 @@ export function SecurityTab() {
             {/* Two-factor authentication + recovery codes */}
             <Section title="Two-factor authentication" description="Add an extra layer of security to your account">
                 {backupCodes.length > 0 && (
-                    <div className="rounded-xl p-4 mb-5" style={{ background: "var(--color-success-bg)", border: "1px solid #a7f3d0" }}>
-                        <p className="text-sm font-medium mb-2" style={{ color: "var(--color-success)" }}>MFA enabled — save your recovery codes</p>
+                    <div
+                        className="rounded-xl p-4 mb-5"
+                        style={{ background: "var(--color-success-bg)", border: "1px solid #a7f3d0" }}
+                    >
+                        <p className="text-sm font-medium mb-2" style={{ color: "var(--color-success)" }}>
+                            MFA enabled — save your recovery codes
+                        </p>
                         <p className="text-xs mb-3" style={{ color: "var(--text-secondary)" }}>
                             Store these somewhere safe. Each code can only be used once.
                         </p>
@@ -372,13 +431,22 @@ export function SecurityTab() {
                                 <code
                                     key={code}
                                     className="text-xs px-3 py-1.5 rounded-lg text-center"
-                                    style={{ background: "var(--color-canvas)", border: "1px solid var(--color-hairline)", color: "var(--text-primary)", fontFamily: "monospace" }}
+                                    style={{
+                                        background: "var(--color-canvas)",
+                                        border: "1px solid var(--color-hairline)",
+                                        color: "var(--text-primary)",
+                                        fontFamily: "monospace",
+                                    }}
                                 >
                                     {code}
                                 </code>
                             ))}
                         </div>
-                        <button onClick={() => setBackupCodes([])} className="text-xs mt-3" style={{ color: "var(--text-tertiary)" }}>
+                        <button
+                            onClick={() => setBackupCodes([])}
+                            className="text-xs mt-3"
+                            style={{ color: "var(--text-tertiary)" }}
+                        >
                             I&apos;ve saved these codes
                         </button>
                     </div>
@@ -387,12 +455,19 @@ export function SecurityTab() {
                 {user.mfaEnabled ? (
                     <div>
                         <div className="flex items-center gap-3 mb-4">
-                            <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "var(--color-success-bg)" }}>
+                            <div
+                                className="w-8 h-8 rounded-lg flex items-center justify-center"
+                                style={{ background: "var(--color-success-bg)" }}
+                            >
                                 <ShieldCheck size={16} style={{ color: "var(--color-success)" }} />
                             </div>
                             <div>
-                                <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>Authenticator app enabled</p>
-                                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>Your account is protected with TOTP</p>
+                                <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+                                    Authenticator app enabled
+                                </p>
+                                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                                    Your account is protected with TOTP
+                                </p>
                             </div>
                         </div>
 
@@ -413,7 +488,11 @@ export function SecurityTab() {
                                         onClick={disableMfa}
                                         disabled={mfaLoading || disableCode.length !== 6}
                                         className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm transition-colors"
-                                        style={{ background: "var(--color-error-bg)", border: "1px solid #fecaca", color: "var(--color-error)" }}
+                                        style={{
+                                            background: "var(--color-error-bg)",
+                                            border: "1px solid #fecaca",
+                                            color: "var(--color-error)",
+                                        }}
                                     >
                                         {mfaLoading && <Loader2 size={13} className="animate-spin" />}
                                         Disable MFA
@@ -445,12 +524,19 @@ export function SecurityTab() {
                 ) : mfaStep === "idle" ? (
                     <div>
                         <div className="flex items-center gap-3 mb-4">
-                            <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "var(--color-error-bg)" }}>
+                            <div
+                                className="w-8 h-8 rounded-lg flex items-center justify-center"
+                                style={{ background: "var(--color-error-bg)" }}
+                            >
                                 <AlertCircle size={16} style={{ color: "var(--color-error)" }} />
                             </div>
                             <div>
-                                <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>Not enabled</p>
-                                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>We recommend protecting your account with MFA</p>
+                                <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+                                    Not enabled
+                                </p>
+                                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                                    We recommend protecting your account with MFA
+                                </p>
                             </div>
                         </div>
                         {mfaError && <div className="error-msg mb-3">{mfaError}</div>}
@@ -458,7 +544,11 @@ export function SecurityTab() {
                             onClick={startMfaSetup}
                             disabled={mfaLoading}
                             className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm transition-colors"
-                            style={{ background: "var(--color-surface-card)", border: "1px solid var(--color-hairline)", color: "var(--accent)" }}
+                            style={{
+                                background: "var(--color-surface-card)",
+                                border: "1px solid var(--color-hairline)",
+                                color: "var(--accent)",
+                            }}
                         >
                             {mfaLoading && <Loader2 size={13} className="animate-spin" />}
                             Set up authenticator app
@@ -467,11 +557,15 @@ export function SecurityTab() {
                 ) : mfaStep === "email-otp" ? (
                     <div className="space-y-3">
                         <div className="flex items-center gap-3 mb-1">
-                            <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: "var(--color-surface-card)" }}>
+                            <div
+                                className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                                style={{ background: "var(--color-surface-card)" }}
+                            >
                                 <Mail size={16} style={{ color: "var(--accent)" }} />
                             </div>
                             <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                                We&apos;ve emailed a 6-digit code to {user.email}. Enter it below to continue — it expires in 10 minutes.
+                                We&apos;ve emailed a 6-digit code to {user.email}. Enter it below to continue — it
+                                expires in 10 minutes.
                             </p>
                         </div>
                         {mfaError && <div className="error-msg">{mfaError}</div>}
@@ -503,7 +597,11 @@ export function SecurityTab() {
                                 Resend code
                             </button>
                             <button
-                                onClick={() => { setMfaStep("idle"); setMfaOtpCode(""); setMfaError(""); }}
+                                onClick={() => {
+                                    setMfaStep("idle");
+                                    setMfaOtpCode("");
+                                    setMfaError("");
+                                }}
                                 className="px-2 py-2 rounded-lg text-sm"
                                 style={{ color: "var(--text-secondary)" }}
                             >
@@ -517,15 +615,25 @@ export function SecurityTab() {
                             Scan this QR code with your authenticator app (Google Authenticator, Authy, etc.)
                         </p>
                         {qrCode && (
-                            <div className="inline-block p-3 rounded-xl" style={{ background: "var(--color-canvas)", border: "1px solid var(--color-hairline)" }}>
+                            <div
+                                className="inline-block p-3 rounded-xl"
+                                style={{ background: "var(--color-canvas)", border: "1px solid var(--color-hairline)" }}
+                            >
                                 <img src={qrCode} alt="MFA QR Code" className="w-40 h-40" />
                             </div>
                         )}
                         <div>
-                            <p className="text-xs mb-1.5" style={{ color: "var(--text-tertiary)" }}>Or enter this key manually</p>
+                            <p className="text-xs mb-1.5" style={{ color: "var(--text-tertiary)" }}>
+                                Or enter this key manually
+                            </p>
                             <code
                                 className="text-xs px-3 py-2 rounded-lg block"
-                                style={{ background: "var(--color-surface-card)", color: "var(--text-secondary)", fontFamily: "monospace", letterSpacing: "0.1em" }}
+                                style={{
+                                    background: "var(--color-surface-card)",
+                                    color: "var(--text-secondary)",
+                                    fontFamily: "monospace",
+                                    letterSpacing: "0.1em",
+                                }}
                             >
                                 {secret}
                             </code>
@@ -593,7 +701,10 @@ export function SecurityTab() {
                         ] as const
                     ).map(({ name, label, key }) => (
                         <div key={name}>
-                            <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                            <label
+                                className="block text-xs font-medium mb-1.5"
+                                style={{ color: "var(--text-secondary)" }}
+                            >
                                 {label}
                             </label>
                             <div className="relative">
@@ -651,14 +762,23 @@ export function SecurityTab() {
                                         style={{ border: "1px solid var(--color-hairline)" }}
                                     >
                                         <div className="flex items-center gap-3 min-w-0">
-                                            <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: "var(--color-success-bg)" }}>
+                                            <div
+                                                className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                                                style={{ background: "var(--color-success-bg)" }}
+                                            >
                                                 <Fingerprint size={15} style={{ color: "var(--color-success)" }} />
                                             </div>
                                             <div className="min-w-0">
-                                                <p className="text-sm font-medium truncate" style={{ color: "var(--text-primary)" }}>{pk.name}</p>
+                                                <p
+                                                    className="text-sm font-medium truncate"
+                                                    style={{ color: "var(--text-primary)" }}
+                                                >
+                                                    {pk.name}
+                                                </p>
                                                 <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
                                                     Added {new Date(pk.createdAt).toLocaleDateString()}
-                                                    {pk.lastUsedAt && ` · Last used ${new Date(pk.lastUsedAt).toLocaleDateString()}`}
+                                                    {pk.lastUsedAt &&
+                                                        ` · Last used ${new Date(pk.lastUsedAt).toLocaleDateString()}`}
                                                 </p>
                                             </div>
                                         </div>
@@ -669,7 +789,11 @@ export function SecurityTab() {
                                             style={{ color: "var(--text-tertiary)" }}
                                             title="Remove passkey"
                                         >
-                                            {removingId === pk.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                                            {removingId === pk.id ? (
+                                                <Loader2 size={14} className="animate-spin" />
+                                            ) : (
+                                                <Trash2 size={14} />
+                                            )}
                                         </button>
                                     </div>
                                 ))}
@@ -679,11 +803,15 @@ export function SecurityTab() {
                         {removeVerifying ? (
                             <div className="space-y-3">
                                 <div className="flex items-center gap-3 mb-1">
-                                    <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: "var(--color-surface-card)" }}>
+                                    <div
+                                        className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                                        style={{ background: "var(--color-surface-card)" }}
+                                    >
                                         <Mail size={16} style={{ color: "var(--accent)" }} />
                                     </div>
                                     <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                                        We&apos;ve emailed a 6-digit code to {user.email} to confirm removing this passkey. Enter it below — it expires in 10 minutes.
+                                        We&apos;ve emailed a 6-digit code to {user.email} to confirm removing this
+                                        passkey. Enter it below — it expires in 10 minutes.
                                     </p>
                                 </div>
                                 {removeError && <div className="error-msg">{removeError}</div>}
@@ -701,7 +829,11 @@ export function SecurityTab() {
                                         onClick={confirmRemoveOtp}
                                         disabled={removeBusy || removeOtpCode.length !== 6}
                                         className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm transition-colors"
-                                        style={{ background: "var(--color-error-bg)", border: "1px solid #fecaca", color: "var(--color-error)" }}
+                                        style={{
+                                            background: "var(--color-error-bg)",
+                                            border: "1px solid #fecaca",
+                                            color: "var(--color-error)",
+                                        }}
                                     >
                                         {removeBusy && <Loader2 size={13} className="animate-spin" />}
                                         Remove passkey
@@ -715,7 +847,12 @@ export function SecurityTab() {
                                         Resend code
                                     </button>
                                     <button
-                                        onClick={() => { setRemoveVerifying(false); setRemoveOtpCode(""); setRemoveError(""); setPendingRemoveId(null); }}
+                                        onClick={() => {
+                                            setRemoveVerifying(false);
+                                            setRemoveOtpCode("");
+                                            setRemoveError("");
+                                            setPendingRemoveId(null);
+                                        }}
                                         className="px-2 py-2 rounded-lg text-sm"
                                         style={{ color: "var(--text-secondary)" }}
                                     >
@@ -724,22 +861,34 @@ export function SecurityTab() {
                                 </div>
                             </div>
                         ) : confirmingOverride ? (
-                            <div className="rounded-xl p-4" style={{ background: "var(--color-error-bg)", border: "1px solid var(--color-error)" }}>
+                            <div
+                                className="rounded-xl p-4"
+                                style={{ background: "var(--color-error-bg)", border: "1px solid var(--color-error)" }}
+                            >
                                 <p className="text-sm font-medium mb-1" style={{ color: "var(--color-error)" }}>
                                     This will override your authenticator app
                                 </p>
                                 <p className="text-xs mb-3" style={{ color: "var(--text-secondary)" }}>
-                                    By adding this passkey, you&apos;ll sign in with it instead of a 6-digit code from your
-                                    authenticator app. Are you sure?
+                                    By adding this passkey, you&apos;ll sign in with it instead of a 6-digit code from
+                                    your authenticator app. Are you sure?
                                 </p>
                                 <div className="flex gap-2">
                                     <button
                                         onClick={() => {
                                             setConfirmingOverride(false);
-                                            requestSecurityCode("passkey_register", () => setPasskeyVerifying(true), setPasskeyBusy, setPasskeyError);
+                                            requestSecurityCode(
+                                                "passkey_register",
+                                                () => setPasskeyVerifying(true),
+                                                setPasskeyBusy,
+                                                setPasskeyError
+                                            );
                                         }}
                                         className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm transition-colors"
-                                        style={{ background: "var(--color-error-bg)", border: "1px solid var(--color-error)", color: "var(--color-error)" }}
+                                        style={{
+                                            background: "var(--color-error-bg)",
+                                            border: "1px solid var(--color-error)",
+                                            color: "var(--color-error)",
+                                        }}
                                     >
                                         Yes, override MFA
                                     </button>
@@ -755,11 +904,15 @@ export function SecurityTab() {
                         ) : passkeyVerifying ? (
                             <div className="space-y-3">
                                 <div className="flex items-center gap-3 mb-1">
-                                    <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: "var(--color-surface-card)" }}>
+                                    <div
+                                        className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                                        style={{ background: "var(--color-surface-card)" }}
+                                    >
                                         <Mail size={16} style={{ color: "var(--accent)" }} />
                                     </div>
                                     <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                                        We&apos;ve emailed a 6-digit code to {user.email}. Enter it below to continue — it expires in 10 minutes.
+                                        We&apos;ve emailed a 6-digit code to {user.email}. Enter it below to continue —
+                                        it expires in 10 minutes.
                                     </p>
                                 </div>
                                 <input
@@ -776,13 +929,24 @@ export function SecurityTab() {
                                         onClick={confirmPasskeyOtp}
                                         disabled={passkeyBusy || passkeyOtpCode.length !== 6}
                                         className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm transition-colors"
-                                        style={{ background: "var(--color-surface-card)", border: "1px solid var(--color-hairline)", color: "var(--accent)" }}
+                                        style={{
+                                            background: "var(--color-surface-card)",
+                                            border: "1px solid var(--color-hairline)",
+                                            color: "var(--accent)",
+                                        }}
                                     >
                                         {passkeyBusy && <Loader2 size={13} className="animate-spin" />}
                                         Continue
                                     </button>
                                     <button
-                                        onClick={() => requestSecurityCode("passkey_register", () => setPasskeyVerifying(true), setPasskeyBusy, setPasskeyError)}
+                                        onClick={() =>
+                                            requestSecurityCode(
+                                                "passkey_register",
+                                                () => setPasskeyVerifying(true),
+                                                setPasskeyBusy,
+                                                setPasskeyError
+                                            )
+                                        }
                                         disabled={passkeyBusy}
                                         className="px-3 py-2 rounded-lg text-xs"
                                         style={{ color: "var(--text-tertiary)" }}
@@ -790,7 +954,11 @@ export function SecurityTab() {
                                         Resend code
                                     </button>
                                     <button
-                                        onClick={() => { setPasskeyVerifying(false); setPasskeyOtpCode(""); setPasskeyError(""); }}
+                                        onClick={() => {
+                                            setPasskeyVerifying(false);
+                                            setPasskeyOtpCode("");
+                                            setPasskeyError("");
+                                        }}
                                         className="px-2 py-2 rounded-lg text-sm"
                                         style={{ color: "var(--text-secondary)" }}
                                     >
@@ -813,13 +981,21 @@ export function SecurityTab() {
                                         onClick={submitNewPasskey}
                                         disabled={passkeyBusy}
                                         className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm transition-colors"
-                                        style={{ background: "var(--color-surface-card)", border: "1px solid var(--color-hairline)", color: "var(--accent)" }}
+                                        style={{
+                                            background: "var(--color-surface-card)",
+                                            border: "1px solid var(--color-hairline)",
+                                            color: "var(--accent)",
+                                        }}
                                     >
                                         {passkeyBusy && <Loader2 size={13} className="animate-spin" />}
                                         Continue
                                     </button>
                                     <button
-                                        onClick={() => { setAddingPasskey(false); setNewPasskeyName(""); setPasskeyError(""); }}
+                                        onClick={() => {
+                                            setAddingPasskey(false);
+                                            setNewPasskeyName("");
+                                            setPasskeyError("");
+                                        }}
                                         className="px-4 py-2 rounded-lg text-sm"
                                         style={{ color: "var(--text-secondary)" }}
                                     >
@@ -832,7 +1008,11 @@ export function SecurityTab() {
                                 onClick={startAddPasskey}
                                 disabled={passkeyBusy}
                                 className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm transition-colors"
-                                style={{ background: "var(--color-surface-card)", border: "1px solid var(--color-hairline)", color: "var(--accent)" }}
+                                style={{
+                                    background: "var(--color-surface-card)",
+                                    border: "1px solid var(--color-hairline)",
+                                    color: "var(--accent)",
+                                }}
                             >
                                 {passkeyBusy ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
                                 Add a passkey

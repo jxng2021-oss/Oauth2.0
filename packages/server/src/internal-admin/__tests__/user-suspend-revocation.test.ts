@@ -17,7 +17,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
  * sessionService.validateSession — the same check auth.middleware.ts's authenticate relies on.
  */
 
-let userSessions: Map<string, { id: string; userId: string; sessionToken: string; revokedAt: Date | null; expiresAt: Date }>;
+let userSessions: Map<
+    string,
+    { id: string; userId: string; sessionToken: string; revokedAt: Date | null; expiresAt: Date }
+>;
 let users: Map<string, { id: string; isActive: boolean }>;
 let accessTokens: Map<string, any>;
 let refreshTokens: Map<string, any>;
@@ -53,11 +56,19 @@ vi.mock("../../lib/prisma.js", () => ({
             }),
         },
         accessToken: {
-            findMany: vi.fn(({ where }: any) => Promise.resolve([...accessTokens.values()].filter((t) => t.userId === where.userId))),
+            findMany: vi.fn(({ where }: any) =>
+                Promise.resolve([...accessTokens.values()].filter((t) => t.userId === where.userId))
+            ),
         },
         refreshToken: {
             findMany: vi.fn(({ where }: any) =>
-                Promise.resolve([...refreshTokens.values()].filter((t) => t.userId === where.userId && (where.revokedAt === undefined || t.revokedAt === where.revokedAt)))
+                Promise.resolve(
+                    [...refreshTokens.values()].filter(
+                        (t) =>
+                            t.userId === where.userId &&
+                            (where.revokedAt === undefined || t.revokedAt === where.revokedAt)
+                    )
+                )
             ),
             updateMany: vi.fn(({ where, data }: any) => {
                 let count = 0;

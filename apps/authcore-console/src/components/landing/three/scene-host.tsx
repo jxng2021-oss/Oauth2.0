@@ -48,7 +48,15 @@ export default function SceneHost({
     useEffect(() => {
         const el = ref.current;
         if (!el) return;
-        const nearIo = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); nearIo.disconnect(); } }, { rootMargin: "100% 0px" });
+        const nearIo = new IntersectionObserver(
+            ([e]) => {
+                if (e.isIntersecting) {
+                    setNear(true);
+                    nearIo.disconnect();
+                }
+            },
+            { rootMargin: "100% 0px" }
+        );
         const seenIo = new IntersectionObserver(([e]) => setOnScreen(e.isIntersecting), { rootMargin: "10% 0px" });
         nearIo.observe(el);
         seenIo.observe(el);

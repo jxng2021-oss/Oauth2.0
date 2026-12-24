@@ -3,7 +3,6 @@ export type Appearance = (typeof APPEARANCES)[number];
 
 /** Applies a client's chosen appearance (from the `appearance` query param) to the page. */
 export function applyAppearance(value: string | null): void {
-
     const appearance: Appearance = (APPEARANCES as readonly string[]).includes(value ?? "")
         ? (value as Appearance)
         : "light";

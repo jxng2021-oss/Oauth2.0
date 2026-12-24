@@ -1,10 +1,10 @@
-import "dotenv/config"
-import { PrismaClient } from "../src/generated/prisma/client.js"
-import { PrismaPg } from "@prisma/adapter-pg"
-import { Pool } from "pg"
-import bcrypt from "bcrypt"
-import crypto from "crypto"
-import { ADMIN_PERMISSIONS, DEFAULT_ADMIN_ROLES } from "../src/admin-rbac/permissions.catalog.js"
+import "dotenv/config";
+import { PrismaClient } from "../src/generated/prisma/client.js";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { Pool } from "pg";
+import bcrypt from "bcrypt";
+import crypto from "crypto";
+import { ADMIN_PERMISSIONS, DEFAULT_ADMIN_ROLES } from "../src/admin-rbac/permissions.catalog.js";
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const adapter = new PrismaPg(pool);
@@ -14,7 +14,6 @@ const prisma = new PrismaClient({ adapter });
 // tokens, matching what systemClientService lazily creates at runtime — done explicitly here
 // so a freshly-seeded database already has it rather than creating it on first login.
 async function ensureSystemClient(ownerId: string, workspaceId: string): Promise<void> {
-
     const existing = await prisma.oAuthClient.findFirst({
         where: { name: "system", application: { name: "system" } },
     });
@@ -56,7 +55,6 @@ async function ensureSystemClient(ownerId: string, workspaceId: string): Promise
 // Upserts every AdminPermission and the default system AdminRoles (instructions.md Phase 1),
 // idempotent so it's safe to re-run against an already-seeded database.
 async function seedAdminRbac(): Promise<Map<string, string>> {
-
     const permissionIdByName = new Map<string, string>();
 
     for (const perm of ADMIN_PERMISSIONS) {
@@ -69,7 +67,6 @@ async function seedAdminRbac(): Promise<Map<string, string>> {
     }
 
     for (const roleDef of DEFAULT_ADMIN_ROLES) {
-
         const role = await prisma.adminRole.upsert({
             where: { name: roleDef.name },
             update: { description: roleDef.description, isSystem: true },
@@ -77,7 +74,6 @@ async function seedAdminRbac(): Promise<Map<string, string>> {
         });
 
         for (const permName of roleDef.permissions) {
-
             const permissionId = permissionIdByName.get(permName);
             if (!permissionId) continue;
 
@@ -257,9 +253,7 @@ const PLAN_SEED: PlanSeed[] = [
 // editing PLAN_SEED above is the intended way to update pricing/limits without a manual
 // DB edit (the admin UI at /internal-admin/plans is the other way).
 async function seedPlans(): Promise<void> {
-
     for (const planSeed of PLAN_SEED) {
-
         const plan = await prisma.plan.upsert({
             where: { key: planSeed.key },
             update: {
@@ -288,7 +282,6 @@ async function seedPlans(): Promise<void> {
 }
 
 async function main() {
-
     console.log("Seeding database...");
 
     // Admin user
@@ -358,6 +351,7 @@ async function main() {
     });
 
     // Demo application + its OAuth client
+    // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_secret -- local demo seed data only, never used in production
     const demoClientSecret = "demo-secret-change-in-production";
     const secretHash = await bcrypt.hash(demoClientSecret, 12);
 
@@ -381,10 +375,7 @@ async function main() {
         where: { applicationId: demoApplication.id },
     });
 
-    const redirectUris = [
-        "http://localhost:3000/callback",
-        "http://localhost:3001/callback",
-    ];
+    const redirectUris = ["http://localhost:3000/callback", "http://localhost:3001/callback"];
 
     if (!demoOAuthClient) {
         demoOAuthClient = await prisma.oAuthClient.create({
@@ -398,10 +389,10 @@ async function main() {
                 grantTypes: ["AUTHORIZATION_CODE", "REFRESH_TOKEN"],
                 responseTypes: ["CODE"],
                 // CLIENT_SECRET_POST, not CLIENT_SECRET_BASIC — matches client.repository.ts's
-            // create() default (Ticket SEC-008 data-correctness check): the token endpoint only
-            // ever reads client_secret from the request body, never an Authorization: Basic
-            // header.
-            tokenEndpointAuthMethod: "CLIENT_SECRET_POST",
+                // create() default (Ticket SEC-008 data-correctness check): the token endpoint only
+                // ever reads client_secret from the request body, never an Authorization: Basic
+                // header.
+                tokenEndpointAuthMethod: "CLIENT_SECRET_POST",
                 pkceRequired: true,
                 enabled: true,
                 redirectUris: {

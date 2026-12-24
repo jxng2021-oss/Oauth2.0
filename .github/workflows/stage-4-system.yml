@@ -1,0 +1,184 @@
+# Stage 4 · System. The built images, running together as in production, tested from the outside:
+# a real browser, the OpenID Foundation's conformance suite, a DAST scan, and the migrations.
+# 4.1-4.3 are the slow ones; the orchestrator runs them when run_slow is true (main, nightly, the
+# "full-ci" label, or a PR touching auth-critical code).
+name: "4. System"
+
+on:
+  workflow_call:
+    inputs:
+      run_slow:
+        description: Run the browser, conformance and DAST jobs (4.1-4.3).
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # Explicit bash = bash -eo pipefail: a failing command piped into tee still fails the step.
+    shell: bash
+
+env:
+  COMPOSE: docker compose -f e2e/compose.yml
+
+jobs:
+  e2e:
+    name: 4.1 Browser E2E (Playwright)
+    if: inputs.run_slow
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/build-images
+        with:
+          images: server accounts oauth
+      - name: Start the stack (Postgres, Redis, Mailpit, API, accounts, hosted login)
+        run: $COMPOSE up -d --wait
+      - name: Smoke test
+        run: node .github/scripts/smoke.mjs http://localhost:4000
+      - name: Install Chromium
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+      - name: Playwright
+        working-directory: e2e
+        run: npm test
+      - name: Report
+        if: always()
+        run: node .github/scripts/test-report.mjs "4.1 Browser E2E" e2e/reports/e2e.xml
+      - name: Service logs
+        if: failure()
+        run: $COMPOSE logs --no-color --tail 300
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-4.1-e2e
+          # Traces, screenshots and videos of failures are in playwright-report/.
+          path: |
+            e2e/reports/
+            e2e/playwright-report/
+          retention-days: 14
+
+  conformance:
+    name: 4.2 OIDC conformance (OpenID Foundation suite)
+    if: inputs.run_slow
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Blocking regression gate: fails on any FAILED, BLOCKED or UNKNOWN module that is not in
+    # e2e/conformance/known-gaps.json (each listed with its reason), and when a listed module
+    # starts passing, so the list only shrinks. The suite's clients are exempted from PKCE
+    # (pkce_required=false, confidential clients only); see the job summary for every result.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/build-images
+        with:
+          images: server accounts oauth
+      - name: Resolve the suite's hostname to this machine
+        # It already does in public DNS; pinning it removes a network dependency.
+        run: echo "127.0.0.1 localhost.emobix.co.uk" | sudo tee -a /etc/hosts
+      - name: Start the stack and the conformance suite
+        run: $COMPOSE -f e2e/conformance/compose.yml up -d --wait
+      - name: Install Chromium
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+      - name: Run the oidcc-test-plan
+        working-directory: e2e
+        run: npm run conformance
+      - name: Service logs
+        if: failure()
+        run: $COMPOSE -f e2e/conformance/compose.yml logs --no-color --tail 200 server conformance-server
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-4.2-conformance
+          path: e2e/reports/
+          retention-days: 14
+
+  dast:
+    name: 4.3 DAST (ZAP API scan)
+    if: inputs.run_slow
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-images
+        with:
+          images: server
+      - name: Start the API
+        run: $COMPOSE up -d --wait server
+      - name: ZAP API scan (every operation in packages/server/openapi.json)
+        # Policy: e2e/zap/rules.tsv (every rule FAILs except the few listed there, with reasons).
+        # Exit codes: 0 = clean, 1 = a FAIL rule matched, 2 = warnings only (-I: not a failure).
+        run: |
+          mkdir -p zap
+          cp packages/server/openapi.json e2e/zap/rules.tsv zap/
+          chmod -R a+rwX zap # the scanner runs as its own user
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
+            zap-api-scan.py -t /zap/wrk/openapi.json -f openapi -O http://localhost:4000 \
+              -c rules.tsv -I -J report.json -w report.md -r report.html
+      - name: Report
+        if: always()
+        run: |
+          if [ -f zap/report.md ]; then
+            { echo "## 4.3 DAST (ZAP API scan)"; cat zap/report.md; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: API log
+        if: failure()
+        run: $COMPOSE logs --no-color --tail 300 server
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-4.3-zap
+          path: zap/report.*
+          retention-days: 14
+
+  migrations:
+    name: 4.4 Migrations (fresh database + drift)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+    defaults:
+      run:
+        working-directory: packages/server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Apply every migration to an empty database
+        run: npx prisma migrate deploy
+      - name: schema.prisma matches the migrations (blocking)
+        # Exit codes: 0 = in sync, 2 = drift, 1 = error.
+        run: |
+          set +e
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code > drift.txt 2>&1
+          code=$?
+          set -e
+          cat drift.txt
+          if [ "$code" = "2" ]; then
+            echo "::error title=Prisma schema drift::schema.prisma differs from the migrations. Add a migration with 'npx prisma migrate dev'."
+            { echo "### ❌ Prisma schema drift"; echo '```'; cat drift.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$code"

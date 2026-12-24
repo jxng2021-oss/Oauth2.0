@@ -56,8 +56,15 @@ export default function LaptopStage() {
             <SceneHost scene="laptop" className={s.laptopCanvas} />
             {/* Same box as the canvas, so projected pixel coordinates line up. */}
             <div className={`${s.laptopCanvas} ${s.laptopOverlay}`}>
-                <div ref={screen} className={s.laptopScreen} style={{ width: SCREEN_PX.w * SCREEN_SCALE, height: SCREEN_PX.h * SCREEN_SCALE }}>
-                    <div className={s.laptopZoom} style={{ width: SCREEN_PX.w, height: SCREEN_PX.h, zoom: SCREEN_SCALE }}>
+                <div
+                    ref={screen}
+                    className={s.laptopScreen}
+                    style={{ width: SCREEN_PX.w * SCREEN_SCALE, height: SCREEN_PX.h * SCREEN_SCALE }}
+                >
+                    <div
+                        className={s.laptopZoom}
+                        style={{ width: SCREEN_PX.w, height: SCREEN_PX.h, zoom: SCREEN_SCALE }}
+                    >
                         <ConsolePreview />
                     </div>
                     <span className={s.screenGlare} aria-hidden />

@@ -15,9 +15,7 @@ const SECURITY_EVENT_ACTIONS: AuditAction[] = [
 ];
 
 export const internalAdminAuditService = {
-
     async listAuditLogs({ page, limit }: { page: number; limit: number }) {
-
         const [logs, total] = await Promise.all([
             prisma.auditLog.findMany({
                 skip: (page - 1) * limit,
@@ -35,7 +33,6 @@ export const internalAdminAuditService = {
     },
 
     async listSecurityEvents({ page, limit }: { page: number; limit: number }) {
-
         const where = { action: { in: SECURITY_EVENT_ACTIONS } };
 
         const [logs, total] = await Promise.all([
@@ -54,7 +51,6 @@ export const internalAdminAuditService = {
 
     // The internal Admin application's own activity log — who did what to the platform.
     async listAdminAuditLogs({ page, limit }: { page: number; limit: number }) {
-
         const [logs, total] = await Promise.all([
             prisma.adminAuditLog.findMany({
                 skip: (page - 1) * limit,

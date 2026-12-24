@@ -6,7 +6,11 @@ import { auditService } from "../../audit/audit.service.js";
 import { mfaService } from "../../users/mfa.service.js";
 import { passkeyService } from "../../passkeys/passkey.service.js";
 import { authorizationCodeService } from "../services/authorization-code.service.js";
-import { consentFlowService, isSecurityStepPending, markSecurityFeatureSatisfied } from "../services/consent-flow.service.js";
+import {
+    consentFlowService,
+    isSecurityStepPending,
+    markSecurityFeatureSatisfied,
+} from "../services/consent-flow.service.js";
 import { securityPolicyService } from "../services/security-policy.service.js";
 
 // Every endpoint here resumes the OAuth flow (like /oauth/callback and /oauth/consent) rather
@@ -34,7 +38,6 @@ async function resume(sessionId: string, userId: string, req: Request) {
 const baseSchema = z.object({ session_id: z.string().min(1), user_id: z.string().min(1) });
 
 export const securityStepController = {
-
     // ── MFA enrollment (TOTP) ──
 
     async startMfaEnrollment(req: Request, res: Response, next: NextFunction) {
@@ -108,7 +111,11 @@ export const securityStepController = {
             await requirePending(body.data.session_id, body.data.user_id);
 
             const oauthSession = await authorizationCodeService.getOAuthSession(body.data.session_id);
-            const ctx = { applicationId: oauthSession.applicationId, oauthClientId: oauthSession.clientId, correlationId: body.data.session_id };
+            const ctx = {
+                applicationId: oauthSession.applicationId,
+                oauthClientId: oauthSession.clientId,
+                correlationId: body.data.session_id,
+            };
 
             const valid = body.data.totpCode
                 ? await mfaService.verifyTotp(body.data.user_id, body.data.totpCode)
@@ -150,7 +157,10 @@ export const securityStepController = {
 
     async confirmPasskeyEnrollment(req: Request, res: Response, next: NextFunction) {
         try {
-            const schema = baseSchema.extend({ response: z.record(z.string(), z.unknown()), name: z.string().min(1).max(60).optional() });
+            const schema = baseSchema.extend({
+                response: z.record(z.string(), z.unknown()),
+                name: z.string().min(1).max(60).optional(),
+            });
             const body = schema.safeParse(req.body);
             if (!body.success) throw new AppError(400, "validation_error", body.error.issues[0].message);
 
@@ -158,7 +168,11 @@ export const securityStepController = {
 
             const oauthSession = await authorizationCodeService.getOAuthSession(body.data.session_id);
 
-            await passkeyService.verifyRegistration(body.data.user_id, body.data.response as never, body.data.name?.trim() || "Passkey");
+            await passkeyService.verifyRegistration(
+                body.data.user_id,
+                body.data.response as never,
+                body.data.name?.trim() || "Passkey"
+            );
 
             await auditService.logPasskeyRegistered(body.data.user_id, req.ip, req.get("User-Agent"), {
                 applicationId: oauthSession.applicationId,
@@ -195,14 +209,21 @@ export const securityStepController = {
 
     async confirmPasskeyVerification(req: Request, res: Response, next: NextFunction) {
         try {
-            const schema = baseSchema.extend({ stateId: z.string().min(1), response: z.record(z.string(), z.unknown()) });
+            const schema = baseSchema.extend({
+                stateId: z.string().min(1),
+                response: z.record(z.string(), z.unknown()),
+            });
             const body = schema.safeParse(req.body);
             if (!body.success) throw new AppError(400, "validation_error", body.error.issues[0].message);
 
             await requirePending(body.data.session_id, body.data.user_id);
 
             const oauthSession = await authorizationCodeService.getOAuthSession(body.data.session_id);
-            const ctx = { applicationId: oauthSession.applicationId, oauthClientId: oauthSession.clientId, correlationId: body.data.session_id };
+            const ctx = {
+                applicationId: oauthSession.applicationId,
+                oauthClientId: oauthSession.clientId,
+                correlationId: body.data.session_id,
+            };
 
             let verifiedUser;
             try {
@@ -268,8 +289,12 @@ export const securityStepController = {
             });
 
             await auditService.logSecurityEnrollmentSkipped(
-                body.data.user_id, body.data.feature, oauthSession.applicationId,
-                req.ip, req.get("User-Agent"), body.data.session_id
+                body.data.user_id,
+                body.data.feature,
+                oauthSession.applicationId,
+                req.ip,
+                req.get("User-Agent"),
+                body.data.session_id
             );
 
             const { redirect } = await resume(body.data.session_id, body.data.user_id, req);

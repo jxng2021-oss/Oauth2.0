@@ -10,7 +10,7 @@ const apiInstance = axios.create({
     baseURL: API_BASE_URL,
     withCredentials: true,
     headers: {
-        'x-app-type': 'accounts',  // Identify as console app
+        "x-app-type": "accounts", // Identify as console app
     },
 });
 
@@ -20,11 +20,22 @@ const apiInstance = axios.create({
 // response, CORS-exposed) and echoed back as a request header on the next mutating call.
 let csrfToken: string | null = null;
 
-apiInstance.interceptors.response.use((response) => {
-    const token = response.headers["x-csrf-token"];
-    if (token) csrfToken = token;
-    return response;
-});
+// Every response carries the token, error responses included, and every one that creates the
+// csrf_token cookie also sets it. Learn it from both: a 401 (e.g. /users/me for a signed-out
+// visitor) racing the first successful request could otherwise replace the cookie with a
+// token this app never saw, and the next form submit failed with "CSRF token missing or invalid".
+apiInstance.interceptors.response.use(
+    (response) => {
+        const token = response.headers["x-csrf-token"];
+        if (token) csrfToken = token;
+        return response;
+    },
+    (error) => {
+        const token = error?.response?.headers?.["x-csrf-token"];
+        if (token) csrfToken = token;
+        return Promise.reject(error);
+    }
+);
 
 apiInstance.interceptors.request.use((config) => {
     const method = (config.method ?? "get").toUpperCase();
@@ -52,18 +63,16 @@ if (typeof window !== "undefined") {
 apiInstance.interceptors.response.use(
     (response) => response,
     async (error) => {
-
-        if (typeof window !== 'undefined' && window.location.pathname === '/auth/login') {
+        if (typeof window !== "undefined" && window.location.pathname === "/auth/login") {
             return Promise.reject(error);
         }
 
         if (error.response?.status === 401) {
-
             // Only the dashboard requires a session. Public pages (landing, /auth/signup,
             // /auth/forgot-password, /auth/reset-password, /verify-email) also trigger AuthProvider's
             // GET /users/me, and a 401 there just means "logged out" — redirecting would make
             // them unreachable (e.g. a password-reset link bounced straight to login).
-            const isOnProtectedPage = window.location.pathname.startsWith('/dashboard');
+            const isOnProtectedPage = window.location.pathname.startsWith("/dashboard");
 
             if (isOnProtectedPage) {
                 window.location.href = "/auth/login";

@@ -1,8 +1,8 @@
-"use client"
+"use client";
 
-import { useEffect, useState } from "react"
-import { createPortal } from "react-dom"
-import { X, Smartphone, Monitor, Tablet, Compass, Globe, LogOut, Loader2 } from "lucide-react"
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { X, Smartphone, Monitor, Tablet, Compass, Globe, LogOut, Loader2 } from "lucide-react";
 
 export interface SessionDetail {
     id: string;
@@ -20,9 +20,12 @@ export interface SessionDetail {
 
 function getDeviceIcon(deviceType: string) {
     switch (deviceType) {
-        case "mobile": return <Smartphone size={20} />;
-        case "tablet": return <Tablet size={20} />;
-        default: return <Monitor size={20} />;
+        case "mobile":
+            return <Smartphone size={20} />;
+        case "tablet":
+            return <Tablet size={20} />;
+        default:
+            return <Monitor size={20} />;
     }
 }
 
@@ -48,7 +51,6 @@ export function SessionDetailModal({
     onClose: () => void;
     onRevoke: (sessionId: string) => Promise<void>;
 }) {
-
     const [confirming, setConfirming] = useState(false);
     const [revoking, setRevoking] = useState(false);
 
@@ -59,7 +61,9 @@ export function SessionDetailModal({
 
     useEffect(() => {
         if (!session) return;
-        const handleKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+        const handleKey = (e: KeyboardEvent) => {
+            if (e.key === "Escape") onClose();
+        };
         document.addEventListener("keydown", handleKey);
         return () => document.removeEventListener("keydown", handleKey);
     }, [session, onClose]);
@@ -110,17 +114,32 @@ export function SessionDetailModal({
                                 {session.device.deviceName}
                             </p>
                             {session.isCurrent && (
-                                <span className="badge-pill badge-green" style={{ marginTop: 4 }}>Current session</span>
+                                <span className="badge-pill badge-green" style={{ marginTop: 4 }}>
+                                    Current session
+                                </span>
                             )}
                         </div>
                     </div>
-                    <button onClick={onClose} aria-label="Close" className="btn-icon-circular" style={{ width: 28, height: 28 }}>
+                    <button
+                        onClick={onClose}
+                        aria-label="Close"
+                        className="btn-icon-circular"
+                        style={{ width: 28, height: 28 }}
+                    >
                         <X size={14} />
                     </button>
                 </div>
 
                 <div className="space-y-3 mb-5">
-                    <DetailRow label="Browser" value={<span className="flex items-center gap-1.5">{getBrowserIcon(session.device.browser)}{session.device.browser}</span>} />
+                    <DetailRow
+                        label="Browser"
+                        value={
+                            <span className="flex items-center gap-1.5">
+                                {getBrowserIcon(session.device.browser)}
+                                {session.device.browser}
+                            </span>
+                        }
+                    />
                     <DetailRow label="Operating system" value={session.device.os} />
                     <DetailRow label="IP address" value={session.ipAddress} mono />
                     <DetailRow label="Last active" value={formatFull(session.lastActive)} />
@@ -129,7 +148,8 @@ export function SessionDetailModal({
 
                 {session.isCurrent ? (
                     <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
-                        This is the session you&apos;re using right now — use &quot;Revoke all sessions&quot; on the sessions page if you need to sign it out too.
+                        This is the session you&apos;re using right now — use &quot;Revoke all sessions&quot; on the
+                        sessions page if you need to sign it out too.
                     </p>
                 ) : confirming ? (
                     <div className="space-y-2">
@@ -141,7 +161,11 @@ export function SessionDetailModal({
                                 onClick={handleRevoke}
                                 disabled={revoking}
                                 className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm transition-colors"
-                                style={{ background: "var(--color-error-bg)", border: "1px solid #fecaca", color: "var(--color-error)" }}
+                                style={{
+                                    background: "var(--color-error-bg)",
+                                    border: "1px solid #fecaca",
+                                    color: "var(--color-error)",
+                                }}
                             >
                                 {revoking && <Loader2 size={13} className="animate-spin" />}
                                 Yes, sign out device
@@ -174,8 +198,12 @@ export function SessionDetailModal({
 function DetailRow({ label, value, mono }: { label: string; value: React.ReactNode; mono?: boolean }) {
     return (
         <div className="flex items-center justify-between">
-            <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>{label}</p>
-            <p className={`text-xs${mono ? " mono" : ""}`} style={{ color: "var(--text-primary)" }}>{value}</p>
+            <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
+                {label}
+            </p>
+            <p className={`text-xs${mono ? " mono" : ""}`} style={{ color: "var(--text-primary)" }}>
+                {value}
+            </p>
         </div>
     );
 }

@@ -1,16 +1,16 @@
-import crypto from "crypto"
-import type { Request, Response, NextFunction } from "express"
-import { authorizeValidator } from "../validators/authorize.validator.js"
-import { authorizationCodeService } from "../services/authorization-code.service.js"
-import { consentFlowService } from "../services/consent-flow.service.js"
-import { prisma } from "../../lib/prisma.js"
-import { AppError } from "../../middleware/error.middleware.js"
-import { env } from "../../lib/env.js"
-import { auditService } from "../../audit/audit.service.js"
-import { webhookService } from "../../webhooks/webhooks.service.js"
-import { renderOAuthErrorPage } from "../oauth-error-page.js"
-import { ssoService } from "../../sso/sso.service.js"
-import { clientOAuthProviderService, SUPPORTED_OAUTH_PROVIDERS } from "../../clients/client-oauth-provider.service.js"
+import crypto from "crypto";
+import type { Request, Response, NextFunction } from "express";
+import { authorizeValidator } from "../validators/authorize.validator.js";
+import { authorizationCodeService } from "../services/authorization-code.service.js";
+import { consentFlowService } from "../services/consent-flow.service.js";
+import { prisma } from "../../lib/prisma.js";
+import { AppError } from "../../middleware/error.middleware.js";
+import { env } from "../../lib/env.js";
+import { auditService } from "../../audit/audit.service.js";
+import { webhookService } from "../../webhooks/webhooks.service.js";
+import { renderOAuthErrorPage } from "../oauth-error-page.js";
+import { ssoService } from "../../sso/sso.service.js";
+import { clientOAuthProviderService, SUPPORTED_OAUTH_PROVIDERS } from "../../clients/client-oauth-provider.service.js";
 
 // The hosted login/choose-account page renders a "Continue with Google/GitHub" button purely
 // off whichever methods are in this string — so a social method with no configured provider
@@ -18,7 +18,6 @@ import { clientOAuthProviderService, SUPPORTED_OAUTH_PROVIDERS } from "../../cli
 // Non-social methods (email/phone/username) never depend on provider credentials, so they
 // always pass through as-is.
 async function resolveAvailableSignInMethods(applicationId: string, signInMethods: string): Promise<string> {
-
     const methods = signInMethods.split(" ").filter(Boolean);
     const configured = await clientOAuthProviderService.listForClient(applicationId);
     const configuredProviders = new Set(configured.map((p) => p.provider));
@@ -29,13 +28,10 @@ async function resolveAvailableSignInMethods(applicationId: string, signInMethod
 }
 
 export const authorizeController = {
-
     // Client hits /oauth/authorize
     // Validates all params, stores OAuth session in Redis, redirects to login UI
     async authorize(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const params = await authorizeValidator.validate(req.query as Record<string, unknown>);
 
             // Generate a session ID to track this OAuth flow
@@ -73,7 +69,6 @@ export const authorizeController = {
             const recognizedAccounts = await ssoService.listAccounts(req);
 
             if (recognizedAccounts.length >= 1) {
-
                 const chooseAccountUrl = new URL(`${env.OAUTH_URL}/choose-account`);
                 chooseAccountUrl.searchParams.set("session_id", sessionId);
                 chooseAccountUrl.searchParams.set("client_name", params.client.application.name);
@@ -121,9 +116,7 @@ export const authorizeController = {
     // a raw `user_id` field in the request body with no verification at all, allowing anyone to
     // complete another user's OAuth consent transaction.
     async callback(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const { session_id } = req.body as { session_id: string };
             const user_id = req.user!.id;
 
@@ -155,9 +148,7 @@ export const authorizeController = {
     // Called by accounts app after user approves consent. Same acting-user rule as callback()
     // above — req.user.id only, never a client-supplied user_id (Finding OAUTH-01).
     async consent(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const { session_id, approved_scopes } = req.body as {
                 session_id: string;
                 approved_scopes: string;
@@ -170,6 +161,15 @@ export const authorizeController = {
 
             const oauthSession = await authorizationCodeService.getOAuthSession(session_id);
 
+            // The user can narrow what the app asked for, never widen it: grant only approved
+            // scopes that were actually requested (and so already checked against the client).
+            const requested = oauthSession.scope.split(" ");
+            const granted = [...new Set(approved_scopes.split(" ").filter((s) => requested.includes(s)))];
+            if (granted.length === 0) {
+                throw new AppError(400, "invalid_request", "approved_scopes must include at least one requested scope");
+            }
+            const approvedScopes = granted.join(" ");
+
             // Save consent — granted per-Application, covers every OAuth client under it.
             await prisma.userConsent.upsert({
                 where: {
@@ -179,27 +179,38 @@ export const authorizeController = {
                     },
                 },
                 update: {
-                    scopes: approved_scopes,
+                    scopes: approvedScopes,
                     isActive: true,
                     updatedAt: new Date(),
                 },
                 create: {
                     userId: user_id,
                     applicationId: oauthSession.applicationId,
-                    scopes: approved_scopes,
+                    scopes: approvedScopes,
                     isActive: true,
                 },
             });
 
-            await auditService.logConsentGranted(user_id, oauthSession.applicationId, approved_scopes, req.ip, req.get("User-Agent"), session_id);
-            webhookService.deliverEventForApplication("consent.granted", oauthSession.applicationId, { clientId: oauthSession.clientId, userId: user_id, scopes: approved_scopes });
+            await auditService.logConsentGranted(
+                user_id,
+                oauthSession.applicationId,
+                approvedScopes,
+                req.ip,
+                req.get("User-Agent"),
+                session_id
+            );
+            webhookService.deliverEventForApplication("consent.granted", oauthSession.applicationId, {
+                clientId: oauthSession.clientId,
+                userId: user_id,
+                scopes: approvedScopes,
+            });
 
             // Issue auth code
             const rawCode = await authorizationCodeService.generateCode({
                 clientId: oauthSession.clientId,
                 userId: user_id,
                 redirectUri: oauthSession.redirectUri,
-                scope: approved_scopes,
+                scope: approvedScopes,
                 codeChallenge: oauthSession.codeChallenge,
                 codeChallengeMethod: oauthSession.codeChallengeMethod,
                 nonce: oauthSession.nonce,
@@ -208,7 +219,13 @@ export const authorizeController = {
                 userAgent: req.get("User-Agent"),
             });
 
-            await auditService.logAuthCodeGenerated(user_id, oauthSession.clientId, req.ip, req.get("User-Agent"), session_id);
+            await auditService.logAuthCodeGenerated(
+                user_id,
+                oauthSession.clientId,
+                req.ip,
+                req.get("User-Agent"),
+                session_id
+            );
 
             await authorizationCodeService.deleteOAuthSession(session_id);
 
@@ -223,13 +240,11 @@ export const authorizeController = {
     },
 
     async deny(req: Request, res: Response, next: NextFunction) {
-
         try {
-
-            const { session_id} = req.body as { session_id: string };
+            const { session_id } = req.body as { session_id: string };
 
             if (!session_id) {
-                throw new AppError(400, "invalid_request", "session_id required")
+                throw new AppError(400, "invalid_request", "session_id required");
             }
 
             const oauthSession = await authorizationCodeService.getOAuthSession(session_id);
@@ -248,5 +263,5 @@ export const authorizeController = {
         } catch (err) {
             next(err);
         }
-    }
+    },
 };

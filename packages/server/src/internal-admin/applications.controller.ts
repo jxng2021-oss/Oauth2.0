@@ -5,11 +5,16 @@ import { AppError } from "../middleware/error.middleware.js";
 import { tokenService } from "../token/index.js";
 
 export const internalAdminApplicationsController = {
-
     async list(req: Request, res: Response, next: NextFunction) {
         try {
             const { page = 1, limit = 20, search } = req.query;
-            res.json(await internalAdminApplicationsService.list({ page: Number(page), limit: Number(limit), search: search as string }));
+            res.json(
+                await internalAdminApplicationsService.list({
+                    page: Number(page),
+                    limit: Number(limit),
+                    search: search as string,
+                })
+            );
         } catch (err) {
             next(err);
         }
@@ -39,10 +44,13 @@ export const internalAdminApplicationsController = {
             const revoked = await tokenService.revokeAllTokensForApplication(applicationId);
 
             await adminAuditService.logAdminEvent({
-                event: "APPLICATION_DISABLED", actorId: req.user!.id,
-                targetResourceType: "APPLICATION", targetResourceId: application.id,
+                event: "APPLICATION_DISABLED",
+                actorId: req.user!.id,
+                targetResourceType: "APPLICATION",
+                targetResourceId: application.id,
                 metadata: revoked,
-                ip: req.ip, userAgent: req.get("User-Agent"),
+                ip: req.ip,
+                userAgent: req.get("User-Agent"),
             });
             res.json({ message: "Application disabled", application, revoked });
         } catch (err) {
@@ -54,9 +62,12 @@ export const internalAdminApplicationsController = {
         try {
             const application = await internalAdminApplicationsService.setActive(req.params.id as string, true);
             await adminAuditService.logAdminEvent({
-                event: "APPLICATION_ENABLED", actorId: req.user!.id,
-                targetResourceType: "APPLICATION", targetResourceId: application.id,
-                ip: req.ip, userAgent: req.get("User-Agent"),
+                event: "APPLICATION_ENABLED",
+                actorId: req.user!.id,
+                targetResourceType: "APPLICATION",
+                targetResourceId: application.id,
+                ip: req.ip,
+                userAgent: req.get("User-Agent"),
             });
             res.json({ message: "Application enabled", application });
         } catch (err) {
@@ -69,10 +80,14 @@ export const internalAdminApplicationsController = {
             const applicationId = req.params.id as string;
             await internalAdminApplicationsService.delete(applicationId);
             await adminAuditService.logAdminEvent({
-                event: "APPLICATION_DISABLED", outcome: "SUCCESS", actorId: req.user!.id,
-                targetResourceType: "APPLICATION", targetResourceId: applicationId,
+                event: "APPLICATION_DISABLED",
+                outcome: "SUCCESS",
+                actorId: req.user!.id,
+                targetResourceType: "APPLICATION",
+                targetResourceId: applicationId,
                 metadata: { deleted: true },
-                ip: req.ip, userAgent: req.get("User-Agent"),
+                ip: req.ip,
+                userAgent: req.get("User-Agent"),
             });
             res.json({ message: "Application deleted" });
         } catch (err) {
@@ -83,7 +98,9 @@ export const internalAdminApplicationsController = {
     async listOAuthClients(req: Request, res: Response, next: NextFunction) {
         try {
             const { page = 1, limit = 20 } = req.query;
-            res.json(await internalAdminApplicationsService.listOAuthClients({ page: Number(page), limit: Number(limit) }));
+            res.json(
+                await internalAdminApplicationsService.listOAuthClients({ page: Number(page), limit: Number(limit) })
+            );
         } catch (err) {
             next(err);
         }
@@ -108,10 +125,13 @@ export const internalAdminApplicationsController = {
             const revoked = await tokenService.revokeAllTokensForClient(oauthClientId);
 
             await adminAuditService.logAdminEvent({
-                event: "OAUTH_CLIENT_DISABLED", actorId: req.user!.id,
-                targetResourceType: "OAUTH_CLIENT", targetResourceId: oauthClientId,
+                event: "OAUTH_CLIENT_DISABLED",
+                actorId: req.user!.id,
+                targetResourceType: "OAUTH_CLIENT",
+                targetResourceId: oauthClientId,
                 metadata: revoked,
-                ip: req.ip, userAgent: req.get("User-Agent"),
+                ip: req.ip,
+                userAgent: req.get("User-Agent"),
             });
 
             res.json({ message: "OAuth client disabled", client, revoked });
@@ -144,19 +164,67 @@ export const internalAdminApplicationsController = {
             }
 
             if (typeof reason !== "string" || reason.trim().length === 0) {
-                throw new AppError(400, "validation_error", "A reason is required to change refresh-token rotation for a client");
+                throw new AppError(
+                    400,
+                    "validation_error",
+                    "A reason is required to change refresh-token rotation for a client"
+                );
             }
 
-            const client = await internalAdminApplicationsService.setOAuthClientRefreshRotation(oauthClientId, refreshRotationEnabled);
+            const client = await internalAdminApplicationsService.setOAuthClientRefreshRotation(
+                oauthClientId,
+                refreshRotationEnabled
+            );
 
             await adminAuditService.logAdminEvent({
-                event: "OAUTH_CLIENT_REFRESH_ROTATION_UPDATED", actorId: req.user!.id,
-                targetResourceType: "OAUTH_CLIENT", targetResourceId: oauthClientId,
+                event: "OAUTH_CLIENT_REFRESH_ROTATION_UPDATED",
+                actorId: req.user!.id,
+                targetResourceType: "OAUTH_CLIENT",
+                targetResourceId: oauthClientId,
                 metadata: { refreshRotationEnabled, reason: reason.trim() },
-                ip: req.ip, userAgent: req.get("User-Agent"),
+                ip: req.ip,
+                userAgent: req.get("User-Agent"),
             });
 
             res.json({ message: "Refresh-token rotation setting updated", client });
+        } catch (err) {
+            next(err);
+        }
+    },
+
+    async setOAuthClientPkceRequired(req: Request, res: Response, next: NextFunction) {
+        try {
+            const oauthClientId = req.params.id as string;
+            const { pkceRequired, reason } = req.body ?? {};
+
+            if (typeof pkceRequired !== "boolean") {
+                throw new AppError(400, "validation_error", "pkceRequired must be a boolean");
+            }
+
+            if (typeof reason !== "string" || reason.trim().length === 0) {
+                throw new AppError(
+                    400,
+                    "validation_error",
+                    "A reason is required to change the PKCE requirement for a client"
+                );
+            }
+
+            const client = await internalAdminApplicationsService.setOAuthClientPkceRequired(
+                oauthClientId,
+                pkceRequired
+            );
+
+            await adminAuditService.logAdminEvent({
+                event: "OAUTH_CLIENT_PKCE_REQUIREMENT_UPDATED",
+                actorId: req.user!.id,
+                targetResourceType: "OAUTH_CLIENT",
+                targetResourceId: oauthClientId,
+                metadata: { pkceRequired, reason: reason.trim() },
+                ip: req.ip,
+                userAgent: req.get("User-Agent"),
+            });
+
+            res.json({ message: "PKCE requirement updated", client });
         } catch (err) {
             next(err);
         }
@@ -167,9 +235,12 @@ export const internalAdminApplicationsController = {
             const oauthClientId = req.params.id as string;
             await internalAdminApplicationsService.deleteOAuthClient(oauthClientId);
             await adminAuditService.logAdminEvent({
-                event: "OAUTH_CLIENT_DELETED", actorId: req.user!.id,
-                targetResourceType: "OAUTH_CLIENT", targetResourceId: oauthClientId,
-                ip: req.ip, userAgent: req.get("User-Agent"),
+                event: "OAUTH_CLIENT_DELETED",
+                actorId: req.user!.id,
+                targetResourceType: "OAUTH_CLIENT",
+                targetResourceId: oauthClientId,
+                ip: req.ip,
+                userAgent: req.get("User-Agent"),
             });
             res.json({ message: "OAuth client deleted" });
         } catch (err) {

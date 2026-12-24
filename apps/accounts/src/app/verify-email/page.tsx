@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 function VerifyEmailContent() {
     const searchParams = useSearchParams();
     const token = searchParams.get("token");
-    
+
     const [status, setStatus] = useState<"loading" | "success" | "error">(token ? "loading" : "error");
     const [message, setMessage] = useState(token ? "" : "No verification token provided");
 
@@ -22,11 +22,11 @@ function VerifyEmailContent() {
         const verify = async () => {
             try {
                 const res = await fetch(`${API_BASE_URL}/users/verify-email?token=${token}`, {
-                    credentials: 'include',
+                    credentials: "include",
                 });
-                
+
                 const data = await res.json();
-                
+
                 if (data.success) {
                     setStatus("success");
                     setMessage(data.message);
@@ -57,12 +57,13 @@ function VerifyEmailContent() {
                 {status === "success" && (
                     <>
                         <CheckCircle size={40} className="mx-auto mb-4" style={{ color: "var(--color-success)" }} />
-                        <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>Email Verified!</h1>
-                        <p className="text-sm mb-6" style={{ color: "var(--text-secondary)" }}>{message}</p>
-                        <Link
-                            href="/auth/login"
-                            className="btn-primary"
-                        >
+                        <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+                            Email Verified!
+                        </h1>
+                        <p className="text-sm mb-6" style={{ color: "var(--text-secondary)" }}>
+                            {message}
+                        </p>
+                        <Link href="/auth/login" className="btn-primary">
                             Sign in to your account
                         </Link>
                     </>
@@ -71,19 +72,17 @@ function VerifyEmailContent() {
                 {status === "error" && (
                     <>
                         <XCircle size={40} className="mx-auto mb-4" style={{ color: "var(--color-error)" }} />
-                        <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>Verification Failed</h1>
-                        <p className="text-sm mb-6" style={{ color: "var(--text-secondary)" }}>{message}</p>
+                        <h1 className="text-xl font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+                            Verification Failed
+                        </h1>
+                        <p className="text-sm mb-6" style={{ color: "var(--text-secondary)" }}>
+                            {message}
+                        </p>
                         <div className="space-y-3">
-                            <Link
-                                href="/auth/login"
-                                className="btn-ghost"
-                            >
+                            <Link href="/auth/login" className="btn-ghost">
                                 Back to login
                             </Link>
-                            <button
-                                onClick={() => window.location.href = "/security"}
-                                className="btn-primary"
-                            >
+                            <button onClick={() => (window.location.href = "/security")} className="btn-primary">
                                 Request new verification email
                             </button>
                         </div>
@@ -96,15 +95,17 @@ function VerifyEmailContent() {
 
 export default function VerifyEmailPage() {
     return (
-        <Suspense fallback={
-            <div className="min-h-screen flex items-center justify-center p-4">
-                <div className="glass-card p-8 max-w-md w-full text-center">
-                    <Skeleton className="h-10 w-10 rounded-full mx-auto mb-4" />
-                    <Skeleton className="h-5 w-48 mx-auto mb-2" />
-                    <Skeleton className="h-4 w-64 mx-auto" />
+        <Suspense
+            fallback={
+                <div className="min-h-screen flex items-center justify-center p-4">
+                    <div className="glass-card p-8 max-w-md w-full text-center">
+                        <Skeleton className="h-10 w-10 rounded-full mx-auto mb-4" />
+                        <Skeleton className="h-5 w-48 mx-auto mb-2" />
+                        <Skeleton className="h-4 w-64 mx-auto" />
+                    </div>
                 </div>
-            </div>
-        }>
+            }
+        >
             <VerifyEmailContent />
         </Suspense>
     );

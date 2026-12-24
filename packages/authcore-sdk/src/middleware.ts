@@ -65,7 +65,6 @@ interface ResolvedAuth {
  * auth-checking functions in this SDK, not a separate bearer-only vs. session-only split.
  */
 async function resolveAuth(authcore: AuthCore, req: Request, res: Response): Promise<ResolvedAuth | null> {
-
     const bearerToken = extractBearerToken(
         { authorization: req.headers.authorization },
         req.cookies as Record<string, string | undefined> | undefined
@@ -104,7 +103,6 @@ async function resolveAuth(authcore: AuthCore, req: Request, res: Response): Pro
  * `req.authcore` yourself.
  */
 export function optionalAuth(authcore: AuthCore): RequestHandler {
-
     return async (req: Request, res: Response, next: NextFunction) => {
         try {
             const resolved = await resolveAuth(authcore, req, res);
@@ -128,7 +126,6 @@ export function optionalAuth(authcore: AuthCore): RequestHandler {
  * token/cookie nor a valid (or refreshable) session cookie is found.
  */
 export function requireAuth(authcore: AuthCore): RequestHandler {
-
     return async (req: Request, res: Response, next: NextFunction) => {
         try {
             const resolved = await resolveAuth(authcore, req, res);
@@ -157,9 +154,7 @@ export function auth(authcore: AuthCore): RequestHandler {
  * token itself.
  */
 export function requireScope(authcore: AuthCore, ...scopes: string[]): RequestHandler {
-
     return (req: Request, _res: Response, next: NextFunction) => {
-
         if (!req.authcore) {
             next(new UnauthorizedError("No verified token on the request — run requireAuth first"));
             return;
@@ -178,15 +173,16 @@ export function requireScope(authcore: AuthCore, ...scopes: string[]): RequestHa
 }
 
 async function resolveEffectiveAccess(authcore: AuthCore, req: Request): Promise<EffectiveAccess> {
-
     if (req.authcoreEffectiveAccess) return req.authcoreEffectiveAccess;
 
     // Works whether requireAuth resolved via the bearer header/cookie or the session cookie —
     // prefer the session's access token if present, otherwise re-extract the bearer token.
-    const token = req.authcoreSession?.accessToken ?? extractBearerToken(
-        { authorization: req.headers.authorization },
-        req.cookies as Record<string, string | undefined> | undefined
-    );
+    const token =
+        req.authcoreSession?.accessToken ??
+        extractBearerToken(
+            { authorization: req.headers.authorization },
+            req.cookies as Record<string, string | undefined> | undefined
+        );
 
     if (!token) {
         throw new UnauthorizedError("No bearer token on the request — run requireAuth first");
@@ -204,7 +200,6 @@ async function resolveEffectiveAccess(authcore: AuthCore, req: Request): Promise
  * `req.authcoreEffectiveAccess` so stacking this with `requireRole` only calls the API once.
  */
 export function requirePermission(authcore: AuthCore, ...permissions: string[]): RequestHandler {
-
     return async (req: Request, _res: Response, next: NextFunction) => {
         try {
             const access = await resolveEffectiveAccess(authcore, req);
@@ -226,7 +221,6 @@ export function requirePermission(authcore: AuthCore, ...permissions: string[]):
  * listed. Must run after `requireAuth`. Same caching as `requirePermission`.
  */
 export function requireRole(authcore: AuthCore, ...roles: string[]): RequestHandler {
-
     return async (req: Request, _res: Response, next: NextFunction) => {
         try {
             const access = await resolveEffectiveAccess(authcore, req);
@@ -251,7 +245,6 @@ export function requireRole(authcore: AuthCore, ...roles: string[]): RequestHand
  * session (e.g. the request was a raw bearer token), this just clears the cookie.
  */
 export async function logout(authcore: AuthCore, res: Response, session?: SessionPayload | null): Promise<void> {
-
     if (session) {
         try {
             await authcore.revokeSession(session);
@@ -272,16 +265,16 @@ export async function logout(authcore: AuthCore, res: Response, session?: Sessio
  * `req.body`. On success, replaces `req.body` with the parsed JSON payload.
  */
 export function verifyWebhook(secret: string): RequestHandler {
-
     return (req: Request, _res: Response, next: NextFunction) => {
-
         const signature = req.headers["x-webhook-signature"];
         const raw = req.body;
 
         if (typeof signature !== "string" || !Buffer.isBuffer(raw)) {
-            next(new WebhookVerificationError(
-                "Missing signature header or raw body — mount this route with express.raw({ type: \"application/json\" }) before verifyWebhook()"
-            ));
+            next(
+                new WebhookVerificationError(
+                    'Missing signature header or raw body — mount this route with express.raw({ type: "application/json" }) before verifyWebhook()'
+                )
+            );
             return;
         }
 
@@ -317,18 +310,13 @@ const ERROR_STATUS: Record<string, number> = {
  * it doesn't recognize are passed through to your own error handler via `next(err)`.
  */
 export function authcoreErrorHandler(): ErrorRequestHandler {
-
     return (err: unknown, _req: Request, res: Response, next: NextFunction) => {
-
         if (!(err instanceof AuthCoreError)) {
             next(err);
             return;
         }
 
-        const status =
-            (err instanceof TokenExchangeError && err.status) ||
-            ERROR_STATUS[err.code] ||
-            500;
+        const status = (err instanceof TokenExchangeError && err.status) || ERROR_STATUS[err.code] || 500;
 
         res.status(status).json({ error: err.code, message: err.message });
     };

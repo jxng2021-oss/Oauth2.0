@@ -8,7 +8,8 @@ export interface AuthorizeParams {
     redirect_uri: string;
     response_type: string;
     state: string;
-    code_challenge: string;
+    // Null only for a CONFIDENTIAL client with pkceRequired turned off (see pkceIsRequired).
+    code_challenge: string | null;
     code_challenge_method: string;
     scope: string;
     nonce: string;
@@ -18,34 +19,25 @@ export interface ValidatedAuthorizeParams extends AuthorizeParams {
     client: OAuthClientWithApplication;
 }
 
-const SUPPORTED_SCOPES = [
-    "openid",
-    "profile",
-    "email",
-    "phone",
-    "address",
-    "offline_access",
-    "read",
-    "write",
-];
+const SUPPORTED_SCOPES = ["openid", "profile", "email", "phone", "address", "offline_access", "read", "write"];
+
+/**
+ * PKCE is mandatory for every PUBLIC client, whatever its pkceRequired flag says (it has no
+ * secret, so PKCE is its only protection against code interception). A CONFIDENTIAL client may be
+ * exempted by an internal admin (pkceRequired = false): it authenticates at the token endpoint
+ * and binds the code to the session with the OIDC nonce instead (RFC 9700 section 2.1.1).
+ */
+export function pkceIsRequired(client: { clientType: string; pkceRequired: boolean }): boolean {
+    return client.clientType !== "CONFIDENTIAL" || client.pkceRequired;
+}
 
 export const authorizeValidator = {
-
     async validate(query: Record<string, unknown>): Promise<ValidatedAuthorizeParams> {
+        const { client_id, redirect_uri, response_type, state, code_challenge, code_challenge_method, scope, nonce } =
+            query;
 
-        const {
-            client_id,
-            redirect_uri,
-            response_type,
-            state,
-            code_challenge,
-            code_challenge_method,
-            scope,
-            nonce,
-        } = query;
-
-        // Required params
-        if (!client_id || !redirect_uri || !response_type || !state || !code_challenge || !code_challenge_method || !scope || !nonce) {
+        // Required params (PKCE is checked once the client is known: see pkceIsRequired)
+        if (!client_id || !redirect_uri || !response_type || !state || !scope || !nonce) {
             throw new AppError(400, "invalid_request", "Missing required authorization parameters");
         }
 
@@ -53,7 +45,8 @@ export const authorizeValidator = {
             throw new AppError(400, "unsupported_response_type", "Only 'code' response type is supported");
         }
 
-        if (code_challenge_method !== "S256") {
+        // A challenge that is sent must be valid, whether or not this client requires one.
+        if ((code_challenge || code_challenge_method) && (!code_challenge || code_challenge_method !== "S256")) {
             throw new AppError(400, "invalid_request", "Only S256 PKCE method is supported");
         }
 
@@ -79,16 +72,32 @@ export const authorizeValidator = {
         // Validate redirect URI
         clientService.validateRedirectUri(client, redirect_uri as string);
 
+        // The client may only ask for scopes it is registered for (its allowedScopes), not every
+        // scope the server supports.
+        const clientScopes = client.allowedScopes.split(" ");
+        const notAllowed = requestedScopes.filter((s) => !clientScopes.includes(s));
+        if (notAllowed.length > 0) {
+            throw new AppError(400, "invalid_scope", `Scopes not allowed for this client: ${notAllowed.join(", ")}`);
+        }
+
+        if (!code_challenge && pkceIsRequired(client)) {
+            throw new AppError(
+                400,
+                "invalid_request",
+                "Missing required authorization parameters: code_challenge (PKCE)"
+            );
+        }
+
         return {
             client_id: client_id as string,
             redirect_uri: redirect_uri as string,
             response_type: response_type as string,
             state: state as string,
-            code_challenge: code_challenge as string,
-            code_challenge_method: code_challenge_method as string,
+            code_challenge: (code_challenge as string | undefined) ?? null,
+            code_challenge_method: "S256",
             scope: scope as string,
             nonce: nonce as string,
             client,
-        }
-    }
-}
+        };
+    },
+};

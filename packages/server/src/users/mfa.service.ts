@@ -1,11 +1,12 @@
 import speakeasy from "speakeasy";
 import qrcode from "qrcode";
 import crypto from "crypto";
-import bcrypt from "bcrypt"
+import bcrypt from "bcrypt";
 import { prisma } from "../lib/prisma.js";
 import { redis } from "../lib/redis.js";
 import { userRepository } from "./user.repository.js";
 import { AppError } from "../middleware/error.middleware.js";
+import { forLog } from "../lib/sanitize.js";
 import { encryptionService } from "../lib/encryption.service.js";
 import { securityPolicyService } from "../oauth/services/security-policy.service.js";
 
@@ -32,7 +33,6 @@ const TOTP_REPLAY_TTL_SECONDS = 90;
 // Logged distinctly in both outcomes so a replay spike (possible credential interception) and a
 // Redis-availability problem affecting this specific protection are each visible, not silent.
 async function isFreshTotpCode(userId: string, totpCode: string): Promise<boolean> {
-
     const key = `mfa:used-totp:${userId}:${totpCode}`;
 
     try {
@@ -42,13 +42,16 @@ async function isFreshTotpCode(userId: string, totpCode: string): Promise<boolea
         const result = await redis.set(key, "1", "EX", TOTP_REPLAY_TTL_SECONDS, "NX");
 
         if (result === null) {
-            console.warn(`[totp-replay-rejected] user=${userId}`);
+            console.warn(`[totp-replay-rejected] user=${forLog(userId)}`);
             return false;
         }
 
         return true;
     } catch (err) {
-        console.error(`[totp-replay-check-failed] user=${userId} redis error:`, err instanceof Error ? err.message : err);
+        // One string, no format arguments: user data must never be read as a console format string.
+        console.error(
+            `[totp-replay-check-failed] user=${forLog(userId)} redis error: ${forLog(err instanceof Error ? err.message : err)}`
+        );
         return true;
     }
 }
@@ -84,10 +87,8 @@ export function unpackMfaSecret(stored: string): string {
 }
 
 export const mfaService = {
-
     // Setup, generate secret + QR code
     async setupMfa(userId: string): Promise<{ qrCode: string; secret: string }> {
-
         const user = await userRepository.findById(userId);
 
         if (!user) {
@@ -97,7 +98,7 @@ export const mfaService = {
         const secret = speakeasy.generateSecret({
             name: `Oauth2 Server (${user.email})`,
             issuer: "Oauth2 Server",
-            length: 20
+            length: 20,
         });
 
         // Store secret temporarily, not enabled until verified. Encrypted at rest — see
@@ -111,7 +112,6 @@ export const mfaService = {
 
     // Enable, verify first TOTP code then activate
     async enableMfa(userId: string, totpCode: string): Promise<string[]> {
-
         const user = await userRepository.findById(userId);
 
         if (!user || !user.mfaSecret) {
@@ -123,7 +123,7 @@ export const mfaService = {
             encoding: "base32",
             token: totpCode,
             window: 1,
-            algorithm: "sha1" // ← Explicitly add this - Google Authenticator uses SHA1
+            algorithm: "sha1", // ← Explicitly add this - Google Authenticator uses SHA1
         });
 
         if (!valid) {
@@ -144,9 +144,8 @@ export const mfaService = {
         return backupCodes;
     },
 
-    // Disable 
+    // Disable
     async disableMfa(userId: string, totpCode: string): Promise<void> {
-
         const user = await userRepository.findById(userId);
 
         if (!user || !user.mfaEnabled) {
@@ -192,7 +191,6 @@ export const mfaService = {
 
     // Verify TOTP during login
     async verifyTotp(userId: string, totpCode: string): Promise<boolean> {
-
         const user = await userRepository.findById(userId);
 
         if (!user || !user.mfaEnabled || !user.mfaSecret) {
@@ -204,7 +202,7 @@ export const mfaService = {
             encoding: "base32",
             token: totpCode,
             window: 1,
-            algorithm: 'sha1'
+            algorithm: "sha1",
         });
 
         if (!valid) {
@@ -216,7 +214,6 @@ export const mfaService = {
 
     // Verify backup code
     async verifyBackupCode(userId: string, code: string): Promise<boolean> {
-
         const backupCodes = await prisma.mfaBackupCode.findMany({
             where: { userId, used: false },
         });
@@ -251,7 +248,6 @@ export const mfaService = {
 
     // Generate backup codes
     async generateBackupCodes(userId: string): Promise<string[]> {
-
         // Delete old backup codes
         await prisma.mfaBackupCode.deleteMany({ where: { userId } });
 
@@ -272,5 +268,5 @@ export const mfaService = {
         await prisma.mfaBackupCode.createMany({ data: hashed });
 
         return codes;
-    }
-}
+    },
+};

@@ -1,9 +1,17 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { Loader2, Check } from "lucide-react"
+import { useState } from "react";
+import { Loader2, Check } from "lucide-react";
 
-export function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+export function Section({
+    title,
+    description,
+    children,
+}: {
+    title: string;
+    description?: string;
+    children: React.ReactNode;
+}) {
     return (
         <div className="card-mockup p-6 mb-4">
             <div className="mb-5">
@@ -97,7 +105,9 @@ export function Field({
         return (
             <div className="py-3.5" style={{ borderBottom: "1px solid var(--color-hairline)" }}>
                 <div className="flex items-center justify-between mb-1.5">
-                    <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>{label}</p>
+                    <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
+                        {label}
+                    </p>
                     {!editing && actions}
                 </div>
                 {editing ? (
@@ -123,7 +133,10 @@ export function Field({
     }
 
     return (
-        <div className="flex items-center justify-between py-3.5" style={{ borderBottom: "1px solid var(--color-hairline)" }}>
+        <div
+            className="flex items-center justify-between py-3.5"
+            style={{ borderBottom: "1px solid var(--color-hairline)" }}
+        >
             <div className="flex-1 min-w-0 mr-4">
                 <p className="text-xs mb-1" style={{ color: "var(--text-tertiary)" }}>
                     {label}

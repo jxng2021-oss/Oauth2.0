@@ -10,10 +10,8 @@ const requestSchema = z.object({ action: actionSchema });
 const confirmSchema = z.object({ action: actionSchema, code: z.string().length(6) });
 
 export const securityVerificationController = {
-
     async request(req: Request, res: Response, next: NextFunction) {
         try {
-
             const body = requestSchema.safeParse(req.body);
             if (!body.success) {
                 throw new AppError(400, "validation_error", body.error.issues[0].message);
@@ -33,7 +31,6 @@ export const securityVerificationController = {
 
     async confirm(req: Request, res: Response, next: NextFunction) {
         try {
-
             const body = confirmSchema.safeParse(req.body);
             if (!body.success) {
                 throw new AppError(400, "validation_error", body.error.issues[0].message);

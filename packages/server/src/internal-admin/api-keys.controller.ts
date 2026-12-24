@@ -2,7 +2,6 @@ import type { Request, Response, NextFunction } from "express";
 import { prisma } from "../lib/prisma.js";
 
 export const internalAdminApiKeysController = {
-
     async list(req: Request, res: Response, next: NextFunction) {
         try {
             const page = Number(req.query.page ?? 1);
@@ -14,8 +13,13 @@ export const internalAdminApiKeysController = {
                     take: limit,
                     orderBy: { createdAt: "desc" },
                     select: {
-                        id: true, name: true, keyPrefix: true, lastUsedAt: true, expiresAt: true,
-                        revokedAt: true, createdAt: true,
+                        id: true,
+                        name: true,
+                        keyPrefix: true,
+                        lastUsedAt: true,
+                        expiresAt: true,
+                        revokedAt: true,
+                        createdAt: true,
                         owner: { select: { id: true, email: true } },
                         oauthClient: { select: { id: true, name: true, application: { select: { name: true } } } },
                     },

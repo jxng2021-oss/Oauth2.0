@@ -45,6 +45,9 @@ oauthRoutes.post("/token", rateLimitByIp("auth"), oauthFormBody, tokenController
 
 // Resource endpoints
 oauthRoutes.get("/userinfo", authenticate, userinfoController.getUserInfo);
+// OpenID Connect Core 5.3.1: the UserInfo endpoint MUST support POST as well as GET. A Bearer
+// request is exempt from the CSRF checks (no ambient credentials), so clients can POST it as-is.
+oauthRoutes.post("/userinfo", authenticate, userinfoController.getUserInfo);
 oauthRoutes.get("/effective-access", authenticate, effectiveAccessController.getEffectiveAccess);
 
 // Revocation
@@ -69,12 +72,32 @@ oauthRoutes.get("/providers/:provider/callback", rateLimitByIp("api"), federated
 // Gated by the security-step:pending Redis record (set by continueAuthorization), not a Bearer
 // token — there's no dashboard session yet at this point in the flow.
 oauthRoutes.post("/security/enroll/mfa/start", rateLimitByIp("sensitive"), securityStepController.startMfaEnrollment);
-oauthRoutes.post("/security/enroll/mfa/confirm", rateLimitByIp("sensitive"), securityStepController.confirmMfaEnrollment);
+oauthRoutes.post(
+    "/security/enroll/mfa/confirm",
+    rateLimitByIp("sensitive"),
+    securityStepController.confirmMfaEnrollment
+);
 oauthRoutes.post("/security/verify/mfa", rateLimitByIp("sensitive"), securityStepController.verifyMfa);
-oauthRoutes.post("/security/enroll/passkey/start", rateLimitByIp("sensitive"), securityStepController.startPasskeyEnrollment);
-oauthRoutes.post("/security/enroll/passkey/confirm", rateLimitByIp("sensitive"), securityStepController.confirmPasskeyEnrollment);
-oauthRoutes.post("/security/verify/passkey/start", rateLimitByIp("sensitive"), securityStepController.startPasskeyVerification);
-oauthRoutes.post("/security/verify/passkey/confirm", rateLimitByIp("sensitive"), securityStepController.confirmPasskeyVerification);
+oauthRoutes.post(
+    "/security/enroll/passkey/start",
+    rateLimitByIp("sensitive"),
+    securityStepController.startPasskeyEnrollment
+);
+oauthRoutes.post(
+    "/security/enroll/passkey/confirm",
+    rateLimitByIp("sensitive"),
+    securityStepController.confirmPasskeyEnrollment
+);
+oauthRoutes.post(
+    "/security/verify/passkey/start",
+    rateLimitByIp("sensitive"),
+    securityStepController.startPasskeyVerification
+);
+oauthRoutes.post(
+    "/security/verify/passkey/confirm",
+    rateLimitByIp("sensitive"),
+    securityStepController.confirmPasskeyVerification
+);
 oauthRoutes.post("/security/skip", rateLimitByIp("api"), securityStepController.skip);
 
 // Self-service MFA/passkey management for an already-authenticated end-user, callable by a
@@ -83,14 +106,34 @@ oauthRoutes.post("/security/skip", rateLimitByIp("api"), securityStepController.
 // ../security/security-verification.controller), just mounted behind the Bearer-token-capable
 // `authenticate` above instead of the dashboard's session-cookie-only one. Both middlewares
 // populate the same `req.user` shape, so no controller changes were needed.
-oauthRoutes.post("/account/security-verification/request", authenticate, rateLimitByUser("sensitive"), securityVerificationController.request);
-oauthRoutes.post("/account/security-verification/confirm", authenticate, rateLimitByUser("sensitive"), securityVerificationController.confirm);
+oauthRoutes.post(
+    "/account/security-verification/request",
+    authenticate,
+    rateLimitByUser("sensitive"),
+    securityVerificationController.request
+);
+oauthRoutes.post(
+    "/account/security-verification/confirm",
+    authenticate,
+    rateLimitByUser("sensitive"),
+    securityVerificationController.confirm
+);
 
 oauthRoutes.post("/account/mfa/setup", authenticate, profileController.setupMfa);
 oauthRoutes.post("/account/mfa/enable", authenticate, profileController.enableMfa);
 oauthRoutes.post("/account/mfa/disable", authenticate, rateLimitByUser("sensitive"), profileController.disableMfa);
 
 oauthRoutes.get("/account/passkeys", authenticate, passkeyController.list);
-oauthRoutes.post("/account/passkeys/register/options", authenticate, rateLimitByUser("sensitive"), passkeyController.registerOptions);
-oauthRoutes.post("/account/passkeys/register/verify", authenticate, rateLimitByUser("sensitive"), passkeyController.registerVerify);
+oauthRoutes.post(
+    "/account/passkeys/register/options",
+    authenticate,
+    rateLimitByUser("sensitive"),
+    passkeyController.registerOptions
+);
+oauthRoutes.post(
+    "/account/passkeys/register/verify",
+    authenticate,
+    rateLimitByUser("sensitive"),
+    passkeyController.registerVerify
+);
 oauthRoutes.delete("/account/passkeys/:id", authenticate, rateLimitByUser("sensitive"), passkeyController.remove);

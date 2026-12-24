@@ -49,9 +49,7 @@ function hashCode(code: string): string {
 }
 
 export const securityVerificationService = {
-
     async requestCode(userId: string, email: string, action: SecurityAction): Promise<void> {
-
         const code = generateCode();
         const pending: PendingCode = { codeHash: hashCode(code), attempts: 0 };
 
@@ -60,7 +58,6 @@ export const securityVerificationService = {
     },
 
     async verifyCode(userId: string, action: SecurityAction, code: string): Promise<void> {
-
         const key = codeKey(userId, action);
         const raw = await redis.get(key);
 
@@ -71,7 +68,6 @@ export const securityVerificationService = {
         const pending = JSON.parse(raw) as PendingCode;
 
         if (hashCode(code) !== pending.codeHash) {
-
             pending.attempts += 1;
 
             if (pending.attempts >= MAX_ATTEMPTS) {
@@ -90,7 +86,6 @@ export const securityVerificationService = {
     // Consumed (single-use) by the actual setup endpoint it's gating — throws if this action
     // hasn't just been confirmed via its emailed code.
     async consumeVerification(userId: string, action: SecurityAction): Promise<void> {
-
         const key = verifiedKey(userId, action);
         const verified = await redis.get(key);
 

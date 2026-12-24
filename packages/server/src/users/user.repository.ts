@@ -3,7 +3,6 @@ import { normalizeEmail } from "../lib/email.js";
 import type { User } from "../generated/prisma/client.js";
 
 export const userRepository = {
-
     async create(data: {
         email: string;
         username?: string;
@@ -20,11 +19,11 @@ export const userRepository = {
     },
 
     async findByEmail(email: string): Promise<User | null> {
-        return prisma.user.findUnique({ where: { email: normalizeEmail(email) } })
+        return prisma.user.findUnique({ where: { email: normalizeEmail(email) } });
     },
 
     async findByUserName(username: string): Promise<User | null> {
-        return prisma.user.findUnique({ where: { username } })
+        return prisma.user.findUnique({ where: { username } });
     },
 
     async update(id: string, data: Partial<User>): Promise<User> {
@@ -68,6 +67,6 @@ export const userRepository = {
                 ],
             },
             take: 20,
-        }); 
+        });
     },
 };

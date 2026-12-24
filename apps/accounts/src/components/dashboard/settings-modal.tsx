@@ -1,14 +1,25 @@
-"use client"
+"use client";
 
-import { useEffect, useState } from "react"
-import { createPortal } from "react-dom"
-import { X, Settings as SettingsIcon, User, Palette, Globe, ShieldCheck, Bell, Database, CreditCard, type LucideIcon } from "lucide-react"
-import { GeneralTab } from "./settings/general-tab"
-import { AccountTab } from "./settings/account-tab"
-import { AppearanceTab } from "./settings/appearance-tab"
-import { LanguageRegionTab } from "./settings/language-region-tab"
-import { SecurityTab } from "./settings/security-tab"
-import { DataPrivacyTab } from "./settings/data-privacy-tab"
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import {
+    X,
+    Settings as SettingsIcon,
+    User,
+    Palette,
+    Globe,
+    ShieldCheck,
+    Bell,
+    Database,
+    CreditCard,
+    type LucideIcon,
+} from "lucide-react";
+import { GeneralTab } from "./settings/general-tab";
+import { AccountTab } from "./settings/account-tab";
+import { AppearanceTab } from "./settings/appearance-tab";
+import { LanguageRegionTab } from "./settings/language-region-tab";
+import { SecurityTab } from "./settings/security-tab";
+import { DataPrivacyTab } from "./settings/data-privacy-tab";
 
 const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
     { id: "general", label: "General", icon: SettingsIcon },
@@ -21,15 +32,24 @@ const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
     { id: "billing", label: "Billing", icon: CreditCard },
 ];
 
-type TabId = "general" | "account" | "appearance" | "language-region" | "security" | "notifications" | "data-privacy" | "billing";
+type TabId =
+    | "general"
+    | "account"
+    | "appearance"
+    | "language-region"
+    | "security"
+    | "notifications"
+    | "data-privacy"
+    | "billing";
 
 export function SettingsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-
     const [activeTab, setActiveTab] = useState<TabId>("general");
 
     useEffect(() => {
         if (!open) return;
-        const handleKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+        const handleKey = (e: KeyboardEvent) => {
+            if (e.key === "Escape") onClose();
+        };
         document.addEventListener("keydown", handleKey);
         return () => document.removeEventListener("keydown", handleKey);
     }, [open, onClose]);
@@ -96,7 +116,10 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
                                 >
                                     <Icon
                                         size={14}
-                                        style={{ color: active ? "var(--color-ink)" : "var(--color-muted-soft)", flexShrink: 0 }}
+                                        style={{
+                                            color: active ? "var(--color-ink)" : "var(--color-muted-soft)",
+                                            flexShrink: 0,
+                                        }}
                                     />
                                     {label}
                                 </button>
@@ -111,7 +134,9 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
                         className="flex items-center justify-between px-6 py-4 shrink-0"
                         style={{ borderBottom: "1px solid var(--color-hairline-soft)" }}
                     >
-                        <p className="text-sm font-semibold" style={{ color: "var(--color-ink)" }}>{activeLabel}</p>
+                        <p className="text-sm font-semibold" style={{ color: "var(--color-ink)" }}>
+                            {activeLabel}
+                        </p>
                         <button
                             onClick={onClose}
                             aria-label="Close settings"
@@ -141,7 +166,9 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
 function ComingSoon() {
     return (
         <div className="h-full flex items-center justify-center">
-            <p className="text-sm" style={{ color: "var(--color-muted)" }}>Coming soon.</p>
+            <p className="text-sm" style={{ color: "var(--color-muted)" }}>
+                Coming soon.
+            </p>
         </div>
     );
 }

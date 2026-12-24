@@ -18,12 +18,9 @@ import { appCookieNames, appCookiePath } from "../../lib/app-type.js";
 // page, then by the provider itself), not XHR — so failures render a readable error page
 // instead of the JSON the rest of the API returns.
 export const federatedAuthController = {
-
     // Hosted login page's "Continue with Google/GitHub" button navigates here.
     async start(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const provider = req.params.provider as string;
             const sessionId = req.query.session_id as string | undefined;
 
@@ -45,9 +42,7 @@ export const federatedAuthController = {
 
     // Google/GitHub redirects the browser back here after the user approves (or denies) access.
     async callback(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const provider = req.params.provider as string;
             const { code, state, error, error_description } = req.query as {
                 code?: string;

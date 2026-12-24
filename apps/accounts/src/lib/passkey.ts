@@ -1,5 +1,5 @@
-import { startAuthentication, startRegistration } from "@simplewebauthn/browser"
-import type { AxiosInstance } from "axios"
+import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
+import type { AxiosInstance } from "axios";
 
 export interface PasskeyInfo {
     id: string;

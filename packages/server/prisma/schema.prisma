@@ -214,6 +214,7 @@ enum AdminAuditEvent {
   // Finding OAUTH-03 / Ticket SEC-040 — disabling (or re-enabling) refresh-token rotation for a
   // client used to be a self-service, unaudited action; it is now admin-only and always logged.
   OAUTH_CLIENT_REFRESH_ROTATION_UPDATED
+  OAUTH_CLIENT_PKCE_REQUIREMENT_UPDATED
   // Finding SESSION-03 / Ticket SEC-048 — admin-initiated OAuth Client disablement previously had
   // no audit trail at all; now always logged, including cascading-revocation counts.
   OAUTH_CLIENT_DISABLED
@@ -517,7 +518,9 @@ model AuthorizationCode {
   user                  User        @relation(fields: [userId], references: [id])
   redirectUri           String      @map("redirect_uri")
   scope                 String
-  codeChallenge         String  @map("code_challenge") // PKCE
+  // PKCE. Null only when the request carried no code_challenge, which the authorize endpoint
+  // allows solely for a CONFIDENTIAL client whose pkceRequired an internal admin turned off.
+  codeChallenge         String? @map("code_challenge")
   codeChallengeMethod   String  @map("code_challenge_method") @default("S256")
   nonce                 String?
   correlationId         String?  @map("correlation_id")
@@ -564,6 +567,10 @@ model RefreshToken {
   userId        String      @map("user_id") @db.Uuid
   user          User        @relation(fields: [userId], references: [id])
   family        String?  // For token rotation family tracking
+  // The scope the user granted, carried forward by every rotation, so refreshing can never widen
+  // access beyond the original consent. Null only for tokens issued before this column existed
+  // (those fall back to the client's allowedScopes until they expire).
+  scope         String?
   // Captured at issuance (and refreshed again on each rotation) so the per-application
   // Sessions page in the console can show real session details, not just who/when.
   ipAddress     String?   @map("ip_address")

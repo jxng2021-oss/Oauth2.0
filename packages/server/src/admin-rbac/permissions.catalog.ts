@@ -32,7 +32,11 @@ export const ADMIN_PERMISSIONS: PermissionDef[] = [
 
     // APPLICATIONS
     { name: "authcore.applications.read", description: "View developer applications", category: "APPLICATIONS" },
-    { name: "authcore.applications.update", description: "Edit or disable/enable developer applications", category: "APPLICATIONS" },
+    {
+        name: "authcore.applications.update",
+        description: "Edit or disable/enable developer applications",
+        category: "APPLICATIONS",
+    },
     { name: "authcore.applications.delete", description: "Delete developer applications", category: "APPLICATIONS" },
 
     // OAUTH_CLIENTS
@@ -54,7 +58,11 @@ export const ADMIN_PERMISSIONS: PermissionDef[] = [
     // Deliberately separate from .rotate (Finding OAUTH-09, Ticket SEC-019): emergency
     // revocation is an immediate, no-grace-period, one-way action distinct from routine
     // rotation, and warrants its own narrower grant.
-    { name: "authcore.signing_keys.revoke", description: "Emergency hard-revoke a specific OAuth client signing key ahead of its natural rotation schedule", category: "SIGNING_KEYS" },
+    {
+        name: "authcore.signing_keys.revoke",
+        description: "Emergency hard-revoke a specific OAuth client signing key ahead of its natural rotation schedule",
+        category: "SIGNING_KEYS",
+    },
 
     // API_KEYS
     { name: "authcore.api_keys.manage", description: "View and revoke API keys platform-wide", category: "API_KEYS" },
@@ -76,16 +84,18 @@ export const ADMIN_PERMISSIONS: PermissionDef[] = [
 
     // ADMINS
     { name: "authcore.admins.read", description: "View internal administrators and roles", category: "ADMINS" },
-    { name: "authcore.admins.manage", description: "Assign/remove admin roles and manage administrators", category: "ADMINS" },
+    {
+        name: "authcore.admins.manage",
+        description: "Assign/remove admin roles and manage administrators",
+        category: "ADMINS",
+    },
 ];
 
 export const ADMIN_PERMISSION_NAMES = new Set(ADMIN_PERMISSIONS.map((p) => p.name));
 
 const ALL_PERMISSION_NAMES = ADMIN_PERMISSIONS.map((p) => p.name);
 
-const READ_ONLY_PERMISSION_NAMES = ADMIN_PERMISSIONS
-    .filter((p) => p.name.endsWith(".read"))
-    .map((p) => p.name);
+const READ_ONLY_PERMISSION_NAMES = ADMIN_PERMISSIONS.filter((p) => p.name.endsWith(".read")).map((p) => p.name);
 
 export interface DefaultRoleDef {
     name: string;
@@ -118,7 +128,8 @@ export const DEFAULT_ADMIN_ROLES: DefaultRoleDef[] = [
     },
     {
         name: "SUPPORT_ADMIN",
-        description: "Front-line support — cannot delete users, manage administrators, change billing, or modify system configuration.",
+        description:
+            "Front-line support — cannot delete users, manage administrators, change billing, or modify system configuration.",
         permissions: [
             "authcore.users.read",
             "authcore.users.update",

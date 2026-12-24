@@ -32,10 +32,7 @@ describe("verifyCsrfToken (SEC-021 / API-01)", () => {
     });
 
     it("allows a request with an Authorization: Bearer header with no csrf token at all", async () => {
-        const res = await request(buildApp())
-            .post("/mutate")
-            .set("Authorization", "Bearer sometoken")
-            .send({});
+        const res = await request(buildApp()).post("/mutate").set("Authorization", "Bearer sometoken").send({});
         expect(res.status).toBe(200);
     });
 

@@ -20,9 +20,7 @@ export interface EffectiveAccess {
 // structured. Archived roles are included: archiving only hides a role from "assign new"
 // pickers, it never revokes access already granted (locked decision #1).
 export const identityResolutionService = {
-
     async getEffectiveAccess(applicationId: string, userId: string): Promise<EffectiveAccess> {
-
         const [directRoleRows, groupMemberships] = await Promise.all([
             prisma.applicationUserRole.findMany({
                 where: { applicationId, userId },
@@ -68,12 +66,13 @@ export const identityResolutionService = {
 
         const roleIds = Array.from(roles.keys());
 
-        const permissionRows = roleIds.length > 0
-            ? await prisma.applicationRolePermission.findMany({
-                where: { roleId: { in: roleIds } },
-                include: { permission: { select: { key: true } } },
-            })
-            : [];
+        const permissionRows =
+            roleIds.length > 0
+                ? await prisma.applicationRolePermission.findMany({
+                      where: { roleId: { in: roleIds } },
+                      include: { permission: { select: { key: true } } },
+                  })
+                : [];
 
         const permissions = Array.from(new Set(permissionRows.map((r) => r.permission.key))).sort();
 

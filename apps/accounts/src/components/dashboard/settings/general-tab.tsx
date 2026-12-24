@@ -1,14 +1,13 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { useAuth } from "@/hooks/use-auth"
-import { useApi } from "@/hooks/use-api"
-import { useLocalPreference } from "@/hooks/use-local-preference"
-import axios from "axios"
-import { Section, Field } from "./settings-ui"
+import { useState } from "react";
+import { useAuth } from "@/hooks/use-auth";
+import { useApi } from "@/hooks/use-api";
+import { useLocalPreference } from "@/hooks/use-local-preference";
+import axios from "axios";
+import { Section, Field } from "./settings-ui";
 
 export function GeneralTab() {
-
     const { user, refreshUser } = useAuth();
     const api = useApi();
     const [error, setError] = useState("");
@@ -34,10 +33,9 @@ export function GeneralTab() {
 
     if (!user) return null;
 
-    const initials = [user.givenName?.[0], user.familyName?.[0]]
-        .filter(Boolean)
-        .join("")
-        .toUpperCase() || user.username?.[0]?.toUpperCase();
+    const initials =
+        [user.givenName?.[0], user.familyName?.[0]].filter(Boolean).join("").toUpperCase() ||
+        user.username?.[0]?.toUpperCase();
 
     return (
         <div>
@@ -47,7 +45,12 @@ export function GeneralTab() {
             <Section title="Profile picture">
                 <div className="flex items-center gap-4 mb-4">
                     {user.picture ? (
-                        <img src={user.picture} alt="" referrerPolicy="no-referrer" className="w-16 h-16 rounded-full object-cover shrink-0" />
+                        <img
+                            src={user.picture}
+                            alt=""
+                            referrerPolicy="no-referrer"
+                            className="w-16 h-16 rounded-full object-cover shrink-0"
+                        />
                     ) : (
                         <div
                             className="w-16 h-16 rounded-full flex items-center justify-center text-xl font-semibold shrink-0"
@@ -71,10 +74,32 @@ export function GeneralTab() {
 
             {/* About */}
             <Section title="About" description="Optional details shown on your profile">
-                <Field label="Bio" value={bio} multiline placeholder="Tell us a bit about yourself" onSave={async (val) => setBio(val)} />
-                <Field label="Company" value={company} placeholder="Where you work" onSave={async (val) => setCompany(val)} />
-                <Field label="Website" value={website} type="url" placeholder="https://yoursite.com" onSave={async (val) => setWebsite(val)} />
-                <Field label="Location" value={location} placeholder="City, country" onSave={async (val) => setLocation(val)} />
+                <Field
+                    label="Bio"
+                    value={bio}
+                    multiline
+                    placeholder="Tell us a bit about yourself"
+                    onSave={async (val) => setBio(val)}
+                />
+                <Field
+                    label="Company"
+                    value={company}
+                    placeholder="Where you work"
+                    onSave={async (val) => setCompany(val)}
+                />
+                <Field
+                    label="Website"
+                    value={website}
+                    type="url"
+                    placeholder="https://yoursite.com"
+                    onSave={async (val) => setWebsite(val)}
+                />
+                <Field
+                    label="Location"
+                    value={location}
+                    placeholder="City, country"
+                    onSave={async (val) => setLocation(val)}
+                />
                 <p className="text-xs mt-3" style={{ color: "var(--text-tertiary)" }}>
                     Display name, bio, company, website, and location are saved on this device only.
                 </p>

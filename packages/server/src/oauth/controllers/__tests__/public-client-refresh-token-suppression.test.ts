@@ -81,7 +81,14 @@ function buildReqRes() {
     return { req, res, next };
 }
 
-const TOKENS = { accessToken: "at", idToken: "it", refreshToken: "rt", tokenType: "Bearer", expiresIn: 3600, scope: "openid" };
+const TOKENS = {
+    accessToken: "at",
+    idToken: "it",
+    refreshToken: "rt",
+    tokenType: "Bearer",
+    expiresIn: 3600,
+    scope: "openid",
+};
 
 describe("Public clients do not receive refresh_token in the /oauth/token JSON body (SEC-043 / RTOK-14)", () => {
     beforeEach(() => {
@@ -104,9 +111,19 @@ describe("Public clients do not receive refresh_token in the /oauth/token JSON b
                 baseClient({ clientType: "PUBLIC", tokenEndpointAuthMethod: "NONE" })
             );
             (authorizationCodeService.consumeCode as any).mockResolvedValue({
-                userId: "user-1", scope: "openid", nonce: null, correlationId: null, ip: null, userAgent: null,
+                userId: "user-1",
+                scope: "openid",
+                nonce: null,
+                correlationId: null,
+                ip: null,
+                userAgent: null,
             });
-            (prisma.user.findUnique as any).mockResolvedValue({ id: "user-1", email: "u@example.com", role: "USER", emailVerified: true });
+            (prisma.user.findUnique as any).mockResolvedValue({
+                id: "user-1",
+                email: "u@example.com",
+                role: "USER",
+                emailVerified: true,
+            });
             (tokenService.IssueTokenSet as any).mockResolvedValue(TOKENS);
 
             const { req, res, next } = buildReqRes();
@@ -125,9 +142,19 @@ describe("Public clients do not receive refresh_token in the /oauth/token JSON b
             const { clientService } = await import("../../../clients/client.service.js");
             (clientService.validateCredentials as any).mockResolvedValue(baseClient());
             (authorizationCodeService.consumeCode as any).mockResolvedValue({
-                userId: "user-1", scope: "openid", nonce: null, correlationId: null, ip: null, userAgent: null,
+                userId: "user-1",
+                scope: "openid",
+                nonce: null,
+                correlationId: null,
+                ip: null,
+                userAgent: null,
             });
-            (prisma.user.findUnique as any).mockResolvedValue({ id: "user-1", email: "u@example.com", role: "USER", emailVerified: true });
+            (prisma.user.findUnique as any).mockResolvedValue({
+                id: "user-1",
+                email: "u@example.com",
+                role: "USER",
+                emailVerified: true,
+            });
             (tokenService.IssueTokenSet as any).mockResolvedValue(TOKENS);
 
             const { req, res, next } = buildReqRes();
@@ -163,6 +190,11 @@ describe("Public clients do not receive refresh_token in the /oauth/token JSON b
             expect(body.access_token).toBe("at");
             expect(body).not.toHaveProperty("refresh_token");
             expect(metricsService.incrementPublicClientRefreshTokenSuppressed).toHaveBeenCalledTimes(1);
+            // The refresh token is checked against the client that authenticated (RFC 6749 section 6).
+            expect(tokenService.rotateRefreshToken).toHaveBeenCalledWith(
+                "refresh-1",
+                baseClient({ clientType: "PUBLIC" }).id
+            );
         });
 
         it("a confidential client is unaffected — still receives refresh_token", async () => {

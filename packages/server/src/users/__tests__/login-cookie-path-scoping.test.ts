@@ -42,13 +42,17 @@ vi.mock("../../middleware/rate-limit.middleware.js", () => ({
 
 vi.mock("../user.service.js", () => ({
     userServices: {
-        validateCredentials: vi.fn().mockResolvedValue({ id: "user-1", email: "u@example.com", role: "USER", mfaEnabled: false }),
+        validateCredentials: vi
+            .fn()
+            .mockResolvedValue({ id: "user-1", email: "u@example.com", role: "USER", mfaEnabled: false }),
         sanitize: (u: any) => u,
     },
 }));
 
 vi.mock("../../clients/system-client.service.js", () => ({
-    systemClientService: { getGlobalSystemClient: vi.fn().mockResolvedValue({ id: "sys-client-row", clientId: "sys-client" }) },
+    systemClientService: {
+        getGlobalSystemClient: vi.fn().mockResolvedValue({ id: "sys-client-row", clientId: "sys-client" }),
+    },
 }));
 
 vi.mock("../../session/session.service.js", () => ({
@@ -63,7 +67,12 @@ vi.mock("../../token/index.js", () => ({
 }));
 
 vi.mock("../../audit/audit.service.js", () => ({
-    auditService: { logLogin: vi.fn(), logSessionRevoked: vi.fn(), logTokenRevoked: vi.fn(), logSsoSessionRevoked: vi.fn() },
+    auditService: {
+        logLogin: vi.fn(),
+        logSessionRevoked: vi.fn(),
+        logTokenRevoked: vi.fn(),
+        logSsoSessionRevoked: vi.fn(),
+    },
 }));
 
 vi.mock("../../sso/sso.service.js", () => ({
@@ -76,7 +85,9 @@ vi.mock("../../lib/prisma.js", () => ({ prisma: {} }));
 vi.mock("../../lib/redis.js", () => ({ redis: { get: vi.fn(), setex: vi.fn(), del: vi.fn() } }));
 vi.mock("../google-auth.service.js", () => ({ googleAuthService: {} }));
 vi.mock("../github-auth.service.js", () => ({ githubAuthService: {} }));
-vi.mock("../../passkeys/passkey.repository.js", () => ({ passkeyRepository: { countByUserId: vi.fn().mockResolvedValue(0) } }));
+vi.mock("../../passkeys/passkey.repository.js", () => ({
+    passkeyRepository: { countByUserId: vi.fn().mockResolvedValue(0) },
+}));
 vi.mock("../../oauth/services/authorization-code.service.js", () => ({ authorizationCodeService: {} }));
 vi.mock("../../oauth/services/consent-flow.service.js", () => ({ markSecurityFeatureSatisfied: vi.fn() }));
 vi.mock("../../clients/client.repository.js", () => ({ clientRepository: {} }));

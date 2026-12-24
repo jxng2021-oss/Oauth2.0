@@ -1,6 +1,6 @@
-import "dotenv/config"
-import { prisma } from "../src/lib/prisma.js"
-import { isEncryptedWebhookSecret, packWebhookSecret } from "../src/webhooks/webhooks.service.js"
+import "dotenv/config";
+import { prisma } from "../src/lib/prisma.js";
+import { isEncryptedWebhookSecret, packWebhookSecret } from "../src/webhooks/webhooks.service.js";
 
 // Backfills existing plaintext WebhookSubscription.secret rows to the AES-256-GCM-encrypted
 // format introduced by Ticket SEC-018 (docs/security/SECURITY-REMEDIATION-BACKLOG.md,
@@ -20,7 +20,6 @@ import { isEncryptedWebhookSecret, packWebhookSecret } from "../src/webhooks/web
 //   at a time, and re-run to confirm zero remaining legacy rows before removing the fallback.)
 
 async function main() {
-
     const subscriptions = await prisma.webhookSubscription.findMany({
         select: { id: true, secret: true },
     });
@@ -42,7 +41,6 @@ async function main() {
     let failed = 0;
 
     for (const subscription of legacy) {
-
         try {
             const encrypted = packWebhookSecret(subscription.secret);
 
@@ -67,7 +65,9 @@ async function main() {
     console.log(`Done. Migrated ${migrated}/${legacy.length} legacy row(s).`);
 
     if (failed > 0) {
-        console.error(`${failed} row(s) FAILED to migrate — re-run this script to retry them (already-migrated rows are safely skipped).`);
+        console.error(
+            `${failed} row(s) FAILED to migrate — re-run this script to retry them (already-migrated rows are safely skipped).`
+        );
         process.exitCode = 1;
     }
 }

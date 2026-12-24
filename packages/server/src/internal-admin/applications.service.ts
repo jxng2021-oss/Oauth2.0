@@ -3,9 +3,7 @@ import { AppError } from "../middleware/error.middleware.js";
 import { clientRepository } from "../clients/client.repository.js";
 
 export const internalAdminApplicationsService = {
-
     async list({ page, limit, search }: { page: number; limit: number; search?: string }) {
-
         const where = search ? { name: { contains: search, mode: "insensitive" as const } } : {};
 
         const [applications, total] = await Promise.all([
@@ -26,7 +24,6 @@ export const internalAdminApplicationsService = {
     },
 
     async getDetail(applicationId: string) {
-
         const application = await prisma.application.findUnique({
             where: { id: applicationId },
             include: {
@@ -56,7 +53,6 @@ export const internalAdminApplicationsService = {
     },
 
     async listOAuthClients({ page, limit }: { page: number; limit: number }) {
-
         const [clients, total] = await Promise.all([
             prisma.oAuthClient.findMany({
                 skip: (page - 1) * limit,
@@ -92,6 +88,24 @@ export const internalAdminApplicationsService = {
         }
 
         return prisma.oAuthClient.update({ where: { id: oauthClientId }, data: { refreshRotationEnabled } });
+    },
+
+    // PKCE can only be relaxed for a CONFIDENTIAL client: a public client has no secret, so PKCE
+    // is its only protection against an intercepted code (the authorize endpoint enforces it for
+    // public clients regardless; refusing here keeps the stored setting truthful too). Admin-only
+    // with a recorded reason, like refresh rotation above.
+    async setOAuthClientPkceRequired(oauthClientId: string, pkceRequired: boolean) {
+        const client = await prisma.oAuthClient.findUnique({ where: { id: oauthClientId } });
+
+        if (!client) {
+            throw new AppError(404, "client_not_found", "OAuth client not found");
+        }
+
+        if (!pkceRequired && client.clientType !== "CONFIDENTIAL") {
+            throw new AppError(400, "validation_error", "PKCE cannot be turned off for a public client");
+        }
+
+        return prisma.oAuthClient.update({ where: { id: oauthClientId }, data: { pkceRequired } });
     },
 
     async deleteOAuthClient(oauthClientId: string) {

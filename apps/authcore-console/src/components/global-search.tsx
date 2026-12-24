@@ -1,9 +1,9 @@
-"use client"
+"use client";
 
-import { useEffect, useMemo, useRef, useState } from "react"
-import { useRouter, useParams, usePathname } from "next/navigation"
-import { Search, ArrowRight } from "lucide-react"
-import { SEARCH_INDEX, type SearchItem } from "@/lib/search-index"
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useParams, usePathname } from "next/navigation";
+import { Search, ArrowRight } from "lucide-react";
+import { SEARCH_INDEX, type SearchItem } from "@/lib/search-index";
 
 interface Match {
     item: SearchItem;
@@ -13,7 +13,10 @@ interface Match {
 
 // Splits on anything that isn't a letter/number, so "sign-in methods" -> ["sign","in","methods"].
 function words(text: string): string[] {
-    return text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    return text
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter(Boolean);
 }
 
 // Word-boundary matching only — a query must match the START of some word in the label,
@@ -35,7 +38,6 @@ function scoreMatch(item: SearchItem, q: string): number {
 const CATEGORY_ORDER: SearchItem["category"][] = ["Navigation", "Application settings", "Application data"];
 
 export function GlobalSearch() {
-
     const router = useRouter();
     const pathname = usePathname();
     const params = useParams();
@@ -51,9 +53,10 @@ export function GlobalSearch() {
     // Only real when the current route actually has an application id segment (i.e. we're inside
     // /applications/[id]/...) — application-scoped results are hidden otherwise, since there'd be
     // nowhere valid for them to link to.
-    const currentClientId = pathname.startsWith("/applications/") && pathname !== "/applications/new"
-        ? (params.id as string | undefined)
-        : undefined;
+    const currentClientId =
+        pathname.startsWith("/applications/") && pathname !== "/applications/new"
+            ? (params.id as string | undefined)
+            : undefined;
 
     // Ctrl/Cmd+K (or "/") jumps to search from anywhere in the console.
     useEffect(() => {
@@ -78,14 +81,12 @@ export function GlobalSearch() {
     }, []);
 
     const matches = useMemo<Match[]>(() => {
-
         const q = query.trim().toLowerCase();
         // A 1-character query matches almost anything via word-prefix checks — require at
         // least 2 characters.
         if (q.length < 2) return [];
 
-        return SEARCH_INDEX
-            .filter((item) => item.scope === "global" || currentClientId)
+        return SEARCH_INDEX.filter((item) => item.scope === "global" || currentClientId)
             .map((item) => ({
                 item,
                 path: typeof item.path === "function" ? item.path(currentClientId!) : item.path,
@@ -99,9 +100,10 @@ export function GlobalSearch() {
     // Grouped for display (AWS-console-style sectioned results), score order preserved within
     // each group, groups shown in a fixed, predictable order.
     const groups = useMemo(() => {
-        return CATEGORY_ORDER
-            .map((category) => ({ category, items: matches.filter((m) => m.item.category === category) }))
-            .filter((g) => g.items.length > 0);
+        return CATEGORY_ORDER.map((category) => ({
+            category,
+            items: matches.filter((m) => m.item.category === category),
+        })).filter((g) => g.items.length > 0);
     }, [matches]);
 
     // Rows in display order, for keyboard navigation across group boundaries.
@@ -142,11 +144,18 @@ export function GlobalSearch() {
     return (
         <div ref={rootRef} className="relative">
             <div className="relative">
-                <Search size={14} className="absolute top-1/2 -translate-y-1/2 left-3 pointer-events-none" style={{ color: "var(--color-muted)" }} />
+                <Search
+                    size={14}
+                    className="absolute top-1/2 -translate-y-1/2 left-3 pointer-events-none"
+                    style={{ color: "var(--color-muted)" }}
+                />
                 <input
                     ref={inputRef}
                     value={query}
-                    onChange={(e) => { changeQuery(e.target.value); setOpen(true); }}
+                    onChange={(e) => {
+                        changeQuery(e.target.value);
+                        setOpen(true);
+                    }}
                     onFocus={() => setOpen(true)}
                     onKeyDown={onKeyDown}
                     placeholder="Search…"
@@ -158,7 +167,9 @@ export function GlobalSearch() {
                     className="input-base text-[13px] w-[140px] sm:w-[200px] md:w-[260px]"
                     style={{ paddingLeft: 32, paddingRight: 52, minHeight: 34, paddingTop: 6, paddingBottom: 6 }}
                 />
-                <kbd className="kbd absolute top-1/2 -translate-y-1/2 right-2 pointer-events-none hidden sm:block">Ctrl K</kbd>
+                <kbd className="kbd absolute top-1/2 -translate-y-1/2 right-2 pointer-events-none hidden sm:block">
+                    Ctrl K
+                </kbd>
             </div>
 
             {open && query.trim().length >= 2 && (
@@ -200,17 +211,28 @@ export function GlobalSearch() {
                                                 onClick={() => goTo(m.path)}
                                                 className="group w-full flex items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-[var(--color-surface-soft)]"
                                                 style={{
-                                                    borderLeft: isKeyboardSelected ? "2px solid var(--accent)" : "2px solid transparent",
+                                                    borderLeft: isKeyboardSelected
+                                                        ? "2px solid var(--accent)"
+                                                        : "2px solid transparent",
                                                 }}
                                             >
                                                 <div
                                                     className="shrink-0 rounded-md flex items-center justify-center font-semibold"
-                                                    style={{ width: 22, height: 22, fontSize: 10, background: "var(--color-surface-card)", color: "var(--accent)" }}
+                                                    style={{
+                                                        width: 22,
+                                                        height: 22,
+                                                        fontSize: 10,
+                                                        background: "var(--color-surface-card)",
+                                                        color: "var(--accent)",
+                                                    }}
                                                 >
                                                     {m.item.label[0]}
                                                 </div>
                                                 <div className="min-w-0 flex-1">
-                                                    <p className="text-xs font-medium inline group-hover:underline" style={{ color: "var(--color-ink)" }}>
+                                                    <p
+                                                        className="text-xs font-medium inline group-hover:underline"
+                                                        style={{ color: "var(--color-ink)" }}
+                                                    >
                                                         {m.item.label}
                                                     </p>
                                                     <p className="text-xs" style={{ color: "var(--color-muted)" }}>

@@ -1,7 +1,6 @@
 import { prisma } from "../lib/prisma.js";
 
 export const roleRepository = {
-
     async create(data: { applicationId: string; name: string; description?: string }) {
         return prisma.applicationRole.create({ data });
     },
@@ -77,7 +76,9 @@ export const roleRepository = {
     },
 
     async findPermissionLink(roleId: string, permissionId: string) {
-        return prisma.applicationRolePermission.findUnique({ where: { roleId_permissionId: { roleId, permissionId } } });
+        return prisma.applicationRolePermission.findUnique({
+            where: { roleId_permissionId: { roleId, permissionId } },
+        });
     },
 
     async countUserAssignments(roleId: string): Promise<number> {

@@ -4,16 +4,13 @@ import { identityResolutionService } from "../../identity/identity-resolution.se
 import { AppError } from "../../middleware/error.middleware.js";
 
 export const effectiveAccessController = {
-
     // Resource-server-facing counterpart to the console's identity-resolution service — lets a
     // third-party backend (via @authcore/sdk's requirePermission/requireRole middleware) ask
     // "what can the bearer of this access token actually do in my application" without needing
     // console credentials. Collapsed down to plain role names + permission keys; internal ids,
     // archive state, and group provenance stay console-only.
     async getEffectiveAccess(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const client = await prisma.oAuthClient.findUnique({
                 where: { clientId: req.user!.clientId },
                 select: { applicationId: true },

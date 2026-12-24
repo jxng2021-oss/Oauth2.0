@@ -4,11 +4,8 @@ import { scopeService } from "../services/scope.service.js";
 import { AppError } from "../../middleware/error.middleware.js";
 
 export const userinfoController = {
-
     async getUserInfo(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const user = await prisma.user.findUnique({
                 where: { id: req.user!.id },
             });
@@ -23,5 +20,5 @@ export const userinfoController = {
         } catch (err) {
             next(err);
         }
-    }
-}
+    },
+};

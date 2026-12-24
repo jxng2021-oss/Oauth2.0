@@ -17,7 +17,6 @@ const updateWorkspaceSchema = z.object({
 });
 
 export const workspaceController = {
-
     async create(req: Request, res: Response, next: NextFunction) {
         try {
             const body = createWorkspaceSchema.safeParse(req.body);

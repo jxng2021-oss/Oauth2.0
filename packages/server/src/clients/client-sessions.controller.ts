@@ -7,7 +7,6 @@ import { webhookService } from "../webhooks/webhooks.service.js";
 import { AppError } from "../middleware/error.middleware.js";
 
 function parseDeviceInfo(userAgent: string | null) {
-
     if (!userAgent) {
         return { browser: "Unknown", os: "Unknown", deviceType: "desktop" };
     }
@@ -25,14 +24,11 @@ function parseDeviceInfo(userAgent: string | null) {
 }
 
 export const clientSessionsController = {
-
     // Every active session (non-revoked, non-expired refresh token) an end user currently
     // holds for this application — rotation always revokes the predecessor row and issues a
     // fresh one, so this is naturally one row per concurrent login, not per historical token.
     async list(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const oauthClientId = req.params.id as string;
 
             const sessions = await prisma.refreshToken.findMany({
@@ -49,7 +45,10 @@ export const clientSessionsController = {
                 sessions: sessions.map((s) => ({
                     id: s.id,
                     userId: s.userId,
-                    name: [s.user.givenName, s.user.familyName].filter(Boolean).join(" ") || s.user.username || s.user.email,
+                    name:
+                        [s.user.givenName, s.user.familyName].filter(Boolean).join(" ") ||
+                        s.user.username ||
+                        s.user.email,
                     email: s.user.email,
                     ipAddress: s.ipAddress,
                     device: parseDeviceInfo(s.userAgent),
@@ -63,9 +62,7 @@ export const clientSessionsController = {
     },
 
     async revoke(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const oauthClientId = req.params.id as string;
             const sessionId = req.params.sessionId as string;
 
@@ -88,7 +85,11 @@ export const clientSessionsController = {
                 userAgent: req.get("User-Agent"),
             });
 
-            webhookService.deliverEventForClient("session.revoked", oauthClientId, { clientId: oauthClientId, userId, sessionId });
+            webhookService.deliverEventForClient("session.revoked", oauthClientId, {
+                clientId: oauthClientId,
+                userId,
+                sessionId,
+            });
 
             res.json({ message: "Session revoked" });
         } catch (err) {

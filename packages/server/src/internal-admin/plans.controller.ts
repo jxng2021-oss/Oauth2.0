@@ -11,7 +11,6 @@ const updatePlanSchema = z.object({
 });
 
 export const internalAdminPlansController = {
-
     async list(req: Request, res: Response, next: NextFunction) {
         try {
             res.json(await internalAdminPlansService.list());
@@ -32,9 +31,12 @@ export const internalAdminPlansController = {
             const plan = await internalAdminPlansService.update(planId, body.data);
 
             await adminAuditService.logAdminEvent({
-                event: "PLAN_UPDATED", actorId: req.user!.id,
-                targetResourceType: "PLAN", targetResourceId: planId,
-                ip: req.ip, userAgent: req.get("User-Agent"),
+                event: "PLAN_UPDATED",
+                actorId: req.user!.id,
+                targetResourceType: "PLAN",
+                targetResourceId: planId,
+                ip: req.ip,
+                userAgent: req.get("User-Agent"),
             });
 
             res.json(plan);

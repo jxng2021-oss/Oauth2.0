@@ -4,7 +4,6 @@ import { keyService } from "../keys/key.service.js";
 import { adminAuditService } from "../admin-rbac/admin-audit.service.js";
 
 export const internalAdminSigningKeysController = {
-
     async list(req: Request, res: Response, next: NextFunction) {
         try {
             const page = Number(req.query.page ?? 1);
@@ -16,9 +15,17 @@ export const internalAdminSigningKeysController = {
                     take: limit,
                     orderBy: { createdAt: "desc" },
                     select: {
-                        id: true, kid: true, algorithm: true, isActive: true, activeUntil: true,
-                        createdAt: true, rotatedAt: true, expiresAt: true,
-                        oauthClient: { select: { id: true, name: true, application: { select: { id: true, name: true } } } },
+                        id: true,
+                        kid: true,
+                        algorithm: true,
+                        isActive: true,
+                        activeUntil: true,
+                        createdAt: true,
+                        rotatedAt: true,
+                        expiresAt: true,
+                        oauthClient: {
+                            select: { id: true, name: true, application: { select: { id: true, name: true } } },
+                        },
                     },
                 }),
                 prisma.signingKey.count(),
@@ -36,10 +43,13 @@ export const internalAdminSigningKeysController = {
             const newKey = await keyService.rotateKeys(oauthClientId);
 
             await adminAuditService.logAdminEvent({
-                event: "SIGNING_KEY_ROTATED", actorId: req.user!.id,
-                targetResourceType: "OAUTH_CLIENT", targetResourceId: oauthClientId,
+                event: "SIGNING_KEY_ROTATED",
+                actorId: req.user!.id,
+                targetResourceType: "OAUTH_CLIENT",
+                targetResourceId: oauthClientId,
                 metadata: { kid: newKey.kid },
-                ip: req.ip, userAgent: req.get("User-Agent"),
+                ip: req.ip,
+                userAgent: req.get("User-Agent"),
             });
 
             res.json({ message: "Key rotated", kid: newKey.kid });
@@ -50,17 +60,23 @@ export const internalAdminSigningKeysController = {
 
     async rotateAll(req: Request, res: Response, next: NextFunction) {
         try {
-            const clients = await prisma.signingKey.findMany({ distinct: ["oauthClientId"], select: { oauthClientId: true } });
+            const clients = await prisma.signingKey.findMany({
+                distinct: ["oauthClientId"],
+                select: { oauthClientId: true },
+            });
 
             const rotated = [];
             for (const { oauthClientId } of clients) {
                 const newKey = await keyService.rotateKeys(oauthClientId);
                 rotated.push({ oauthClientId, kid: newKey.kid });
                 await adminAuditService.logAdminEvent({
-                    event: "SIGNING_KEY_ROTATED", actorId: req.user!.id,
-                    targetResourceType: "OAUTH_CLIENT", targetResourceId: oauthClientId,
+                    event: "SIGNING_KEY_ROTATED",
+                    actorId: req.user!.id,
+                    targetResourceType: "OAUTH_CLIENT",
+                    targetResourceId: oauthClientId,
                     metadata: { kid: newKey.kid },
-                    ip: req.ip, userAgent: req.get("User-Agent"),
+                    ip: req.ip,
+                    userAgent: req.get("User-Agent"),
                 });
             }
 
@@ -83,10 +99,13 @@ export const internalAdminSigningKeysController = {
             const revoked = await keyService.revokeKey(kid);
 
             await adminAuditService.logAdminEvent({
-                event: "SIGNING_KEY_REVOKED", actorId: req.user!.id,
-                targetResourceType: "OAUTH_CLIENT", targetResourceId: revoked.oauthClientId,
+                event: "SIGNING_KEY_REVOKED",
+                actorId: req.user!.id,
+                targetResourceType: "OAUTH_CLIENT",
+                targetResourceId: revoked.oauthClientId,
                 metadata: { kid: revoked.kid, reason: (req.body?.reason as string | undefined) ?? undefined },
-                ip: req.ip, userAgent: req.get("User-Agent"),
+                ip: req.ip,
+                userAgent: req.get("User-Agent"),
             });
 
             res.json({ message: "Key revoked", kid: revoked.kid, revokedAt: revoked.revokedAt });

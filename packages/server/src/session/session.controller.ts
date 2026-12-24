@@ -6,11 +6,8 @@ import { permissionService } from "../admin-rbac/permission.service.js";
 import { securityRevocationService } from "../security/security-revocation.service.js";
 
 export const sessionController = {
-
     async getSessions(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const currentToken = req.cookies?.session_token;
             const sessions = await sessionService.getUserSessions(req.user!.id, currentToken);
 
@@ -21,9 +18,7 @@ export const sessionController = {
     },
 
     async revokeAllOtherSessions(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const currentToken = req.cookies?.session_token;
 
             await sessionService.revokeAllOtherSessions(req.user!.id, currentToken);
@@ -36,9 +31,7 @@ export const sessionController = {
     },
 
     async revokeSession(req: Request, res: Response, next: NextFunction) {
-
         try {
-
             const { sessionToken } = req.params;
 
             const session = await sessionService.getSession(sessionToken as string);
@@ -69,10 +62,13 @@ export const sessionController = {
     // existing logSessionRevoked("all") call is kept alongside it since it's a distinct,
     // already-established event some tooling may already key off of.
     async revokeAllSessions(req: Request, res: Response, next: NextFunction) {
-
         try {
-
-            await securityRevocationService.revokeAllForUser(req.user!.id, "revoke_all_sessions", req.ip, req.get("User-Agent"));
+            await securityRevocationService.revokeAllForUser(
+                req.user!.id,
+                "revoke_all_sessions",
+                req.ip,
+                req.get("User-Agent")
+            );
             await auditService.logSessionRevoked(req.user!.id, "all", req.ip, req.get("User-Agent"));
 
             res.json({ message: "All sessions revoked successfully" });

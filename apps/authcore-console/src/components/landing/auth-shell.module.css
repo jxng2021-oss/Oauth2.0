@@ -70,7 +70,9 @@
     height: 100vh;
     height: 100dvh;
 }
-:global(html[data-lp-theme="dark"]) .art { background: #0b0b0b; }
+:global(html[data-lp-theme="dark"]) .art {
+    background: #0b0b0b;
+}
 
 .relief {
     z-index: -2;
@@ -83,15 +85,20 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background:
-        linear-gradient(to top, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.78) 32%, rgba(255, 255, 255, 0) 64%);
+    background: linear-gradient(
+        to top,
+        rgba(255, 255, 255, 0.94) 0%,
+        rgba(255, 255, 255, 0.78) 32%,
+        rgba(255, 255, 255, 0) 64%
+    );
 }
 :global(html[data-lp-theme="dark"]) .artShade {
-    background:
-        linear-gradient(to top, rgba(11, 11, 11, 0.95) 0%, rgba(11, 11, 11, 0.8) 32%, rgba(11, 11, 11, 0) 64%);
+    background: linear-gradient(to top, rgba(11, 11, 11, 0.95) 0%, rgba(11, 11, 11, 0.8) 32%, rgba(11, 11, 11, 0) 64%);
 }
 
-.artText { max-width: 520px; }
+.artText {
+    max-width: 520px;
+}
 
 .eyebrow {
     font-family: var(--font-mono), ui-monospace, monospace;
@@ -111,8 +118,13 @@
     color: var(--ink);
     margin: 0 0 22px;
 }
-.artTitle span, .artTitle em { display: block; }
-.artTitle em { font-style: italic; }
+.artTitle span,
+.artTitle em {
+    display: block;
+}
+.artTitle em {
+    font-style: italic;
+}
 
 .artBody {
     font-size: 16px;
@@ -152,7 +164,11 @@
     justify-content: space-between;
     border-bottom: 1px solid var(--line);
 }
-.topRight { display: flex; align-items: center; gap: 14px; }
+.topRight {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
 
 .back {
     font-size: 14px;
@@ -160,9 +176,16 @@
     text-decoration: none;
     transition: color 0.2s ease;
 }
-.back:hover { color: var(--ink); }
-.back span { display: inline-block; transition: transform 0.2s var(--ease); }
-.back:hover span { transform: translateX(-3px); }
+.back:hover {
+    color: var(--ink);
+}
+.back span {
+    display: inline-block;
+    transition: transform 0.2s var(--ease);
+}
+.back:hover span {
+    transform: translateX(-3px);
+}
 
 .formWrap {
     flex: 1;
@@ -171,7 +194,10 @@
     justify-content: center;
     padding: clamp(36px, 7vh, 80px) clamp(20px, 4vw, 56px);
 }
-.form { width: 100%; max-width: 440px; }
+.form {
+    width: 100%;
+    max-width: 440px;
+}
 
 .foot {
     padding: 18px clamp(20px, 3vw, 48px);
@@ -195,7 +221,9 @@
 }
 
 /* Editorial, left-aligned headings like the landing sections. */
-.form :global(.text-center) { text-align: left; }
+.form :global(.text-center) {
+    text-align: left;
+}
 
 .form h1 {
     font-family: var(--font-serif), Georgia, serif;
@@ -206,8 +234,15 @@
     color: var(--ink);
     margin: 0 0 12px;
 }
-.form h1 + p { font-size: 15px; line-height: 1.55; color: var(--gray); }
-.form h1 + p strong { color: var(--ink); font-weight: 500; }
+.form h1 + p {
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--gray);
+}
+.form h1 + p strong {
+    color: var(--ink);
+    font-weight: 500;
+}
 
 .form label {
     font-family: var(--font-mono), ui-monospace, monospace;
@@ -219,7 +254,9 @@
     margin-bottom: 8px;
 }
 
-.form :global(.space-y-3) > * + * { margin-top: 16px; }
+.form :global(.space-y-3) > * + * {
+    margin-top: 16px;
+}
 
 .form :global(.input-base) {
     min-height: 48px;
@@ -229,7 +266,9 @@
     font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
     background: var(--white);
 }
-.form :global(.input-base:focus) { background: var(--white); }
+.form :global(.input-base:focus) {
+    background: var(--white);
+}
 
 /* Pill buttons, like the landing CTAs. */
 .form :global(.btn-primary),
@@ -241,14 +280,32 @@
     font-weight: 500;
     font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
     gap: 10px;
-    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s var(--ease);
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.2s var(--ease);
 }
-.form :global(.btn-primary) { width: 100%; }
-.form :global(.btn-primary:hover:not(:disabled)) { box-shadow: none; transform: translateY(-1px); }
-.form :global(.btn-secondary) { background: transparent; border-color: var(--line); }
-.form :global(.btn-secondary:hover) { background: transparent; border-color: var(--ink); transform: translateY(-1px); }
+.form :global(.btn-primary) {
+    width: 100%;
+}
+.form :global(.btn-primary:hover:not(:disabled)) {
+    box-shadow: none;
+    transform: translateY(-1px);
+}
+.form :global(.btn-secondary) {
+    background: transparent;
+    border-color: var(--line);
+}
+.form :global(.btn-secondary:hover) {
+    background: transparent;
+    border-color: var(--ink);
+    transform: translateY(-1px);
+}
 .form :global(.btn-primary:active),
-.form :global(.btn-secondary:active) { transform: none; }
+.form :global(.btn-secondary:active) {
+    transform: none;
+}
 
 /* The "or" rule between the form and the providers. */
 .form :global(.flex.items-center.gap-3) > span {
@@ -259,13 +316,24 @@
 }
 
 /* Secondary text actions ("Use a backup code instead", "Resend code", ...). */
-.form button:not([class*="btn-"]):not([type="submit"]) { transition: color 0.2s ease; }
-.form button:not([class*="btn-"]):not([class*="absolute"]):hover { color: var(--ink) !important; }
-.form a:not([class*="btn-"]) { text-underline-offset: 3px; }
-.form a:not([class*="btn-"]):hover { text-decoration: underline; }
+.form button:not([class*="btn-"]):not([type="submit"]) {
+    transition: color 0.2s ease;
+}
+.form button:not([class*="btn-"]):not([class*="absolute"]):hover {
+    color: var(--ink) !important;
+}
+.form a:not([class*="btn-"]) {
+    text-underline-offset: 3px;
+}
+.form a:not([class*="btn-"]):hover {
+    text-decoration: underline;
+}
 
 /* One-time code boxes, left-aligned with everything else. */
-.form :global(.flex.gap-2.justify-center) { justify-content: flex-start; gap: 10px; }
+.form :global(.flex.gap-2.justify-center) {
+    justify-content: flex-start;
+    gap: 10px;
+}
 .form input[inputmode="numeric"] {
     width: 52px;
     height: 60px;
@@ -274,7 +342,9 @@
     font-size: 22px;
     font-weight: 400;
 }
-.form input[inputmode="numeric"]:focus { box-shadow: 0 0 0 3px var(--focus-ring); }
+.form input[inputmode="numeric"]:focus {
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
 
 /* Errors: a quiet rule and text, not a coloured box. */
 .form :global(.error-msg) {
@@ -290,7 +360,9 @@
    ========================================================================== */
 
 @media (max-width: 960px) {
-    .shell { grid-template-columns: minmax(0, 1fr); }
+    .shell {
+        grid-template-columns: minmax(0, 1fr);
+    }
     .art {
         position: relative;
         height: auto;
@@ -300,25 +372,68 @@
         order: -1;
         padding: 28px var(--gutter);
     }
-    .artTitle { font-size: clamp(48px, 11vw, 72px); margin-bottom: 14px; }
-    .artBody { font-size: 15px; }
-    .artFoot { display: none; }
-    .panel { min-height: 0; }
-    .top { position: absolute; top: 0; left: 0; right: 0; z-index: 2; border-bottom: 0; padding: 0 var(--gutter); }
-    .art { padding-top: calc(var(--nav-h) + 40px); }
-    .formWrap { padding: 40px var(--gutter) 56px; }
-    .form { max-width: 520px; }
+    .artTitle {
+        font-size: clamp(48px, 11vw, 72px);
+        margin-bottom: 14px;
+    }
+    .artBody {
+        font-size: 15px;
+    }
+    .artFoot {
+        display: none;
+    }
+    .panel {
+        min-height: 0;
+    }
+    .top {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 2;
+        border-bottom: 0;
+        padding: 0 var(--gutter);
+    }
+    .art {
+        padding-top: calc(var(--nav-h) + 40px);
+    }
+    .formWrap {
+        padding: 40px var(--gutter) 56px;
+    }
+    .form {
+        max-width: 520px;
+    }
 }
 
 @media (max-width: 480px) {
-    .back { display: none; }
-    .artBody { display: none; }
-    .art { min-height: 0; padding-bottom: 24px; }
-    .form input[inputmode="numeric"] { width: 44px; height: 54px; font-size: 20px; }
+    .back {
+        display: none;
+    }
+    .artBody {
+        display: none;
+    }
+    .art {
+        min-height: 0;
+        padding-bottom: 24px;
+    }
+    .form input[inputmode="numeric"] {
+        width: 44px;
+        height: 54px;
+        font-size: 20px;
+    }
 }
 
-@keyframes authFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes authFade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
 
 @media (prefers-reduced-motion: reduce) {
-    .relief { animation: none; }
+    .relief {
+        animation: none;
+    }
 }

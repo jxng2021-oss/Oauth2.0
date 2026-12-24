@@ -355,6 +355,7 @@ npm run build
 | `CONSOLE_URL` | **Required** | `http://localhost:3001` | CORS + redirect target |
 | `OAUTH_URL` | **Required** | `http://localhost:3002` | CORS + redirect target |
 | `KEY_ENCRYPTION_KEY` | **Required** | 64 hex chars | AES-256-GCM key used to encrypt per-application RSA private keys at rest |
+| `METRICS_TOKEN` | Optional | 32+ char random string | Bearer token a Prometheus scraper sends to `/metrics/prometheus`; unset disables that endpoint (404) |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | Optional (dev falls back to MailHog) | — | Nodemailer transactional email |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_REDIRECT_URI` | Optional | — | First-party "Continue with Google" |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` / `GITHUB_REDIRECT_URI` | Optional | — | First-party "Continue with GitHub" |
@@ -472,7 +473,7 @@ See the full [SDK Reference](#sdk-reference--authcoresdk) below.
 | POST | `/oauth/consent` | Rate-limited | Scope approval → issues authorization code |
 | POST | `/oauth/deny` | Rate-limited | Scope denial / flow cancellation |
 | POST | `/oauth/token` | Rate-limited | Token issuance (`authorization_code`) or rotation (`refresh_token`) |
-| GET | `/oauth/userinfo` | Bearer | OIDC claims per approved scope |
+| GET / POST | `/oauth/userinfo` | Bearer | OIDC claims per approved scope (both methods, as OIDC Core 5.3.1 requires) |
 | POST | `/oauth/revoke` | Bearer | RFC 7009 token revocation (always 200) |
 | GET | `/oauth/sso/accounts` | Rate-limited | List recognized SSO accounts for this browser |
 | POST | `/oauth/sso/select` | Rate-limited | Continue the flow as a recognized account |
@@ -560,7 +561,7 @@ See the full [SDK Reference](#sdk-reference--authcoresdk) below.
 | POST | `/admin/keys/rotate` | Force-rotate all signing keys |
 | GET | `/health/`, `/health/readiness`, `/health/liveness` | Container-orchestration probes |
 | GET | `/metrics/` | Admin-only JSON metrics |
-| GET | `/metrics/prometheus` | Public Prometheus exposition format |
+| GET | `/metrics/prometheus` | Prometheus exposition format for scrapers: needs `Authorization: Bearer <METRICS_TOKEN>`, and returns 404 when `METRICS_TOKEN` is unset |
 
 > A full endpoint-to-consumer-to-SDK-method cross-reference (including every known gap) is generated in [`architecture-map.json`](./architecture-map.json) at the repo root and rendered interactively by [`apps/project-architecture`](#internal-tooling--appsproject-architecture).
 

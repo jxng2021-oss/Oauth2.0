@@ -37,29 +37,36 @@ export function Reveal({
     "aria-labelledby"?: string;
 }) {
     // Callback ref with cleanup (React 19): observe on attach, disconnect on detach.
-    const attach = useCallback((el: HTMLElement | null) => {
-        if (!el) return;
-        window.__lpMotionReady = true;
+    const attach = useCallback(
+        (el: HTMLElement | null) => {
+            if (!el) return;
+            window.__lpMotionReady = true;
 
-        if (!("IntersectionObserver" in window)) {
-            el.dataset.in = "";
-            return;
-        }
-        const io = new IntersectionObserver(
-            (entries) => {
-                for (const e of entries) {
-                    if (e.isIntersecting) {
-                        (e.target as HTMLElement).dataset.in = "";
-                        io.disconnect();
+            if (!("IntersectionObserver" in window)) {
+                el.dataset.in = "";
+                return;
+            }
+            const io = new IntersectionObserver(
+                (entries) => {
+                    for (const e of entries) {
+                        if (e.isIntersecting) {
+                            (e.target as HTMLElement).dataset.in = "";
+                            io.disconnect();
+                        }
                     }
-                }
-            },
-            { rootMargin: margin, threshold: 0 }
-        );
-        io.observe(el);
-        return () => io.disconnect();
-    }, [margin]);
+                },
+                { rootMargin: margin, threshold: 0 }
+            );
+            io.observe(el);
+            return () => io.disconnect();
+        },
+        [margin]
+    );
 
     const Tag = as;
-    return <Tag ref={attach} className={className} style={style} id={id} {...aria}>{children}</Tag>;
+    return (
+        <Tag ref={attach} className={className} style={style} id={id} {...aria}>
+            {children}
+        </Tag>
+    );
 }

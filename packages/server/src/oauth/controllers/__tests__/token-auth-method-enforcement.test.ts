@@ -97,7 +97,9 @@ describe("token endpoint — tokenEndpointAuthMethod enforcement (SEC-008 / OAUT
 
         it("rejects a client_secret_post-registered client that omits its secret, distinctly audit-logged", async () => {
             (tokenValidator.validate as any).mockReturnValue(grantParams(undefined));
-            (clientRepository.findByPublicClientId as any).mockResolvedValue(baseClient({ tokenEndpointAuthMethod: "CLIENT_SECRET_POST" }));
+            (clientRepository.findByPublicClientId as any).mockResolvedValue(
+                baseClient({ tokenEndpointAuthMethod: "CLIENT_SECRET_POST" })
+            );
 
             const { req, res, next } = buildReqRes();
             await tokenController.issueToken(req, res, next);
@@ -105,13 +107,19 @@ describe("token endpoint — tokenEndpointAuthMethod enforcement (SEC-008 / OAUT
             expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 401 }));
             expect(clientService.validateCredentials).not.toHaveBeenCalled();
             expect(auditService.logClientAuthMethodMismatch).toHaveBeenCalledWith(
-                CLIENT_ID, "CLIENT_SECRET_POST", "missing_secret", "203.0.113.1", "test-agent"
+                CLIENT_ID,
+                "CLIENT_SECRET_POST",
+                "missing_secret",
+                "203.0.113.1",
+                "test-agent"
             );
         });
 
         it("rejects a none-registered (public) client that presents a client_secret, distinctly audit-logged — closes the previous silent no-op where an unverified secret was accepted", async () => {
             (tokenValidator.validate as any).mockReturnValue(grantParams("some-secret-value"));
-            (clientRepository.findByPublicClientId as any).mockResolvedValue(baseClient({ tokenEndpointAuthMethod: "NONE", clientType: "PUBLIC" }));
+            (clientRepository.findByPublicClientId as any).mockResolvedValue(
+                baseClient({ tokenEndpointAuthMethod: "NONE", clientType: "PUBLIC" })
+            );
 
             const { req, res, next } = buildReqRes();
             await tokenController.issueToken(req, res, next);
@@ -120,7 +128,11 @@ describe("token endpoint — tokenEndpointAuthMethod enforcement (SEC-008 / OAUT
             // The bcrypt-verification path must never be reached with an unexpected secret.
             expect(clientService.validateCredentials).not.toHaveBeenCalled();
             expect(auditService.logClientAuthMethodMismatch).toHaveBeenCalledWith(
-                CLIENT_ID, "NONE", "unexpected_secret", "203.0.113.1", "test-agent"
+                CLIENT_ID,
+                "NONE",
+                "unexpected_secret",
+                "203.0.113.1",
+                "test-agent"
             );
         });
 
@@ -129,11 +141,26 @@ describe("token endpoint — tokenEndpointAuthMethod enforcement (SEC-008 / OAUT
             (clientRepository.findByPublicClientId as any).mockResolvedValue(baseClient());
             (clientService.validateCredentials as any).mockResolvedValue(baseClient());
             (authorizationCodeService.consumeCode as any).mockResolvedValue({
-                userId: "user-1", scope: "openid", nonce: null, correlationId: null, ip: null, userAgent: null,
+                userId: "user-1",
+                scope: "openid",
+                nonce: null,
+                correlationId: null,
+                ip: null,
+                userAgent: null,
             });
-            (prisma.user.findUnique as any).mockResolvedValue({ id: "user-1", email: "u@example.com", role: "USER", emailVerified: true });
+            (prisma.user.findUnique as any).mockResolvedValue({
+                id: "user-1",
+                email: "u@example.com",
+                role: "USER",
+                emailVerified: true,
+            });
             (tokenService.IssueTokenSet as any).mockResolvedValue({
-                accessToken: "at", idToken: "it", refreshToken: "rt", tokenType: "Bearer", expiresIn: 3600, scope: "openid",
+                accessToken: "at",
+                idToken: "it",
+                refreshToken: "rt",
+                tokenType: "Bearer",
+                expiresIn: 3600,
+                scope: "openid",
             });
 
             const { req, res, next } = buildReqRes();
@@ -147,13 +174,30 @@ describe("token endpoint — tokenEndpointAuthMethod enforcement (SEC-008 / OAUT
 
         it("allows a none-registered (public) client presenting no secret (unchanged public-client flow)", async () => {
             (tokenValidator.validate as any).mockReturnValue(grantParams(undefined));
-            (clientRepository.findByPublicClientId as any).mockResolvedValue(baseClient({ tokenEndpointAuthMethod: "NONE", clientType: "PUBLIC" }));
+            (clientRepository.findByPublicClientId as any).mockResolvedValue(
+                baseClient({ tokenEndpointAuthMethod: "NONE", clientType: "PUBLIC" })
+            );
             (authorizationCodeService.consumeCode as any).mockResolvedValue({
-                userId: "user-1", scope: "openid", nonce: null, correlationId: null, ip: null, userAgent: null,
+                userId: "user-1",
+                scope: "openid",
+                nonce: null,
+                correlationId: null,
+                ip: null,
+                userAgent: null,
             });
-            (prisma.user.findUnique as any).mockResolvedValue({ id: "user-1", email: "u@example.com", role: "USER", emailVerified: true });
+            (prisma.user.findUnique as any).mockResolvedValue({
+                id: "user-1",
+                email: "u@example.com",
+                role: "USER",
+                emailVerified: true,
+            });
             (tokenService.IssueTokenSet as any).mockResolvedValue({
-                accessToken: "at", idToken: "it", refreshToken: "rt", tokenType: "Bearer", expiresIn: 3600, scope: "openid",
+                accessToken: "at",
+                idToken: "it",
+                refreshToken: "rt",
+                tokenType: "Bearer",
+                expiresIn: 3600,
+                scope: "openid",
             });
 
             const { req, res, next } = buildReqRes();
@@ -175,7 +219,9 @@ describe("token endpoint — tokenEndpointAuthMethod enforcement (SEC-008 / OAUT
 
         it("rejects a client_secret_post-registered client that omits its secret", async () => {
             (tokenValidator.validate as any).mockReturnValue(grantParams(undefined));
-            (clientRepository.findByPublicClientId as any).mockResolvedValue(baseClient({ tokenEndpointAuthMethod: "CLIENT_SECRET_POST" }));
+            (clientRepository.findByPublicClientId as any).mockResolvedValue(
+                baseClient({ tokenEndpointAuthMethod: "CLIENT_SECRET_POST" })
+            );
 
             const { req, res, next } = buildReqRes();
             await tokenController.issueToken(req, res, next);
@@ -189,7 +235,12 @@ describe("token endpoint — tokenEndpointAuthMethod enforcement (SEC-008 / OAUT
             (clientRepository.findByPublicClientId as any).mockResolvedValue(baseClient());
             (clientService.validateCredentials as any).mockResolvedValue(baseClient());
             (tokenService.rotateRefreshToken as any).mockResolvedValue({
-                accessToken: "at", idToken: "it", refreshToken: "rt", tokenType: "Bearer", expiresIn: 3600, scope: "openid",
+                accessToken: "at",
+                idToken: "it",
+                refreshToken: "rt",
+                tokenType: "Bearer",
+                expiresIn: 3600,
+                scope: "openid",
             });
 
             const { req, res, next } = buildReqRes();

@@ -4,7 +4,6 @@ import type { JwksClient } from "./jwks.js";
 import type { AccessTokenClaims, IdTokenClaims } from "./types.js";
 
 function getKid(token: string): string {
-
     let header;
     try {
         header = decodeProtectedHeader(token);
@@ -24,7 +23,6 @@ export async function verifyAccessToken(
     jwks: JwksClient,
     options: { issuer: string; audience: string }
 ): Promise<AccessTokenClaims> {
-
     const kid = getKid(token);
     const key = await jwks.getKey(kid);
 
@@ -45,7 +43,6 @@ export async function verifyIdToken(
     jwks: JwksClient,
     options: { issuer: string; audience: string; nonce?: string }
 ): Promise<IdTokenClaims> {
-
     const kid = getKid(token);
     const key = await jwks.getKey(kid);
 

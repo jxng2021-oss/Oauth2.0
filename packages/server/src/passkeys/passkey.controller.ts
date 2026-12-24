@@ -28,20 +28,21 @@ const loginVerifySchema = z.object({
 });
 
 export const passkeyController = {
-
     // ── Authenticated management ──
 
     async list(req: Request, res: Response, next: NextFunction) {
         try {
             const passkeys = await passkeyRepository.findByUserId(req.user!.id);
-            res.json(passkeys.map((p) => ({
-                id: p.id,
-                name: p.name,
-                deviceType: p.deviceType,
-                backedUp: p.backedUp,
-                createdAt: p.createdAt,
-                lastUsedAt: p.lastUsedAt,
-            })));
+            res.json(
+                passkeys.map((p) => ({
+                    id: p.id,
+                    name: p.name,
+                    deviceType: p.deviceType,
+                    backedUp: p.backedUp,
+                    createdAt: p.createdAt,
+                    lastUsedAt: p.lastUsedAt,
+                }))
+            );
         } catch (err) {
             next(err);
         }

@@ -13,7 +13,6 @@ export interface WebhookSubscription {
 }
 
 export const webhookRepository = {
-
     async create(data: {
         name: string;
         description?: string;
@@ -23,7 +22,6 @@ export const webhookRepository = {
         ownerId: string;
         oauthClientId: string;
     }) {
-
         return prisma.webhookSubscription.create({
             data: {
                 name: data.name,
@@ -39,7 +37,6 @@ export const webhookRepository = {
     },
 
     async findByClient(oauthClientId: string) {
-
         return prisma.webhookSubscription.findMany({
             where: { oauthClientId, isActive: true },
             orderBy: { createdAt: "desc" },
@@ -47,7 +44,6 @@ export const webhookRepository = {
     },
 
     async findById(id: string) {
-
         return prisma.webhookSubscription.findUnique({
             where: { id },
         });
@@ -56,7 +52,6 @@ export const webhookRepository = {
     // Scoped to the specific OAuth client the event happened on — without this scope,
     // every client's webhooks would receive every other client's events.
     async findByEventForClient(event: WebhookEvent, oauthClientId: string) {
-
         return prisma.webhookSubscription.findMany({
             where: {
                 events: { has: event },
@@ -67,7 +62,6 @@ export const webhookRepository = {
     },
 
     async update(id: string, data: Partial<Pick<WebhookSubscription, "name" | "description" | "url" | "events">>) {
-
         return prisma.webhookSubscription.update({
             where: { id },
             data,
@@ -75,7 +69,6 @@ export const webhookRepository = {
     },
 
     async recordDelivery(id: string, responseStatus: number | null) {
-
         return prisma.webhookSubscription.update({
             where: { id },
             data: {
@@ -86,7 +79,6 @@ export const webhookRepository = {
     },
 
     async delete(id: string) {
-
         return prisma.webhookSubscription.update({
             where: { id },
             data: { isActive: false },

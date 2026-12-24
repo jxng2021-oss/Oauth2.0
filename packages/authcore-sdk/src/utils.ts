@@ -3,11 +3,7 @@ export function stripTrailingSlash(url: string): string {
 }
 
 export function base64UrlEncode(input: Buffer): string {
-    return input
-        .toString("base64")
-        .replace(/\+/g, "-")
-        .replace(/\//g, "_")
-        .replace(/=+$/, "");
+    return input.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 export async function parseJsonResponse(res: Response): Promise<any> {

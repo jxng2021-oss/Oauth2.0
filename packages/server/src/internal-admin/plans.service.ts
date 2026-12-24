@@ -8,13 +8,11 @@ export interface UpdatePlanInput {
 }
 
 export const internalAdminPlansService = {
-
     async list(): Promise<PlanWithFeatures[]> {
         return plansRepository.findAllWithFeatures();
     },
 
     async update(planId: string, data: UpdatePlanInput): Promise<PlanWithFeatures> {
-
         const plan = await plansRepository.findById(planId);
 
         if (!plan) {

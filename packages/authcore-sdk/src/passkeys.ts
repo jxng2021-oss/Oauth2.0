@@ -40,6 +40,10 @@ export async function verifyPasskeyRegistration(
 }
 
 /** Removes one of the user's passkeys by id (from `listPasskeys()`). */
-export async function removePasskey(authcore: AuthCore, accessToken: string, passkeyId: string): Promise<{ message: string }> {
+export async function removePasskey(
+    authcore: AuthCore,
+    accessToken: string,
+    passkeyId: string
+): Promise<{ message: string }> {
     return accountRequest(authcore, accessToken, "DELETE", `/oauth/account/passkeys/${encodeURIComponent(passkeyId)}`);
 }

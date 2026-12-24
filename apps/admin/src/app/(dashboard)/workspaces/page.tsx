@@ -1,10 +1,10 @@
-"use client"
+"use client";
 
-import { useEffect, useState } from "react"
-import { useApi } from "@/hooks/use-api"
-import { useAuth } from "@/hooks/use-auth"
-import { PageHeader } from "@/components/page-header"
-import { Pagination, type PaginationInfo } from "@/components/pagination"
+import { useEffect, useState } from "react";
+import { useApi } from "@/hooks/use-api";
+import { useAuth } from "@/hooks/use-auth";
+import { PageHeader } from "@/components/page-header";
+import { Pagination, type PaginationInfo } from "@/components/pagination";
 
 interface WorkspaceRow {
     id: string;
@@ -17,7 +17,6 @@ interface WorkspaceRow {
 }
 
 export default function WorkspacesPage() {
-
     const api = useApi();
     const { hasPermission } = useAuth();
     const [workspaces, setWorkspaces] = useState<WorkspaceRow[]>([]);
@@ -27,7 +26,10 @@ export default function WorkspacesPage() {
 
     const load = () => {
         api.get("/internal-admin/workspaces", { params: { page, limit: 20, search: search || undefined } })
-            .then((res) => { setWorkspaces(res.data.workspaces); setPagination(res.data.pagination); })
+            .then((res) => {
+                setWorkspaces(res.data.workspaces);
+                setPagination(res.data.pagination);
+            })
             .catch(() => {});
     };
 
@@ -52,34 +54,62 @@ export default function WorkspacesPage() {
                 placeholder="Search by name…"
                 className="input-base mb-4 max-w-sm"
                 value={search}
-                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                }}
             />
 
             <div className="card overflow-hidden">
                 <table className="w-full text-xs">
                     <thead>
                         <tr style={{ borderBottom: "1px solid var(--color-hairline)" }}>
-                            <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>Name</th>
-                            <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>Owner</th>
-                            <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>Applications</th>
+                            <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>
+                                Name
+                            </th>
+                            <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>
+                                Owner
+                            </th>
+                            <th className="text-left p-3 font-medium" style={{ color: "var(--text-tertiary)" }}>
+                                Applications
+                            </th>
                             {hasPermission("authcore.workspaces.delete") && <th className="p-3" />}
                         </tr>
                     </thead>
                     <tbody>
                         {workspaces.map((w) => (
                             <tr key={w.id} style={{ borderBottom: "1px solid var(--color-hairline-soft)" }}>
-                                <td className="p-3" style={{ color: "var(--text-primary)" }}>{w.name} <span className="mono" style={{ color: "var(--text-tertiary)" }}>({w.slug})</span></td>
-                                <td className="p-3" style={{ color: "var(--text-secondary)" }}>{w.owner.email}</td>
-                                <td className="p-3" style={{ color: "var(--text-secondary)" }}>{w._count.applications}</td>
+                                <td className="p-3" style={{ color: "var(--text-primary)" }}>
+                                    {w.name}{" "}
+                                    <span className="mono" style={{ color: "var(--text-tertiary)" }}>
+                                        ({w.slug})
+                                    </span>
+                                </td>
+                                <td className="p-3" style={{ color: "var(--text-secondary)" }}>
+                                    {w.owner.email}
+                                </td>
+                                <td className="p-3" style={{ color: "var(--text-secondary)" }}>
+                                    {w._count.applications}
+                                </td>
                                 {hasPermission("authcore.workspaces.delete") && (
                                     <td className="p-3">
-                                        <button className="btn-danger" style={{ padding: "4px 10px" }} onClick={() => remove(w.id)}>Delete</button>
+                                        <button
+                                            className="btn-danger"
+                                            style={{ padding: "4px 10px" }}
+                                            onClick={() => remove(w.id)}
+                                        >
+                                            Delete
+                                        </button>
                                     </td>
                                 )}
                             </tr>
                         ))}
                         {workspaces.length === 0 && (
-                            <tr><td colSpan={4} className="p-6 text-center" style={{ color: "var(--text-tertiary)" }}>No workspaces found.</td></tr>
+                            <tr>
+                                <td colSpan={4} className="p-6 text-center" style={{ color: "var(--text-tertiary)" }}>
+                                    No workspaces found.
+                                </td>
+                            </tr>
                         )}
                     </tbody>
                 </table>

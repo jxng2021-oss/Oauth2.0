@@ -30,7 +30,6 @@ function unpackSecret(providerClientSecretEnc: string): string {
 }
 
 export const clientOAuthProviderService = {
-
     // Only checks that no credentials were supplied for a provider that isn't a sign-in
     // method — that direction is always a real mistake (orphaned credentials for a provider
     // the app never offers). A sign-in method with no credentials yet is allowed: providers can
